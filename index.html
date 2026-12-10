@@ -10095,14 +10095,14 @@ coDownload = async function (fmt) {
 
 
 // ================= v47 A: APP SHELL (nav, home, profile, default shop, tools, Malayalam off) =================
-const LX_APP_VERSION = 'v50';
+const LX_APP_VERSION = 'v51';
 const LX_HIDE_ML = true; // 124: set false to show Malayalam text again
 (function () {
  const css = `
  .v47nav { display:flex !important; align-items:flex-end !important; }
  .v47nav .nav-item { flex:1; min-width:0; }
  .v47nav .nav-item.v47-nl { position:relative; }
- .v47nav .nav-item.v47-nl .nav-icon { width:50px; height:50px; margin-top:-22px; border-radius:50%; background:linear-gradient(135deg,#f97316,#ea580c); color:#fff; display:flex; align-items:center; justify-content:center; font-size:26px; box-shadow:0 6px 16px rgba(234,88,12,.45); border:3px solid #fff; }
+ .v47nav .nav-item.v47-nl .nav-icon { width:40px; height:40px; margin-top:-12px; border-radius:50%; background:linear-gradient(135deg,#f97316,#ea580c); color:#fff; display:flex; align-items:center; justify-content:center; font-size:21px; box-shadow:0 4px 10px rgba(234,88,12,.45); border:3px solid #fff; }
  .v47nav .nav-item.v47-nl span:last-child { font-weight:900; color:#c2410c; }
  #v47-listbar { position:fixed; left:10px; right:10px; z-index:59; display:none; gap:6px; padding:6px; border-radius:14px; background:#0f172a; box-shadow:0 8px 22px rgba(15,23,42,.35); }
  #v47-listbar button { flex:1; border:none; border-radius:10px; padding:9px 6px; font-weight:900; font-size:13px; cursor:pointer; background:#1e293b; color:#fff; }
@@ -10198,9 +10198,9 @@ function v47NavSync() {
  if (bar) {
   const show = (typeof cart !== 'undefined') && cart.length > 0 && v !== 'export';
   bar.style.display = show ? 'flex' : 'none';
-  if (nav) bar.style.bottom = (nav.offsetHeight + 8) + 'px';
+  if (nav) bar.style.bottom = (nav.offsetHeight + 22) + 'px';
   const b = document.getElementById('nav-badge'); if (b) b.textContent = cart.length;
-  document.body.style.paddingBottom = show ? ((nav ? nav.offsetHeight : 70) + 70) + 'px' : '';
+  document.body.style.paddingBottom = show ? ((nav ? nav.offsetHeight : 70) + 84) + 'px' : '';
  }
 }
 (function () {
@@ -12255,13 +12255,7 @@ async function v48PageImages(mode) {
   const cv = document.createElement('canvas'); cv.width = Math.round(W * S); cv.height = Math.round(H * S);
   const g = cv.getContext('2d'); g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   if (logo) { g.save(); g.globalAlpha = 0.05; const z = W * 0.55; g.drawImage(logo, (W - z) / 2, (H - z) / 2, z, z); g.restore(); }
-  g.fillStyle = '#000'; g.font = `800 ${A4 ? 30 : 24}px sans-serif`; g.fillText(uName || 'Material List', M, M + 20);
-  g.font = `500 ${A4 ? 18 : 15}px sans-serif`; g.fillStyle = '#444'; g.fillText(uPhone ? '📞 ' + uPhone : '', M, M + 48);
-  g.textAlign = 'right'; g.fillStyle = '#000'; g.font = `700 ${A4 ? 17 : 14}px sans-serif`; g.fillText(`${docNo ? docNo + '  •  ' : ''}${dt}`, W - M, M + 20); g.textAlign = 'left';
-  g.fillStyle = '#ea580c'; g.fillRect(M, M + 62, W - 2 * M, 3);
-  g.fillStyle = '#000'; g.font = `800 ${A4 ? 24 : 19}px sans-serif`; g.fillText(cName || 'Material List', M, M + 98);
-  if (typeof v50KindLine === 'function') { g.save(); g.textAlign = 'right'; g.fillStyle = '#ea580c'; g.font = `900 ${A4 ? 20 : 16}px sans-serif`; g.fillText(v50KindLine().replace(/^[^A-Z]+/, ''), W - M, M + 98); g.restore(); }
-  g.font = `500 ${A4 ? 17 : 14}px sans-serif`; g.fillStyle = '#333'; g.fillText([cfg, site].filter(Boolean).join(' · ').slice(0, 80), M, M + 124);
+  v51PageHead(g, { A4, W, M, uName, uPhone, cName, cfg, site, docNo, dt });
   let y = headH; g.fillStyle = '#0f172a'; g.fillRect(M, y, W - 2 * M, thH);
   g.fillStyle = '#fff'; g.font = `800 ${fs - 3}px sans-serif`; g.fillText('No', M + 8, y + thH / 2 + 6); g.fillText('Item', M + cNo + 6, y + thH / 2 + 6); g.textAlign = 'right'; g.fillText('Qty', W - M - 8, y + thH / 2 + 6); g.textAlign = 'left';
   y += thH;
@@ -12510,6 +12504,7 @@ function v48ParseQty(t) {
  return hit ? total + curv : null;
 }
 (function v48Mic() {
+ return; // v51 (297): quantity voice input removed; search voice stays
  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
  let target = null, rec = null;
  const bar = document.createElement('div'); bar.id = 'v48-mic';
@@ -12924,6 +12919,46 @@ function v50FsGen() {
  };
  // old prefill (262) is replaced by the calculator
  v48FsPrefill = function () {};
+})();
+
+
+// ===================== v51 =====================
+// ---- 296: header – left Prepared by / phone / licence, right Customer / Project / phone ----
+function v51Who() {
+ const v = id => (document.getElementById(id)?.value || '').trim();
+ return {
+  uName: localStorage.getItem('lo_user_name') || '', uPhone: localStorage.getItem('lo_user_phone') || '', uLic: (localStorage.getItem('lo_user_license') || '').trim(),
+  cName: v('cust-name'), cPhone: v('cust-phone'), proj: v('bldg-cfg'), site: v('site-loc')
+ };
+}
+function v51PageHead(g, o) {
+ const { A4, W, M } = o, k = A4 ? 1 : 0.8, w = v51Who(), colW = (W - 2 * M) / 2 - 12;
+ const Y = n => M + Math.round(n * k), F = (wt, px) => `${wt} ${Math.round(px * k)}px sans-serif`;
+ const put = (txt, x, y, font, col, al) => { if (!txt) return; g.save(); g.textAlign = al || 'left'; g.font = font; g.fillStyle = col; g.fillText(txt, x, y, colW); g.restore(); };
+ // left – prepared by
+ put('PREPARED BY', M, Y(14), F(800, 12), '#ea580c');
+ put(w.uName || 'Material List', M, Y(42), F(800, 26), '#000');
+ put(w.uPhone ? '📞 ' + w.uPhone : '', M, Y(66), F(600, 17), '#333');
+ put(w.uLic ? 'Licence No: ' + w.uLic : '', M, Y(88), F(600, 15), '#333');
+ // right – customer
+ put(`${o.docNo ? o.docNo + '  •  ' : ''}${o.dt}`, W - M, Y(14), F(700, 13), '#666', 'right');
+ put(w.cName ? 'Customer: ' + w.cName : 'Customer: —', W - M, Y(42), F(800, 22), '#000', 'right');
+ let ry = 64; if (w.proj) { put('Project: ' + w.proj, W - M, Y(ry), F(600, 16), '#333', 'right'); ry += 22; }
+ put(w.cPhone ? '📞 ' + w.cPhone : '', W - M, Y(ry), F(600, 16), '#333', 'right');
+ g.fillStyle = '#ea580c'; g.fillRect(M, Y(98), W - 2 * M, 3);
+ // under the bar – Order/RFQ (left) and site (right)
+ if (typeof v50KindLine === 'function') put(v50KindLine().replace(/^[^A-Z]+/, ''), M, Y(126), F(900, 18), '#ea580c');
+ put(w.site ? '📍 ' + w.site : '', W - M, Y(126), F(600, 15), '#333', 'right');
+}
+(function () {
+ const _lt = coListText;
+ coListText = function () {
+  const t = _lt.apply(this, arguments), w = v51Who();
+  const a = [w.uName ? 'Prepared by: *' + w.uName + '*' : '', w.uPhone ? '📞 ' + w.uPhone : '', w.uLic ? 'Licence No: ' + w.uLic : ''].filter(Boolean).join(' | ');
+  const b = [w.cName ? 'Customer: *' + w.cName + '*' : '', w.proj ? 'Project: ' + w.proj : '', w.cPhone ? '📞 ' + w.cPhone : ''].filter(Boolean).join(' | ');
+  const head = [a, b].filter(Boolean).join('\n'); if (!head) return t;
+  const i = t.indexOf('\n'); return i < 0 ? t + '\n' + head : t.slice(0, i + 1) + head + '\n' + t.slice(i + 1);
+ };
 })();
 
 </script>
