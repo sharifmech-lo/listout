@@ -10095,7 +10095,7 @@ coDownload = async function (fmt) {
 
 
 // ================= v47 A: APP SHELL (nav, home, profile, default shop, tools, Malayalam off) =================
-const LX_APP_VERSION = 'v52';
+const LX_APP_VERSION = 'v53';
 const LX_HIDE_ML = true; // 124: set false to show Malayalam text again
 (function () {
  const css = `
@@ -13045,7 +13045,8 @@ function lcQuoteShow(q) {
  w.innerHTML = `<div class="bx" style="max-height:88vh;overflow:auto;"><div style="font-size:16px;font-weight:900;">🧾 Quotation from ${esc(q.sh || 'shop')}</div>
   <div style="color:#64748b;font-size:13px;margin:2px 0 8px;">${esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}${q.sp ? ' · 📞 ' + esc(q.sp) : ''}</div>
   <table style="width:100%;border-collapse:collapse;font-size:13.5px;">${rows}</table>
-  <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:900;margin:10px 0;"><span>Total</span><span style="color:#ea580c;">${rs(q.t)}</span></div>
+  ${q.ds ? `<div style="display:flex;justify-content:space-between;font-size:14px;margin-top:10px;"><span>Total</span><span>${rs(q.sub)}</span></div><div style="display:flex;justify-content:space-between;font-size:14px;"><span>${esc(q.dl || 'Discount')}</span><span>− ${rs(q.ds)}</span></div>` : ''}
+  <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:900;margin:${q.ds ? '4px' : '10px'} 0 10px;"><span>Net Total</span><span style="color:#ea580c;">${rs(q.t)}</span></div>
   <div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline" style="flex:1;" data-x="0">Close</button>${q.sp ? `<button type="button" class="btn btn-primary" style="flex:2;" data-x="wa">💬 Reply to shop</button>` : ''}</div></div>`;
  w.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) { if (e.target === w) w.remove(); return; } if (b.dataset.x === 'wa') openExternal(`https://wa.me/91${String(q.sp).replace(/\D/g, '').slice(-10)}`); w.remove(); });
  document.body.appendChild(w);

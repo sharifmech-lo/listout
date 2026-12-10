@@ -1336,19 +1336,19 @@ function guessF(liUnit, r) {
   return 1;
 }
 const enqKind = e => e.kind === 'order' ? 'order' : 'rfq';
-function marginFor(e, it, r) {
-  if (it.m !== '' && it.m != null) return num(it.m);
-  if (e.margin !== '' && e.margin != null) return num(e.margin);
-  const dm = shop.dm || {}, d = String((r && r.dept) || '').trim().toUpperCase();
-  if (d && dm[d] != null && dm[d] !== '') return num(dm[d]);
-  return shop.margin == null || shop.margin === '' ? 15 : num(shop.margin);
-}
+const taxOf = r => num(r.tax);
+const incl = (v, r) => v * (1 + taxOf(r) / 100);
+const rnd = v => v >= 10 ? Math.round(v) : r2(v);
 function scPrice(e, it) {
   const r = SCX.get(String(it.sc)); if (!r) return;
-  const f = num(it.f) || 1; it.cost = r2(costOf(r) * f); it.sell = r2(num(r.sell) * f); it.dept = r.dept || '';
-  if (it.manual) return;
-  it.price = enqKind(e) === 'order' ? it.sell : r2(it.cost * (1 + marginFor(e, it, r) / 100));
+  const f = num(it.f) || 1; it.cost = r2(incl(costOf(r), r) * f); it.sell = rnd(incl(num(r.sell), r) * f); it.tax = taxOf(r); it.dept = r.dept || '';
+  if (it.manual) return; it.price = it.sell;
 }
+/* totals: Total → Discount → Net Total (rounded to the rupee). No tax lines anywhere. */
+shop.gstMode = 'none';
+const discFrac = (e, sub) => { const da = num(e.discAmt); return sub > 0 ? (da > 0 ? Math.min(da, sub) / sub : Math.min(100, num(e.disc)) / 100) : 0; };
+const discLabel = e => num(e.discAmt) > 0 ? 'Discount' : 'Discount (' + num(e.disc) + '%)';
+calc = function (e) { let sub = 0; e.items.forEach(it => { if (!it.avail || it.price === '') return; sub += num(it.price) * num(it.qty); }); const disc = r2(sub * discFrac(e, sub)); return { sub: r2(sub), disc, tax: 0, total: Math.round(sub - disc) }; };
 function scApply(e, it, id, f, how) { it.sc = String(id); it.f = num(f) || 1; it.how = how; it.matched = null; it.manual = false; scPrice(e, it); }
 function scFill(e, onlyEmpty) {
   let n = 0; if (!SC.length) return 0;
@@ -1377,18 +1377,35 @@ openDraft = function (d, source) { _openDraft(d, source); draft.kind = d.kind ||
 const _addEnquiry = addEnquiry;
 addEnquiry = function (d, source) {
   const e = _addEnquiry(d, source);
-  if (!e.kind) { e.kind = d.kind === 'order' ? 'order' : 'rfq'; e.margin = ''; e.listNote = d.listNote || ''; autoFill(e, false); save('e', e); }
+  if (!e.kind) { e.kind = d.kind === 'order' ? 'order' : 'rfq'; e.discAmt = ''; e.listNote = d.listNote || ''; autoFill(e, false); save('e', e); }
   return e;
 };
 function lcqLink(e) {
   const c = calc(e);
-  return LISTOUT_URL + '#lcq=' + b64u({ sh: shop.name, sp: ph10(shop.phone), q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: r2(c.total), i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) });
+  return LISTOUT_URL + '#lcq=' + b64u({ sh: shop.name, sp: ph10(shop.phone), q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) });
 }
-const _quoteText = quoteText;
 quoteText = function (e) {
-  let t = _quoteText(e);
-  if (enqKind(e) === 'order') t = t.replace(/^\*QUOTATION/, '*ORDER CONFIRMATION');
-  return t + '\n\n🔗 Open in ListOut:\n' + lcqLink(e);
+  const c = calc(e), L = [], ord = enqKind(e) === 'order';
+  L.push('*' + (ord ? 'ORDER CONFIRMATION' : 'QUOTATION') + (e.quoteNo ? ' ' + e.quoteNo : '') + '*' + (shop.name ? ' – ' + shop.name : ''));
+  if (e.customer || e.site) L.push([e.customer, e.site].filter(Boolean).join(', '));
+  L.push(today()); L.push('');
+  e.items.forEach((it, i) => { const d = itemLine(it, i); L.push(!it.avail ? d + ': _not in stock_' : it.price === '' ? d + ': rate to confirm' : d + ' × ' + rs(it.price) + ' = *' + rs(num(it.price) * num(it.qty)) + '*'); });
+  L.push('');
+  if (c.disc) { L.push('Total: ' + rs(c.sub)); L.push(discLabel(e) + ': − ' + rs(c.disc)); }
+  L.push('*Net Total: ' + rs(c.total) + '*');
+  if (shop.note) { L.push(''); L.push(shop.note); }
+  L.push(''); L.push('– ' + [shop.name || 'Shop', shop.phone, shop.place].filter(Boolean).join(' · '));
+  L.push(''); L.push('🔗 Open in ListOut:'); L.push(lcqLink(e));
+  return L.join('\n');
+};
+quotePdf = async function (e) {
+  ensureQNo(e); const c = calc(e), ord = enqKind(e) === 'order', tot = [];
+  if (c.disc) { tot.push(['Total', c.sub]); tot.push([discLabel(e), -c.disc]); }
+  tot.push(['Net Total (Rs.)', c.total, 1]);
+  await docPdf({ title: ord ? 'ORDER CONFIRMATION' : 'QUOTATION', no: e.quoteNo, date: today(), gst: false, file: (ord ? 'Order ' : 'Quotation ') + e.quoteNo + ' ' + (e.customer || ''), note: shop.note,
+    to: [e.customer && 'To: ' + e.customer, e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone ? ' (' + e.fromPhone + ')' : '')].filter(Boolean),
+    rows: e.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (it.brand ? '  (' + it.brand + ')' : ''), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
+  if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
 };
 
 /* --- enquiry screen additions --- */
@@ -1400,36 +1417,40 @@ renderEnq = function () {
   const body = $('ev-body'), first = body.querySelector('.card'), rfq = enqKind(e) === 'rfq';
   const k = document.createElement('div'); k.className = 'card';
   k.innerHTML = `<div class="row"><div><span class="badge ${rfq ? 'b-q' : 'b-c'}">${rfq ? 'QUOTATION REQUEST' : 'ORDER'}</span>${e.docNo ? ` <span class="mu">${esc(e.docNo)}</span>` : ''}</div>
-   <select style="flex:0 0 auto;width:auto" id="e-kind" aria-label="Price as"><option value="rfq" ${rfq ? 'selected' : ''}>Quotation: cost + margin</option><option value="order" ${rfq ? '' : 'selected'}>Order: selling price</option></select></div>
-   ${rfq ? `<div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-margin">Margin % for this quote</label><input id="e-margin" type="number" inputmode="decimal" step="0.5" value="${esc(e.margin)}" placeholder="${esc(shop.margin == null || shop.margin === '' ? 15 : shop.margin)} (shop default)"></div><div style="align-self:end"><button class="btn bd bb" data-a="scReprice">Apply margin to all</button></div></div>
-   <div class="mu" style="margin-top:6px">Cost = Average price, or Last purchase price if that is higher. Cost and margin are never shown to the customer.</div>` : `<div class="mu" style="margin-top:6px">Rates are SincA selling prices.</div>`}
+   <select style="flex:0 0 auto;width:auto" id="e-kind" aria-label="Send as"><option value="rfq" ${rfq ? 'selected' : ''}>Quotation</option><option value="order" ${rfq ? '' : 'selected'}>Order</option></select></div>
+   <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-dpct">Discount %</label><input id="e-dpct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(num(e.discAmt) > 0 ? '' : (e.disc || ''))}" placeholder="0"></div>
+   <div><label style="margin-top:0" for="e-damt">or Discount Rs.</label><input id="e-damt" type="number" inputmode="decimal" min="0" step="1" value="${esc(num(e.discAmt) > 0 ? e.discAmt : '')}" placeholder="0"></div></div>
+   <div class="mu" style="margin-top:6px">Rates are the SincA selling price (final price). The customer sees Total, Discount and Net Total. Your cost and profit are shown only to you.</div>
    ${e.listNote ? `<div class="mu" style="margin-top:6px">📝 ${esc(e.listNote)}</div>` : ''}
    ${SC.length ? '' : `<div class="mu" style="margin-top:6px;color:var(--rd)">SincA price list not imported yet – Prices tab → Import SincA Excel.</div>`}`;
+  const od = $('e-disc'); if (od) od.parentElement.remove();
   if (first) first.after(k); else body.prepend(k);
   const tools = body.querySelector('[data-a="refill"]'); if (tools) { const g = tools.parentElement; if (!g.querySelector('[data-a="scExport"]')) { const b = document.createElement('button'); b.className = 'btn bo bs'; b.dataset.a = 'scExport'; b.textContent = 'SincA Excel'; g.appendChild(b); g.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))'; } }
+  const dfr = discFrac(e, calc(e).sub);
   e.items.forEach((it, i) => {
     const inp = $('r' + i); if (!inp) return; const card = inp.closest('.card'); const r = it.sc ? SCX.get(String(it.sc)) : null;
     const d = document.createElement('div'); d.style.cssText = 'margin-top:8px;border-top:1px dashed var(--line);padding-top:8px';
     if (r) {
       const f = num(it.f) || 1, uLi = it.unit, uS = U(r.unit);
       d.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><div class="mu"><b>SincA #${esc(r.id)}</b> · ${esc(r.name)}</div>
-        <div class="mu">${f !== 1 || uS !== U(uLi) ? `1 ${esc(uLi)} = ${esc(f)} ${esc(uS)} · ` : ''}${rfq ? `Cost <b>${esc(rs(it.cost))}</b> · Sell ${esc(rs(it.sell))}` : `Sell <b>${esc(rs(it.sell))}</b>`}</div>
-        ${rfq ? `<div class="row" style="margin-top:6px;gap:6px"><label style="margin:0;flex:0 0 auto" for="m${i}">Margin %</label><input id="m${i}" data-sm="${i}" type="number" inputmode="decimal" step="0.5" style="flex:0 0 90px;padding:6px 8px" value="${esc(it.m == null ? '' : it.m)}" placeholder="${esc(marginFor(e, Object.assign({}, it, { m: '' }), r))}">${it.price !== '' && num(it.price) < num(it.cost) ? '<span class="badge b-no">Below cost</span>' : it.manual ? '<span class="badge b-l">Rate typed</span>' : ''}</div>` : ''}</div>
+        <div class="mu">${f !== 1 || uS !== U(uLi) ? `1 ${esc(uLi)} = ${esc(f)} ${esc(uS)} · ` : ''}Sell <b>${esc(rs(it.sell))}</b> · Cost ${esc(rs(it.cost))}</div>
+        <div style="margin-top:4px">${it.price !== '' && num(it.price) * (1 - dfr) < num(it.cost) ? '<span class="badge b-no">Below cost after discount</span>' : it.manual ? '<span class="badge b-l">Rate typed</span>' : ''}</div></div>
         <div style="flex:0 0 auto;text-align:right">${it.how === 'check' ? `<button class="btn bg bs" data-a="scOk" data-i="${i}">✓ Correct</button>` : '<span class="badge b-c">Saved match</span>'}<br><button class="btn bo bs" style="margin-top:6px" data-a="scPick" data-i="${i}">Change</button></div></div>`;
     } else d.innerHTML = `<div class="row"><span class="mu">${SC.length ? 'Not matched with SincA yet' : ''}</span><button class="btn bo bs" style="flex:0 0 auto" data-a="scPick" data-i="${i}" ${SC.length ? '' : 'disabled'}>Find in SincA</button></div>`;
     card.appendChild(d);
     if (r) { const t = card.querySelector('[data-a="toList"]'); if (t) t.remove(); }
   });
 };
-const _renderSum = renderSum;
 renderSum = function () {
-  _renderSum(); const e = getEnq(openId); if (!e || enqKind(e) !== 'rfq') return;
-  let cost = 0, sale = 0; e.items.forEach(it => { if (!it.avail || it.price === '' || !it.sc) return; cost += num(it.cost) * num(it.qty); sale += num(it.price) * num(it.qty); });
-  if (!cost) return; const pr = sale - cost;
-  const el = document.createElement('div'); el.className = 'tl'; el.innerHTML = `<span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu">Profit ${esc(rs(pr))} (${(pr / cost * 100).toFixed(1)}%)</span>`;
-  const big = $('ev-sum').querySelector('.tl.big'); if (big) big.before(el);
+  const e = getEnq(openId); if (!e) return; const c = calc(e), fac = c.sub ? c.total / c.sub : 1;
+  let cost = 0, sale = 0; e.items.forEach(it => { if (!it.avail || it.price === '' || !it.sc) return; cost += num(it.cost) * num(it.qty); sale += num(it.price) * num(it.qty) * fac; });
+  const pr = sale - cost;
+  $('ev-sum').innerHTML = `<div class="in">
+   ${c.disc ? `<div class="tl"><span>Total</span><span>${esc(rs(c.sub))}</span></div><div class="tl"><span>${esc(discLabel(e))}</span><span>− ${esc(rs(c.disc))}</span></div>` : ''}
+   ${cost ? `<div class="tl"><span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu" style="${pr < 0 ? 'color:var(--rd);font-weight:900' : ''}">${pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(pr)))} (${(pr / cost * 100).toFixed(1)}%)</span></div>` : ''}
+   <div class="tl big"><span>Net Total</span><span class="amt">${esc(rs(c.total))}</span></div>
+   <div class="g3"><a class="btn bg" href="${esc(wa(e.fromPhone || e.phone, quoteText(e)))}" target="_blank" rel="noopener" data-a="sent">WhatsApp</a><button class="btn bd" data-a="pdf">PDF</button><button class="btn bo" data-a="copyQ">Copy</button></div></div>`;
 };
-
 const _renderPrices = renderPrices;
 renderPrices = function () { _renderPrices(); if (SC.length && !S.p.length && !$('p-search').value.trim()) $('price-list').innerHTML = '<div class="mu" style="padding:6px 4px">Your own extra price list is empty. Items from SincA are used first; add items here only for things not in SincA.</div>'; };
 /* --- SincA search / match sheet --- */
@@ -1478,18 +1499,18 @@ async function scImport(file) {
 function scExport() {
   const e = getEnq(openId); if (!e) return;
   xlsxLib().then(X => {
-    const rows = [['Item ID', 'Product Code', 'Item Description', 'Unit', 'Qty', 'Rate', 'Amount', 'ListOut item']];
-    e.items.filter(it => it.avail).forEach(it => { const r = it.sc ? SCX.get(String(it.sc)) : null, f = num(it.f) || 1, q = r2(num(it.qty) * f), rate = it.price === '' ? '' : r2(num(it.price) / f);
-      rows.push([r ? r.id : '', r ? r.code : '', r ? r.name : '(not matched)', r ? r.unit : it.unit, q, rate, rate === '' ? '' : r2(q * rate), [it.name, it.size, it.brand].filter(Boolean).join(' ')]); });
+    const c = calc(e), dp = c.sub ? r2(c.disc / c.sub * 100) : 0;
+    const rows = [['Item ID', 'Product Code', 'Item Description', 'Unit', 'Qty', 'Rate', 'Disc %', 'Amount', 'ListOut item']];
+    e.items.filter(it => it.avail).forEach(it => { const r = it.sc ? SCX.get(String(it.sc)) : null, f = num(it.f) || 1, q = r2(num(it.qty) * f), tx = r ? taxOf(r) : num(it.tax), rate = it.price === '' ? '' : r2(num(it.price) / (1 + tx / 100) / f);
+      rows.push([r ? r.id : '', r ? r.code : '', r ? r.name : '(not matched)', r ? r.unit : it.unit, q, rate, dp, rate === '' ? '' : r2(q * rate * (1 - dp / 100)), [it.name, it.size, it.brand].filter(Boolean).join(' ')]); });
     const ws = X.utils.aoa_to_sheet([[(enqKind(e) === 'order' ? 'Order' : 'Quotation') + ' ' + (e.quoteNo || ''), e.customer || '', e.docNo || ''], []].concat(rows)), wb = X.utils.book_new();
-    ws['!cols'] = [{ wch: 9 }, { wch: 12 }, { wch: 46 }, { wch: 7 }, { wch: 8 }, { wch: 10 }, { wch: 11 }, { wch: 34 }];
+    ws['!cols'] = [{ wch: 9 }, { wch: 12 }, { wch: 46 }, { wch: 7 }, { wch: 8 }, { wch: 10 }, { wch: 7 }, { wch: 11 }, { wch: 34 }];
     X.utils.book_append_sheet(wb, ws, 'SincA');
     const out = X.write(wb, { bookType: 'xlsx', type: 'array' });
     saveFile(('SincA ' + (e.quoteNo || '') + ' ' + (e.customer || '')).replace(/[^\w .-]+/g, '').trim() + '.xlsx', new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   }).catch(() => toast('Could not make the Excel file'));
 }
 Object.assign(A, {
-  scReprice() { const e = getEnq(openId); e.margin = $('e-margin').value === '' ? '' : num($('e-margin').value); e.items.forEach(it => { if (it.sc) { it.m = ''; it.manual = false; scPrice(e, it); } }); save('e', e); renderEnq(); toast('Margin applied'); },
   scOk(i) { const e = getEnq(openId), it = e.items[+i]; MAP[liKey(it)] = { id: it.sc, f: num(it.f) || 1 }; saveMap(); it.how = 'saved'; e.items.forEach(x => { if (x !== it && liKey(x) === liKey(it)) scApply(e, x, it.sc, it.f, 'saved'); }); save('e', e); renderEnq(); toast('Match saved – next time it fills by itself'); },
   scPick(i) {
     const e = getEnq(openId), it = e.items[+i];
@@ -1513,26 +1534,38 @@ document.addEventListener('input', ev => { if (ev.target.id === 'sc-q') scList()
 document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'sc-in' && el.files[0]) { scImport(el.files[0]); el.value = ''; }
-  if (el.id === 'e-kind') { const e = getEnq(openId); e.kind = el.value; e.items.forEach(it => { if (it.sc) { it.manual = false; scPrice(e, it); } }); save('e', e); renderEnq(); renderEnqs(); }
-  if (el.dataset && el.dataset.sm != null) { const e = getEnq(openId), it = e.items[+el.dataset.sm]; it.m = el.value === '' ? '' : num(el.value); it.manual = false; scPrice(e, it); save('e', e); renderEnq(); }
+  if (el.id === 'e-kind') { const e = getEnq(openId); e.kind = el.value; save('e', e); renderEnq(); renderEnqs(); }
+  if (el.id === 'e-dpct') { const e = getEnq(openId); e.disc = Math.min(100, Math.max(0, num(el.value))); e.discAmt = ''; save('e', e); renderEnq(); }
+  if (el.id === 'e-damt') { const e = getEnq(openId); e.discAmt = Math.max(0, num(el.value)); e.disc = 0; save('e', e); renderEnq(); }
   if (el.dataset && el.dataset.c === 'e' && el.dataset.f === 'price' && el.dataset.i != null) { const e = getEnq(openId), it = e && e.items[+el.dataset.i]; if (it && it.sc) { it.manual = true; save('e', e); renderEnq(); } }
 });
 /* enquiry list: kind badge */
 const _enqCard = enqCard;
 enqCard = function (e) { return _enqCard(e).replace('<span class="badge', `<span class="badge ${enqKind(e) === 'order' ? 'b-c' : 'b-l'}" style="margin-right:4px">${enqKind(e) === 'order' ? 'ORDER' : 'RFQ'}</span><span class="badge`); };
-/* shop tab: margins */
+/* shop tab: no tax settings */
 const _renderShop = renderShop;
 renderShop = function () {
   _renderShop(); $('h-shop').textContent = shop.name || 'LO Connect'; if (!shop.place) $('h-sub').textContent = 'Lists from ListOut → orders & quotations';
-  let c = $('mg-card');
-  if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'mg-card'; $('tab-shop').querySelector('.card').after(c); }
-  const dm = shop.dm || {};
-  c.innerHTML = `<div class="ttl">Quotation margin</div><div class="mu">Quotations use cost + margin. Orders use the SincA selling price.</div>
-   <label for="mg-def">Default margin %</label><input id="mg-def" type="number" inputmode="decimal" step="0.5" value="${esc(shop.margin == null || shop.margin === '' ? 15 : shop.margin)}">
-   <div class="g3">${['ELECTRICAL', 'PLUMBING', 'HW', 'PAINT', 'GEN', 'LIGHT'].map(d => `<div><label for="mg-${d}">${d === 'HW' ? 'Hardware' : d.charAt(0) + d.slice(1).toLowerCase()} %</label><input id="mg-${d}" data-dm="${d}" type="number" inputmode="decimal" step="0.5" value="${esc(dm[d] == null ? '' : dm[d])}" placeholder="default"></div>`).join('')}</div>
-   <button class="btn bp bb" style="margin-top:10px" data-a="mgSave">Save margins</button>`;
+  const g = $('s-gstMode') && $('s-gstMode').closest('.g2'); if (g) g.style.display = 'none';
 };
-A.mgSave = () => { shop.margin = num($('mg-def').value); shop.dm = {}; document.querySelectorAll('[data-dm]').forEach(i => { if (i.value !== '') shop.dm[i.dataset.dm] = num(i.value); }); putShop(); toast('Margins saved'); };
+const _saveShop = A.saveShop; A.saveShop = function () { _saveShop.apply(this, arguments); shop.gstMode = 'none'; putShop(); renderEnqs(); };
+/* 304: default note at the end of every quotation */
+const LC_NOTE = 'Terms:\n1. Delivery charges extra, if any.\n2. Payment: full payment on or before delivery.\n3. Cut pipes, cut wires and special-order items are not returnable.\n4. Brand, size and quantity as per our quotation. Please check before confirming the order.\nThank you for your enquiry.';
+if (!shop.note && !shop.noteInit) { shop.note = LC_NOTE; shop.noteInit = 1; putShop(); }
+/* 305: shop link fills the shop's own details; other shops are asked first */
+const LC_SHOPS = { chakkingal: { name: 'Chakkingal Traders', phone: '9074540858', place: 'Mukkam', address: 'Karuthaparamba, Mukkam, Kerala 673602', gstin: '32CZBPA8160M1ZG' } };
+function lcShopHash() {
+  const m = location.hash.match(/shop=([a-z0-9_-]+)/i); if (!m) return; const d = LC_SHOPS[m[1].toLowerCase()];
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!d) return;
+  if (!shop.name || shop.name === d.name) { Object.assign(shop, d, { gstMode: 'none' }); putShop(); renderShop(); renderEnqs(); setTimeout(() => toast('Shop details set: ' + d.name), 400); }
+}
+lcShopHash(); window.addEventListener('hashchange', lcShopHash);
+const _renderEnqs = renderEnqs;
+renderEnqs = function () {
+  _renderEnqs();
+  if (!shop.name) $('today-card').insertAdjacentHTML('afterbegin', '<div class="card alert"><div class="h">Set your shop details first</div><div class="mu" style="margin:4px 0 8px">Your shop name, phone and address go on every quotation.</div><button class="btn bp" data-a="tab" data-i="shop">Shop details</button></div>');
+};
 /* sheet HTML */
 document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="sc-modal"><div class="sheet">
  <div class="ttl" id="sc-title">SincA</div>
