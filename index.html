@@ -2597,6 +2597,11 @@ document.addEventListener('input', function(e) {
 
 // ================= v37: ACCESS CODES (one per user; only hashes are stored here) =================
 const LX_ACCESS = [
+ { h:'2bkbt95wyl2', n:16, name:'', ph:'' },
+ { h:'1eqrh3wuau8', n:17, name:'', ph:'' },
+ { h:'1f0of0m4d8p', n:18, name:'', ph:'' },
+ { h:'2fzvn2stn5k', n:19, name:'', ph:'' },
+ { h:'y5ievv7fy2', n:20, name:'', ph:'' },
  { h:'241nn28pjfj', n:1, name:'', ph:'' }, { h:'14g8cez6l3n', n:2, name:'', ph:'' }, { h:'4jhp2vzras', n:3, name:'', ph:'' }, { h:'vx0pzg3ifj', n:4, name:'', ph:'' }, { h:'1bpemunmt6s', n:5, name:'', ph:'' },
  { h:'fqhssecljl', n:6, name:'', ph:'' }, { h:'xeychorio3', n:7, name:'', ph:'' }, { h:'1mjznstacgu', n:8, name:'', ph:'' }, { h:'dmqrpgjj7x', n:9, name:'', ph:'' }, { h:'lzptzbu4ga', n:10, name:'', ph:'' },
  { h:'2gbc6wx3uux', n:11, name:'', ph:'' }, { h:'1bxbtvvdlje', n:12, name:'', ph:'' }, { h:'37ymrbyg2a', n:13, name:'', ph:'' }, { h:'1tz7kfv9og9', n:14, name:'', ph:'' }, { h:'1f7cbz96as9', n:15, name:'', ph:'' }
@@ -10090,7 +10095,7 @@ coDownload = async function (fmt) {
 
 
 // ================= v47 A: APP SHELL (nav, home, profile, default shop, tools, Malayalam off) =================
-const LX_APP_VERSION = 'v49';
+const LX_APP_VERSION = 'v50';
 const LX_HIDE_ML = true; // 124: set false to show Malayalam text again
 (function () {
  const css = `
@@ -11733,7 +11738,7 @@ v42MhSVG = function (t) {
   if (has('el')) c.elbow = o.el; if (has('tee')) c.tee = o.tee; if (has('cp')) c.coupler = o.cp; if (has('mta')) c.mta = o.mta;
   c.rt = b.mix ? (has('rt') ? o.rt : 4) : 0; c.re = b.mix ? (has('re') ? o.re : 1) : 0;
   const d = (k, v) => has(k) ? o[k] : v;
-  c.en = d('en', 3);
+  c.en = 0; c.fta = d('fta', 1); c.mtap = d('mtap', 1);
   c.dr = { d4p: d('d4p', 2.5), d4e: d('d4e', 1), d445: d('d445', 2), d25p: d('d25p', 2.5), d25e: d('d25e', 1), d2545: d('d2545', 2), d15p: d('d15p', 3), d15e: d('d15e', 3), d1545: d('d1545', 2), d15sb: d('d15sb', 1) };
   return c;
  };
@@ -11768,14 +11773,15 @@ v42MhSVG = function (t) {
    const ps = b.pipe === '1"' ? '1"' : '¾"';
    const rows = [['pe', `Point Elbow ${ps} x ½"`, c.pts.elbow], ['ps', `Point Socket ${ps} x ½"`, c.pts.socket], ['el', `Elbow ${ps}`, c.elbow], ['tee', `Tee ${ps}`, c.tee], ['cp', `Coupler ${ps}`, c.coupler], ['mta', `Brass MTA ${c.mtaSize.replace('3/4', '¾').replace('1/2', '½')}`, c.mta]];
    if (b.mix) rows.push(['rt', 'Reducing Tee 1" x ¾"', c.rt], ['re', 'Reducing Elbow 1" x ¾"', c.re]);
-   rows.push(['en', 'Extension Nipple ½" x 1"', c.en]);
-   const drows = [['d4p', '4" Pipe (m)', c.dr.d4p], ['d4e', `4" ${b.d4t === 'Rib' ? 'Elbow with Rib' : 'SWR Elbow'}`, c.dr.d4e], ['d445', '4" SWR 45°', c.dr.d445], ['d25p', '2.5" Pipe (m)', c.dr.d25p], ['d25e', '2.5" SWR Elbow', c.dr.d25e], ['d2545', '2.5" SWR 45°', c.dr.d2545], ['d15p', '1.5" Pipe (m)', c.dr.d15p], ['d15e', '1.5" Elbow', c.dr.d15e], ['d1545', '1.5" 45°', c.dr.d1545], ['d15sb', '1.5" Short Bend', c.dr.d15sb]];
+   rows.push(['fta', `${_pc.mat} FTA ${b.mainSz || '1"'}`, c.fta], ['mtap', `${_pc.mat} MTA ${b.mainSz || '1"'} (PVC side)`, c.mtap]);
+   const s15 = b.d15sz || '1.5"';
+   const dsec = [['4" Pipes & Fittings', [['d4p', 'Pipe (m)', c.dr.d4p], ['d4e', 'SWR Elbow', c.dr.d4e], ['d445', 'SWR 45°', c.dr.d445]]], ['2.5" Pipes & Fittings', [['d25p', 'Pipe (m)', c.dr.d25p], ['d25e', 'SWR Elbow', c.dr.d25e], ['d2545', 'SWR 45°', c.dr.d2545]]], [`${s15} Pipes & Fittings`, [['d15p', 'Pipe (m)', c.dr.d15p], ['d15e', 'Elbow', c.dr.d15e], ['d1545', '45° Elbow', c.dr.d1545], ['d15sb', 'Short Bend', c.dr.d15sb]], true]];
    const d = document.createElement('div'); d.className = 'v47-fit';
    d.innerHTML = `${b.mix ? '<div class="v42-unote" style="margin-top:4px;">1" main line + ¾" branch line: 4 Reducing Tees and 1 Reducing Elbow (1" x ¾") added</div>' : ''}
     <button type="button" class="tp-link" onclick="v47BFitT(${i})">${b.fopen ? '▴' : '▸'} 🔧 Fittings (change quantities)</button>
     ${b.fopen ? `<div class="lx-grid" style="margin-top:4px;">${rows.map(([k, l, v]) => `<label class="wg-cell"><span class="wg-cname">${l}</span><input type="number" class="lx-q" min="0" inputmode="numeric" value="${v}" style="${o[k] !== undefined ? 'border-color:#ea580c !important;' : ''}" onchange="v47BFit(${i},'${k}',this.value)"><span class="cg-u">Nos</span></label>`).join('')}</div>
-    <div class="tp-hdr" style="margin-top:8px;">🟠 Drainage (PVC)</div><div class="v42-extra"><span class="v42-xl">4" Elbow:</span>${pcBtn('SWR Elbow', b.d4t !== 'Rib', `_pc.cfg[${i}].d4t='SWR'; pcRender()`)}${pcBtn('Elbow with Rib', b.d4t === 'Rib', `_pc.cfg[${i}].d4t='Rib'; pcRender()`)}</div>
-    <div class="lx-grid" style="margin-top:4px;">${drows.map(([k, l, v]) => `<label class="wg-cell"><span class="wg-cname">${l}</span><input type="number" class="lx-q" min="0" step="0.5" inputmode="decimal" value="${v}" style="${o[k] !== undefined ? 'border-color:#ea580c !important;' : ''}" onchange="v47BFit(${i},'${k}',this.value)"><span class="cg-u">${/Pipe/.test(l) ? 'm' : 'Nos'}</span></label>`).join('')}</div>${Object.keys(o).length ? `<button type="button" class="tp-link" onclick="v47BFitReset(${i})">↺ Back to calculated</button>` : ''}` : ''}`;
+    <div class="tp-hdr" style="margin-top:8px;">🟠 Drainage (PVC)</div>
+    ${dsec.map(([t, rr, tog]) => `<div class="sb-gtitle" style="display:flex;justify-content:space-between;align-items:center;">${t}${tog ? `<span>${['1.5"', '2"'].map(z => pcBtn(z, s15 === z, `_pc.cfg[${i}].d15sz='${z.replace(/"/g, '&quot;')}'; pcRender()`)).join('')}</span>` : ''}</div><div class="lx-grid v50-pipegrid">${rr.map(([k, l, v]) => `<label class="wg-cell"><span class="wg-cname">${l}</span><input type="number" class="lx-q" min="0" step="0.5" inputmode="decimal" value="${v}" style="${o[k] !== undefined ? 'border-color:#ea580c !important;' : ''}" onchange="v47BFit(${i},'${k}',this.value)"><span class="cg-u">${/Pipe/.test(l) ? 'm' : 'Nos'}</span></label>`).join('')}</div>`).join('')}${Object.keys(o).length ? `<button type="button" class="tp-link" onclick="v47BFitReset(${i})">↺ Back to calculated</button>` : ''}` : ''}`;
    const sum = el.querySelector('.pc-fit'); el.insertBefore(d, sum || null);
   });
  };
@@ -11796,7 +11802,7 @@ v42MhSVG = function (t) {
 (function v48Drain() {
  const _g = pcGenerate;
  pcGenerate = function () {
-  let list = _g.apply(this, arguments);
+  let list = _g.apply(this, arguments).map(e => e.name === 'M-Seal Plumber' ? { ...e, size: '20g' } : e);
   const DRN = /^PVC (Pipe (4|2\.5|1\.5)"|Short Bend$|Elbow$|SWR 45° Elbow$|45° Elbow$|Coupler$|End Cap$|SWR Elbow$)/;
   list = list.filter(e => !(DRN.test(e.name) && ['4"', '2.5"', '1.5"'].includes(e.size)));
   const add = (name, size, qty, unit) => { if (!(qty > 0)) return; const f = list.find(x => x.name === name && x.size === size); if (f) f.qty = Number((f.qty + qty).toFixed(2)); else list.push({ name, brand: 'Astral', size, qty: Number(qty.toFixed(2)), unit: unit || 'Nos', diagram: '' }); };
@@ -11804,15 +11810,19 @@ v42MhSVG = function (t) {
   _pc.cfg.forEach(b => {
    const c = pcBathCalc(b), d = c.dr; en += c.en;
    add('PVC Pipe 4" 4 kg/cm²', '4"', d.d4p, 'Meters');
-   add(b.d4t === 'Rib' ? 'PVC Elbow with Rib' : 'PVC SWR Elbow', '4"', d.d4e);
+   add('PVC SWR Elbow', '4"', d.d4e);
    add('PVC SWR 45° Elbow', '4"', d.d445);
    add('PVC Pipe 2.5" 4 kg/cm²', '2.5"', d.d25p, 'Meters');
    add('PVC SWR Elbow', '2.5"', d.d25e);
    add('PVC SWR 45° Elbow', '2.5"', d.d2545);
-   add('PVC Pipe 1.5" 6 kg/cm²', '1.5"', d.d15p, 'Meters');
-   add('PVC Elbow', '1.5"', d.d15e);
-   add('PVC 45° Elbow', '1.5"', d.d1545);
-   add('PVC Short Bend', '1.5"', d.d15sb);
+   const z = b.d15sz || '1.5"';
+   add(`PVC Pipe ${z} ${z === '2"' ? '4' : '6'} kg/cm²`, z, d.d15p, 'Meters');
+   add('PVC Elbow', z, d.d15e);
+   add('PVC 45° Elbow', z, d.d1545);
+   add('PVC Short Bend', z, d.d15sb);
+   const ms = pcSz(b.mainSz || '1"'), M = _pc.mat, br = M === 'PPR' ? 'Supreme' : 'Astral';
+   if (c.fta > 0) list.push({ name: `${M} FTA`, brand: br, size: ms, qty: c.fta, unit: 'Nos', diagram: '' });
+   if (c.mtap > 0) list.push({ name: `${M} MTA`, brand: br, size: ms, qty: c.mtap, unit: 'Nos', diagram: '' });
   });
   (_pc.kcfg || []).slice(0, _pc.kits).forEach(k => {
    const sz = k.dsz || '2"';
@@ -11820,7 +11830,6 @@ v42MhSVG = function (t) {
    add('PVC Short Bend', sz, 2);
    add('PVC 45° Elbow', sz, 2);
   });
-  if (en > 0) list.push({ name: 'Extension Nipple [CP]', brand: '', size: '1/2" x 1"', qty: en, unit: 'Nos', diagram: '' });
   return list;
  };
  const _r = pcRender;
@@ -12251,6 +12260,7 @@ async function v48PageImages(mode) {
   g.textAlign = 'right'; g.fillStyle = '#000'; g.font = `700 ${A4 ? 17 : 14}px sans-serif`; g.fillText(`${docNo ? docNo + '  •  ' : ''}${dt}`, W - M, M + 20); g.textAlign = 'left';
   g.fillStyle = '#ea580c'; g.fillRect(M, M + 62, W - 2 * M, 3);
   g.fillStyle = '#000'; g.font = `800 ${A4 ? 24 : 19}px sans-serif`; g.fillText(cName || 'Material List', M, M + 98);
+  if (typeof v50KindLine === 'function') { g.save(); g.textAlign = 'right'; g.fillStyle = '#ea580c'; g.font = `900 ${A4 ? 20 : 16}px sans-serif`; g.fillText(v50KindLine().replace(/^[^A-Z]+/, ''), W - M, M + 98); g.restore(); }
   g.font = `500 ${A4 ? 17 : 14}px sans-serif`; g.fillStyle = '#333'; g.fillText([cfg, site].filter(Boolean).join(' · ').slice(0, 80), M, M + 124);
   let y = headH; g.fillStyle = '#0f172a'; g.fillRect(M, y, W - 2 * M, thH);
   g.fillStyle = '#fff'; g.font = `800 ${fs - 3}px sans-serif`; g.fillText('No', M + 8, y + thH / 2 + 6); g.fillText('Item', M + cNo + 6, y + thH / 2 + 6); g.textAlign = 'right'; g.fillText('Qty', W - M - 8, y + thH / 2 + 6); g.textAlign = 'left';
@@ -12579,6 +12589,342 @@ v48Ready(() => {
  const run = () => { try { v48WaSetup(); v48ProfMore(); v48PaperBar(); v48ProjBtn(); v48Placeholders(); v47ProfBtnSync(); } catch (e) { console.error('v48 init', e); } };
  run(); setInterval(run, 1500);
 });
+
+
+// ================= v50 I: 266, 272–295 =================
+(function () {
+ const st = document.createElement('style');
+ st.textContent = `
+ .pc-fit.v50 { display:flex; flex-wrap:wrap; gap:4px; }
+ .pc-fit .v50c { display:inline-block; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:999px; padding:2px 8px; font-size:11.5px; font-weight:800; color:#0f172a; }
+ .pc-fit .v50h { width:100%; font-size:11px; font-weight:900; color:#9a3412; margin-top:4px; }
+ .v50-line { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:6px 0; }
+ .v50-line b { min-width:92px; font-size:12.5px; }
+ .v50-line input { width:84px !important; text-align:center; font-weight:900; padding:6px !important; }
+ .lx-grid.v50-pipegrid { grid-template-columns:2fr 1fr 1fr !important; }
+ .lx-grid.v50-pipegrid > .wg-cell:first-child { background:#fff7ed; border-color:#fdba74; }
+ .lx-grid.v50-pipegrid > .wg-cell:first-child .wg-cname { font-size:13.5px; }
+ .lx-grid.v50-pipegrid > .wg-cell:first-child input { font-size:19px !important; }
+ .v50-box { border:1.5px solid #fed7aa; border-radius:12px; padding:10px; margin:8px 0; background:#fff; }
+ .v50-box h4 { margin:0 0 6px; font-size:13.5px; color:#9a3412; }
+ .v50-chk { display:flex; align-items:center; gap:8px; font-weight:900; font-size:14px; margin:6px 0; text-transform:none; }
+ .v50-chk input { width:20px; height:20px; margin:0; }
+ .v50-sub { margin-left:28px; }
+ .v50-draft { margin-top:8px; }
+ .v50-dr { display:flex; align-items:center; gap:6px; padding:6px 0; border-bottom:1px dashed #e2e8f0; font-size:13px; font-weight:800; }
+ .v50-dr span { flex:1; }
+ .v50-dr input { width:64px !important; text-align:center; font-weight:900; padding:5px !important; }
+ .v50-dr button { border:none; background:none; color:#dc2626; font-size:16px; cursor:pointer; }
+ .v50-kind { position:fixed; inset:0; z-index:10040; background:rgba(15,23,42,.5); display:flex; align-items:flex-end; justify-content:center; }
+ .v50-kind .bx { background:#fff; width:100%; max-width:480px; border-radius:18px 18px 0 0; padding:16px; }
+ .v50-kind .row { display:flex; gap:8px; margin:8px 0 12px; }
+ .v50-kind .row button { flex:1; border:2px solid #cbd5e1; background:#fff; border-radius:12px; padding:12px 6px; font-weight:900; font-size:14px; cursor:pointer; }
+ .v50-kind .row button.on { border-color:#ea580c; background:#fff7ed; color:#9a3412; }
+ .v50-kind .lbl { font-size:12px; font-weight:900; color:#64748b; text-transform:uppercase; }
+ `;
+ document.head.appendChild(st);
+})();
+const v50Q = id => document.getElementById(id);
+
+// ---------- 272–280: electrical template fixes ----------
+(function v50Templates() {
+ const T = id => ELEC_READY_TEMPLATES.find(t => t.id === id);
+ ELEC_READY_TEMPLATES.forEach(t => { if (!t.lines) return; for (let i = t.lines.length - 1; i >= 0; i--) { const l = t.lines[i]; if (l && l.name === 'Earth Chamber Cover') t.lines.splice(i, 1); } });
+ ELEC_READY_TEMPLATES.forEach(t => (t.lines || []).forEach(l => { if (l && l.name === 'Hacksaw Blade') l.specs = ['Small', 'Mini', 'Big']; }));
+ const tmp = T('temp');
+ if (tmp) {
+  const L = tmp.lines;
+  const pi = L.findIndex(l => l && /^Earth Pipe GI/.test(l.name || '')); if (pi >= 0) L.splice(pi, 1);
+  const rod = L.find(l => l && l.name === 'Bonded Earth Rod'); if (rod) rod.specs = ['2 ft', '1 ft', '1.5 ft', '2.5 ft'];
+  const pp = L.find(l => l && l.key === 'tpipe');
+  if (pp) { pp.specs = ['4"', '3/4"', '1"', '1.25"']; delete pp.phaseSpec; pp.opt = { label: 'Pressure', values: ['10 kg/cm²', '6 kg/cm²', '4 kg/cm²'] }; pp.units = ['Lengths (6 m)', 'Lengths (3 m)', 'Meters']; pp.unit = 'Lengths (6 m)'; pp.qty = 1; }
+  const bend = L.find(l => l && l.name === 'PVC Bend' && l.follow === 'tpipe'); if (bend) { bend.specs = ['4"', '3/4"', '1"', '1.25"']; delete bend.phaseSpec; }
+  const cl = L.find(l => l && l.key === 'tclamp');
+  if (cl) { cl.name = 'SS Patta Clamp'; cl.specs = ['4"', '3/4"', '1"', '1.25"', '1.5"', '2"', '2.5"', '3"']; delete cl.phaseSpec; }
+  const sp = L.find(l => l && l.name === 'Screw & Wall Plug'); if (sp) { sp.qtyFrom = 'tclamp'; sp.factor = 2; sp.specs = ['1.5" + 6 mm', '1.25" + 6 mm', '1" + 6 mm', '2" + 8 mm']; }
+ }
+ const slab = T('slab');
+ if (slab) {
+  slab.lines.forEach(l => {
+   if (l && l.sizeBlock && l.fields) { const g = l.fields.find(f => f.key === 'grade'); if (g) g.values = ['Medium (MMS)', 'Light', 'Heavy (HMS)']; }
+   if (l && l.name === 'Insulation Tape') { l.qty = 1; l.specs = ['Black', ...l.specs.filter(x => x !== 'Black')]; }
+  });
+ }
+})();
+
+// ---------- 278: pipe gets the big box, bend next to it ----------
+setInterval(() => {
+ document.querySelectorAll('.sb-gtitle:not([data-v50])').forEach(t => { t.dataset.v50 = '1'; if (/pipe/i.test(t.textContent)) { const g = t.nextElementSibling; if (g && g.classList.contains('lx-grid')) g.classList.add('v50-pipegrid'); } });
+}, 600);
+
+// ---------- 289–292 / 294: fittings lists ----------
+(function v50Fits() {
+ const pv = V42_FIT['pvc-fit'];
+ ['Vent Cowl', 'Nahani Trap'].forEach(x => { if (!pv.more.includes(x)) pv.more.push(x); });
+ pv.more = pv.more.filter(x => x !== 'Bend 45°');
+ const BIG_NO = ['MTA', 'FTA', 'Union', 'Reducing Tee', 'Reducing Elbow', 'Elbow', '45° Elbow', 'Tee'];
+ const thr = sz => { const n = v47Inch(sz); return n >= 1.25 ? ['3/4"', '1"'] : n >= 0.75 ? ['1/2"', '3/4"'] : ['1/2"']; };
+ const tag = sz => { const m = String(sz).match(/^(\d+mm)/); return m ? m[1] : sz; };
+ const expand = (id, sz, list) => { if (id === 'pvc-fit') return list; const out = []; list.forEach(f => { if (['MTA', 'FTA', 'Brass MTA'].includes(f)) thr(sz).forEach(t => out.push(`${f} ${tag(sz)} x ${t}`)); else out.push(f); }); return out; };
+ const _m = v47FitMain;
+ v47FitMain = function (id, sz) {
+  const n = v47Inch(sz);
+  if (id === 'pvc-fit' && n >= 2.5) return ['SWR Elbow', 'SWR 45° Elbow', 'SWR Door Tee', 'SWR Door Elbow', 'SWR Single Y', 'SWR Tee', 'Short Bend', 'Coupler', 'End Cap', 'Vent Cowl', 'Bend', 'Nahani Trap'];
+  return expand(id, sz, _m.apply(this, arguments));
+ };
+ // the render builds "more" from d.more; filter per size through a wrapper
+ const _r = v42RenderFit;
+ v42RenderFit = function (card, id) {
+  const d = V42_FIT[id], keep = d.more, st = v42FitState(id);
+  const sizes = d.sizes.filter(s => st.on.includes(s));
+  const big = id === 'pvc-fit' && sizes.length && sizes.every(s => v47Inch(s) >= 2.5);
+  let more = keep.filter(f => f !== 'Bend 45°');
+  if (big) more = more.filter(f => !BIG_NO.includes(f) && !/^(MTA|FTA|Union|Reducing (Tee|Elbow))$/.test(f));
+  if (id !== 'pvc-fit' && sizes.length === 1) more = expand(id, sizes[0], more);
+  d.more = more;
+  try { return _r.apply(this, arguments); } finally { d.more = keep; }
+ };
+})();
+
+// ---------- 293: pipes chosen with size chips; their sizes open in the fittings ----------
+(function v50Pipes() {
+ const PIPES = ['pvc-pipe', 'cpvc-pipe', 'ppr-pipe', 'astm-pipe'];
+ window.v50OpenFits = (fid, sizes) => {
+  if (!fid || !V42_FIT[fid]) return;
+  const d = V42_FIT[fid], st = v42FitState(fid);
+  const hasQ = s => Object.entries(st.q).some(([k, n]) => k.startsWith(s + '|') && n > 0);
+  const want = sizes.map(s => d.sizes.find(x => Math.abs(v47Inch(x) - v47Inch(s)) < 1e-6)).filter(Boolean);
+  if (!want.length) return;
+  st.on = [...new Set([...want, ...st.on.filter(hasQ)])];
+  const card = v50Q('card-' + fid); if (card && card.dataset.grid) v42RenderFit(card, fid);
+ };
+ PIPES.forEach(pid => {
+  const it = CATALOG.find(x => x.id === pid); if (!it) return;
+  const M = it.cat;
+  const sizes = it.sizes.slice().sort((a, b) => v47Inch(a) - v47Inch(b));
+  const key = 'v50p' + M;
+  V47P[key] = {
+   title: it.name, flat: true,
+   shared: [ { k: 'b', label: 'Brand', opts: it.brands, select: true, pref: 'Pipe ' + M }, { k: 'g', label: M === 'ASTM' ? 'Schedule' : M === 'PPR' ? 'PN' : M === 'CPVC' ? 'SDR' : 'Pressure', opts: it.gauges || ['Standard'], select: true } ],
+   secs: [ { t: it.name, note: 'Tick a size by typing its quantity – the same sizes open in the fittings below', rows: [ { k: 'p', name: it.name, noBrand: true, units: it.unitOptions || [it.unit], tiles: sizes, compact: true,
+    out: c => ({ name: `${it.name} (${c.s.shared.g})`, size: c.tile.v, brand: c.s.shared.b, unit: c.unit }),
+    onQty: ctx => { const sig = vpSig(ctx.rs); const q = ctx.rs.q[sig] || {}; v50OpenFits(it.syncFittingId, Object.keys(q).filter(k => q[k] > 0)); } } ] } ]
+  };
+  const i = CATALOG.indexOf(it);
+  CATALOG.splice(i, 1, v47PanelItem('v50-' + pid, key, it.cat, it.subCat || '', it.secGroup, it.name));
+ });
+})();
+
+// ---------- 281: Order / Request for Quotation, brands default on ----------
+window._v50Kind = localStorage.getItem('lo_send_kind') === 'rfq' ? 'rfq' : 'order';
+v47AskBrands = function () {
+ return new Promise(res => {
+  let kind = window._v50Kind, brands = true;
+  const w = document.createElement('div'); w.className = 'v50-kind';
+  const paint = () => { w.querySelector('.bx').innerHTML = `<div style="font-size:16px;font-weight:900;margin-bottom:4px;">Send list</div>
+   <div class="lbl">Send as</div><div class="row"><button type="button" data-k="order" class="${kind === 'order' ? 'on' : ''}">🛒 Order</button><button type="button" data-k="rfq" class="${kind === 'rfq' ? 'on' : ''}">💬 Request for Quotation</button></div>
+   <div class="lbl">Brands</div><div class="row"><button type="button" data-b="1" class="${brands ? 'on' : ''}">✓ With Brands</button><button type="button" data-b="0" class="${!brands ? 'on' : ''}">Without Brands</button></div>
+   <div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline" style="flex:1;" data-x="0">Cancel</button><button type="button" class="btn btn-primary" style="flex:2;" data-x="1">Send →</button></div>`; };
+  w.innerHTML = '<div class="bx"></div>'; paint();
+  w.addEventListener('click', e => {
+   const b = e.target.closest('button'); if (!b) { if (e.target === w) { w.remove(); res(false); } return; }
+   if (b.dataset.k) { kind = b.dataset.k; paint(); return; }
+   if (b.dataset.b) { brands = b.dataset.b === '1'; paint(); return; }
+   if (b.dataset.x === '0') { w.remove(); res(false); return; }
+   if (b.dataset.x === '1') { window._v50Kind = kind; try { localStorage.setItem('lo_send_kind', kind); } catch (er) {} window._v47NoBrand = !brands; w.remove(); res(true); }
+  });
+  document.body.appendChild(w);
+ });
+};
+function v50KindLine() { return window._v50Kind === 'rfq' ? '💬 REQUEST FOR QUOTATION – Please send your rates' : '🛒 ORDER'; }
+(function () {
+ const _lt = coListText;
+ coListText = function () { const t = _lt.apply(this, arguments); return `*${v50KindLine()}*\n${t}`; };
+ const _ms = v47MarkSent;
+ v47MarkSent = function (to) { const r = _ms.apply(this, arguments); try { const sv = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]'); const k = sv.findIndex(s => s.title === window._activeSavedListTitle); if (k >= 0) { sv[k].kind = window._v50Kind; localStorage.setItem('lo_saved_lists', JSON.stringify(sv)); } } catch (e) {} return r; };
+ const _row = mlRow;
+ mlRow = function (s) { let h = _row.apply(this, arguments); if (s && s.kind) h = h.replace(/(<\/b>|<\/strong>)/, `$1 <span class="v47-tag" style="background:${s.kind === 'rfq' ? '#e0f2fe' : '#dcfce7'};">${s.kind === 'rfq' ? 'RFQ' : 'Order'}</span>`); return h; };
+})();
+
+// ---------- 282 / 283 / 286: bathroom main & branch lines, summary chips ----------
+(function v50Bath() {
+ const apply = b => {
+  const ms = b.mainSz || '1"', bs = b.brSz || '3/4"', ml = +b.mainLen || 0, bl = +b.brLen || 0;
+  if (ms === bs) { if (ms === '1"') { b.len1 = ml + bl; b.len34 = 0; } else { b.len34 = ml + bl; b.len1 = 0; } b.mix = false; b.pipe = ms; }
+  else { b.len1 = ms === '1"' ? ml : bl; b.len34 = ms === '1"' ? bl : ml; b.mix = true; b.pipe = bs; }
+ };
+ window.v50BathApply = apply;
+ const _dB = pcDefaultBath;
+ pcDefaultBath = function (i, closet, shower, saved) {
+  const b = _dB.apply(this, arguments); const s = (saved && saved.baths && saved.baths[i]) || {};
+  b.mainSz = s.mainSz || '1"'; b.brSz = s.brSz || '3/4"'; b.mainLen = s.mainLen != null ? s.mainLen : 4.5; b.brLen = s.brLen != null ? s.brLen : 9; b.d15sz = s.d15sz || '1.5"';
+  apply(b); return b;
+ };
+ window.v50BL = (i, k, v) => { const b = _pc.cfg[i]; b[k] = /Len$/.test(k) ? Math.max(0, parseFloat(v) || 0) : v; apply(b); pcRender(); };
+ const _bc = v47BCopy;
+ window.v47BCopy = (i, j) => { _bc(i, j); if (j < 0) return; ['mainSz', 'brSz', 'mainLen', 'brLen', 'd15sz'].forEach(k => { _pc.cfg[i][k] = _pc.cfg[j][k]; }); apply(_pc.cfg[i]); pcRender(); };
+ const _sv = pcSave;
+ pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); (o.baths || []).forEach((x, i) => { const b = _pc.cfg[i]; if (b) Object.assign(x, { mainSz: b.mainSz, brSz: b.brSz, mainLen: b.mainLen, brLen: b.brLen, d15sz: b.d15sz }); }); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
+ pcBathSummary = function (b) {
+  const c = pcBathCalc(b), d = c.dr || {}, ch = t => `<span class="v50c">${t}</span>`;
+  const w = [];
+  w.push(`Main ${b.mainSz} ${b.mainLen} m`, `Branch ${b.brSz} ${b.brLen} m`, `Point Elbow ${c.pts.elbow}`);
+  if (c.pts.socket) w.push(`Point Socket ${c.pts.socket}`);
+  w.push(`Elbow ${c.elbow}`, `Tee ${c.tee}`, `Coupler ${c.coupler}`, `Brass MTA ${c.mtaSize} × ${c.mta}`);
+  if (c.rt) w.push(`Red. Tee ${b.mainSz} x ${b.brSz} × ${c.rt}`); if (c.re) w.push(`Red. Elbow × ${c.re}`);
+  if (c.fta) w.push(`FTA ${b.mainSz} × ${c.fta}`); if (c.mtap) w.push(`MTA ${b.mainSz} × ${c.mtap}`);
+  w.push(b.closet === 'Concealed Tank' ? 'Concealed Tank 1' : b.closet === 'Orissa Pan' ? 'Orissa Pan + P-Trap' : 'EWC point', b.shower === 'Diverter' ? 'Diverter Body' : 'Stop Cock');
+  const z = b.d15sz || '1.5"';
+  const dr = [`4" ${d.d4p} m`, `4" SWR Elbow ${d.d4e}`, `4" SWR 45° ${d.d445}`, `2.5" ${d.d25p} m`, `2.5" SWR Elbow ${d.d25e}`, `2.5" SWR 45° ${d.d2545}`, `${z} ${d.d15p} m`, `${z} Elbow ${d.d15e}`, `${z} 45° ${d.d1545}`, `${z} Short Bend ${d.d15sb}`];
+  return `<span class="v50h">💧 Water</span>${w.map(ch).join('')}<span class="v50h">🟠 Drainage</span>${dr.map(ch).join('')}`;
+ };
+ const _r = pcRender;
+ pcRender = function () {
+  _r.apply(this, arguments);
+  if (!_pc.open) return;
+  document.querySelectorAll('#pc-settings > .pc-bath').forEach((el, i) => {
+   const b = _pc.cfg[i]; if (!b) return;
+   el.querySelector('.pc-fit')?.classList.add('v50');
+   const ub = el.querySelector('.pc-bath-h .v42-ubtns'); if (ub) ub.style.display = 'none';
+   const g2 = Array.from(el.querySelectorAll('.grid-2')).find(g => /pipe \(m\)/i.test(g.textContent)); if (g2) g2.style.display = 'none';
+   if (el.querySelector('.v50-lines')) return;
+   const box = document.createElement('div'); box.className = 'v50-lines';
+   const btn = (k, z) => pcBtn(z, b[k] === z, `v50BL(${i},'${k}','${z.replace(/"/g, '&quot;')}')`);
+   box.innerHTML = `<div class="v50-line"><b>Main Line</b>${btn('mainSz', '1"')}${btn('mainSz', '3/4"')}<input type="number" min="0" step="0.5" inputmode="decimal" value="${b.mainLen}" onchange="v50BL(${i},'mainLen',this.value)"><span class="v47-muted">m (${Math.ceil(b.mainLen / 3 * 10) / 10} L)</span></div>
+    <div class="v50-line"><b>Branch Line</b>${btn('brSz', '3/4"')}${btn('brSz', '1"')}<input type="number" min="0" step="0.5" inputmode="decimal" value="${b.brLen}" onchange="v50BL(${i},'brLen',this.value)"><span class="v47-muted">m (${Math.ceil(b.brLen / 3 * 10) / 10} L)</span></div>
+    <div class="v42-unote">${b.mainSz !== b.brSz ? `Main ${b.mainSz} → Branch ${b.brSz}: 4 Reducing Tees + 1 Reducing Elbow added` : 'Same size – no reducing fittings'}</div>`;
+   const anchor = g2 || el.querySelector('.v47-fit') || el.querySelector('.pc-fit');
+   el.insertBefore(box, anchor);
+   const note = el.querySelector('.v47-fit .v42-unote'); if (note && /Reducing/.test(note.textContent)) note.remove();
+  });
+ };
+})();
+
+// ---------- 287: outdoor work checklist ----------
+const _v50od = { pvc: true, pvcS: ['4"', '2.5"', '1.5"'], astm: false, astmS: ['1"'], mh: false, mhN: 2, mhSz: '315 mm', riser: true, patta: true, apt: false, cch: false, tank: true, tankCap: '1000 Ltr', draft: [] };
+function v50OdSet(k, v) { _v50od[k] = v; v50OdRender(); }
+function v50OdTog(k, s) { const a = _v50od[k]; const i = a.indexOf(s); if (i >= 0) a.splice(i, 1); else a.push(s); v50OdRender(); }
+function v50OdGen() {
+ const o = _v50od, L = [], add = (name, size, qty, unit, brand) => { if (qty > 0) L.push({ name, size, qty, unit: unit || 'Nos', brand: brand || '' }); };
+ let clamps = 0;
+ if (o.pvc) o.pvcS.slice().sort((a, b) => v47Inch(b) - v47Inch(a)).forEach(s => {
+  const n = v47Inch(s), big = n >= 2.5, sw = big ? 'SWR ' : '';
+  const len = s === '4"' ? 4 : big ? 3 : 2;
+  add(`PVC Pipe (${big ? '4' : '6'} kg/cm²)`, s, len, 'Lengths (5m)', 'Astral');
+  add(`PVC ${sw}Elbow`, s, 4, 'Nos', 'Astral'); add(`PVC ${sw}45° Elbow`, s, 2, 'Nos', 'Astral');
+  if (big) { add('PVC SWR Door Tee', s, s === '4"' ? 2 : 1, 'Nos', 'Astral'); add('PVC SWR Single Y', s, s === '4"' ? 2 : 1, 'Nos', 'Astral'); add('PVC Vent Cowl', s, 1, 'Nos', 'Astral'); }
+  else add('PVC Tee', s, 2, 'Nos', 'Astral');
+  add('PVC Coupler', s, 2, 'Nos', 'Astral'); add('PVC End Cap', s, 1, 'Nos', 'Astral');
+  clamps += len * 2;
+  if (o.patta) add('SS Patta Clamp', s, len * 2);
+ });
+ if (o.astm) o.astmS.forEach(s => {
+  add('ASTM UPVC Pipe (SCH 40)', s, 3, 'Lengths', 'Astral'); add('ASTM Elbow', s, 4, 'Nos', 'Astral'); add('ASTM Tee', s, 2, 'Nos', 'Astral'); add('ASTM Coupler', s, 2, 'Nos', 'Astral');
+  add('ASTM MTA', s, 2, 'Nos', 'Astral'); add('ASTM FTA', s, 1, 'Nos', 'Astral'); add('Ball Valve [ASTM]', s, 1, 'Nos', 'Astral');
+  clamps += 6; if (o.patta) add('SS Patta Clamp', s, 6);
+ });
+ if (o.patta && clamps) { add('SS Screw', '1.5" x 6mm', clamps * 2); add('Wall Plug', '6 mm', clamps * 2); }
+ if (o.apt) { add('Apartment Clamp (Vertical Wall Bracket)', '14"', 4, 'Nos', 'GI Powder Coated'); add('SS Screw', '2" x 8mm', 12); add('Wall Plug', '8 mm', 12); }
+ if (o.cch) { add('Slotted C Channel [GI] [1.2 mm]', '41x21 mm', 2, 'Lengths (2.5m)'); add('Threaded Rod', '8 mm', 4, 'Nos (2m)', 'GI'); add('Shell Anchor Fastener', '8 mm', 4); add('Nut', '8 mm', 8, 'Nos', 'GI'); add('Washer', '8 mm', 8, 'Nos', 'GI'); }
+ if (o.mh && o.mhN > 0) { add('Manhole Chamber (Straight)', o.mhSz, o.mhN); add('Manhole Cover & Frame', o.mhSz, o.mhN); if (o.riser) add('Manhole Riser', o.mhSz, o.mhN); }
+ if (o.tank) { add('Water Tank — PVC [Black, Three Layer]', o.tankCap, 1, 'Nos', 'Sintex'); add('PVC Tank Connector', '1"', 2); add('PVC Tank Connector (Overflow)', '1.25"', 1); add('Ball Valve [PVC] (Main Valve)', '1"', 2, 'Nos', 'Apaxx'); add('Float Valve (Ball Cock)', '3/4"', 1); }
+ if (o.pvc && o.pvcS.length) add('PVC Solvent Cement', '250 ml', Math.max(1, Math.ceil(o.pvcS.length / 2)), 'Nos', 'Star');
+ if (o.astm && o.astmS.length) add('ASTM Solvent Cement', '100 ml', 1, 'Nos', 'Astral');
+ if (o.astm || o.tank) add('Thread Seal Tape (Teflon)', '12mm x 10m', 2);
+ o.draft = L; v50OdRender();
+ setTimeout(() => { const d = document.querySelector('.v50-draft'); if (d) window.scrollTo({ top: d.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }, 50);
+}
+async function v50OdAdd() {
+ const items = _v50od.draft.filter(e => e.qty > 0); if (!items.length) { toast('Generate the list first'); return; }
+ if (!(await v48TplGuard('v48tpl-outdoor', 'Outdoor Work'))) return;
+ items.forEach(e => upsertCart({ ...e, diagram: '' }));
+ items.forEach(e => { const c = cart.find(x => x.name === e.name && x.size === e.size && x.brand === e.brand); if (c) c.src = 'v48tpl-outdoor'; });
+ try { updateCartUI(); autoSaveListSnapshot(); } catch (e) {}
+ _v50od.draft = []; v50OdRender(); toast(`Added ${items.length} outdoor items`);
+}
+function v50OdRender() {
+ const p = v50Q('outdoor-preset-panel'); if (!p) return;
+ const o = _v50od;
+ const chk = (k, label) => `<label class="v50-chk"><input type="checkbox" ${o[k] ? 'checked' : ''} onchange="v50OdSet('${k}',this.checked)"> ${label}</label>`;
+ const chips = (k, all) => `<div class="v50-sub v42-extra">${all.map(s => pcBtn(s, o[k].includes(s), `v50OdTog('${k}','${s.replace(/"/g, '&quot;')}')`)).join('')}</div>`;
+ p.innerHTML = `<div style="font-size:13px;font-weight:900;color:#9a3412;margin-bottom:4px;">🌿 Outdoor Work – tick what this house needs</div>
+  <div class="v50-box"><h4>Pipes</h4>${chk('pvc', 'PVC / SWR pipes')}${o.pvc ? chips('pvcS', ['1.5"', '2"', '2.5"', '3"', '4"', '6"']) : ''}${chk('astm', 'ASTM UPVC pipes')}${o.astm ? chips('astmS', ['1/2"', '3/4"', '1"', '1.25"', '1.5"', '2"']) : ''}</div>
+  <div class="v50-box"><h4>Manhole</h4>${chk('mh', 'Manhole chambers')}${o.mh ? `<div class="v50-sub v42-extra"><span class="v42-xl">Chambers</span><input type="number" min="0" value="${o.mhN}" style="width:70px;" onchange="v50OdSet('mhN',parseInt(this.value)||0)">${['315 mm', '360 mm'].map(z => pcBtn(z, o.mhSz === z, `v50OdSet('mhSz','${z}')`)).join('')}</div><div class="v50-sub">${chk('riser', 'Riser for each chamber')}</div>` : ''}</div>
+  <div class="v50-box"><h4>Supports</h4>${chk('patta', 'SS Patta Clamp on the wall')}${chk('apt', 'Vertical Wall Bracket (Apartment Clamp)')}${chk('cch', 'C-Channel + Threaded Rod')}</div>
+  <div class="v50-box"><h4>Water Tank</h4>${chk('tank', 'Water tank')}${o.tank ? `<div class="v50-sub v42-extra">${['500 Ltr', '750 Ltr', '1000 Ltr', '1500 Ltr', '2000 Ltr'].map(z => pcBtn(z, o.tankCap === z, `v50OdSet('tankCap','${z}')`)).join('')}</div>` : ''}</div>
+  <button type="button" class="btn btn-dark btn-block" onclick="v50OdGen()">Generate Outdoor List</button>
+  ${o.draft.length ? `<div class="v50-draft"><div style="font-weight:900;margin-bottom:4px;">Review (${o.draft.length} items) – change quantities, then add</div>${o.draft.map((e, k) => `<div class="v50-dr"><span>${v47Esc(e.name)} <span class="v47-muted">${v47Esc(e.size)}</span></span><input type="number" min="0" step="0.5" value="${e.qty}" onchange="_v50od.draft[${k}].qty=parseFloat(this.value)||0"><span style="flex:0 0 auto;" class="v47-muted">${v47Esc(V42_UNIT_SHORT(e.unit))}</span><button type="button" onclick="_v50od.draft.splice(${k},1); v50OdRender()">✕</button></div>`).join('')}
+   <button type="button" class="btn btn-primary btn-block" style="margin-top:8px;" onclick="v50OdAdd()">+ Add to List</button></div>` : ''}`;
+}
+
+// ---------- 288: final sanitary fixtures calculator ----------
+const _v50fs = { init: false, baths: [], halls: 1, kits: 1, mat: 'SS' };
+function v50FsInit() {
+ if (!_pc.init) pcInitFromProject();
+ _v50fs.baths = (_pc.cfg || []).map(b => ({ wc: b.closet === 'Concealed Tank' ? 'Wall Hanging' : b.closet === 'Orissa Pan' ? 'Orissa Pan' : 'EWC Floor', sh: b.shower || 'Diverter', basin: b.basin !== false, heat: true }));
+ if (!_v50fs.baths.length) _v50fs.baths = [{ wc: 'EWC Floor', sh: 'Diverter', basin: true, heat: true }];
+ _v50fs.halls = _pc.halls || 0; _v50fs.kits = _pc.kits || 1; _v50fs.init = true;
+}
+function v50FsN(d) { const n = Math.max(1, _v50fs.baths.length + d); while (_v50fs.baths.length < n) _v50fs.baths.push({ ...(_v50fs.baths[_v50fs.baths.length - 1] || { wc: 'EWC Floor', sh: 'Diverter', basin: true, heat: true }) }); _v50fs.baths.length = n; v50FsRender(); }
+function v50FsB(i, k, v) { _v50fs.baths[i][k] = v; v50FsRender(); }
+function v50FsRender() {
+ const box = v50Q('final-sanitary-box'); if (!box) return;
+ let host = v50Q('v50-fs'); if (!host) { host = document.createElement('div'); host.id = 'v50-fs'; box.insertBefore(host, box.children[1] || null); }
+ if (!_v50fs.init) v50FsInit();
+ const F = _v50fs, cnt = (k, v) => F.baths.filter(b => b[k] === v).length;
+ host.innerHTML = `<div class="v50-box"><h4>🧮 Bathrooms ${_pc.init ? '(from this project)' : ''}</h4>
+  <div class="v42-extra"><span class="v42-xl">Bathrooms</span>${pcBtn('−', false, 'v50FsN(-1)')}<b style="min-width:24px;text-align:center;">${F.baths.length}</b>${pcBtn('+', false, 'v50FsN(1)')}<span class="v42-xl" style="margin-left:8px;">Hall basins</span><input type="number" min="0" value="${F.halls}" style="width:56px;" onchange="_v50fs.halls=parseInt(this.value)||0"><span class="v42-xl">Kitchens</span><input type="number" min="0" value="${F.kits}" style="width:56px;" onchange="_v50fs.kits=parseInt(this.value)||0"></div>
+  <div class="v42-sel" style="margin:6px 0;">EWC ${cnt('wc', 'EWC Floor')} • Wall Hanging ${cnt('wc', 'Wall Hanging')} • Orissa ${cnt('wc', 'Orissa Pan')} • Diverter ${cnt('sh', 'Diverter')} • Stop Cock ${cnt('sh', 'Stop Cock')} • Basins ${F.baths.filter(b => b.basin).length + F.halls} • Heaters ${F.baths.filter(b => b.heat).length}</div>
+  ${F.baths.map((b, i) => `<div class="pc-bath"><div class="pc-bath-h"><span>🚿 Bathroom ${i + 1}</span></div>
+   <div class="v42-extra"><span class="v42-xl">Water Closet:</span>${['EWC Floor', 'Wall Hanging', 'Orissa Pan'].map(x => pcBtn(x, b.wc === x, `v50FsB(${i},'wc','${x}')`)).join('')}</div>
+   <div class="v42-extra"><span class="v42-xl">Shower:</span>${['Diverter', 'Stop Cock'].map(x => pcBtn(x, b.sh === x, `v50FsB(${i},'sh','${x}')`)).join('')}<span class="v42-xl" style="margin-left:6px;">Basin</span>${pcBtn(b.basin ? 'Yes' : 'No', b.basin, `v50FsB(${i},'basin',${!b.basin})`)}<span class="v42-xl">Heater</span>${pcBtn(b.heat ? 'Yes' : 'No', b.heat, `v50FsB(${i},'heat',${!b.heat})`)}</div></div>`).join('')}
+  <div class="v42-extra"><span class="v42-xl">Accessories:</span>${['SS', 'PVC'].map(x => pcBtn(x, F.mat === x, `_v50fs.mat='${x}'; v50FsRender()`)).join('')}</div>
+  <button type="button" class="btn btn-dark btn-block" style="margin-top:6px;" onclick="v50FsGen()">Generate Sanitary List</button>
+  <button type="button" class="tp-link" onclick="v50FsManual()">▸ Manual entry (old form)</button></div>`;
+ v50FsManual(true);
+}
+function v50FsManual(keep) {
+ const box = v50Q('final-sanitary-box'); if (!box) return;
+ const els = Array.from(box.children).filter(c => c.id !== 'v50-fs' && !/final-sanitary-draft-preview|btn-confirm-add-final-sanitary/.test(c.id || '') && !c.querySelector('#final-sanitary-draft-preview') && c !== box.children[0]);
+ if (keep !== true) window._v50fsMan = !window._v50fsMan;
+ els.forEach(c => { c.style.display = window._v50fsMan ? '' : 'none'; });
+}
+function v50FsGen() {
+ const F = _v50fs, L = [], add = (name, size, qty, unit) => { if (!(qty > 0)) return; const f = L.find(x => x.name === name && x.size === size); if (f) f.qty += qty; else L.push({ name, brand: '', size, qty, unit: unit || 'Nos', diagram: '' }); };
+ const n = F.baths.length, M = F.mat;
+ let acc = 0, fix = 0;
+ F.baths.forEach(b => {
+  if (b.wc === 'EWC Floor') { add('EWC Floor Mounted', '12"', 1); add('Angle Cock (for EWC)', '1/2"', 1); add('Nylon Connection', '12"', 1); fix += 2; }
+  if (b.wc === 'Wall Hanging') { add('Wall Hanging WC', '7"', 1); add('Concealed Flush Plate', '-', 1); }
+  add('Health Faucet', 'With 1 m Tube', 1); add('Angle Cock (for Health Faucet)', '1/2"', 1);
+  add('Steel Tap (Bib Cock) Long Body', '-', 1);
+  add('Overhead Shower', '6"', 1); add('Shower Arm', '12"', 1);
+  if (b.sh === 'Diverter') { add('Bath Spout', 'Standard', 1); add('Diverter Plate', '-', 1); } else add('Stop Cock Plate', '-', 1);
+  if (b.basin) { add('Wash Basin Wall Mounted', '-', 1); add('Pillar Cock', 'Standard', 1); add('Waste Fitting', 'Full Thread', 1); add('Bottle Trap', '1.25"', 1); add('Angle Cock (for Wash Basin)', '1/2"', 1); add('Nylon Connection', '18"', 1); fix += 2; }
+  if (b.heat) { add('Water Heater', '10 L', 1); add('Hot Water Nylon Connection', '1.5 ft', 2); add('Hex Nipple [CP]', '1/2"', 2); fix += 4; }
+  add('Extension Nipple [CP]', '1/2" x 1"', 3);
+  add(`Towel Rod [${M}]`, '24"', 1); add(`Soap Dish Double [${M}]`, '-', 1); add(`Towel Ring [${M}]`, '-', 1); add(`Robe Hook [${M}]`, '-', 1); acc += 4;
+ });
+ if (F.halls) { add('Wash Basin Wall Mounted', '-', F.halls); add('Pillar Cock', 'Standard', F.halls); add('Waste Fitting', 'Full Thread', F.halls); add('Bottle Trap', '1.25"', F.halls); add('Angle Cock (for Wash Basin)', '1/2"', F.halls); add('Nylon Connection', '18"', F.halls); fix += 2 * F.halls; }
+ if (F.kits) { add('Kitchen Sink Handmade Single Bowl', '24x18"', F.kits); add('Sink Cock', 'Pillar Type', F.kits); add('Waste Pipe (Flexible)', '1.5"', F.kits); add('Angle Cock (for Sink)', '1/2"', F.kits); add('Nylon Connection', '18"', F.kits); }
+ const screws = acc * 2 + fix;
+ if (screws) { add('SS Screw', '1.5" x 6mm', screws); add('Wall Plug', '6 mm', screws); }
+ _finalSanitaryDraftItems = L;
+ renderFinalSanitaryDraftPreview();
+ try { scrollElementIntoFrontView('final-sanitary-draft-preview'); } catch (e) {}
+ toast(`Sanitary list ready for ${n} bathroom${n > 1 ? 's' : ''} – check and Add to List`);
+}
+(function () {
+ const _tp = togglePredefinedCatalogSection;
+ togglePredefinedCatalogSection = function (k) {
+  const r = _tp.apply(this, arguments);
+  if (k === 'sanitary' && v50Q('final-sanitary-box')?.style.display === 'block') { _v50fs.init = false; v50FsRender(); }
+  if (k === 'outdoor' && v50Q('outdoor-preset-panel')?.style.display === 'block') v50OdRender();
+  return r;
+ };
+ // old prefill (262) is replaced by the calculator
+ v48FsPrefill = function () {};
+})();
 
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script></body>
