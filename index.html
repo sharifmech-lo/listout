@@ -2604,12 +2604,14 @@ const LX_ACCESS = [
 function lxHash(str, seed) { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); }
 function lxCodeEntry(code) {
  const raw = String(code || '').trim();
+ if (raw && lxHash(raw.toUpperCase().replace(/[^A-Z0-9]/g, ''), 9191) === LX_OWNER_H) { try { localStorage.setItem('lo_owner', LX_OWNER_H); } catch (e) {} return { h: 'owner', n: 0, name: '' }; }
  if (raw.startsWith('*')) { const d = raw.replace(/\D/g, '').slice(-10); const ph = lxHash(d, 7272); return LX_ACCESS.find(a => a.ph && a.ph === ph) || null; }
  const h = lxHash(raw.toUpperCase().replace(/[^A-Z0-9]/g, ''), 7171); return LX_ACCESS.find(a => a.h === h) || null;
 }
 // Access code check. Set to true to ask for the Access Code again.
-const LX_CODE_REQUIRED = false;
-function lxAccessOk() { if (!LX_CODE_REQUIRED) return true; try { const h = localStorage.getItem('lo_access'); return !!LX_ACCESS.find(a => a.h === h); } catch (e) { return false; } }
+const LX_CODE_REQUIRED = true;
+const LX_OWNER_H = '1iri4s974u3';
+function lxAccessOk() { if (!LX_CODE_REQUIRED) return true; try { if (localStorage.getItem('lo_owner') === LX_OWNER_H) return true; } catch (e) {} try { const h = localStorage.getItem('lo_access'); return !!LX_ACCESS.find(a => a.h === h); } catch (e) { return false; } }
 function lxUid() { try { const h = localStorage.getItem('lo_access'); const a = LX_ACCESS.find(x => x.h === h); return a ? ` • ID ${a.n}` : ''; } catch (e) { return ''; } }
 function lxCodeTyped(v) { const a = lxCodeEntry(v); const n = document.getElementById('login-name'); if (a && a.name && n && !n.value.trim()) { n.value = a.name; toast('Welcome, ' + a.name); } }
 function lxShowLogin() {
@@ -10088,7 +10090,7 @@ coDownload = async function (fmt) {
 
 
 // ================= v47 A: APP SHELL (nav, home, profile, default shop, tools, Malayalam off) =================
-const LX_APP_VERSION = 'v48';
+const LX_APP_VERSION = 'v49';
 const LX_HIDE_ML = true; // 124: set false to show Malayalam text again
 (function () {
  const css = `
