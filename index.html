@@ -10088,7 +10088,7 @@ coDownload = async function (fmt) {
 
 
 // ================= v47 A: APP SHELL (nav, home, profile, default shop, tools, Malayalam off) =================
-const LX_APP_VERSION = 'v47';
+const LX_APP_VERSION = 'v48';
 const LX_HIDE_ML = true; // 124: set false to show Malayalam text again
 (function () {
  const css = `
@@ -10224,7 +10224,7 @@ function v47ShellInit() {
  v47ProfileExtras();
  v47EnsureDefaultShop();
 }
-function v47ProfBtnSync() { const b = document.getElementById('v47-prof-btn'); if (!b) return; const n = (localStorage.getItem('lo_user_name') || '').trim(); b.textContent = n ? n[0].toUpperCase() : '👤'; }
+function v47ProfBtnSync() { const b = document.getElementById('v47-prof-btn'); if (!b) return; const n = (localStorage.getItem('lo_user_name') || '').trim(); if (!b.querySelector('svg')) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.2" r="4.2" fill="#fff"/><path d="M3.8 21c.7-4.4 4-6.8 8.2-6.8s7.5 2.4 8.2 6.8" fill="#fff"/></svg>`; b.title = n ? 'Profile – ' + n : 'Profile'; }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', v47ShellInit); else v47ShellInit();
 setInterval(v47ProfBtnSync, 1500);
 
@@ -10959,6 +10959,7 @@ function v47Voice() {
  .v47p-added { font-size:11.5px; color:#15803d; font-weight:800; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:5px 8px; margin-top:6px; }
  .v47p-more { border:none; background:none; color:#ea580c; font-weight:900; font-size:12px; padding:6px 0 0; cursor:pointer; }
  .v47p-addrow { display:flex; justify-content:flex-end; margin-top:6px; }
+ .v48-rowadd.v48-dim { opacity:.45; }
  .v47p-note { font-size:11.5px; color:var(--muted); margin:2px 0 6px; }
  select.v47p-bsel { padding:6px 8px !important; font-size:13px !important; border-radius:9px !important; max-width:100%; }
  `;
@@ -11063,7 +11064,7 @@ function vpRenderRow(key, r) {
  const hint = r.hint ? `<div class="v47p-hint" id="vph-${key}-${r.k}">${r.hint({ ...ctx, q }) || ''}</div>` : '';
  const selSum = vpCollectRow(key, r);
  const sum = selSum.length ? `<div class="v47p-sel" id="vpsum-${key}-${r.k}">✓ ${selSum.map(e => `${v47Esc(e.size && e.size !== '-' ? e.size : '')} ${e.qty} ${v47Esc(V42_UNIT_SHORT(e.unit))}`.trim()).join(' • ')}</div>` : `<div class="v47p-sel" id="vpsum-${key}-${r.k}"></div>`;
- const rowAdd = r.ownAdd ? `<div class="v47p-addrow"><button type="button" class="btn btn-primary btn-sm" onclick="vpAddRow('${key}','${r.k}')">+ Add ${v47Esc(r.ownAdd === true ? r.name : r.ownAdd)}</button></div>${rs.log ? `<div class="v47p-added">✓ Added: ${rs.log}</div>` : ''}` : '';
+ const rowAdd = r.noRowAdd ? '' : `<div class="v47p-addrow"><button type="button" class="btn btn-primary btn-sm v48-rowadd ${selSum.length ? '' : 'v48-dim'}" onclick="vpAddRow('${key}','${r.k}')">+ Add ${v47Esc(r.ownAdd ? (r.ownAdd === true ? r.name : r.ownAdd) : '')}</button></div>${rs.log ? `<div class="v47p-added">✓ Added: ${rs.log}</div>` : ''}`;
  return `<div class="v47p-row" id="vpr-${key}-${r.k}"><div class="v47p-rn"><span>${v47Esc(r.name)}</span><span class="v47p-u">${v47Esc(r.units ? '' : (r.unitLabel || r.unit || 'Nos'))}</span></div>${r.note ? `<div class="v47p-note">${r.note}</div>` : ''}${sel}${brandHtml}${units}${tilesHtml}${more}${hint}${sum}${rowAdd}</div>`;
 }
 function vpCard(key) { return document.querySelector(`.item-card[data-v47p="${key}"]`); }
@@ -11082,6 +11083,7 @@ function vpQty(key, rk, tv, v, el) {
  const sumEl = document.getElementById(`vpsum-${key}-${rk}`); if (sumEl) { const e = vpCollectRow(key, r); sumEl.textContent = e.length ? '✓ ' + e.map(x => `${x.size && x.size !== '-' ? x.size : ''} ${x.qty} ${V42_UNIT_SHORT(x.unit)}`.trim()).join(' • ') : ''; }
  if (r.hint) { const h = document.getElementById(`vph-${key}-${rk}`); if (h) h.innerHTML = r.hint({ s: vpState(key), rs, row: r, q: rs.q[sig] || {} }) || ''; }
  if (r.onQty) r.onQty({ s: vpState(key), rs, row: r, key });
+ const rb = document.querySelector(`#vpr-${key}-${rk} .v48-rowadd`); if (rb) rb.classList.toggle('v48-dim', !vpCollectRow(key, r).length);
 }
 async function vpAdd(key, si) {
  const P = V47P[key], s = vpState(key);
@@ -11101,12 +11103,13 @@ async function vpAdd(key, si) {
 }
 async function vpAddRow(key, rk) {
  const r = vpFindRow(key, rk), rs = vpRowState(key, r);
- const out = vpCollectRow(key, r);
+ let out = vpCollectRow(key, r);
  if (!out.length) { toast('Type a quantity first'); return; }
+ const P = V47P[key]; if (P.postCollect) out = P.postCollect(out.map(e => ({ ...e })), vpState(key)) || out;
  if (!(await lxPutEntries(out, r.name))) return;
  if (r.logFn) rs.log = r.logFn(rs, out); else rs.log = out.map(x => `${x.size} ${x.qty} ${V42_UNIT_SHORT(x.unit)}`).join(', ');
  rs.q = {};
- toast(`Added to list`);
+ toast(`✓ Added: ${out.length} item${out.length > 1 ? 's' : ''}`);
  vpRerender(key);
 }
 // catalog hook
@@ -11688,6 +11691,8 @@ v42MhSVG = function (t) {
   kd.innerHTML = `<div class="tp-hdr" style="margin-top:10px;">🍳 Kitchens</div>` + _pc.kcfg.map((k, i) => `<div class="pc-bath"><div class="pc-bath-h"><span>🍳 Kitchen ${i + 1}</span><span class="v42-ubtns"><span class="v42-xl">Pipe</span>${['3/4"', '1"'].map(s => b(s, k.pipe === s, `v47KSet(${i},'pipe','${s.replace(/"/g, '&quot;')}')`)).join('')}</span></div>
    ${i ? `<div class="v42-extra"><span class="v42-xl">Copy from:</span><select style="max-width:170px;padding:5px 8px !important;" onchange="v47KCopy(${i}, +this.value); this.value='-1'"><option value="-1">— choose —</option>${_pc.kcfg.slice(0, i).map((_, j) => `<option value="${j}">Kitchen ${j + 1}</option>`).join('')}</select></div>` : ''}
    <div class="v42-extra"><span class="v42-xl">Sink:</span>${['Single Bowl', 'Double Bowl'].map(x => b(x, k.sink === x, `v47KSet(${i},'sink','${x}')`)).join('')}</div>
+   <div class="v42-extra"><span class="v42-xl">Sinks:</span>${[1, 2].map(x => b(String(x), (k.sinks || 1) === x, `v47KSet(${i},'sinks',${x})`)).join('')}<span class="v42-xl" style="margin-left:8px;">Taps:</span>${[1, 2, 3].map(x => b(String(x), (k.taps || 1) === x, `v47KSet(${i},'taps',${x})`)).join('')}</div>
+   <div class="v42-extra"><span class="v42-xl">Drain pipe:</span>${['2"', '2.5"'].map(x => b(x, (k.dsz || '2"') === x, `v47KSet(${i},'dsz','${x.replace(/"/g, '&quot;')}')`)).join('')}<span class="v42-unote">2.5 m • 2 Short Bend • 2 × 45° • min 2 Point Elbows</span></div>
    <div class="v42-extra"><span class="v42-xl">Sink tap:</span>${['Pillar Cock', 'Wall Mounted Sink Cock'].map(x => b(x, k.tap === x, `v47KSet(${i},'tap','${x}')`)).join('')}</div>
    <div class="v42-extra"><span class="v42-xl">Points:</span>${[['ro', 'RO / Purifier'], ['dw', 'Dishwasher'], ['wm', 'Washing Machine'], ['heater', 'Water Heater']].map(([kk, l]) => b(l, !!k[kk], `v47KSet(${i},'${kk}',${!k[kk]})`)).join('')}</div></div>`).join('');
   const save = Array.from(set.querySelectorAll('button')).find(x => /Save Settings/.test(x.textContent));
@@ -11706,7 +11711,7 @@ v42MhSVG = function (t) {
   const M = _pc.mat, br = M === 'PPR' ? 'Supreme' : 'Astral';
   const add = (name, brand, size, qty, unit) => { if (!(qty > 0)) return; const f = list.find(x => x.name === name && x.size === size && x.brand === brand); if (f) f.qty += qty; else list.push({ name, brand, size, qty, unit: unit || 'Nos', diagram: '' }); };
   _pc.kcfg.forEach(k => {
-   const extra = (k.ro ? 1 : 0) + (k.dw ? 1 : 0) + (k.wm ? 1 : 0) + (k.heater ? 2 : 0);
+   const extra = Math.max(2, (k.taps || 1) + (k.ro ? 1 : 0) + (k.dw ? 1 : 0) + (k.wm ? 1 : 0) + (k.heater ? 2 : 0)) - 2;
    add(`${M} Point Elbow`, br, `${k.pipe} x 1/2"`, extra);
    add(`${M} Tee`, br, pcSz(k.pipe), extra);
   });
@@ -11717,25 +11722,33 @@ v42MhSVG = function (t) {
 // ---- 208 / 209: 1" main + ¾" branch inside a bathroom (reducing tee / elbows) and editable fittings ----
 (function v47BathFit() {
  const _dB = pcDefaultBath;
- pcDefaultBath = function (i, closet, shower, saved) { const b = _dB.apply(this, arguments); const s = (saved && saved.baths && saved.baths[i]) || {}; b.mix = !!s.mix; b.ov = { ...(s.ov || {}) }; return b; };
+ pcDefaultBath = function (i, closet, shower, saved) { const b = _dB.apply(this, arguments); const s = (saved && saved.baths && saved.baths[i]) || {}; b.mix = !!s.mix; b.ov = { ...(s.ov || {}) }; b.d4t = s.d4t || 'SWR'; return b; };
  const _bc = pcBathCalc;
  pcBathCalc = function (b) {
   const c = _bc(b), o = b.ov || {}, has = k => o[k] !== undefined && o[k] !== null;
   if (has('pe')) c.pts.elbow = o.pe; if (has('ps')) c.pts.socket = o.ps;
   c.totalPts = c.pts.elbow + c.pts.socket;
   if (has('el')) c.elbow = o.el; if (has('tee')) c.tee = o.tee; if (has('cp')) c.coupler = o.cp; if (has('mta')) c.mta = o.mta;
-  c.rt = b.mix ? (has('rt') ? o.rt : 4) : 0; c.re = b.mix ? (has('re') ? o.re : 2) : 0;
+  c.rt = b.mix ? (has('rt') ? o.rt : 4) : 0; c.re = b.mix ? (has('re') ? o.re : 1) : 0;
+  const d = (k, v) => has(k) ? o[k] : v;
+  c.en = d('en', 3);
+  c.dr = { d4p: d('d4p', 2.5), d4e: d('d4e', 1), d445: d('d445', 2), d25p: d('d25p', 2.5), d25e: d('d25e', 1), d2545: d('d2545', 2), d15p: d('d15p', 3), d15e: d('d15e', 3), d1545: d('d1545', 2), d15sb: d('d15sb', 1) };
   return c;
  };
  const _bs = pcBathSummary;
  pcBathSummary = function (b) { let s = _bs(b); const c = pcBathCalc(b); if (c.rt) s += ` • Reducing Tee 1"x¾" ${c.rt}`; if (c.re) s += ` • Reducing Elbow 1"x¾" ${c.re}`; return s; };
  const _pb = pcBath;
- pcBath = function (i, key) { if (key === 'pipe') _pc.cfg[i].mix = false; return _pb.apply(this, arguments); };
- window.v47BMix = i => { const b = _pc.cfg[i]; b.mix = !b.mix; if (b.mix) { b.pipe = '3/4"'; if (!(+b.len1)) b.len1 = 3; if (!(+b.len34)) b.len34 = 4; } pcRender(); };
+ pcBath = function (i, key, v) {
+  const b = _pc.cfg[i];
+  if (key === 'pipe') { b.mix = false; const r = _pb.apply(this, arguments); if (v === '3/4"') { b.len1 = 0; if (!(+b.len34)) b.len34 = 6; } else if (v === '1"') { b.len34 = 0; if (!(+b.len1)) b.len1 = 6; } pcRender(); return r; }
+  if (key === 'len34' || key === 'len1') { b[key] = v; b.mix = (+b.len34 > 0 && +b.len1 > 0); if (b.mix) b.pipe = '3/4"'; else if (+b.len1 > 0) b.pipe = '1"'; else b.pipe = '3/4"'; pcRender(); return; }
+  return _pb.apply(this, arguments);
+ };
+ window.v47BMix = i => { const b = _pc.cfg[i]; b.mix = !b.mix; if (b.mix) { b.pipe = '3/4"'; b.len1 = 4.5; b.len34 = 9; } pcRender(); };
  window.v47BFitT = i => { _pc.cfg[i].fopen = !_pc.cfg[i].fopen; pcRender(); };
- window.v47BFit = (i, k, v) => { const b = _pc.cfg[i]; b.ov = b.ov || {}; if (v === '') delete b.ov[k]; else b.ov[k] = Math.max(0, parseInt(v) || 0); pcRender(); };
+ window.v47BFit = (i, k, v) => { const b = _pc.cfg[i]; b.ov = b.ov || {}; if (v === '') delete b.ov[k]; else b.ov[k] = Math.max(0, parseFloat(v) || 0); pcRender(); };
  window.v47BFitReset = i => { _pc.cfg[i].ov = {}; pcRender(); };
- window.v47BCopy = (i, j) => { if (j < 0) return; const src = _pc.cfg[j]; ['basin', 'pipe', 'len34', 'len1', 'shower', 'mix'].forEach(k => { _pc.cfg[i][k] = src[k]; }); _pc.cfg[i].ov = { ...(src.ov || {}) }; pcRender(); toast(`Copied Bathroom ${j + 1}`); };
+ window.v47BCopy = (i, j) => { if (j < 0) return; const src = _pc.cfg[j]; ['basin', 'pipe', 'len34', 'len1', 'shower', 'mix', 'd4t'].forEach(k => { _pc.cfg[i][k] = src[k]; }); _pc.cfg[i].ov = { ...(src.ov || {}) }; pcRender(); toast(`Copied Bathroom ${j + 1}`); };
  const _r = pcRender;
  pcRender = function () {
   _r.apply(this, arguments);
@@ -11750,17 +11763,22 @@ v42MhSVG = function (t) {
    }
    if (el.querySelector('.v47-fit')) return;
    const c = pcBathCalc(b), o = b.ov || {};
-   const rows = [['pe', 'Point Elbow', c.pts.elbow], ['ps', 'Point Socket', c.pts.socket], ['el', 'Elbow', c.elbow], ['tee', 'Tee', c.tee], ['cp', 'Coupler', c.coupler], ['mta', 'Brass MTA', c.mta]];
-   if (b.mix) rows.push(['rt', 'Reducing Tee 1"x¾"', c.rt], ['re', 'Reducing Elbow 1"x¾"', c.re]);
+   const ps = b.pipe === '1"' ? '1"' : '¾"';
+   const rows = [['pe', `Point Elbow ${ps} x ½"`, c.pts.elbow], ['ps', `Point Socket ${ps} x ½"`, c.pts.socket], ['el', `Elbow ${ps}`, c.elbow], ['tee', `Tee ${ps}`, c.tee], ['cp', `Coupler ${ps}`, c.coupler], ['mta', `Brass MTA ${c.mtaSize.replace('3/4', '¾').replace('1/2', '½')}`, c.mta]];
+   if (b.mix) rows.push(['rt', 'Reducing Tee 1" x ¾"', c.rt], ['re', 'Reducing Elbow 1" x ¾"', c.re]);
+   rows.push(['en', 'Extension Nipple ½" x 1"', c.en]);
+   const drows = [['d4p', '4" Pipe (m)', c.dr.d4p], ['d4e', `4" ${b.d4t === 'Rib' ? 'Elbow with Rib' : 'SWR Elbow'}`, c.dr.d4e], ['d445', '4" SWR 45°', c.dr.d445], ['d25p', '2.5" Pipe (m)', c.dr.d25p], ['d25e', '2.5" SWR Elbow', c.dr.d25e], ['d2545', '2.5" SWR 45°', c.dr.d2545], ['d15p', '1.5" Pipe (m)', c.dr.d15p], ['d15e', '1.5" Elbow', c.dr.d15e], ['d1545', '1.5" 45°', c.dr.d1545], ['d15sb', '1.5" Short Bend', c.dr.d15sb]];
    const d = document.createElement('div'); d.className = 'v47-fit';
-   d.innerHTML = `${b.mix ? '<div class="v42-unote" style="margin-top:4px;">1" main line + ¾" branch line: 4 Reducing Tees and 2 Reducing Elbows (1" x ¾") added (minimum)</div>' : ''}
+   d.innerHTML = `${b.mix ? '<div class="v42-unote" style="margin-top:4px;">1" main line + ¾" branch line: 4 Reducing Tees and 1 Reducing Elbow (1" x ¾") added</div>' : ''}
     <button type="button" class="tp-link" onclick="v47BFitT(${i})">${b.fopen ? '▴' : '▸'} 🔧 Fittings (change quantities)</button>
-    ${b.fopen ? `<div class="lx-grid" style="margin-top:4px;">${rows.map(([k, l, v]) => `<label class="wg-cell"><span class="wg-cname">${l}</span><input type="number" class="lx-q" min="0" inputmode="numeric" value="${v}" style="${o[k] !== undefined ? 'border-color:#ea580c !important;' : ''}" onchange="v47BFit(${i},'${k}',this.value)"><span class="cg-u">Nos</span></label>`).join('')}</div>${Object.keys(o).length ? `<button type="button" class="tp-link" onclick="v47BFitReset(${i})">↺ Back to calculated</button>` : ''}` : ''}`;
+    ${b.fopen ? `<div class="lx-grid" style="margin-top:4px;">${rows.map(([k, l, v]) => `<label class="wg-cell"><span class="wg-cname">${l}</span><input type="number" class="lx-q" min="0" inputmode="numeric" value="${v}" style="${o[k] !== undefined ? 'border-color:#ea580c !important;' : ''}" onchange="v47BFit(${i},'${k}',this.value)"><span class="cg-u">Nos</span></label>`).join('')}</div>
+    <div class="tp-hdr" style="margin-top:8px;">🟠 Drainage (PVC)</div><div class="v42-extra"><span class="v42-xl">4" Elbow:</span>${pcBtn('SWR Elbow', b.d4t !== 'Rib', `_pc.cfg[${i}].d4t='SWR'; pcRender()`)}${pcBtn('Elbow with Rib', b.d4t === 'Rib', `_pc.cfg[${i}].d4t='Rib'; pcRender()`)}</div>
+    <div class="lx-grid" style="margin-top:4px;">${drows.map(([k, l, v]) => `<label class="wg-cell"><span class="wg-cname">${l}</span><input type="number" class="lx-q" min="0" step="0.5" inputmode="decimal" value="${v}" style="${o[k] !== undefined ? 'border-color:#ea580c !important;' : ''}" onchange="v47BFit(${i},'${k}',this.value)"><span class="cg-u">${/Pipe/.test(l) ? 'm' : 'Nos'}</span></label>`).join('')}</div>${Object.keys(o).length ? `<button type="button" class="tp-link" onclick="v47BFitReset(${i})">↺ Back to calculated</button>` : ''}` : ''}`;
    const sum = el.querySelector('.pc-fit'); el.insertBefore(d, sum || null);
   });
  };
  const _sv = pcSave;
- pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.baths = _pc.cfg.map(b => ({ basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower, mix: !!b.mix, ov: b.ov || {} })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
+ pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.baths = _pc.cfg.map(b => ({ basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower, mix: !!b.mix, ov: b.ov || {}, d4t: b.d4t || 'SWR' })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
  const _g = pcGenerate;
  pcGenerate = function () {
   const list = _g.apply(this, arguments);
@@ -11771,6 +11789,794 @@ v42MhSVG = function (t) {
   return list;
  };
 })();
+
+// ---- 244 / 245 / 261: drainage per bathroom & kitchen, extension nipples ----
+(function v48Drain() {
+ const _g = pcGenerate;
+ pcGenerate = function () {
+  let list = _g.apply(this, arguments);
+  const DRN = /^PVC (Pipe (4|2\.5|1\.5)"|Short Bend$|Elbow$|SWR 45° Elbow$|45° Elbow$|Coupler$|End Cap$|SWR Elbow$)/;
+  list = list.filter(e => !(DRN.test(e.name) && ['4"', '2.5"', '1.5"'].includes(e.size)));
+  const add = (name, size, qty, unit) => { if (!(qty > 0)) return; const f = list.find(x => x.name === name && x.size === size); if (f) f.qty = Number((f.qty + qty).toFixed(2)); else list.push({ name, brand: 'Astral', size, qty: Number(qty.toFixed(2)), unit: unit || 'Nos', diagram: '' }); };
+  let en = 0;
+  _pc.cfg.forEach(b => {
+   const c = pcBathCalc(b), d = c.dr; en += c.en;
+   add('PVC Pipe 4" 4 kg/cm²', '4"', d.d4p, 'Meters');
+   add(b.d4t === 'Rib' ? 'PVC Elbow with Rib' : 'PVC SWR Elbow', '4"', d.d4e);
+   add('PVC SWR 45° Elbow', '4"', d.d445);
+   add('PVC Pipe 2.5" 4 kg/cm²', '2.5"', d.d25p, 'Meters');
+   add('PVC SWR Elbow', '2.5"', d.d25e);
+   add('PVC SWR 45° Elbow', '2.5"', d.d2545);
+   add('PVC Pipe 1.5" 6 kg/cm²', '1.5"', d.d15p, 'Meters');
+   add('PVC Elbow', '1.5"', d.d15e);
+   add('PVC 45° Elbow', '1.5"', d.d1545);
+   add('PVC Short Bend', '1.5"', d.d15sb);
+  });
+  (_pc.kcfg || []).slice(0, _pc.kits).forEach(k => {
+   const sz = k.dsz || '2"';
+   add(`PVC Pipe ${sz} 4 kg/cm²`, sz, 2.5, 'Meters');
+   add('PVC Short Bend', sz, 2);
+   add('PVC 45° Elbow', sz, 2);
+  });
+  if (en > 0) list.push({ name: 'Extension Nipple [CP]', brand: '', size: '1/2" x 1"', qty: en, unit: 'Nos', diagram: '' });
+  return list;
+ };
+ const _r = pcRender;
+ pcRender = function () {
+  _r.apply(this, arguments);
+  const host = document.getElementById('v42-calc'); if (!host) return;
+  host.querySelectorAll('.v42-xl').forEach(x => { if (x.textContent === 'Closet:') x.textContent = 'Water Closet:'; });
+  const sel = host.querySelector('.v42-sel'); if (sel && sel.firstChild && /Closets:/.test(sel.firstChild.textContent)) sel.firstChild.textContent = sel.firstChild.textContent.replace('Closets:', 'Water Closets:');
+ };
+})();
+
+
+// ================= v48 G: CATALOG & PANEL DATA (223–242, 248, 253–269) =================
+const LX_V48 = true;
+const V48_COBOX = ['3x3', '4x4', '6x3', '7x3.5', '8x6'];
+
+// ---------- electrical ----------
+(function v48Elec() {
+ // 223: no 1MD metal box; 224 / 225: co-box hole + plain together, co-box with adapter
+ const bx = V47P.boxes.secs[0].rows;
+ bx[0].tiles = bx[0].tiles.filter(t => t !== '1MD');
+ const cbi = bx.findIndex(r => r.k === 'cb');
+ bx.splice(cbi, 1,
+  { k: 'cbh', name: 'Co-Box – Hole', searchName: 'Co-Box Hole', brands: COBOX_BRANDS, tiles: V48_COBOX, compact: true, out: c => ({ name: 'Co-Box [Hole]', size: c.tile.v, unit: 'Nos' }) },
+  { k: 'cbp', name: 'Co-Box – Plain', searchName: 'Co-Box Plain', brands: COBOX_BRANDS, tiles: V48_COBOX, compact: true, out: c => ({ name: 'Co-Box [Plain]', size: c.tile.v, unit: 'Nos' }) },
+  { k: 'cba', name: 'Co-Box with Adapter', brands: COBOX_BRANDS, tiles: ['Hole 3x3', 'Hole 4x4', 'Plain 3x3', 'Plain 4x4'], compact: true, out: c => { const [t, s] = c.tile.v.split(' '); return { name: `Co-Box with Adapter [${t}]`, size: s, unit: 'Nos' }; } });
+
+ // 226: cable tray up to 600x50
+ const tr = V47P.tray.secs[0].rows[0];
+ tr.tiles = ['50x25 mm', '75x25 mm', '100x25 mm', '100x50 mm', '150x50 mm', '200x50 mm', '300x50 mm', '450x50 mm', '600x50 mm'];
+
+ // 227: 10 and 16 sq mm always shown, sold by the metre
+ V47P.wires.secs[0].rows.forEach((r, i) => { delete r.show; r.noSearch = false; if (i > 4) r.sel[0].def = 'Loose'; });
+ delete V47P.wires.sharedExtra;
+
+ // 228: UG copper to 95 sq mm, glands 50 / 63 mm, lugs to 95
+ const UG = ['2.5', '4', '6', '10', '16', '25', '35', '50', '70', '95'];
+ V47P.cables.secs.forEach(s => { if (/Copper/.test(s.t)) s.rows.forEach(r => { r.tiles = UG.map(x => ({ l: x, v: x })); }); });
+ const acc = V47P.cables.secs.find(s => s.t === 'Cable Accessories').rows;
+ acc.find(r => r.k === 'gland').tiles = ['19 mm', '22 mm', '25 mm', '28 mm', '32 mm', '38 mm', '50 mm', '63 mm'];
+ acc.find(r => r.k === 'culug').tiles = ['1.5', '2.5', '4', '6', '10', '16', '25', '35', '50', '70', '95'].map(s => ({ l: s, v: s + ' sq mm' }));
+ const gland = sq => { const n = parseFloat(sq) || 0; return n <= 6 ? '19 mm' : n <= 10 ? '22 mm' : n <= 16 ? '25 mm' : n <= 25 ? '28 mm' : n <= 35 ? '32 mm' : n <= 50 ? '38 mm' : n <= 70 ? '50 mm' : '63 mm'; };
+ V47P.cables.postCollect = out => {
+  const m = {}; out.forEach(e => { if (e._ug) m[gland(e._ug)] = (m[gland(e._ug)] || 0) + 2; delete e._ug; });
+  return [...out, ...Object.entries(m).map(([size, qty]) => ({ name: 'Cable Gland', brand: '', size, qty, unit: 'Nos' }))];
+ };
+
+ // 229 / 232 / 233 / 234: switches – MD options, USB own row, fan dimmer only, no relay, no bell
+ const sw = V47P.sw.secs;
+ const md = (def) => ({ k: 'md', label: 'Module', opts: ['1MD', '2MD'], def });
+ const swRow = sw.find(s => s.t === 'Switches').rows[0];
+ swRow.sel = [md('1MD')];
+ const swNames = (a) => ({ L1: `Switch ${a.light} 1 Way`, L2: `Switch ${a.light} 2 Way`, P1: `Switch ${a.power} 1 Way`, P2: `Switch ${a.power} 2 Way`, PI: `Switch ${a.power} 1 Way with Indicator`, DP: 'DP Switch 32A with Indicator', BP: 'Bell Push', BPI: 'Bell Push with Indicator' });
+ swRow.out = v47SwOut((c, a) => `${swNames(a)[c.tile.v]}${c.tile.v !== 'DP' && c.rs.sel.md === '2MD' ? ' 2MD' : ''} [${c.s.shared.col}]`);
+ const skRow = sw.find(s => s.t === 'Sockets').rows[0];
+ skRow.tiles = [ { l: '6A SKT 2MD', v: 'S6' }, { l: '16A SKT 2MD', v: 'S16' }, { l: 'Intl SKT (13A)', v: 'S13' } ];
+ skRow.out = v47SwOut(c => ({ S6: 'Socket 6A 2MD', S16: 'Socket 16A 2MD', S13: 'International Socket (13A)' })[c.tile.v] + ` [${c.s.shared.col}]`);
+ sw.find(s => s.t === 'Sockets').rows.push({ k: 'usb', name: 'USB Socket', noBrand: true, compact: true, sel: [md('1MD')], tiles: [ { l: 'Dual USB', v: 'U2' }, { l: 'USB + Type-C', v: 'UC' } ],
+  out: v47SwOut(c => `USB Charger Socket ${({ U2: 'Dual USB', UC: 'USB + Type-C' })[c.tile.v]} ${c.rs.sel.md} [${c.s.shared.col}]`) });
+ const dm = sw.find(s => s.t === 'Dimmers & Regulators'); dm.t = 'Fan Dimmer';
+ dm.rows = [ { k: 'dm', name: 'Fan Dimmer (Step)', alias: 'fan regulator dimmer', noBrand: true, compact: true, sel: [md('2MD')], tiles: [ { l: 'Fan Dimmer Step', v: 'FS' } ],
+  out: v47SwOut(c => `Fan Dimmer (Step) ${c.rs.sel.md} [${c.s.shared.col}]`) } ];
+ const io = sw.find(s => s.t === 'Indicators & Others'); const bell = io.rows.find(r => r.k === 'bell'); io.rows = io.rows.filter(r => r.k !== 'bell');
+ V47P.sw.secs = sw.filter(s => s.t !== 'Latching Relay');
+
+ // 235: distribution boards
+ const door = d => ({ k: 'door', label: 'Door', opts: ['Single Door', 'Double Door'], def: d });
+ const ways = a => a.map(n => `${n} Way`);
+ V47P.db = {
+  title: 'Distribution Boards',
+  shared: [ { k: 'brand', label: 'Brand (all DBs)', opts: ['Schneider', 'Legrand', 'Hager', 'Havells', 'L&T', 'ABB', 'Siemens', 'Polycab', 'GM', 'Anchor', 'Indo Asian'], select: true, pref: 'DB v48' } ],
+  secs: [
+   { t: 'SPN DB (Single Phase)', rows: [ { k: 'spn', name: 'SPN DB', noBrand: true, sel: [door('Single Door')], tiles: ways([4, 6, 8, 10, 12, 14, 16]), compact: true, out: c => ({ name: `SPN DB [${c.rs.sel.door}]`, size: c.tile.v, brand: c.s.shared.brand, unit: 'Nos' }) } ] },
+   { t: 'TPN DB (3 Phase)', rows: [ { k: 'tpn', name: 'TPN DB', noBrand: true, sel: [door('Double Door')], tiles: ways([4, 6, 8, 12, 16]), compact: true, out: c => ({ name: `TPN DB [${c.rs.sel.door}]`, size: c.tile.v, brand: c.s.shared.brand, unit: 'Nos' }) } ] },
+   { t: 'VTPN DB (Vertical)', rows: [ { k: 'vtpn', name: 'VTPN DB', noBrand: true, sel: [door('Double Door')], tiles: ways([4, 6, 8, 12]), compact: true, out: c => ({ name: `VTPN DB [${c.rs.sel.door}]`, size: c.tile.v, brand: c.s.shared.brand, unit: 'Nos' }) } ] },
+   { t: 'Flexi / Tier DB', rows: [ { k: 'flexi', name: 'Flexi / Tier DB', alias: 'flexy tier db', noBrand: true, sel: [ { k: 'row', label: 'Rows', opts: ['2 Row', '3 Row', '4 Row'], def: '3 Row' }, door('Double Door') ], tiles: ['12 Module', '14 Module', '18 Module'], compact: true, note: 'Module = per row', out: c => ({ name: `Flexi DB ${c.rs.sel.row} [${c.rs.sel.door}]`, size: c.tile.v, brand: c.s.shared.brand, unit: 'Nos' }) } ] },
+   { t: 'Phase Selector & PPI DB', rows: [
+    { k: 'ps', name: 'Phase Selector DB', noBrand: true, sel: [door('Double Door')], tiles: ['4 Way'], compact: true, out: c => ({ name: `Phase Selector DB [${c.rs.sel.door}]`, size: c.tile.v, brand: c.s.shared.brand, unit: 'Nos' }) },
+    { k: 'ppi', name: 'Per Phase Isolation DB (PPI)', noBrand: true, sel: [door('Double Door')], tiles: ways([4, 6, 8]), compact: true, out: c => ({ name: `PPI DB [${c.rs.sel.door}]`, size: c.tile.v, brand: c.s.shared.brand, unit: 'Nos' }) }
+   ] },
+   { t: 'MCB Box (Enclosure)', rows: [ { k: 'enc', name: 'MCB Box (Enclosure)', noBrand: true, tiles: ['1 Pole', '2 Pole', '4 Pole'], compact: true, out: c => ({ name: 'MCB Box (Enclosure)', size: c.tile.v, brand: c.s.shared.brand, unit: 'Nos' }) } ] }
+  ]
+ };
+
+ // 236 / 237: cubicle main switch first, ratings, fuses
+ const msec = V47P.msw.secs.find(s => s.t === 'Main Switch');
+ const amp1 = a => (parseInt(a) <= 63 ? 'HRC Fuse Link (Cylindrical)' : 'HRC Fuse Link (DIN / Bolted)');
+ const fuseLink = c => [{ name: amp1(c.tile.v), brand: '', size: c.tile.v, qty: c.qty * (/^3/.test(c.rs.sel.ph) ? 3 : 1), unit: 'Nos' }];
+ const ms = msec.rows.find(r => r.k === 'ms'), cms = msec.rows.find(r => r.k === 'cms');
+ cms.tiles = ['32A', '63A', '100A', '125A', '200A']; cms.link = fuseLink; ms.link = fuseLink;
+ cms.note = 'Matching HRC fuse is added (1 for Single Phase, 3 for 3 Phase)';
+ msec.rows = [cms, ms];
+ V47P.msw.secs.find(s => s.t === 'Fuse').rows = [
+  { k: 'fh', name: 'Fuse Holder (Carrier + Base)', brands: FUSE_HOLDER_BRANDS, sel: [ { k: 'ty', label: 'Type', opts: ['Bakelite', 'Ceramic'] } ], tiles: ['20A', '32A', '63A', '125A'], compact: true, out: c => ({ name: `Fuse Holder [${c.rs.sel.ty}]`, size: c.tile.v, unit: 'Nos' }) },
+  { k: 'hrc', name: 'HRC Fuse Link (Cylindrical)', brands: HRC_BRANDS, tiles: ['2A', '4A', '6A', '10A', '16A', '20A', '25A', '32A', '40A', '50A', '63A'], compact: true },
+  { k: 'hrcb', name: 'HRC Fuse Link (DIN / Bolted)', brands: HRC_BRANDS, tiles: ['80A', '100A', '125A'], compact: true }
+ ];
+
+ // 238: copper wire approx weight (g per metre)
+ Object.assign(V47_CU_SWG, { '6 SWG': 166, '8 SWG': 115, '10 SWG': 74, '12 SWG': 49, '14 SWG': 29, '16 SWG': 18, '18 SWG': 10 });
+ const er = V47P.earth.secs[0].rows;
+ const cuw = er.find(r => r.k === 'cuw');
+ cuw.hint = c => { const p = Object.entries(c.q || {}).filter(([, n]) => n > 0).map(([sz, n]) => `${sz} ${n} m ≈ ${(n * V47_CU_SWG[sz] / 1000).toFixed(1)} kg`); return p.length ? '⚖️ ' + p.join(' • ') + ' (approx.)' : '<span style="color:#64748b;font-weight:700;">Type metres – approx. weight shows here</span>'; };
+ // 239: earth pit chamber
+ const pi = er.findIndex(r => r.k === 'pit');
+ er.splice(pi, 1, { k: 'pit', name: 'Earth Pit Chamber (with Cover)', alias: 'earth pit cover chamber', noBrand: true, sel: [ { k: 'm', label: 'Material', opts: ['Polyplastic', 'FRP', 'Cast Iron'] } ], tiles: ['12" (300 mm)', '10" (250 mm)'], compact: true, note: 'One for each earth rod / pipe / plate', out: c => ({ name: `Earth Pit Chamber with Cover [${c.rs.sel.m}]`, size: c.tile.v.replace(/ \(.*/, ''), unit: 'Nos' }) });
+
+ // 241 / 234: electrical accessories
+ V47P.holders.title = 'Electrical Accessories';
+ V47P.holders.secs[0].t = 'Electrical Accessories';
+ V47P.holders.secs[0].rows.push(
+  { k: 'pt', name: 'Plug Top', alias: 'plug top 3 pin 2 pin', brands: V47_HOLDER_BRANDS, tiles: ['2 Pin 6A', '3 Pin 6A', '3 Pin 16A'], compact: true, out: c => ({ name: 'Plug Top', size: c.tile.v, unit: 'Nos' }) },
+  { ...bell, name: 'Calling Bell', out: c => ({ name: 'Calling Bell', size: c.tile.v, unit: 'Nos' }) },
+  { k: 'eb', name: 'Extension Board / Spike Guard', brands: V47_HOLDER_BRANDS, tiles: ['4 Socket', '6 Socket'], compact: true, out: c => ({ name: 'Extension Board', size: c.tile.v, unit: 'Nos' }) },
+  { k: 'mp', name: 'Multi Plug (Adaptor)', brands: V47_HOLDER_BRANDS, tiles: ['2 Way', '3 Way'], compact: true, out: c => ({ name: 'Multi Plug Adaptor', size: c.tile.v, unit: 'Nos' }) },
+  { k: 'cs', name: 'Connector Strip (Terminal Block)', alias: 'wire connector strip', noBrand: true, tiles: ['5A', '15A', '30A'], compact: true, out: c => ({ name: 'Connector Strip (12 Way)', size: c.tile.v, unit: 'Nos' }) },
+  { k: 'pc', name: 'Push / Lever Connector', alias: 'wago wire connector', noBrand: true, tiles: ['2 Wire', '3 Wire', '5 Wire'], compact: true, out: c => ({ name: 'Push Wire Connector', size: c.tile.v, unit: 'Nos' }) },
+  { k: 'fh', name: 'Fan Hook', noBrand: true, tiles: ['Qty'], compact: true, out: () => ({ name: 'Fan Hook', size: '-', unit: 'Nos' }) }
+ );
+
+ // 242: supports & clamps (wire clamp first, no cable tie)
+ V47P.esup.title = 'Supports & Clamps';
+ V47P.esup.secs[0].t = 'Supports & Clamps';
+ V47P.esup.secs[0].rows = [
+  { k: 'wcl', name: 'Wire Clamp', alias: 'conduit clamp clip', noBrand: true, sel: [ { k: 'col', label: 'Colour', opts: ['Ivory', 'GI', 'Black'] } ], tiles: ['16 mm', '20 mm', '25 mm', '32 mm'], compact: true, note: 'Change the colour and type quantities again – each colour is kept separately', out: c => ({ name: `Wire Clamp [${c.rs.sel.col}]`, size: c.tile.v, unit: 'Nos' }) },
+  ...V47P.esup.secs[0].rows.filter(r => r.k !== 'tie')
+ ];
+
+ // catalog: DB panel, consumables, order
+ const G = { db: '🗄️ Distribution Boards', con: '🧻 Electrical Consumables', acc: '🧰 Electrical Accessories', sup: '🏗️ Supports & Clamps' };
+ const di = CATALOG.findIndex(x => x.id === 'el-p-db');
+ if (di >= 0) CATALOG.splice(di, 1, v47PanelItem('v48-db', 'db', 'Electrical', 'DB', G.db, 'Distribution Boards'));
+ ['el-tape', 'el-cabletie'].forEach(id => { const it = CATALOG.find(x => x.id === id); if (it) { it.secGroup = G.con; it.subCat = 'Consumables'; } });
+ const hold = CATALOG.find(x => x.id === 'v47-holders'); if (hold) { hold.name = 'Electrical Accessories'; hold.secGroup = G.acc; }
+ const sup = CATALOG.find(x => x.id === 'v47-esup'); if (sup) { sup.name = 'Supports & Clamps'; sup.secGroup = G.sup; }
+ const el = CATALOG.filter(x => x.cat === 'Electrical');
+ const pos = CATALOG.findIndex(x => x.cat === 'Electrical');
+ const rest = CATALOG.filter(x => x.cat !== 'Electrical');
+ const rank = x => x.secGroup === G.acc ? 1 : x.secGroup === G.con ? 2 : x.secGroup === G.sup ? 3 : 0;
+ const sorted = el.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map(o => o.x);
+ CATALOG.length = 0; CATALOG.push(...rest.slice(0, pos), ...sorted, ...rest.slice(pos));
+
+ // templates: earth pit chamber with each electrode, wire connectors in switches template
+ const CH = { name: 'Earth Pit Chamber with Cover', specs: ['12"', '10"'], opt: { label: 'Material', values: ['Polyplastic', 'FRP', 'Cast Iron'] }, qty: 1, unit: 'Nos' };
+ const addCh = lines => { if (!lines || lines.some(l => l && l.name === CH.name)) return; const i = lines.findIndex(l => l && l.name === 'Bonded Earth Rod'); if (i >= 0) lines.splice(i + 1, 0, { ...CH, qty: lines[i].qty || 1 }); };
+ addCh(EARTH_LINES); ELEC_READY_TEMPLATES.forEach(t => addCh(t.lines));
+ const swt = ELEC_READY_TEMPLATES.find(t => t.id === 'switches');
+ if (swt) { const i = swt.lines.findIndex(l => l && /SS Screw \(for fixing\)/.test(l.name || '')); const add = [ { name: 'Connector Strip (12 Way)', specs: ['5A', '15A', '30A'], qty: 0, unit: 'Nos' }, { name: 'Push Wire Connector', specs: ['2 Wire', '3 Wire', '5 Wire'], qty: 0, unit: 'Nos' } ]; swt.lines.splice(i >= 0 ? i + 1 : swt.lines.length, 0, ...add); }
+})();
+
+// ---------- plumbing ----------
+const V48_MAT_BR = { PVC: V47_VALVE_BR.PVC, CPVC: ['Astral', 'Supreme', 'Ashirvad', 'Prince', 'Finolex'], PPR: ['Supreme', 'Prince', 'SFMC'], ASTM: ['Astral', 'Supreme', 'Ashirvad', 'Finolex', 'Prince'] };
+function v48ValvePanel(M, sizes) {
+ const both = [M, 'Brass'];
+ const br = c => c.rs.sel.m === 'Brass' ? V47_VALVE_BR.Brass : V48_MAT_BR[M];
+ const row = (k, name, opts, extra) => ({ k, name, sel: [ { k: 'm', label: 'Material', opts } ], brands: br, defBrandFn: c => br(c)[0], tiles: sizes, compact: true, out: c => ({ name: `${name} [${c.rs.sel.m}]`, size: c.tile.v, unit: 'Nos' }), ...(extra || {}) });
+ return {
+  title: `${M} Valves & Clamps`,
+  secs: [
+   { t: `${M} Valves`, rows: [
+    row('bv', 'Ball Valve', both),
+    row('nrv', 'NRV (Check Valve)', M === 'PVC' || M === 'CPVC' ? both : ['Brass'], { alias: 'non return valve' }),
+    row('gv', 'Gate Valve', ['Brass']),
+    row('fv', 'Float Valve (Ball Cock)', M === 'PVC' ? both : ['Brass'], { alias: 'ball cock', tiles: sizes.slice(0, 3) }),
+    ...(M === 'PVC' ? [row('ftv', 'Foot Valve', both)] : []),
+    row('arv', 'Air Release Valve', ['Brass'], { tiles: sizes.slice(0, 2) })
+   ] },
+   { t: `${M} Clamps`, rows: [ { k: 'cl', name: `${M} Pipe Clamp`, brands: V48_MAT_BR[M], tiles: sizes, compact: true, out: c => ({ name: `${M} Pipe Clamp`, size: c.tile.v, unit: 'Nos' }) } ] }
+  ]
+ };
+}
+(function v48Plumb() {
+ const F = id => CATALOG.find(x => x.id === id);
+ // 259: ASTM up to 2"
+ const small = s => v47Inch(s) <= 2;
+ V42_FIT['astm-fit'].sizes = V42_FIT['astm-fit'].sizes.filter(small); if (!small(V42_FIT['astm-fit'].def)) V42_FIT['astm-fit'].def = '1"';
+ const ap = F('astm-pipe'); if (ap) ap.sizes = ap.sizes.filter(small);
+ // 256: PPR PN classes
+ const pp = F('ppr-pipe'); if (pp) pp.gauges = ['PN 16', 'PN 10', 'PN 20', 'PN 25'];
+ // 257: bypass bend
+ ['cpvc-fit', 'ppr-fit', 'astm-fit'].forEach(id => { const d = V42_FIT[id]; d.more = ['Bypass Bend', ...d.more.filter(x => x !== 'Bypass Bend')]; });
+ // 231: hacksaw blade
+ const hk = F('con-hack'); if (hk) hk.sizes = ['Small', 'Mini', 'Big'];
+ // 253 / 255: valves & clamps inside each pipe group
+ const VS = { PVC: ['1/2"', '3/4"', '1"', '1.25"', '1.5"', '2"'], CPVC: V42_FIT['cpvc-fit'].sizes.slice(), PPR: V42_FIT['ppr-fit'].sizes.slice(), ASTM: V42_FIT['astm-fit'].sizes.slice() };
+ const sortIn = a => a.slice().sort((x, y) => v47Inch(x) - v47Inch(y));
+ Object.keys(VS).forEach(M => { V47P['v48v' + M] = v48ValvePanel(M, sortIn(VS[M])); });
+ const vi = CATALOG.findIndex(x => x.id === 'v47-valves'); if (vi >= 0) CATALOG.splice(vi, 1);
+ ['PVC', 'CPVC', 'PPR', 'ASTM'].forEach(M => {
+  const fit = F(M.toLowerCase() + '-fit'); if (!fit) return;
+  const i = CATALOG.indexOf(fit);
+  CATALOG.splice(i + 1, 0, v47PanelItem('v48-val-' + M.toLowerCase(), 'v48v' + M, fit.cat, '', fit.secGroup, `${M} Valves & Clamps`));
+ });
+ // 260 / 261 / 263 / 264 / 265: sanitary
+ const san = V47P.san.secs;
+ san[0].t = 'Water Closets';
+ V47_PVC_TAP_BR.splice(0, V47_PVC_TAP_BR.length, 'Runs', 'Watertec', 'Prince', 'Supreme', 'Astral', 'Apaxx', 'Non Brand');
+ const pvt = san.find(s => s.t === 'PVC Taps').rows[0]; pvt.defBrand = 'Runs'; pvt.brandSelect = true;
+ const nip = (k, name, tiles) => ({ k, name, noBrand: false, brands: V47_SAN_BRANDS, brandSelect: true, defBrand: '', sel: [ { k: 'm', label: 'Material', opts: ['CP Brass', 'Brass'] } ], tiles, compact: true, out: c => ({ name: `${name} [${c.rs.sel.m === 'CP Brass' ? 'CP' : 'Brass'}]`, size: c.tile.v, unit: 'Nos' }) });
+ san.find(s => s.t === 'Taps & Showers').rows.push(nip('hex', 'Hex Nipple', ['1/2"', '3/4"', '1/2" x 3/4"']), nip('ext', 'Extension Nipple', ['1/2" x 1"', '1/2" x 1.5"', '1/2" x 2"', '1/2" x 3"']));
+ const acc = san.find(s => s.t === 'Bath Accessories').rows;
+ acc.forEach(r => { r.sel = [...(r.sel || []), { k: 'mat', label: 'Material', opts: ['SS', 'PVC'] }]; const o = r.out; r.out = c => { const e = o(c); return { ...e, name: `${e.name} [${c.rs.sel.mat || 'SS'}]` }; }; });
+ acc.find(r => r.k === 'ba').tiles = ['Towel Ring', 'Corner Tray', 'Tumbler Holder', 'Robe Hook', 'Paper Holder', 'Shelf'];
+ const heat = san.find(s => s.t === 'Water Heater').rows[0];
+ heat.tiles = ['3 L', '5 L', '6 L', '10 L'];
+ heat.note = 'With each heater: 2 Hot Water Nylon Connections + 2 Hex Nipples';
+ const hl = heat.link; heat.link = c => [...hl(c), { name: 'Hex Nipple [CP]', brand: '', size: '1/2"', qty: c.qty * 2, unit: 'Nos' }];
+ // 267: silicone sealant
+ V47P.con2.secs[0].rows.push({ k: 'sil', name: 'Silicone Sealant', brands: ['Asian Paints', 'Pidilite', 'Wacker', 'Dow', 'Astral', 'Non Brand'], defBrand: 'Asian Paints', brandSelect: true,
+  sel: [ { k: 'ty', label: 'Type', opts: ['GP', 'Neutral', 'Anti-Fungal'] }, { k: 'col', label: 'Colour', opts: ['Clear', 'White', 'Black', 'Grey'] } ], tiles: ['280 ml', '300 ml', '310 ml'], compact: true,
+  out: c => ({ name: `Silicone Sealant ${c.rs.sel.ty} ${c.rs.sel.col}`, size: c.tile.v, unit: 'Nos' }) });
+ const si = CATALOG.findIndex(x => x.id === 'con-silicone'); if (si >= 0) CATALOG.splice(si, 1);
+ // 268: hose clip, supports before clamps
+ V47P.psup.title = 'Screws, Wall Plugs & Hose Clips';
+ V47P.psup.secs[0].t = V47P.psup.title;
+ V47P.psup.secs[0].rows.push({ k: 'hose', name: 'Hose Clip', alias: 'hose clamp', noBrand: true, sel: [ { k: 'ty', label: 'Type', opts: ['SS Nut & Bolt', 'SS Screw Type', 'MS'] } ], tiles: ['1/2"', '3/4"', '1"', '1.25"', '1.5"', '2"', '2.5"', '3"', '4"'], compact: true, out: c => ({ name: `Hose Clip [${c.rs.sel.ty}]`, size: c.tile.v, unit: 'Nos' }) });
+ const sti = CATALOG.findIndex(x => x.id === 'sup-stretch'); if (sti >= 0) CATALOG.splice(sti, 1);
+ const SUP = '🔩 Supports & Clamps';
+ const supOrder = ['sup-cchannel', 'sup-trod', 'sup-rodnut', 'sup-ssnut', 'sup-sswasher', 'sup-anchor', 'con-nail', 'sup-cyclist', 'v47-psup', 'sup-patta', 'sup-proj', 'sup-apt', 'sup-ubolt', 'sup-splitclamp'];
+ const sups = CATALOG.filter(x => x.secGroup === SUP);
+ if (sups.length) {
+  const at = CATALOG.indexOf(sups[0]);
+  const ord = sups.slice().sort((a, b) => { const ia = supOrder.indexOf(a.id), ib = supOrder.indexOf(b.id); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+  const others = CATALOG.filter(x => x.secGroup !== SUP);
+  CATALOG.length = 0; CATALOG.push(...others.slice(0, at), ...ord, ...others.slice(at));
+ }
+})();
+// renderCats: no separate Valves pill (valves live inside each pipe group now)
+(function () {
+ const _rc = renderCats;
+ renderCats = function () {
+  if (activeTrade !== 'Plumbing') return _rc.apply(this, arguments);
+  const have = new Set(getTradeItems().map(i => i.cat));
+  const cats = ['All', 'PVC', 'Manhole', 'CPVC', 'PPR', 'ASTM', 'Water Tank', 'Sanitary', 'Consumables', 'Supports'].filter(c => c === 'All' || c === 'Water Tank' || have.has(c));
+  document.getElementById('cat-bar').innerHTML = cats.map(c => `<button class="cat-pill ${c === activeCat ? 'active' : ''}" onclick="setCat('${c}')">${c}</button>`).join('');
+ };
+})();
+
+// 248 / 258: PVC 2.5"–4" SWR first, empty grid slots filled from More Fittings
+(function () {
+ const swr = ['SWR Elbow', 'SWR 45° Elbow', 'SWR Door Tee', 'SWR Door Elbow', 'SWR Single Y', 'SWR Tee', 'Short Bend', 'Coupler', 'End Cap'];
+ const _m = v47FitMain;
+ v47FitMain = function (id, sz) {
+  const n = v47Inch(sz);
+  let main = (id === 'pvc-fit' && n >= 2.5) ? swr.slice() : _m(id, sz);
+  const d = V42_FIT[id];
+  const pool = [...(id === 'pvc-fit' && n >= 2.5 ? ['Elbow', '45° Elbow', 'Tee'] : []), ...d.more].filter(f => !main.includes(f) && !(id !== 'pvc-fit' && f === 'Short Bend') && f !== 'Bend');
+  const need = (4 - main.length % 4) % 4;
+  return [...main, ...pool.slice(0, need)];
+ };
+ if (V42_FIT['pvc-fit'] && !V42_FIT['pvc-fit'].more.includes('Elbow')) V42_FIT['pvc-fit'].more.unshift('Elbow', '45° Elbow', 'Tee');
+ const _fe = v42FitEntries;
+ v42FitEntries = function () { return _fe.apply(this, arguments).map(e => ({ ...e, name: e.name.replace(/SWR\s+SWR/g, 'SWR').replace(/\(SWR\)\s*(.*SWR)/, '$1') })); };
+})();
+
+// 269 / 271: drawings for supports, nails, clamps and the SS tank
+(function () {
+ const T = t => `<text x="70" y="86" text-anchor="middle" font-size="8" font-weight="bold" fill="#0f172a">${String(t).toUpperCase().slice(0, 24)}</text>`;
+ const S = (body, t) => `<svg width="136" height="88" viewBox="0 0 140 92">${body}${T(t)}</svg>`;
+ const APT = S(`<rect x="10" y="8" width="14" height="66" rx="2" fill="#e2e8f0" stroke="#0f172a" stroke-width="2"/><circle cx="17" cy="20" r="2.3" fill="#0f172a"/><circle cx="17" cy="62" r="2.3" fill="#0f172a"/>
+  <rect x="24" y="37" width="54" height="8" rx="2" fill="#94a3b8" stroke="#0f172a" stroke-width="1.6"/><rect x="78" y="34" width="6" height="14" fill="#64748b"/>
+  <rect x="96" y="4" width="20" height="74" rx="3" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.8"/>
+  <path d="M84 41 C 84 26, 128 26, 128 41 C 128 56, 84 56, 84 41 Z" fill="none" stroke="#0f172a" stroke-width="3.2"/><path d="M88 41 C 88 30, 124 30, 124 41 C 124 52, 88 52, 88 41 Z" fill="none" stroke="#111827" stroke-width="2" stroke-dasharray="2 2" opacity=".55"/>
+  <rect x="123" y="36" width="12" height="10" rx="2" fill="#475569"/>`, 'Apartment Clamp');
+ const NAIL = S(`<rect x="22" y="30" width="8" height="24" rx="1" fill="#64748b" stroke="#0f172a" stroke-width="1.6"/><path d="M30 37 L112 39 L128 42 L112 45 L30 47 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8"/>${[46, 58, 70, 82, 94].map(x => `<line x1="${x}" y1="39" x2="${x - 3}" y2="45" stroke="#64748b" stroke-width="1"/>`).join('')}`, 'Concrete Nail');
+ const ANCHOR = S(`<rect x="38" y="32" width="66" height="18" rx="3" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8"/><line x1="58" y1="32" x2="58" y2="50" stroke="#0f172a" stroke-width="1.2"/><line x1="80" y1="32" x2="80" y2="50" stroke="#0f172a" stroke-width="1.2"/>
+  <path d="M104 33 L120 30 L120 52 L104 49 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.6"/><rect x="14" y="37" width="24" height="8" fill="#94a3b8" stroke="#0f172a" stroke-width="1.4"/>
+  <rect x="24" y="28" width="6" height="26" rx="1" fill="#64748b"/><rect x="16" y="30" width="6" height="22" rx="1" fill="#334155"/>${[42, 48, 54].map(x => `<line x1="${x}" y1="37" x2="${x}" y2="45" stroke="#0f172a" stroke-width="1"/>`).join('')}`, 'Anchor Bolt');
+ const PATTA = S(`<path d="M18 58 L44 58 L44 44 C 44 18, 96 18, 96 44 L96 58 L122 58" fill="none" stroke="#475569" stroke-width="6" stroke-linejoin="round"/><circle cx="70" cy="44" r="16" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.6"/><circle cx="28" cy="58" r="3" fill="#fff" stroke="#0f172a"/><circle cx="112" cy="58" r="3" fill="#fff" stroke="#0f172a"/><line x1="10" y1="64" x2="130" y2="64" stroke="#94a3b8" stroke-width="3"/>`, 'Patta Clamp');
+ const PROJ = S(`<rect x="52" y="54" width="36" height="12" rx="2" fill="#f1f5f9" stroke="#0f172a" stroke-width="1.6"/><path d="M50 44 C 50 14, 90 14, 90 44" fill="none" stroke="#f8fafc" stroke-width="9"/><path d="M50 44 C 50 14, 90 14, 90 44" fill="none" stroke="#0f172a" stroke-width="1.6"/><circle cx="70" cy="40" r="13" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.6"/><circle cx="70" cy="60" r="2.5" fill="#0f172a"/>`, 'Project Clamp (PVC)');
+ const UB = S(`<path d="M44 20 L44 46 C 44 66, 96 66, 96 46 L96 20" fill="none" stroke="#475569" stroke-width="5"/>${[44, 96].map(x => `<rect x="${x - 8}" y="14" width="16" height="7" fill="#334155"/><line x1="${x - 3}" y1="22" x2="${x + 3}" y2="22" stroke="#0f172a"/>`).join('')}<circle cx="70" cy="44" r="14" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.6"/><line x1="20" y1="24" x2="120" y2="24" stroke="#94a3b8" stroke-width="4"/>`, 'U Bolt');
+ const SPLIT = S(`<path d="M46 46 C 46 22, 94 22, 94 46" fill="none" stroke="#475569" stroke-width="5"/><path d="M46 50 C 46 74, 94 74, 94 50" fill="none" stroke="#475569" stroke-width="5"/><rect x="36" y="44" width="16" height="8" fill="#334155"/><rect x="88" y="44" width="16" height="8" fill="#334155"/><circle cx="70" cy="48" r="17" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.6"/><rect x="66" y="6" width="8" height="18" fill="#94a3b8" stroke="#0f172a"/>`, 'Split Clamp');
+ const NUT = S(`<polygon points="40,30 56,21 72,30 72,48 56,57 40,48" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8"/><circle cx="56" cy="39" r="8" fill="#fff" stroke="#0f172a" stroke-width="1.6"/><circle cx="98" cy="39" r="18" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.8"/><circle cx="98" cy="39" r="7" fill="#fff" stroke="#0f172a" stroke-width="1.6"/>`, 'Nut & Washer');
+ const MAP = { 'sup-apt': APT, 'con-nail': NAIL, 'gen-nail': NAIL, 'sup-anchor': ANCHOR, 'sup-patta': PATTA, 'sup-proj': PROJ, 'sup-ubolt': UB, 'sup-splitclamp': SPLIT, 'sup-rodnut': NUT, 'sup-ssnut': NUT, 'sup-sswasher': NUT };
+ const _g = getSupportDiagramSVG;
+ getSupportDiagramSVG = function (id, sub) { return MAP[id] || _g.apply(this, arguments); };
+ const SS = `<svg width="170" height="150" viewBox="0 0 170 150"><defs><linearGradient id="v48ss" x1="0" x2="1"><stop offset="0" stop-color="#94a3b8"/><stop offset=".35" stop-color="#f8fafc"/><stop offset=".55" stop-color="#cbd5e1"/><stop offset="1" stop-color="#64748b"/></linearGradient></defs>
+  <path d="M45 30 Q85 6 125 30 Z" fill="url(#v48ss)" stroke="#334155" stroke-width="1.6"/><rect x="77" y="11" width="16" height="7" rx="2" fill="#475569"/>
+  <rect x="45" y="30" width="80" height="84" fill="url(#v48ss)" stroke="#334155" stroke-width="1.6"/>${[52, 74, 96].map(y => `<line x1="45" y1="${y}" x2="125" y2="${y}" stroke="#64748b" stroke-width="1.4"/>`).join('')}
+  <path d="M45 114 Q85 126 125 114" fill="#cbd5e1" stroke="#334155" stroke-width="1.6"/>
+  ${[52, 72, 98, 118].map(x => `<rect x="${x - 2}" y="118" width="4" height="22" fill="#475569"/>`).join('')}<rect x="44" y="138" width="82" height="4" fill="#334155"/>
+  <rect x="125" y="36" width="20" height="5" fill="#64748b"/><rect x="125" y="104" width="20" height="5" fill="#64748b"/><rect x="25" y="40" width="20" height="5" fill="#64748b"/>
+  <text x="166" y="33" font-size="8" font-weight="800" text-anchor="end" fill="#0f172a">Overflow</text><text x="166" y="119" font-size="8" font-weight="800" text-anchor="end" fill="#0f172a">Outlet</text><text x="4" y="37" font-size="8" font-weight="800" fill="#0f172a">Inlet</text>
+  <text x="85" y="78" font-size="11" font-weight="900" text-anchor="middle" fill="#334155">SS</text></svg>`;
+ const _d = getDiagramSVG;
+ getDiagramSVG = function (type, sub) { if (type === 'tank' && /\bSS\b|stainless|steel/i.test(String(sub || ''))) return SS; return _d.apply(this, arguments); };
+})();
+
+
+// ================= v48 H: APP-LEVEL CHANGES (214–222, 230, 243, 247, 249–252, 254, 262) =================
+(function () {
+ const st = document.createElement('style');
+ st.textContent = `
+ #v47-prof-btn svg { width:22px; height:22px; display:block; }
+ .v48-wa-same { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:var(--dark); margin:2px 0 10px; text-transform:none; }
+ .v48-wa-same input { width:20px; height:20px; margin:0; }
+ .v48-more-h { display:flex; justify-content:space-between; align-items:center; width:100%; border:1.5px solid #fed7aa; background:#fff7ed; color:#9a3412; font-weight:900; font-size:14px; border-radius:12px; padding:11px 12px; margin-top:10px; cursor:pointer; }
+ .v48-paper { display:flex; gap:6px; align-items:center; justify-content:center; margin:6px 0 8px; font-size:12px; font-weight:800; color:var(--muted); }
+ .v48-paper button { border:1.5px solid #cbd5e1; background:#fff; border-radius:999px; padding:5px 14px; font-weight:900; font-size:12.5px; cursor:pointer; }
+ .v48-paper button.on { background:#ea580c; border-color:#ea580c; color:#fff; }
+ button[onclick*="('pdf')"], button[onclick*="sharePDFFile"], button[onclick*="executeDirectDownload"], #co-pdf { display:none !important; }
+ #v48-mic { position:fixed; z-index:9000; display:none; align-items:center; gap:4px; background:#0f172a; color:#fff; border-radius:999px; padding:4px 6px 4px 10px; box-shadow:0 6px 18px rgba(0,0,0,.25); font-weight:900; font-size:12px; }
+ #v48-mic button { border:none; border-radius:999px; font-weight:900; cursor:pointer; }
+ #v48-mic .v48-mic-go { background:#ea580c; color:#fff; width:34px; height:34px; font-size:17px; }
+ #v48-mic .v48-mic-go.rec { background:#dc2626; animation:v48p 1s infinite; }
+ #v48-mic .v48-mic-lang { background:#334155; color:#fff; padding:5px 8px; font-size:11px; }
+ @keyframes v48p { 50% { transform:scale(1.12); } }
+ #v48-sheet { position:fixed; inset:0; z-index:10050; background:rgba(15,23,42,.45); display:flex; align-items:flex-end; justify-content:center; }
+ #v48-sheet .v48-sh { background:#fff; width:100%; max-width:520px; max-height:70vh; overflow:auto; border-radius:18px 18px 0 0; padding:8px 0 14px; }
+ #v48-sheet .v48-sh-t { font-size:12px; font-weight:900; color:#64748b; padding:8px 18px 6px; text-transform:uppercase; letter-spacing:.03em; }
+ #v48-sheet .v48-sh button { display:block; width:100%; text-align:left; border:none; background:none; padding:13px 18px; font-size:15.5px; font-weight:800; color:#0f172a; border-top:1px solid #f1f5f9; cursor:pointer; }
+ #v48-sheet .v48-sh button.on { color:#ea580c; background:#fff7ed; }
+ .v48-tpl-sum { font-size:11.5px; font-weight:800; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:5px 8px; margin:-2px 0 6px; }
+ .v48-mhcov { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; padding:8px; border:1.5px solid #e2e8f0; border-radius:10px; background:#f8fafc; font-weight:900; font-size:13px; }
+ .v48-mhcov input { width:70px; text-align:center; font-weight:900; }
+ .v48-mhcov input.man { border-color:#ea580c !important; }
+ `;
+ document.head.appendChild(st);
+})();
+const v48Q = id => document.getElementById(id);
+function v48Ready(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
+function v48ScrollTop(el, off) { if (!el || !el.isConnected) return; window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - (off || 84), behavior: 'smooth' }); }
+
+// ---- 215: person icon in the profile button ----
+const V48_PERSON = `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.2" r="4.2" fill="#fff"/><path d="M3.8 21c.7-4.4 4-6.8 8.2-6.8s7.5 2.4 8.2 6.8" fill="#fff"/></svg>`;
+v47ProfBtnSync = function () { const b = v48Q('v47-prof-btn'); if (!b || b.dataset.v48) return; b.innerHTML = V48_PERSON; b.dataset.v48 = '1'; };
+
+// ---- 216: phone only; WhatsApp field only when it is different ----
+function v48WaSetup() {
+ [['prof-phone', 'prof-whatsapp', 'prof'], ['cust-phone', 'cust-whatsapp', 'cust'], ['login-phone', 'login-whatsapp', 'login'], ['prof-plumb-cust-phone', 'prof-plumb-cust-whatsapp', 'prof-plumb']].forEach(([p, w, sc]) => {
+  const pe = v48Q(p), we = v48Q(w); if (!pe || !we || we.dataset.v48) return;
+  we.dataset.v48 = '1';
+  const lab = we.previousElementSibling && we.previousElementSibling.tagName === 'LABEL' ? we.previousElementSibling : null;
+  if (lab) lab.textContent = lab.textContent.replace(/\s*\(Default: Same as Mobile\)/i, '');
+  const box = document.createElement('label'); box.className = 'v48-wa-same';
+  box.innerHTML = `<input type="checkbox" checked> WhatsApp number is the same`;
+  const cb = box.querySelector('input');
+  (lab || we).insertAdjacentElement('beforebegin', box);
+  const apply = () => { const same = cb.checked; if (lab) lab.style.display = same ? 'none' : ''; we.style.display = same ? 'none' : ''; if (same) { we.value = pe.value; try { _waManualEdited[sc] = false; } catch (e) {} } };
+  cb.addEventListener('change', () => { apply(); if (!cb.checked) { we.value = ''; we.focus(); } });
+  pe.addEventListener('input', () => { if (cb.checked) we.value = pe.value; });
+  const sync = () => { const wv = we.value.trim(), pv = pe.value.trim(); cb.checked = !wv || wv === pv; apply(); };
+  we._v48sync = sync; sync();
+ });
+}
+// keep the tick right when the modal is filled from saved data
+setInterval(() => { ['prof-whatsapp', 'cust-whatsapp', 'login-whatsapp'].forEach(id => { const we = v48Q(id); if (we && we._v48sync && we.style.display === 'none') { const pe = v48Q(id.replace('whatsapp', 'phone')); if (pe && we.value.trim() && we.value.trim() !== pe.value.trim()) we._v48sync(); } }); }, 1200);
+
+// ---- 217 / 218: profile – more details collapsed, backup / restore ----
+function v48ProfMore() {
+ const lic = v48Q('prof-license'); const extra = v48Q('v47-prof-extra');
+ if (!lic || !extra || v48Q('v48-prof-more')) return;
+ const grid = lic.closest('.grid-2');
+ const wrap = document.createElement('div'); wrap.id = 'v48-prof-more';
+ wrap.innerHTML = `<button type="button" class="v48-more-h" onclick="v48ProfMoreT()"><span>▸ More Details</span><span class="v47-muted">licence, address, GST, UPI, bank…</span></button><div id="v48-prof-more-b" style="display:none;"></div>`;
+ grid.parentNode.insertBefore(wrap, grid);
+ const body = wrap.querySelector('#v48-prof-more-b');
+ body.appendChild(grid); body.appendChild(extra);
+ const bk = document.createElement('div'); bk.style.marginTop = '12px';
+ bk.innerHTML = `<div class="v47-h">Backup</div><div class="v47-muted" style="margin-bottom:6px;">Save all your lists, customers, shops and diary to a file. Use Restore on a new phone or the new app link.</div>
+  <div class="grid-2" style="gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="v48Backup()">⬇️ Backup</button><button type="button" class="btn btn-outline btn-sm" onclick="v48Q('v48-restore-f').click()">⬆️ Restore</button></div>
+  <input type="file" id="v48-restore-f" accept=".json,application/json" style="display:none;" onchange="v48Restore(this.files[0]); this.value=''">`;
+ body.appendChild(bk);
+}
+function v48ProfMoreT() { const b = v48Q('v48-prof-more-b'); const h = document.querySelector('#v48-prof-more .v48-more-h span'); const open = b.style.display === 'none'; b.style.display = open ? '' : 'none'; if (h) h.textContent = (open ? '▾' : '▸') + ' More Details'; if (open) setTimeout(() => v48ScrollTop(v48Q('v48-prof-more')), 40); }
+async function v48Backup() {
+ const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^lo_/.test(k) && k !== 'lo_access') data[k] = localStorage.getItem(k); }
+ const blob = new Blob([JSON.stringify({ app: 'ListOut', v: LX_APP_VERSION, ts: Date.now(), data }, null, 1)], { type: 'application/json' });
+ const d = new Date(); const nm = `ListOut Backup ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+ try { await saveOrShareFiles([{ blob, name: nm }]); } catch (e) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm; a.click(); }
+ toast(`Backup ready: ${Object.keys(data).length} records`);
+}
+async function v48Restore(file) {
+ if (!file) return;
+ let j; try { j = JSON.parse(await file.text()); } catch (e) { toast('This is not a ListOut backup file'); return; }
+ if (!j || j.app !== 'ListOut' || !j.data) { toast('This is not a ListOut backup file'); return; }
+ const n = Object.keys(j.data).length;
+ const k = await lxChoice(`Restore ${n} records from this backup?`, [ { label: 'Merge (keep what is on this phone)', cls: 'btn-primary' }, { label: 'Replace everything' }, { label: 'Cancel' } ]);
+ if (k === 2 || k === -1) return;
+ const mergeArr = (key, a, b, idf) => { const out = [...b]; a.forEach(x => { if (!out.some(y => idf(y) === idf(x))) out.push(x); }); return out; };
+ Object.entries(j.data).forEach(([key, val]) => {
+  if (k === 1 || localStorage.getItem(key) == null) { localStorage.setItem(key, val); return; }
+  try {
+   const a = JSON.parse(val), b = JSON.parse(localStorage.getItem(key));
+   if (Array.isArray(a) && Array.isArray(b)) localStorage.setItem(key, JSON.stringify(mergeArr(key, a, b, x => JSON.stringify([x && (x.id || x.title || x.name || x.phone), x && (x.ts || x.date)]))));
+  } catch (e) {}
+ });
+ toast('Restored – reloading'); setTimeout(() => location.reload(), 700);
+}
+
+// ---- 219: list image as A4 / A5 pages ----
+function v48Paper() { return localStorage.getItem('lo_paper') === 'A5' ? 'A5' : 'A4'; }
+function v48SetPaper(p) { try { localStorage.setItem('lo_paper', p); } catch (e) {} document.querySelectorAll('.v48-paper button').forEach(b => b.classList.toggle('on', b.dataset.p === p)); }
+function v48PaperBar() {
+ const host = document.querySelector('button[onclick="coSendAs(\'pdf\')"]'); const anchor = host ? host.parentElement : null;
+ if (!anchor || anchor.querySelector('.v48-paper') || (anchor.previousElementSibling && anchor.previousElementSibling.classList.contains('v48-paper'))) return;
+ const d = document.createElement('div'); d.className = 'v48-paper';
+ d.innerHTML = `🖨️ Image page size: ${['A4', 'A5'].map(p => `<button type="button" data-p="${p}" class="${v48Paper() === p ? 'on' : ''}" onclick="v48SetPaper('${p}')">${p}</button>`).join('')}`;
+ anchor.insertAdjacentElement('beforebegin', d);
+}
+async function v48PageImages(mode) {
+ const A4 = v48Paper() === 'A4'; const W = A4 ? 1240 : 874, H = A4 ? 1754 : 1240, S = 1.6;
+ const logo = await lxLoadLogo().catch(() => null);
+ const uName = localStorage.getItem('lo_user_name') || '', uPhone = localStorage.getItem('lo_user_phone') || '';
+ const cName = (v48Q('cust-name')?.value || '').trim(), cfg = (v48Q('bldg-cfg')?.value || '').trim(), site = (v48Q('site-loc')?.value || '').trim();
+ const docNo = typeof ensureDocNumber === 'function' ? ensureDocNumber() : ''; const dt = new Date().toLocaleDateString('en-IN');
+ const M = A4 ? 46 : 34, fs = A4 ? 22 : 17, lh = fs + 7, headH = A4 ? 200 : 150, thH = A4 ? 40 : 32, footH = A4 ? 64 : 52;
+ const meas = document.createElement('canvas').getContext('2d');
+ const cQty = A4 ? 190 : 140, cNo = A4 ? 50 : 40, nameW = W - 2 * M - cNo - cQty - 14;
+ const rows = cart.map((c, k) => {
+  const f = formatBrandAndItemForList(c.name, c.brand);
+  meas.font = `700 ${fs}px sans-serif`;
+  const main = `${f.displayName}${c.size && c.size !== '-' && !String(f.displayName).includes(c.size) ? ' • ' + c.size : ''}`;
+  const lines = lxWrap(meas, main, nameW);
+  const sub = [f.displayBrand, c.note ? 'Note: ' + c.note : ''].filter(Boolean).join('  •  ');
+  return { n: k + 1, lines, sub, qty: `${c.qty} ${V42_UNIT_SHORT ? V42_UNIT_SHORT(c.unit) : c.unit}`, h: lines.length * lh + (sub ? fs - 2 : 0) + 16 };
+ });
+ const pages = []; let cur = [], used = 0; const avail = H - headH - thH - footH - 10;
+ rows.forEach(r => { if (cur.length && used + r.h > avail) { pages.push(cur); cur = []; used = 0; } cur.push(r); used += r.h; });
+ if (cur.length || !pages.length) pages.push(cur);
+ const blobs = [];
+ for (let pi = 0; pi < pages.length; pi++) {
+  const cv = document.createElement('canvas'); cv.width = Math.round(W * S); cv.height = Math.round(H * S);
+  const g = cv.getContext('2d'); g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  if (logo) { g.save(); g.globalAlpha = 0.05; const z = W * 0.55; g.drawImage(logo, (W - z) / 2, (H - z) / 2, z, z); g.restore(); }
+  g.fillStyle = '#000'; g.font = `800 ${A4 ? 30 : 24}px sans-serif`; g.fillText(uName || 'Material List', M, M + 20);
+  g.font = `500 ${A4 ? 18 : 15}px sans-serif`; g.fillStyle = '#444'; g.fillText(uPhone ? '📞 ' + uPhone : '', M, M + 48);
+  g.textAlign = 'right'; g.fillStyle = '#000'; g.font = `700 ${A4 ? 17 : 14}px sans-serif`; g.fillText(`${docNo ? docNo + '  •  ' : ''}${dt}`, W - M, M + 20); g.textAlign = 'left';
+  g.fillStyle = '#ea580c'; g.fillRect(M, M + 62, W - 2 * M, 3);
+  g.fillStyle = '#000'; g.font = `800 ${A4 ? 24 : 19}px sans-serif`; g.fillText(cName || 'Material List', M, M + 98);
+  g.font = `500 ${A4 ? 17 : 14}px sans-serif`; g.fillStyle = '#333'; g.fillText([cfg, site].filter(Boolean).join(' · ').slice(0, 80), M, M + 124);
+  let y = headH; g.fillStyle = '#0f172a'; g.fillRect(M, y, W - 2 * M, thH);
+  g.fillStyle = '#fff'; g.font = `800 ${fs - 3}px sans-serif`; g.fillText('No', M + 8, y + thH / 2 + 6); g.fillText('Item', M + cNo + 6, y + thH / 2 + 6); g.textAlign = 'right'; g.fillText('Qty', W - M - 8, y + thH / 2 + 6); g.textAlign = 'left';
+  y += thH;
+  pages[pi].forEach((r, k) => {
+   if (k % 2) { g.fillStyle = '#f5f5f5'; g.fillRect(M, y, W - 2 * M, r.h); }
+   g.fillStyle = '#000'; g.font = `700 ${fs - 3}px sans-serif`; g.fillText(String(r.n), M + 8, y + lh);
+   g.font = `700 ${fs}px sans-serif`; r.lines.forEach((ln, li) => g.fillText(ln, M + cNo + 6, y + lh + li * lh));
+   if (r.sub) { g.fillStyle = '#444'; g.font = `500 ${fs - 4}px sans-serif`; g.fillText(r.sub, M + cNo + 6, y + lh + r.lines.length * lh - 4); }
+   g.fillStyle = '#000'; g.font = `900 ${fs}px sans-serif`; g.textAlign = 'right'; g.fillText(r.qty, W - M - 8, y + lh); g.textAlign = 'left';
+   g.fillStyle = '#d1d5db'; g.fillRect(M, y + r.h - 1, W - 2 * M, 1); y += r.h;
+  });
+  g.fillStyle = '#ea580c'; g.fillRect(M, H - footH, W - 2 * M, 2);
+  g.fillStyle = '#000'; g.font = `700 ${A4 ? 16 : 13}px sans-serif`; g.fillText(`Total Items: ${cart.length}`, M, H - footH + 30);
+  g.textAlign = 'center'; g.fillText(`Page ${pi + 1} of ${pages.length}`, W / 2, H - footH + 30);
+  g.textAlign = 'right'; g.fillStyle = '#666'; g.font = `600 ${A4 ? 14 : 11}px sans-serif`; g.fillText('ListOut – The BOQ Generator', W - M, H - footH + 30); g.textAlign = 'left';
+  blobs.push(await new Promise(res => cv.toBlob(res, 'image/png')));
+ }
+ return blobs;
+}
+(function () {
+ const _bf = coBuildFiles;
+ coBuildFiles = async function (fmt) {
+  if (fmt === 'pdf') return _bf.apply(this, arguments);
+  if (typeof setPreviewListMode === 'function') setPreviewListMode(_coMode);
+  const blobs = await v48PageImages(_coMode);
+  const base = getListOutPdfFileName().replace(/\.pdf$/i, '');
+  return blobs.map((b, i) => ({ blob: b, name: blobs.length > 1 ? `${base} ${v48Paper()} (${i + 1} of ${blobs.length}).png` : `${base} ${v48Paper()}.png` }));
+ };
+ // 220: no PDF for now – any PDF request becomes images
+ const _sa = coSendAs; coSendAs = function (fmt) { return _sa.call(this, fmt === 'pdf' ? 'image' : fmt); };
+ const _cf = coFmt; coFmt = function (f) { return _cf.call(this, f === 'pdf' ? 'image' : f); };
+})();
+
+// ---- 221: edit / rename a project ----
+async function v48ProjEdit() {
+ const name = (v48Q('cust-name')?.value || '').trim(), phone = (v48Q('cust-phone')?.value || '').trim();
+ const all = v47Custs(); const k = v47CustKey(name, phone);
+ const c = all.find(x => x.key === k) || all.find(x => name && x.name.toLowerCase() === name.toLowerCase());
+ const ps = v48Q('v47-proj-sel'); const pid = ps ? ps.value : '';
+ const p = c && c.projects.find(x => x.id === pid);
+ const nv = await lxPrompt(p ? 'Project name:' : 'Name for the new project:', p ? p.name : (v48Q('bldg-cfg')?.value || '')); if (nv == null) return;
+ const nn = nv.trim(); if (!nn) return;
+ if (!p) { const b = v48Q('bldg-cfg'); if (b) b.value = nn; toast('Project name set'); return; }
+ const old = p.name; p.name = nn; v47SaveCusts(all);
+ try { const sv = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]'); let ch = 0; sv.forEach(s => { const m = s.meta || {}; if (m.pid === p.id || (m.cid === c.id && m.proj === old)) { m.proj = nn; if (m.cfg === old) m.cfg = nn; s.meta = m; ch++; } }); if (ch) localStorage.setItem('lo_saved_lists', JSON.stringify(sv)); } catch (e) {}
+ const b = v48Q('bldg-cfg'); if (b) b.value = nn;
+ if (ps) { const o = Array.from(ps.options).find(x => x.value === p.id); if (o) o.textContent = nn + (p.site ? ' – ' + p.site : ''); }
+ toast('Project renamed');
+}
+function v48ProjBtn() {
+ const ps = v48Q('v47-proj-sel'); if (!ps || v48Q('v48-proj-edit')) return;
+ const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;align-items:flex-start;';
+ ps.parentNode.insertBefore(row, ps); row.appendChild(ps); ps.style.flex = '1';
+ const b = document.createElement('button'); b.type = 'button'; b.id = 'v48-proj-edit'; b.className = 'btn btn-outline'; b.style.cssText = 'flex:0 0 auto;padding:10px 12px;'; b.textContent = '✏️'; b.title = 'Edit project'; b.onclick = v48ProjEdit;
+ row.appendChild(b);
+ ps.addEventListener('change', () => { if (!ps.value) setTimeout(v48ProjEdit, 50); });
+}
+
+// ---- 222: no real people in examples (locations kept) ----
+function v48Placeholders() {
+ document.querySelectorAll('input[placeholder]').forEach(el => {
+  const p = el.getAttribute('placeholder'); if (!/^e\.g\./i.test(p) || el.dataset.v48ph) return;
+  const id = (el.id || '').toLowerCase(); let n = ({ 'e.g. Hameed Plumber': 'Your name / trade', 'e.g. Hameed Poyilil': 'Your name', 'e.g. Nizam Eranjamav': 'Customer name', 'e.g. Nizam': 'Site owner name', 'e.g. Rafeeq': 'Worker name', 'e.g. Nizam – Mukkam': 'Customer – place', 'e.g. Malabar Electricals': 'Shop name' })[p] || null;
+  if (n) { el.setAttribute('placeholder', n); el.dataset.v48ph = '1'; return; }
+  if (/loc|site|place|address|extra/.test(id)) return;
+  if (/\d{6,}/.test(p) || /phone|mobile|whatsapp/.test(id)) n = 'Mobile number (10 digits)';
+  else if (/owner/.test(id)) n = 'Site owner name';
+  else if (/login-name|prof-name/.test(id)) n = 'Your name';
+  else if (/cust-name|customer/.test(id)) n = 'Customer name';
+  else if (/worker|wk-name/.test(id)) n = 'Worker name';
+  else if (/name/.test(id) && /^e\.g\.\s+[A-Z][a-z]+(\s+[A-Z][a-z]+)?$/.test(p)) n = 'Name';
+  if (n) { el.setAttribute('placeholder', n); el.dataset.v48ph = '1'; }
+ });
+}
+
+// ---- 230: after sending, quantities go back to 0 (list stays in My Lists) ----
+function v48ResetEntries() {
+ try { Object.keys(_vps).forEach(k => delete _vps[k]); } catch (e) {}
+ try { Object.keys(V42_FIT).forEach(id => { const st = v42FitState(id); st.q = {}; }); } catch (e) {}
+ try { _v42mh.q = {}; delete _v42mh.cov; } catch (e) {}
+ document.querySelectorAll('.lx-q, .item-card input[type="number"]').forEach(el => { if (el.value && el.value !== '0') el.value = ''; });
+ document.querySelectorAll('.item-card[data-grid]').forEach(c => { delete c.dataset.grid; });
+ try { if (typeof renderCatalog === 'function') renderCatalog(); } catch (e) {}
+ try { enhanceCatalogGrids(); } catch (e) {}
+}
+(function () {
+ if (typeof showSent !== 'function') return;
+ const _ss = showSent;
+ showSent = function () {
+  const r = _ss.apply(this, arguments);
+  try { autoSaveListSnapshot(); } catch (e) {}
+  cart.length = 0; window._activeSavedListTitle = null;
+  try { updateCartUI(); } catch (e) {}
+  v48ResetEntries();
+  toast('✅ Sent. List saved in My Lists – ready for the next one');
+  return r;
+ };
+})();
+
+// ---- 214 / 243: opened part comes to the top; template windows open under their own bar ----
+document.addEventListener('click', e => {
+ const h = e.target.closest('.sec-accordion-header'); if (!h) return;
+ const oc = h.getAttribute('onclick') || ''; const id = h.id;
+ setTimeout(() => { const el = id ? v48Q(id) : document.querySelector(`.sec-accordion-header[onclick="${oc.replace(/"/g, '\\"')}"]`); if (el && el.classList.contains('open')) v48ScrollTop(el); }, 160);
+}, true);
+(function () {
+ const vis = { indoor: 'calc-box', outdoor: 'outdoor-preset-panel', sanitary: 'final-sanitary-box' };
+ const place = () => document.querySelectorAll('.v42-bar').forEach(b => { const el = v48Q(vis[b.dataset.sec]); if (el && b.nextElementSibling !== el) b.insertAdjacentElement('afterend', el); });
+ const _bs = v42BarState;
+ v42BarState = function () {
+  place(); const r = _bs.apply(this, arguments);
+  const open = Array.from(document.querySelectorAll('.v42-bar')).find(b => { const el = v48Q(vis[b.dataset.sec]); return el && el.style.display === 'block'; });
+  if (open) setTimeout(() => v48ScrollTop(open), 60);
+  v48TplSummary();
+  return r;
+ };
+ const _pt = pcToggle; pcToggle = function () { const r = _pt.apply(this, arguments); if (_pc.open) setTimeout(() => v48ScrollTop(v48Q('pc-settings')), 60); return r; };
+})();
+
+// ---- 247: template already added – summary + Replace / Add again ----
+function v48TplCount(src) { return cart.filter(c => c.src === src).length; }
+function v48TplSummary() {
+ [['indoor', 'v48tpl-indoor', 'Indoor Concealed Work'], ['sanitary', 'v48tpl-sanitary', 'Final Sanitary Fixtures']].forEach(([sec, src]) => {
+  const bar = document.querySelector(`.v42-bar[data-sec="${sec}"]`); if (!bar) return;
+  let s = bar.parentNode.querySelector(`.v48-tpl-sum[data-src="${src}"]`);
+  const n = v48TplCount(src);
+  if (!n) { if (s) s.remove(); return; }
+  if (!s) { s = document.createElement('div'); s.className = 'v48-tpl-sum'; s.dataset.src = src; bar.insertAdjacentElement('afterend', s); }
+  s.textContent = `✅ Already added from this template: ${n} item${n > 1 ? 's' : ''}`;
+ });
+}
+async function v48TplGuard(src, label) {
+ if (!v48TplCount(src)) return 'add';
+ const k = await lxChoice(`${label} is already added to this list (${v48TplCount(src)} items). What do you want to do?`, [ { label: 'Replace (use these quantities)', cls: 'btn-primary' }, { label: 'Add again (add on top)' }, { label: 'Cancel' } ]);
+ if (k === 0) { for (let j = cart.length - 1; j >= 0; j--) if (cart[j].src === src) cart.splice(j, 1); return 'replace'; }
+ return k === 1 ? 'add' : null;
+}
+(function () {
+ const tag = (items, src) => items.forEach(e => { const c = cart.find(x => x.name === e.name && x.size === e.size && x.brand === e.brand); if (c) c.src = src; });
+ const _cd = confirmDraftToMainList;
+ confirmDraftToMainList = async function () {
+  if (!_calcDraftItems.length) return _cd.apply(this, arguments);
+  const items = _calcDraftItems.map(e => ({ ...e }));
+  if (!(await v48TplGuard('v48tpl-indoor', 'Indoor Concealed Work'))) return;
+  const r = _cd.apply(this, arguments); tag(items, 'v48tpl-indoor'); try { updateCartUI(); } catch (e) {} v48TplSummary(); return r;
+ };
+ const _cf = confirmFinalSanitaryDraftToList;
+ confirmFinalSanitaryDraftToList = async function () {
+  if (!_finalSanitaryDraftItems.length) return _cf.apply(this, arguments);
+  const items = _finalSanitaryDraftItems.map(e => ({ ...e }));
+  if (!(await v48TplGuard('v48tpl-sanitary', 'Final Sanitary Fixtures'))) return;
+  const r = _cf.apply(this, arguments); tag(items, 'v48tpl-sanitary'); try { updateCartUI(); } catch (e) {} v48TplSummary(); return r;
+ };
+})();
+
+// ---- 262 / 261: final sanitary filled from the project's bathroom & kitchen settings ----
+function v48FsPrefill(force) {
+ try {
+  if (!_pc.init) pcInitFromProject();
+  const ids = ['fs-ewc-qty', 'fs-basin-qty', 'fs-hf-qty', 'fs-heater-qty', 'fs-div-qty', 'fs-tap-qty', 'fs-soap-qty', 'fs-towel-qty'];
+  const filled = ids.some(id => (parseInt(v48Q(id)?.value) || 0) > 0);
+  if (filled && !force) return;
+  const B = _pc.cfg || []; if (!B.length) return;
+  const k = pcCounts();
+  const set = (id, v) => { const el = v48Q(id); if (el) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
+  set('fs-ewc-qty', B.filter(b => b.closet !== 'Orissa Pan').length);
+  set('fs-basin-qty', B.filter(b => b.basin).length + (_pc.halls || 0));
+  set('fs-hf-qty', B.length); set('fs-heater-qty', B.length); set('fs-div-qty', k['Diverter'] || 0);
+  set('fs-tap-qty', B.length); set('fs-soap-qty', B.length); set('fs-towel-qty', B.length);
+  toast('Filled from this project\'s bathroom settings – change if needed');
+ } catch (e) {}
+}
+(function () {
+ const _bf = buildFinalSanitaryEntriesFromInputs;
+ buildFinalSanitaryEntriesFromInputs = function () {
+  const list = _bf.apply(this, arguments);
+  const n = v => Math.max(0, parseInt(v48Q(v)?.value) || 0);
+  const heat = n('fs-heater-qty'), baths = Math.max(n('fs-hf-qty'), (_pc.cfg || []).length), div = n('fs-div-qty');
+  const brand = v48Q('fs-brand')?.value || '';
+  if (heat) list.push({ name: 'Hex Nipple [CP]', brand: '', size: '1/2"', qty: heat * 2, unit: 'Nos', diagram: '' }, { name: 'Hot Water Nylon Connection', brand: 'Watertec', size: '1.5 ft', qty: heat * 2, unit: 'Nos', diagram: '' });
+  if (baths && !list.some(e => /Extension Nipple/.test(e.name))) list.push({ name: 'Extension Nipple [CP]', brand: '', size: '1/2" x 1"', qty: baths * 3, unit: 'Nos', diagram: '' });
+  if (div && !list.some(e => /Spout/i.test(e.name))) list.push({ name: 'Bath Spout', brand, size: 'Standard', qty: div, unit: 'Nos', diagram: '' });
+  if (div && !list.some(e => /Overhead Shower/i.test(e.name))) list.push({ name: 'Overhead Shower', brand, size: '6"', qty: div, unit: 'Nos', diagram: '' }, { name: 'Shower Arm', brand, size: '12"', qty: div, unit: 'Nos', diagram: '' });
+  return list;
+ };
+ const _tp = togglePredefinedCatalogSection;
+ togglePredefinedCatalogSection = function (k) { const r = _tp.apply(this, arguments); if (k === 'sanitary' && v48Q('final-sanitary-box')?.style.display === 'block') v48FsPrefill(false); return r; };
+})();
+
+// ---- 249: CPVC / PPR items not shown in the PVC added-summary ----
+(function () {
+ const _ri = renderInlineCardLists;
+ renderInlineCardLists = function () {
+  const r = _ri.apply(this, arguments);
+  const own = { PVC: /^(PVC|SWR)\b/i, CPVC: /^CPVC\b/i, PPR: /^PPR\b/i, ASTM: /^ASTM\b/i };
+  CATALOG.forEach(item => {
+   const re = own[item.cat]; if (!re) return;
+   const box = v48Q('mini-list-' + item.id); if (!box) return;
+   box.querySelectorAll('.added-mini-chip').forEach(ch => {
+    const del = ch.querySelector('.added-mini-del'); const m = del && (del.getAttribute('onclick') || '').match(/removeItem\((\d+)\)/);
+    const c = m && cart[+m[1]]; if (c && !re.test(c.name) && /^(C?PVC|PPR|ASTM)\b/i.test(c.name)) ch.remove();
+   });
+   const left = box.querySelectorAll('.added-mini-chip').length;
+   if (!left) box.innerHTML = ''; else { const t = box.querySelector('.added-mini-title span'); if (t) t.textContent = `Added Summary (${left}):`; }
+  });
+  return r;
+ };
+})();
+
+// ---- 250: single-choice menus close as soon as you pick (no Done) ----
+(function () {
+ if (!window.matchMedia || !matchMedia('(pointer:coarse)').matches) return;
+ const open = sel => {
+  if (v48Q('v48-sheet')) return;
+  const w = document.createElement('div'); w.id = 'v48-sheet';
+  const lbl = sel.closest('div')?.querySelector('label')?.textContent || '';
+  w.innerHTML = `<div class="v48-sh">${lbl ? `<div class="v48-sh-t">${v47Esc(lbl)}</div>` : ''}${Array.from(sel.options).map((o, i) => o.disabled ? '' : `<button type="button" data-i="${i}" class="${i === sel.selectedIndex ? 'on' : ''}">${v47Esc(o.textContent)}</button>`).join('')}</div>`;
+  w.addEventListener('click', ev => { const b = ev.target.closest('button[data-i]'); if (b) { const i = +b.dataset.i; if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } } w.remove(); });
+  document.body.appendChild(w);
+  const on = w.querySelector('button.on'); if (on) on.scrollIntoView({ block: 'center' });
+ };
+ const handler = ev => {
+  const sel = ev.target; if (!sel || sel.tagName !== 'SELECT' || sel.multiple || sel.disabled || sel.dataset.native || sel.options.length > 60) return;
+  ev.preventDefault(); sel.blur(); open(sel);
+ };
+ document.addEventListener('mousedown', handler, true);
+ document.addEventListener('touchend', ev => { if (ev.target && ev.target.tagName === 'SELECT') handler(ev); }, { capture: true, passive: false });
+})();
+
+// ---- 251: speak a quantity (Malayalam or English) ----
+const V48_NUM = { 'പൂജ്യം': 0, 'ഒന്ന്': 1, 'ഒന്നു': 1, 'രണ്ട്': 2, 'രണ്ടു': 2, 'മൂന്ന്': 3, 'മൂന്നു': 3, 'നാല്': 4, 'നാലു': 4, 'അഞ്ച്': 5, 'ആറ്': 6, 'ഏഴ്': 7, 'എട്ട്': 8, 'ഒമ്പത്': 9, 'ഒൻപത്': 9, 'പത്ത്': 10, 'പതിനൊന്ന്': 11, 'പന്ത്രണ്ട്': 12, 'പതിമൂന്ന്': 13, 'പതിനാല്': 14, 'പതിനഞ്ച്': 15, 'പതിനാറ്': 16, 'പതിനേഴ്': 17, 'പതിനെട്ട്': 18, 'പത്തൊമ്പത്': 19, 'ഇരുപത്': 20, 'ഇരുപത്തഞ്ച്': 25, 'മുപ്പത്': 30, 'നാൽപത്': 40, 'നാല്പത്': 40, 'അമ്പത്': 50, 'അൻപത്': 50, 'അറുപത്': 60, 'എഴുപത്': 70, 'എൺപത്': 80, 'തൊണ്ണൂറ്': 90, 'നൂറ്': 100, 'നൂറു': 100, 'ഇരുന്നൂറ്': 200, 'മുന്നൂറ്': 300, 'അഞ്ഞൂറ്': 500, 'ആയിരം': 1000, 'അര': 0.5,
+ zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000, half: 0.5 };
+function v48ParseQty(t) {
+ t = String(t || '').trim().toLowerCase().replace(/[,]/g, '');
+ const d = t.match(/\d+(\.\d+)?/); if (d) return parseFloat(d[0]);
+ if (V48_NUM[t] != null) return V48_NUM[t];
+ const ml = Object.keys(V48_NUM).filter(k => /[^\x00-\x7f]/.test(k)).sort((a, b) => b.length - a.length).find(k => t.includes(k));
+ if (ml && !/\s/.test(t)) {
+  // compound Malayalam like ഇരുപത്തിരണ്ട് (20 + 2)
+  const tens = Object.entries(V48_NUM).filter(([k, v]) => /[^\x00-\x7f]/.test(k) && v >= 20 && v % 10 === 0 && v < 100);
+  for (const [k, v] of tens) { const stem = k.slice(0, -1); if (t.startsWith(stem)) { const rest = t.slice(stem.length).replace(/^ി|^ത്തി|^ത്തു|^ത്ത/, ''); const u = Object.entries(V48_NUM).find(([kk, vv]) => vv < 10 && kk.includes(rest.slice(0, 3)) && /[^\x00-\x7f]/.test(kk)); return v + (u ? u[1] : 0); } }
+  return V48_NUM[ml];
+ }
+ let total = 0, curv = 0, hit = false;
+ t.split(/[\s-]+/).forEach(w => { const v = V48_NUM[w]; if (v == null) return; hit = true; if (v === 100 || v === 1000) { curv = (curv || 1) * v; if (v === 1000) { total += curv; curv = 0; } } else curv += v; });
+ return hit ? total + curv : null;
+}
+(function v48Mic() {
+ const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+ let target = null, rec = null;
+ const bar = document.createElement('div'); bar.id = 'v48-mic';
+ const lang = () => localStorage.getItem('lo_mic_lang') === 'en' ? 'en' : 'ml';
+ bar.innerHTML = `<span>🎤</span><button type="button" class="v48-mic-lang"></button><button type="button" class="v48-mic-go">🎙</button>`;
+ const lb = bar.querySelector('.v48-mic-lang'), go = bar.querySelector('.v48-mic-go');
+ const paint = () => { lb.textContent = lang() === 'ml' ? 'ML' : 'EN'; };
+ paint();
+ v48Ready(() => document.body.appendChild(bar));
+ bar.addEventListener('mousedown', e => e.preventDefault());
+ lb.addEventListener('click', () => { try { localStorage.setItem('lo_mic_lang', lang() === 'ml' ? 'en' : 'ml'); } catch (e) {} paint(); });
+ go.addEventListener('click', () => {
+  if (!target) return; if (rec) { try { rec.stop(); } catch (e) {} return; }
+  rec = new SR(); rec.lang = lang() === 'ml' ? 'ml-IN' : 'en-IN'; rec.interimResults = false; rec.maxAlternatives = 5;
+  go.classList.add('rec');
+  rec.onresult = ev => {
+   const alts = Array.from(ev.results[0]).map(a => a.transcript);
+   let v = null; for (const a of alts) { v = v48ParseQty(a); if (v != null) break; }
+   if (v == null) { toast('Not understood – please say it again'); return; }
+   target.value = v; target.dispatchEvent(new Event('input', { bubbles: true })); target.dispatchEvent(new Event('change', { bubbles: true }));
+   toast(`🎤 ${v}`);
+  };
+  rec.onerror = () => toast('Not understood – please say it again');
+  rec.onend = () => { go.classList.remove('rec'); rec = null; };
+  try { rec.start(); } catch (e) { go.classList.remove('rec'); rec = null; }
+ });
+ const place = () => { if (!target || !target.isConnected) { bar.style.display = 'none'; return; } const r = target.getBoundingClientRect(); bar.style.display = 'flex'; bar.style.top = Math.max(70, r.top - 46) + 'px'; bar.style.left = Math.min(window.innerWidth - 130, Math.max(6, r.left + r.width / 2 - 60)) + 'px'; };
+ document.addEventListener('focusin', e => { const el = e.target; if (el && el.tagName === 'INPUT' && el.type === 'number') { target = el; place(); } });
+ document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== target) { if (!rec) { target = null; bar.style.display = 'none'; } } }, 150));
+ window.addEventListener('scroll', () => { if (target) place(); }, { passive: true });
+})();
+
+// ---- 252: pipe size picked → same size opens in its fittings ----
+document.addEventListener('change', e => {
+ const el = e.target; if (!el || !el.id) return;
+ const m = el.id.match(/^s-(.+-pipe)$/); if (!m) return;
+ const item = CATALOG.find(x => x.id === m[1]); const fid = item && item.syncFittingId; if (!fid || !V42_FIT[fid]) return;
+ const want = v47Inch(el.value); const sz = V42_FIT[fid].sizes.find(s => Math.abs(v47Inch(s) - want) < 1e-6); if (!sz) return;
+ const st = v42FitState(fid);
+ const hasQ = s => Object.entries(st.q).some(([k, n]) => k.startsWith(s + '|') && n > 0);
+ st.on = st.on.filter(s => s === sz || hasQ(s)); if (!st.on.includes(sz)) st.on.push(sz);
+ const card = v48Q('card-' + fid); if (card) v42RenderFit(card, fid);
+});
+
+// ---- 254: manhole cover count follows the chambers ----
+(function () {
+ const covTot = () => Object.values(_v42mh.q).reduce((a, n) => a + (n > 0 ? n : 0), 0);
+ const covQty = () => (_v42mh.cov != null ? _v42mh.cov : covTot());
+ window.v48MhCov = v => { _v42mh.cov = v === '' ? null : Math.max(0, parseInt(v) || 0); v42MhSum(); };
+ window.v48MhAuto = () => { _v42mh.cov = null; v42MhSum(); };
+ const _s = v42MhSum;
+ v42MhSum = function () {
+  const r = _s.apply(this, arguments);
+  const el = v48Q('v42mh-sum'); if (!el) return r;
+  let box = v48Q('v48-mhcov');
+  if (!box) { box = document.createElement('div'); box.id = 'v48-mhcov'; box.className = 'v48-mhcov'; el.insertAdjacentElement('afterend', box); }
+  const man = _v42mh.cov != null;
+  const inp = box.querySelector('input');
+  if (inp && document.activeElement === inp) { box.querySelector('.v48-auto').style.display = man ? '' : 'none'; inp.classList.toggle('man', man); }
+  else box.innerHTML = `<span>Manhole Cover &amp; Frame</span><input type="number" min="0" inputmode="numeric" class="${man ? 'man' : ''}" value="${covQty() || ''}" placeholder="0" oninput="v48MhCov(this.value)"><span class="v47-muted">Nos ${man ? '' : '(auto)'}</span><button type="button" class="tp-link v48-auto" style="${man ? '' : 'display:none;'}" onclick="v48MhAuto()">↺ Auto</button>`;
+  const d = el.querySelector('.v42-sel-d'); if (d) d.innerHTML = d.innerHTML.replace(/\+ \d+ Manhole Cover &amp; Frame/, `+ ${covQty()} Manhole Cover &amp; Frame`);
+  return r;
+ };
+ document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('.v42-mh-cell')) setTimeout(v42MhSum, 0); });
+ const _a = v42MhAdd;
+ v42MhAdd = async function () {
+  const want = covQty(), tot = covTot();
+  if (want === tot) { const r = await _a.apply(this, arguments); _v42mh.cov = null; return r; }
+  const _put = lxPutEntries;
+  lxPutEntries = function (list) { list.forEach(e => { if (e.name === 'Manhole Cover & Frame') e.qty = want; }); return _put.apply(this, arguments); };
+  try { return await _a.apply(this, arguments); } finally { lxPutEntries = _put; _v42mh.cov = null; }
+ };
+})();
+
+// ---- init ----
+v48Ready(() => {
+ const run = () => { try { v48WaSetup(); v48ProfMore(); v48PaperBar(); v48ProjBtn(); v48Placeholders(); v47ProfBtnSync(); } catch (e) { console.error('v48 init', e); } };
+ run(); setInterval(run, 1500);
+});
 
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script></body>
