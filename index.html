@@ -10095,7 +10095,7 @@ coDownload = async function (fmt) {
 
 
 // ================= v47 A: APP SHELL (nav, home, profile, default shop, tools, Malayalam off) =================
-const LX_APP_VERSION = 'v51';
+const LX_APP_VERSION = 'v52';
 const LX_HIDE_ML = true; // 124: set false to show Malayalam text again
 (function () {
  const css = `
@@ -12960,6 +12960,107 @@ function v51PageHead(g, o) {
   const i = t.indexOf('\n'); return i < 0 ? t + '\n' + head : t.slice(0, i + 1) + head + '\n' + t.slice(i + 1);
  };
 })();
+
+
+// ===================== v52 =====================
+// ---- 300: Bell Push out of catalogue Switches, into Electrical Accessories (template keeps its own bell lines) ----
+(function () {
+ try {
+  const swRow = V47P.sw.secs.find(s => s.t === 'Switches').rows[0];
+  const t0 = swRow.tiles;
+  swRow.tiles = typeof t0 === 'function' ? (c => t0(c).filter(t => !/^BP/.test(t.v))) : t0.filter(t => !/^BP/.test(t.v));
+  const acc = V47P.holders.secs[0].rows;
+  if (!acc.some(r => r.k === 'bpush')) {
+   const i = acc.findIndex(r => /Calling Bell/.test(r.name));
+   acc.splice(i >= 0 ? i + 1 : acc.length, 0, { k: 'bpush', name: 'Bell Push (Modular)', alias: 'bell push switch door bell', brands: typeof V47_HOLDER_BRANDS !== 'undefined' ? V47_HOLDER_BRANDS : undefined, tiles: ['Bell Push', 'Bell Push with Indicator'], compact: true, out: c => ({ name: c.tile.v, size: '-', unit: 'Nos' }) });
+  }
+ } catch (e) {}
+})();
+
+// ---- 299: Copy from also copies the water closet type ----
+(function () {
+ if (typeof v47BCopy !== 'function') return;
+ const _c = v47BCopy;
+ window.v47BCopy = (i, j) => { if (j >= 0 && _pc.cfg[i] && _pc.cfg[j]) _pc.cfg[i].closet = _pc.cfg[j].closet; _c(i, j); };
+})();
+
+// ---- 301: LO Connect link in messages to shops; shop quotation link back into ListOut ----
+const LX_CONNECT_URL = 'https://sharifmech-lo.github.io/listout/connect/';
+function lcB64(o) { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function lcUnB64(c) { c = String(c).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/=]/g, ''); while (c.length % 4) c += '='; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c), ch => ch.charCodeAt(0)))); }
+function lcOn() { return localStorage.getItem('lo_lc_link') !== '0'; }
+function lcPayload() {
+ const v = id => (document.getElementById(id)?.value || '').trim();
+ const nb = !!window._v47NoBrand;
+ return {
+  v: 2, k: window._v50Kind === 'rfq' ? 'rfq' : 'order', d: typeof ensureDocNumber === 'function' ? ensureDocNumber() : '',
+  f: localStorage.getItem('lo_user_name') || '', p: localStorage.getItem('lo_user_phone') || '',
+  c: v('cust-name'), cp: v('cust-phone'), s: [v('bldg-cfg'), v('site-loc')].filter(Boolean).join(', '),
+  n: window._listNote || '',
+  i: (cart || []).map(c => [c.name, c.size && c.size !== '-' ? c.size : '', nb ? '' : (c.brand || ''), Number(c.qty) || 0, c.unit || 'Nos'])
+ };
+}
+function lcLink() { return LX_CONNECT_URL + '#enq=' + lcB64(lcPayload()); }
+function lcLinkText() { return `🔗 *Shop: open this list in LO Connect*\n${lcLink()}`; }
+(function () {
+ const _lt = coListText;
+ coListText = function () { const t = _lt.apply(this, arguments); return window._lcAdd && lcOn() && cart.length ? t + '\n\n' + lcLinkText() : t; };
+ const _tt = coTextTo;
+ coTextTo = function () { window._lcAdd = true; try { return _tt.apply(this, arguments); } finally { window._lcAdd = false; } };
+ // images shared to WhatsApp carry the link as the caption
+ if (navigator.share) {
+  const _ns = navigator.share.bind(navigator);
+  navigator.share = function (d) { try { if (d && d.files && d.files.length && lcOn() && cart.length && window._lcImg) d = Object.assign({}, d, { text: lcLinkText().replace(/\*/g, '') }); } catch (e) {} return _ns(d); };
+ }
+ const _send = coSend; coSend = async function () { window._lcImg = true; try { return await _send.apply(this, arguments); } finally { window._lcImg = false; } };
+})();
+// send sheet: Order / RFQ, brands, and the LO Connect link switch
+v47AskBrands = function () {
+ return new Promise(res => {
+  let kind = window._v50Kind, brands = true, link = lcOn();
+  const w = document.createElement('div'); w.className = 'v50-kind';
+  const paint = () => { w.querySelector('.bx').innerHTML = `<div style="font-size:16px;font-weight:900;margin-bottom:4px;">Send list</div>
+   <div class="lbl">Send as</div><div class="row"><button type="button" data-k="order" class="${kind === 'order' ? 'on' : ''}">🛒 Order</button><button type="button" data-k="rfq" class="${kind === 'rfq' ? 'on' : ''}">💬 Request for Quotation</button></div>
+   <div class="lbl">Brands</div><div class="row"><button type="button" data-b="1" class="${brands ? 'on' : ''}">✓ With Brands</button><button type="button" data-b="0" class="${!brands ? 'on' : ''}">Without Brands</button></div>
+   <div class="lbl">For the shop</div><div class="row"><button type="button" data-l="1" class="${link ? 'on' : ''}" style="flex:1">${link ? '✓ ' : ''}🔗 Add LO Connect link</button></div>
+   <div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline" style="flex:1;" data-x="0">Cancel</button><button type="button" class="btn btn-primary" style="flex:2;" data-x="1">Send →</button></div>`; };
+  w.innerHTML = '<div class="bx"></div>'; paint();
+  w.addEventListener('click', e => {
+   const b = e.target.closest('button'); if (!b) { if (e.target === w) { w.remove(); res(false); } return; }
+   if (b.dataset.k) { kind = b.dataset.k; paint(); return; }
+   if (b.dataset.b) { brands = b.dataset.b === '1'; paint(); return; }
+   if (b.dataset.l) { link = !link; paint(); return; }
+   if (b.dataset.x === '0') { w.remove(); res(false); return; }
+   if (b.dataset.x === '1') { window._v50Kind = kind; try { localStorage.setItem('lo_send_kind', kind); localStorage.setItem('lo_lc_link', link ? '1' : '0'); } catch (er) {} window._v47NoBrand = !brands; w.remove(); res(true); }
+  });
+  document.body.appendChild(w);
+ });
+};
+// quotation link from LO Connect: #lcq=...
+function lcQuoteShow(q) {
+ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+ const rs = n => 'Rs. ' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+ const w = document.createElement('div'); w.className = 'v50-kind';
+ const rows = (q.i || []).map((r, k) => `<tr><td style="padding:5px 4px;border-bottom:1px solid #eee;">${k + 1}. ${esc(r[0])}${r[1] ? ' [' + esc(r[1]) + ']' : ''}${r[2] ? ' <span style="color:#64748b">(' + esc(r[2]) + ')</span>' : ''}<div style="color:#64748b;font-size:12px;">${esc(r[3])} ${esc(r[4])}${r[5] === null ? ' · not in stock' : r[5] === '' ? ' · rate to confirm' : ' × ' + rs(r[5])}</div></td><td style="text-align:right;font-weight:800;padding:5px 4px;border-bottom:1px solid #eee;white-space:nowrap;">${r[5] === null || r[5] === '' ? '—' : rs(r[5] * r[3])}</td></tr>`).join('');
+ w.innerHTML = `<div class="bx" style="max-height:88vh;overflow:auto;"><div style="font-size:16px;font-weight:900;">🧾 Quotation from ${esc(q.sh || 'shop')}</div>
+  <div style="color:#64748b;font-size:13px;margin:2px 0 8px;">${esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}${q.sp ? ' · 📞 ' + esc(q.sp) : ''}</div>
+  <table style="width:100%;border-collapse:collapse;font-size:13.5px;">${rows}</table>
+  <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:900;margin:10px 0;"><span>Total</span><span style="color:#ea580c;">${rs(q.t)}</span></div>
+  <div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline" style="flex:1;" data-x="0">Close</button>${q.sp ? `<button type="button" class="btn btn-primary" style="flex:2;" data-x="wa">💬 Reply to shop</button>` : ''}</div></div>`;
+ w.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) { if (e.target === w) w.remove(); return; } if (b.dataset.x === 'wa') openExternal(`https://wa.me/91${String(q.sp).replace(/\D/g, '').slice(-10)}`); w.remove(); });
+ document.body.appendChild(w);
+}
+function lcQuoteFromHash() {
+ const h = location.hash; const i = h.indexOf('lcq='); if (i < 0) return;
+ try {
+  const q = lcUnB64(h.slice(i + 4)); history.replaceState(null, '', location.pathname + location.search);
+  q.dt = q.dt || new Date().toLocaleDateString('en-IN');
+  const all = JSON.parse(localStorage.getItem('lo_quotes') || '[]'); all.unshift(Object.assign({ at: Date.now() }, q)); localStorage.setItem('lo_quotes', JSON.stringify(all.slice(0, 50)));
+  setTimeout(() => lcQuoteShow(q), 900);
+ } catch (e) { toast('This quotation link is not valid'); }
+}
+window.addEventListener('hashchange', lcQuoteFromHash);
+setTimeout(lcQuoteFromHash, 600);
 
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script></body>

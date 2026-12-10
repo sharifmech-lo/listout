@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LO Connect">
+
+<title>LO Connect – Shop App for ListOut</title>
+<meta name="claude:search" content="LO Connect is a phone app for electrical and plumbing shops in the ListOut family. Lists sent from ListOut open with one tap; items are matched with the shop's SincA price list and priced as orders (selling price) or quotations (cost + margin). Shops receive material lists from electricians (WhatsApp text, photos, PDFs, voice), price them from their own price list and send quotations, keep contacts of electricians and suppliers, plan weekly supplier orders, send purchase orders and track deliveries. Dark slate header with orange accents, bottom tab bar and card lists, like a shop's order book.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a busy shop counter – quick, plain, no fuss
+   IDEA: the shop's order book: lists in, quotes out, supplier orders in the back pages
+   PICTURE: the inbox of lists, the week of supplier order days, the priced quote
+   COLOUR+TYPE: ListOut slate + orange, Inter
+   LAYOUT: one-column phone app, bottom tabs, full-screen sheets */
+:root{color-scheme:light dark;--bg:light-dark(#f1f5f9,#0b1120);--card:light-dark(#fff,#131b2e);--ink:light-dark(#0f172a,#e5e9f0);--muted:light-dark(#64748b,#94a3b8);--line:light-dark(#e2e8f0,#243049);--in:light-dark(#fff,#0f1627);--inl:light-dark(#cbd5e1,#334155);--dark:#0f172a;--or:#ea580c;--orl:light-dark(#fff7ed,#2a1709);--gr:#16a34a;--rd:#dc2626}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(76px + env(safe-area-inset-bottom));overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.btn{border:none;border-radius:11px;min-height:44px;padding:10px 14px;font:800 14px/1.2 inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;text-align:center}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.chipb:focus-visible{outline:3px solid #fdba74;outline-offset:1px}
+.bp{background:var(--or);color:#fff}.bd{background:light-dark(#0f172a,#e2e8f0);color:light-dark(#fff,#0f172a)}.bg{background:var(--gr);color:#fff}
+.bo{background:var(--card);color:var(--ink);border:1.5px solid var(--inl)}.bs{min-height:36px;padding:7px 10px;font-size:12.5px;border-radius:9px}.bb{width:100%}
+.btn[disabled]{opacity:.5;pointer-events:none}
+input,select,textarea{width:100%;padding:10px 11px;border:1.5px solid var(--inl);border-radius:10px;font:16px inherit;background:var(--in);color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin:10px 0 4px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mu{color:var(--muted);font-size:13px}.h{font-weight:800;font-size:15px}.ttl{font-weight:900;font-size:17px;margin:2px 0 8px}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:900;white-space:nowrap}
+.b-new{background:#ffedd5;color:#9a3412}.b-q{background:#dbeafe;color:#1e40af}.b-c{background:#dcfce7;color:#166534}.b-l{background:#e2e8f0;color:#475569}.b-no{background:#fee2e2;color:#991b1b}.b-ai{background:#ede9fe;color:#5b21b6}
+.amt{font-weight:900;color:var(--or);white-space:nowrap}.num{text-align:right;white-space:nowrap}
+.empty{text-align:center;color:var(--muted);padding:30px 12px;font-size:14px}
+.chipb{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--inl);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 11px;font:800 12.5px inherit;min-height:34px;cursor:pointer;margin:3px 4px 0 0}
+.chipb.on{background:var(--or);border-color:var(--or);color:#fff}
+.chipb.dl{border-color:#86efac;background:light-dark(#f0fdf4,#0f2a1a)}.chipb.late{border-color:#fca5a5;background:light-dark(#fef2f2,#2a1010)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:99px;font-size:13.5px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99;max-width:92%;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--dark);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));position:sticky;top:0;z-index:20;border-bottom:3px solid var(--or)}
+header .in{max-width:680px;margin:0 auto;display:flex;align-items:center;gap:10px}
+header h1{margin:0;font-size:18px;font-weight:900;line-height:1.15}
+header .sub{font-size:12px;color:#fdba74;font-weight:700}
+.chip{flex:0 0 auto;font-size:11px;font-weight:800;padding:4px 9px;border-radius:99px;background:#1e293b;color:#cbd5e1;white-space:nowrap}
+.chip.on{background:#14532d;color:#bbf7d0}
+.hbtn{flex:0 0 auto;background:#1e293b;color:#fff;border:none;border-radius:10px;min-height:40px;padding:6px 11px;font:800 12.5px inherit;cursor:pointer}
+main{padding:12px;max-width:680px;margin:0 auto}
+.tab{display:none}.tab.on{display:block}
+</style>
+<header><div class="in"><div style="flex:1"><h1 id="h-shop">LO Connect</h1><div class="sub" id="h-sub">Lists from ListOut → quotations</div></div><span class="chip" id="sync">On this phone</span><button class="hbtn" data-a="tab" data-i="shop">My shop</button></div></header>
+
+<main>
+<!-- INBOX -->
+<style>
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.filters button{flex:none;border:1.5px solid var(--inl);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 13px;font:800 13px inherit;min-height:36px;cursor:pointer}
+.filters button.on{background:var(--or);border-color:var(--or);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat b{display:block;font-size:22px;font-weight:900;line-height:1.1}.stat span{font-size:12px;color:var(--muted);font-weight:700}
+.eq{cursor:pointer}
+.alert{border-color:#fdba74;background:var(--orl)}
+</style>
+<section class="tab on" id="tab-inbox">
+ <div id="today-card"></div>
+ <div class="stats" id="stats"></div>
+ <div class="card">
+  <input type="search" id="e-search" placeholder="Search customer, electrician, site" aria-label="Search enquiries">
+  <div class="filters" style="margin-top:8px" id="filters"></div>
+ </div>
+ <div id="enq-list"></div>
+</section>
+
+<!-- ADD LIST -->
+<style>
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
+.tile{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;min-height:92px}
+.tile.on{border-color:var(--or);background:var(--orl)}
+.tile b{display:block;font-size:14.5px;font-weight:900}.tile i{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:3px}
+.tile svg{width:24px;height:24px;color:var(--or);margin-bottom:4px}
+.pane{display:none}.pane.on{display:block}
+.mic{width:84px;height:84px;border-radius:50%;border:none;background:var(--or);color:#fff;display:grid;place-items:center;margin:6px auto;cursor:pointer}
+.mic.live{background:var(--rd);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(220,38,38,.18)}}
+.ai-note{font-size:12.5px;border-radius:10px;padding:8px 10px;background:light-dark(#ede9fe,#241a3d);color:light-dark(#4c1d95,#d8ccff);margin-top:8px}
+.prog{font-size:13px;color:var(--muted);margin-top:8px;white-space:pre-wrap;max-height:90px;overflow:auto}
+</style>
+<section class="tab" id="tab-add">
+ <div class="tiles">
+  <button class="tile on" data-a="pane" data-i="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 10h16M4 15h10"/></svg><b>Paste text / code</b><i>WhatsApp ലിസ്റ്റ്, LO code</i></button>
+  <button class="tile" data-a="pane" data-i="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-7 7"/></svg><b>Photo or PDF</b><i>എഴുതിയ ലിസ്റ്റ്, PDF</i></button>
+  <button class="tile" data-a="pane" data-i="voice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><b>Voice</b><i>പറഞ്ഞു കൊടുക്കാം</i></button>
+  <button class="tile" data-a="manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><b>Type manually</b><i>Counter order</i></button>
+ </div>
+ <div class="card pane on" id="pane-text">
+  <div class="h">Paste the list</div>
+  <div class="mu">Paste the whole WhatsApp message from ListOut (with its LO code), a link, or any typed list. Supplier replies with an LV1 code also work here.</div>
+  <textarea id="t-box" style="margin-top:8px" placeholder="*Material List* – Customer&#10;1. PVC Elbow [1&quot;] (Astral) – *20 Nos*&#10;..."></textarea>
+  <div class="g2" style="margin-top:8px"><button class="btn bd" data-a="readText">Read list</button><button class="btn bo ai-only" data-a="aiText">Read with AI</button></div>
+  <div class="mu" style="margin-top:6px">“Read list” works offline for ListOut lists. Use AI for messy or Malayalam text.</div>
+ </div>
+ <div class="card pane" id="pane-file">
+  <div class="h">Photo of a list, or a PDF</div>
+  <div class="mu">Handwritten notes, printed lists, ListOut PDFs. Up to 6 photos or pages.</div>
+  <input type="file" id="f-in" accept="image/*,application/pdf" multiple style="margin-top:8px">
+  <button class="btn bp bb" style="margin-top:8px" data-a="readFiles">Convert to list</button>
+  <div class="prog" id="f-prog"></div>
+ </div>
+ <div class="card pane" id="pane-voice">
+  <div class="h">Speak the list</div>
+  <div class="mu">Say item, size, brand and quantity, one after another. You can also play a WhatsApp voice note below and repeat it.</div>
+  <button class="mic" id="mic" data-a="mic" aria-label="Start or stop voice"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <div class="mu" id="mic-state" style="text-align:center">Tap to talk</div>
+  <div id="v-lang" style="display:none"><label for="v-lang-sel">Speech language</label><select id="v-lang-sel"><option value="en-IN">English (India)</option><option value="ml-IN">Malayalam</option></select></div>
+  <label for="v-text">What was heard (you can edit)</label>
+  <textarea id="v-text" placeholder="e.g. one inch PVC elbow Astral twenty numbers, half inch ball valve ten…"></textarea>
+  <div class="mu" id="v-partial"></div>
+  <label for="v-audio">Voice note file (to listen)</label>
+  <input type="file" id="v-audio" accept="audio/*">
+  <audio id="v-player" controls style="width:100%;margin-top:6px;display:none"></audio>
+  <button class="btn bp bb" style="margin-top:10px" data-a="aiVoice">Convert to list</button>
+ </div>
+ <div class="ai-note" id="ai-note">Checking AI reading…</div>
+</section>
+
+<!-- ORDERS (to suppliers) -->
+<style>
+.wk{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.wk:first-child{border-top:0}
+.wk b{font-size:13px}.wk.today b{color:var(--or)}
+</style>
+<section class="tab" id="tab-orders">
+ <div class="card">
+  <div class="row"><div class="ttl" style="margin:0">This week</div><button class="btn bp bs" style="flex:0 0 auto" data-a="poNew">New order</button></div>
+  <div class="mu" style="margin:2px 0 6px">Order days come from each supplier's details. Tap a supplier to start an order.</div>
+  <div id="week"></div>
+ </div>
+ <div class="card"><div class="filters" id="po-filters"></div></div>
+ <div id="po-list"></div>
+ <div class="card">
+  <div class="h">Supplier reply</div>
+  <div class="mu">Paste a quote or invoice message from LO Vendors (with its LV1 code). Rates and deliveries update the order and your costs.</div>
+  <textarea id="lv-box" style="min-height:80px;margin-top:8px" placeholder="LV1:..."></textarea>
+  <button class="btn bd bb" style="margin-top:8px" data-a="readLV">Read supplier reply</button>
+ </div>
+</section>
+
+<!-- CONTACTS -->
+<section class="tab" id="tab-contacts">
+ <div class="card">
+  <div class="filters" id="ct-seg"></div>
+  <div class="row" style="margin-top:8px"><input type="search" id="c-search" placeholder="Search name, phone, place, brand" aria-label="Search contacts"><button class="btn bp" style="flex:0 0 auto" data-a="conNew">Add</button></div>
+ </div>
+ <div id="c-list"></div>
+</section>
+
+<!-- PRICES -->
+<style>.pr{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.pr .r{flex:0 0 auto;text-align:right}</style>
+<section class="tab" id="tab-prices">
+ <div class="card">
+  <input type="search" id="p-search" placeholder="Search your price list" aria-label="Search prices">
+  <div class="g2" style="margin-top:8px"><button class="btn bp" data-a="priceNew">Add item</button><button class="btn bo" data-a="openImp">Import / Export</button></div>
+  <div class="mu" style="margin-top:8px" id="p-count"></div>
+ </div>
+ <div id="price-list"></div>
+</section>
+
+<!-- SHOP -->
+<section class="tab" id="tab-shop">
+ <div class="card">
+  <div class="ttl">Shop details</div>
+  <label for="s-name">Shop name</label><input id="s-name" placeholder="e.g. Al Ameen Sanitary & Electricals">
+  <div class="g2">
+   <div><label for="s-phone">WhatsApp number</label><input id="s-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits"></div>
+   <div><label for="s-place">Place</label><input id="s-place" placeholder="e.g. Mukkam"></div>
+  </div>
+  <label for="s-address">Address (printed on PDFs and orders)</label><input id="s-address">
+  <div class="g3">
+   <div><label for="s-gstin">GSTIN</label><input id="s-gstin" placeholder="optional"></div>
+   <div><label for="s-prefix">Quote prefix</label><input id="s-prefix" placeholder="Q"></div>
+   <div><label for="s-poPrefix">Order prefix</label><input id="s-poPrefix" placeholder="PO"></div>
+  </div>
+  <div class="g2">
+   <div><label for="s-gstMode">GST on quotes</label><select id="s-gstMode"><option value="none">Don't show GST</option><option value="incl">Rates include GST</option><option value="add">Add GST on top</option></select></div>
+   <div><label for="s-gst">Default GST %</label><input id="s-gst" type="number" inputmode="decimal" min="0" max="28"></div>
+  </div>
+  <label for="s-note">Note at the end of every quote</label><textarea id="s-note" style="min-height:70px" placeholder="Prices valid for 3 days. Free delivery within 5 km."></textarea>
+  <button class="btn bp bb" style="margin-top:12px" data-a="saveShop">Save shop details</button>
+ </div>
+ <div class="card">
+  <div class="h">Backup</div>
+  <div class="mu" id="bk-note" style="margin:4px 0 8px">Your data is saved on this phone. Download a backup now and then.</div>
+  <div class="g2"><button class="btn bd" data-a="backup">Download backup</button><label class="btn bo" style="margin:0;color:var(--ink);font-size:14px">Restore<input type="file" id="rs-in" accept=".json,application/json" hidden></label></div>
+ </div>
+</section>
+</main>
+
+<style>
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:30}
+nav button{flex:1;border:none;background:none;padding:9px 2px 10px;font:800 11.5px inherit;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;cursor:pointer}
+nav svg{width:22px;height:22px}
+nav button.on{color:var(--or);box-shadow:inset 0 3px 0 var(--or)}
+nav .dot{background:var(--or);color:#fff;border-radius:99px;font-size:10px;padding:0 5px;margin-left:2px}
+</style>
+<nav>
+ <button class="on" id="nv-inbox" data-a="tab" data-i="inbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z"/></svg><span>Inbox<span id="nv-dot"></span></span></button>
+ <button id="nv-add" data-a="tab" data-i="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add list</span></button>
+ <button id="nv-orders" data-a="tab" data-i="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Orders<span id="nv-odot"></span></span></button>
+ <button id="nv-contacts" data-a="tab" data-i="contacts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .8 3.2 2.6 3.5 5.2"/></svg><span>Contacts</span></button>
+ <button id="nv-prices" data-a="tab" data-i="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12 12 20 4 12V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg><span>Prices</span></button>
+</nav>
+
+<style>
+.full{position:fixed;inset:0;background:var(--bg);z-index:40;overflow:auto;display:none;padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+.full.open{display:block}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.6);display:none;align-items:flex-end;justify-content:center;z-index:60}
+.modal.open{display:flex}
+.sheet{background:var(--card);width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.sum{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--or);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:45}
+.sum .in{max-width:680px;margin:0 auto}
+.tl{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
+.tl.big{font-size:18px;font-weight:900;margin:2px 0 8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+.drow{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--card)}
+.drow .g4{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 72px 82px;gap:6px;margin-top:6px}
+.drow input,.drow select{padding:8px;font-size:16px}
+.x{border:none;background:none;color:var(--rd);font:800 13px inherit;cursor:pointer;padding:6px;min-height:36px}
+.sug{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--in);color:var(--ink);border-radius:10px;padding:8px 10px;margin-top:6px;font:inherit;cursor:pointer}
+.days{display:flex;flex-wrap:wrap}
+@media(max-width:420px){.drow .g4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g3.st{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+
+<div class="full" id="enq-view">
+ <header><div class="in"><button class="btn bo bs" style="flex:0 0 auto" data-a="closeEnq">Back</button><div style="flex:1"><h1 id="ev-title">Enquiry</h1><div class="sub" id="ev-sub"></div></div></div></header>
+ <main id="ev-body"></main>
+ <div class="sum" id="ev-sum"></div>
+</div>
+
+<div class="full" id="po-view">
+ <header><div class="in"><button class="btn bo bs" style="flex:0 0 auto" data-a="closePo">Back</button><div style="flex:1"><h1 id="pv-title">Order</h1><div class="sub" id="pv-sub"></div></div></div></header>
+ <main id="pv-body"></main>
+ <div class="sum" id="pv-sum"></div>
+</div>
+
+<div class="full" id="sup-view">
+ <header><div class="in"><button class="btn bo bs" style="flex:0 0 auto" data-a="closeSup">Back</button><div style="flex:1"><h1 id="sv-title">Supplier</h1><div class="sub">Contact, materials, order days</div></div></div></header>
+ <main>
+  <div class="card">
+   <label for="v-name" style="margin-top:0">Supplier / distributor name</label><input id="v-name" placeholder="e.g. Malabar Pipes & Fittings">
+   <div class="g2">
+    <div><label for="v-person">Contact person</label><input id="v-person"></div>
+    <div><label for="v-phone">WhatsApp number</label><input id="v-phone" type="tel" inputmode="numeric" maxlength="10"></div>
+    <div><label for="v-place">Place</label><input id="v-place"></div>
+    <div><label for="v-gstin">GSTIN</label><input id="v-gstin" placeholder="optional"></div>
+   </div>
+   <label for="v-cats">Materials they supply</label><input id="v-cats" placeholder="e.g. PVC pipes, CPVC fittings, tanks">
+   <label for="v-brands">Brands</label><input id="v-brands" placeholder="e.g. Astral, Ashirvad, Sintex">
+  </div>
+  <div class="card">
+   <div class="h">Ordering and delivery</div>
+   <label>Weekly order day(s)</label><div class="days" id="v-days"></div>
+   <div class="g2">
+    <div><label for="v-lead">Delivery after (days)</label><input id="v-lead" type="number" inputmode="numeric" min="0" max="30" placeholder="e.g. 2"></div>
+    <div><label for="v-credit">Credit (days)</label><input id="v-credit" type="number" inputmode="numeric" min="0" placeholder="e.g. 30"></div>
+   </div>
+   <label for="v-deliv">Delivery details</label><input id="v-deliv" placeholder="e.g. Own vehicle, free above Rs. 10,000, cut-off 11 am">
+   <label for="v-note">Notes</label><textarea id="v-note" style="min-height:64px"></textarea>
+  </div>
+  <div id="sv-orders"></div>
+  <button class="btn bo bb" id="v-del" style="color:var(--rd)" data-a="supDel">Delete supplier</button>
+ </main>
+ <div class="sum"><div class="in g2"><a class="btn bg" id="v-wa" href="#" target="_blank" rel="noopener">WhatsApp</a><button class="btn bp" data-a="supSave">Save supplier</button></div></div>
+</div>
+
+<div class="full" id="draft-view">
+ <header><div class="in"><button class="btn bo bs" style="flex:0 0 auto" data-a="closeDraft">Cancel</button><div style="flex:1"><h1>Check the list</h1><div class="sub" id="dv-sub"></div></div></div></header>
+ <main id="dv-body"></main>
+ <div class="sum"><div class="in g2"><button class="btn bo" data-a="draftAdd">Add row</button><button class="btn bp" data-a="draftSave">Save to inbox</button></div></div>
+</div>
+
+<div class="modal" id="item-modal"><div class="sheet">
+ <div class="ttl" id="im-title">Item</div>
+ <label for="im-name">Item name</label><input id="im-name" autocomplete="off">
+ <div id="im-sug"></div>
+ <div class="g2">
+  <div><label for="im-size">Size</label><input id="im-size"></div>
+  <div><label for="im-brand">Brand</label><input id="im-brand"></div>
+  <div><label for="im-qty">Qty</label><input id="im-qty" type="number" inputmode="decimal" min="0"></div>
+  <div><label for="im-unit">Unit</label><input id="im-unit" list="units"></div>
+  <div><label for="im-price" id="im-price-l">Rate (Rs.)</label><input id="im-price" type="number" inputmode="decimal" min="0" step="0.01"></div>
+  <div id="im-gst-w"><label for="im-gst">GST %</label><input id="im-gst" type="number" inputmode="decimal" min="0" max="28" placeholder="default"></div>
+ </div>
+ <div class="g2" style="margin-top:12px"><button class="btn bo" data-a="closeModal" data-i="item-modal">Cancel</button><button class="btn bp" data-a="itemSave">Save</button></div>
+ <button class="btn bo bb" id="im-del" style="margin-top:8px;color:var(--rd)" data-a="itemDel">Remove from this list</button>
+</div></div>
+
+<div class="modal" id="price-modal"><div class="sheet">
+ <div class="ttl" id="pm-title">Add item</div>
+ <label for="pm-name">Item name</label><input id="pm-name" placeholder="e.g. CPVC Pipe (SDR 11)">
+ <div class="g2">
+  <div><label for="pm-size">Size</label><input id="pm-size" placeholder='e.g. 1"'></div>
+  <div><label for="pm-brand">Brand</label><input id="pm-brand" placeholder="e.g. Astral"></div>
+  <div><label for="pm-unit">Unit</label><input id="pm-unit" list="units" placeholder="Nos / Mtr / Length"></div>
+  <div><label for="pm-price">Selling rate (Rs.)</label><input id="pm-price" type="number" inputmode="decimal" min="0" step="0.01"></div>
+  <div><label for="pm-cost">Buying cost (Rs.)</label><input id="pm-cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="optional"></div>
+  <div><label for="pm-gst">GST %</label><input id="pm-gst" type="number" inputmode="decimal" min="0" max="28" placeholder="default"></div>
+ </div>
+ <label for="pm-sid">Usual supplier</label><select id="pm-sid"></select>
+ <div class="g2" style="margin-top:12px"><button class="btn bo" data-a="closeModal" data-i="price-modal">Cancel</button><button class="btn bp" data-a="priceSave">Save</button></div>
+ <button class="btn bo bb" id="pm-del" style="margin-top:8px;color:var(--rd)" data-a="priceDel">Delete item</button>
+</div></div>
+
+<div class="modal" id="con-modal"><div class="sheet">
+ <div class="ttl" id="cm-title">Electrician / plumber</div>
+ <label for="cm-name">Name</label><input id="cm-name" placeholder="e.g. Hameed Poyilil">
+ <div class="g2">
+  <div><label for="cm-phone">WhatsApp number</label><input id="cm-phone" type="tel" inputmode="numeric" maxlength="10"></div>
+  <div><label for="cm-trade">Work</label><select id="cm-trade"><option value="">—</option><option>Electrician</option><option>Plumber</option><option>Electrician & Plumber</option><option>Contractor</option><option>Other</option></select></div>
+ </div>
+ <label for="cm-place">Place</label><input id="cm-place">
+ <label for="cm-note">Notes</label><input id="cm-note" placeholder="e.g. Pays monthly, gives 2% commission">
+ <div id="cm-hist"></div>
+ <div class="g2" style="margin-top:12px"><a class="btn bg" id="cm-wa" href="#" target="_blank" rel="noopener">WhatsApp</a><button class="btn bp" data-a="conSave">Save</button></div>
+ <div class="g2" style="margin-top:8px"><button class="btn bo" data-a="closeModal" data-i="con-modal">Close</button><button class="btn bo" id="cm-del" style="color:var(--rd)" data-a="conDel">Delete</button></div>
+</div></div>
+
+<div class="modal" id="pick-modal"><div class="sheet">
+ <div class="ttl">Order from which supplier?</div>
+ <div id="pick-list"></div>
+ <div class="g2" style="margin-top:10px"><button class="btn bo" data-a="closeModal" data-i="pick-modal">Cancel</button><button class="btn bp" data-a="pickNewSup">Add supplier</button></div>
+</div></div>
+
+<div class="modal" id="imp-modal"><div class="sheet">
+ <div class="ttl">Import / export price list</div>
+ <div class="mu">One item per line: <b>name, size, brand, unit, rate, GST%</b> (GST optional). A CSV file from Excel works too.</div>
+ <textarea id="imp-box" style="min-height:150px;margin-top:8px" placeholder='PVC Pipe 4kg, 1", Astral, Length, 420, 18'></textarea>
+ <div class="g2" style="margin-top:8px"><button class="btn bp" data-a="impLines">Import lines</button><label class="btn bo" style="margin:0;color:var(--ink);font-size:14px">CSV file<input type="file" id="imp-csv" accept=".csv,.txt,text/csv,text/plain" hidden></label></div>
+ <div class="h" style="margin-top:14px">From a supplier price list photo / PDF</div>
+ <div class="mu">AI reads rates from a printed price list.</div>
+ <input type="file" id="imp-ai" accept="image/*,application/pdf" multiple style="margin-top:6px">
+ <button class="btn bd bb ai-only" style="margin-top:8px" data-a="impAI">Read prices with AI</button>
+ <div class="prog" id="imp-prog"></div>
+ <div class="g2" style="margin-top:14px"><button class="btn bo" data-a="expCSV">Download CSV</button><button class="btn bo" data-a="expCopy">Copy list</button></div>
+ <div class="g2" style="margin-top:8px"><button class="btn bo" data-a="samples">Add sample items</button><button class="btn bo" data-a="closeModal" data-i="imp-modal">Close</button></div>
+</div></div>
+
+<div class="modal" id="ask-modal"><div class="sheet">
+ <div class="ttl" id="ask-t"></div><div class="mu" id="ask-m"></div>
+ <div class="g2" style="margin-top:14px"><button class="btn bo" data-a="askNo">Cancel</button><button class="btn bp" data-a="askYes" id="ask-y">OK</button></div>
+</div></div>
+
+<datalist id="units"><option>Nos</option><option>Mtr</option><option>Length</option><option>Coil</option><option>Roll</option><option>Box</option><option>Set</option><option>Pkt</option><option>Kg</option><option>Ltr</option></datalist>
+<datalist id="cons"></datalist>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- basics ---------- */
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const rs = n => 'Rs. ' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const UNITS = ['Nos', 'Mtr', 'Length', 'Coil', 'Roll', 'Box', 'Set', 'Pkt', 'Kg', 'Ltr'];
+function ld(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function svl(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+let tt; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
+const pad = n => String(n).padStart(2, '0');
+const isoD = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const todayISO = () => isoD(new Date());
+const parseD = s => { const a = String(s || '').split('-').map(Number); return a.length === 3 && a[0] ? new Date(a[0], a[1] - 1, a[2]) : null; };
+const addDays = (s, n) => { const d = parseD(s) || new Date(); d.setDate(d.getDate() + n); return isoD(d); };
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const fmtD = s => { const d = parseD(s); return d ? DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + d.toLocaleString('en-IN', { month: 'short' }) : ''; };
+const today = () => new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+const wa = (ph, text) => { const t = ph10(ph); return 'https://wa.me/' + (t.length === 10 ? '91' + t : '') + (text ? '?text=' + encodeURIComponent(text) : ''); };
+function b64(o) { const bytes = new TextEncoder().encode(JSON.stringify(o)); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin); }
+function unb64(c) { c = c.replace(/-/g, '+').replace(/_/g, '/'); while (c.length % 4) c += '='; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c), ch => ch.charCodeAt(0)))); }
+
+/* ---------- data ---------- */
+const SHOP0 = { name: '', phone: '', place: '', address: '', gstin: '', prefix: 'Q', next: 1, poPrefix: 'PO', poNext: 1, gstMode: 'none', gst: 18, note: '' };
+let shop = Object.assign({}, SHOP0, ld('so_shop', {}));
+const K = { p: 'so_prices', e: 'so_enqs', c: 'so_contacts', v: 'so_suppliers', o: 'so_pos' };
+const S = {}; Object.keys(K).forEach(k => { S[k] = ld(K[k], []); });
+function fixEnq(e) { if (e.disc == null) e.disc = 0; if (!e.status) e.status = 'new'; e.items = e.items || []; e.items.forEach(it => { if (it.gst == null) it.gst = ''; if (it.avail == null) it.avail = true; if (it.price == null) it.price = ''; }); return e; }
+function fixPo(o) { o.items = o.items || []; o.deliv = o.deliv || {}; o.items.forEach(it => { if (it.price == null) it.price = ''; if (it.recv == null) it.recv = ''; }); return o; }
+S.e.forEach(fixEnq); S.o.forEach(fixPo);
+const getEnq = id => S.e.find(e => e.id === id), getPo = id => S.o.find(o => o.id === id), getSup = id => S.v.find(v => v.id === id), getCon = id => S.c.find(c => c.id === id);
+
+/* ---------- storage: phone + Claude account sync ---------- */
+let COL = null, chain = Promise.resolve(); const pend = {};
+function setSync(s) { const c = $('sync'); c.className = 'chip' + (s === 'on' ? ' on' : ''); c.textContent = s === 'on' ? 'Synced' : s === 'err' ? 'Sync paused' : 'On this phone'; if (s === 'on') $('bk-note').textContent = 'Saved on this phone and in your Claude account, so it opens on your other devices too.'; }
+function queue(fn) { chain = chain.then(fn).catch(() => setSync('err')); }
+function rPut(key, obj) { if (!COL) return; clearTimeout(pend[key]); pend[key] = setTimeout(() => { const v = JSON.parse(JSON.stringify(obj)); queue(() => COL.doc(key).set(v)); }, 500); }
+function rDel(key) { if (!COL) return; clearTimeout(pend[key]); queue(() => COL.doc(key).delete()); }
+function save(k, obj) { svl(K[k], S[k]); if (obj) rPut(k + '_' + obj.id, Object.assign({ _k: k }, obj)); }
+function remove(k, id) { S[k] = S[k].filter(x => x.id !== id); svl(K[k], S[k]); rDel(k + '_' + id); }
+function putShop() { svl('so_shop', shop); rPut('shop', Object.assign({ _k: 's' }, shop)); }
+const strip = o => { const c = JSON.parse(JSON.stringify(o)); delete c._k; return c; };
+async function initDb() {
+  if (!(window.claude && claude.use)) return;
+  try {
+    const db = await claude.use('db'), user = await claude.use('user');
+    if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const col = db.collection('data/users/' + id);
+    const snap = await Promise.race([col.get(), new Promise((_, r) => setTimeout(() => r(new Error('slow')), 10000))]);
+    const cached = !!(snap.metadata && snap.metadata.fromCache);
+    COL = col;
+    if (snap.docs.length) {
+      const R = { p: [], e: [], c: [], v: [], o: [] }; let SS = null;
+      snap.docs.forEach(d => { const v = d.data(); if (!v) return; if (v._k === 's') SS = strip(v); else if (R[v._k]) R[v._k].push(strip(v)); });
+      Object.keys(K).forEach(k => {
+        const ids = new Set(R[k].map(x => x.id)), localOnly = S[k].filter(x => !ids.has(x.id));
+        S[k] = R[k].concat(localOnly); localOnly.forEach(x => rPut(k + '_' + x.id, Object.assign({ _k: k }, x))); svl(K[k], S[k]);
+      });
+      S.e.forEach(fixEnq); S.o.forEach(fixPo); S.e.sort((a, b) => b.received - a.received);
+      if (SS) { shop = Object.assign({}, SHOP0, SS); svl('so_shop', shop); }
+    } else if (!cached) {
+      if (shop.name) putShop();
+      Object.keys(K).forEach(k => S[k].forEach(x => rPut(k + '_' + x.id, Object.assign({ _k: k }, x))));
+    }
+    linkAll(); setSync('on'); renderAll();
+  } catch (e) { setSync(COL ? 'err' : ''); }
+}
+
+/* ---------- AI (Claude) ---------- */
+let SAMPLE = null, IMG = false, DL = null, DICT = null;
+async function initCaps() {
+  if (!(window.claude && claude.use)) { aiNote(); return; }
+  claude.use('downloads').then(d => { DL = d; }).catch(() => { });
+  claude.use('dictation').then(d => { DICT = d; if (d) wireDict(); }).catch(() => { });
+  try { SAMPLE = await claude.use('sample'); if (SAMPLE) { try { const l = await SAMPLE.limits(); IMG = !!(l && l.images); } catch (e) { IMG = true; } } } catch (e) { SAMPLE = null; }
+  aiNote();
+}
+function aiNote() {
+  $('ai-note').textContent = SAMPLE ? 'AI reading is on: Claude turns photos, PDFs, messy text and speech into a clean list. You check it before it is saved.' : 'AI reading is not available in this view. Pasted ListOut lists and manual entry still work. Open this app in Claude to read photos, PDFs and voice.';
+  document.querySelectorAll('.ai-only').forEach(b => { b.disabled = !SAMPLE; });
+}
+function parseJSON(t) { const s = String(t || ''); const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a < 0 || b < a) throw new Error('no json'); return JSON.parse(s.slice(a, b + 1)); }
+async function ask(prompt, images, progEl) {
+  if (!SAMPLE) throw { code: 'none' };
+  const opts = { modelTier: 'default' };
+  if (images && images.length) opts.images = images;
+  if (progEl) opts.onText = ({ text }) => { progEl.textContent = text && text.length > 12 ? 'Reading… ' + text.length + ' characters so far' : 'Thinking…'; };
+  const r = await SAMPLE(prompt, opts);
+  return parseJSON(r.text);
+}
+function aiErr(e, el) {
+  const m = e && e.code === 'not_granted' ? 'AI permission was not given.' : e && e.code === 'rate_limited' ? 'AI is busy. Try again in a minute.' : e && e.code === 'none' ? 'AI is not available here.' : 'Could not read that. Try a clearer photo or edit the text.';
+  if (el) el.textContent = m; toast(m);
+}
+const LIST_PROMPT = `You read material lists for an electrical and plumbing shop in Kerala, India. The input can be a photo of a handwritten or printed list, PDF text, a typed message, or spoken words in English, Malayalam or Manglish.
+Extract every material line. Rules:
+- name: standard English trade name, e.g. "PVC Elbow", "CPVC Pipe (SDR 11)", "MCB SP", "FR Wire", "Ball Valve", "Modular Switch 6A". Translate Malayalam words.
+- size: as written, in standard form: 1/2", 3/4", 1", 1.5", 20mm, 25mm, 1.5 sqmm, 2.5 sqmm, 6A, 16A, 32A. Empty if none.
+- brand: only if written (Astral, Ashirvad, Supreme, Finolex, Polycab, Havells, Legrand, Anchor, Cera…).
+- qty: a number (spoken or Malayalam number words to digits). 0 if not given.
+- unit: one of Nos, Mtr, Length, Coil, Roll, Box, Set, Pkt, Kg, Ltr. Default Nos.
+- note: "?" if you are unsure of that line, else empty.
+Do not invent items. Skip headings, totals, prices and signatures. If a customer, site or electrician name/phone is written, fill those.
+Reply with JSON only: {"customer":"","site":"","from":"","phone":"","items":[{"name":"","size":"","brand":"","qty":0,"unit":"Nos","note":""}]}`;
+const PRICE_PROMPT = `This is a supplier or shop price list for electrical / plumbing materials in India. Extract every priced line.
+For each: name (English trade name), size (standard form like 1/2", 20mm, 1.5 sqmm, 6A), brand (if shown, or from the page heading), unit (Nos, Mtr, Length, Coil, Roll, Box, Set, Pkt, Kg, Ltr), price (the selling rate or MRP as a number, no currency), gst (number if shown, else null).
+Skip lines without a price. Reply with JSON only: {"items":[{"name":"","size":"","brand":"","unit":"Nos","price":0,"gst":null}]}`;
+
+/* ---------- files → images / text ---------- */
+function loadScript(u) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+async function pdfLib() {
+  if (window.pdfjsLib && window.pdfjsWorker) return window.pdfjsLib;
+  const B = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  await loadScript(B + 'pdf.min.js'); await loadScript(B + 'pdf.worker.min.js');
+  return window.pdfjsLib;
+}
+function loadImg(blob) { return new Promise((res, rej) => { const u = URL.createObjectURL(blob), im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u; }); }
+function toJpeg(src, max) {
+  max = max || 1600;
+  const k = Math.min(1, max / Math.max(src.width, src.height));
+  const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+async function readFilesTo(files, prog) {
+  const images = []; let text = '';
+  for (const f of files) {
+    if (images.length >= 6) break;
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      prog.textContent = 'Opening PDF…';
+      const lib = await pdfLib();
+      const doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
+      let t = '';
+      for (let p = 1; p <= Math.min(doc.numPages, 8); p++) { const tc = await (await doc.getPage(p)).getTextContent(); t += tc.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join('') + '\n'; }
+      if (t.replace(/\s/g, '').length > 40) text += t + '\n';
+      else for (let p = 1; p <= Math.min(doc.numPages, 6 - images.length); p++) {
+        prog.textContent = 'Reading page ' + p + '…';
+        const page = await doc.getPage(p), vp = page.getViewport({ scale: 2 });
+        const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        images.push(await toJpeg(c));
+      }
+    } else if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|gif)$/i.test(f.name)) {
+      let src; try { src = await createImageBitmap(f); } catch (e) { src = await loadImg(f); }
+      images.push(await toJpeg(src));
+    }
+  }
+  return { images, text };
+}
+
+/* ---------- list parsers ---------- */
+function decodeCode(raw) { let c = String(raw || '').trim(); const i = c.indexOf('enq='); if (i >= 0) c = c.slice(i + 4); return unb64(c.replace(/[^A-Za-z0-9_\-=+/]/g, '')); }
+function decodeLO(t) {
+  const m = String(t || '').match(/LO1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
+  const o = unb64(m[1]);
+  return { docNo: o.d || '', from: o.f || '', fromPhone: o.p || '', customer: o.c || '', site: o.s || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) };
+}
+function normUnit(u) {
+  const s = String(u || '').toLowerCase().replace(/[^a-z]/g, '');
+  const map = { no: 'Nos', nos: 'Nos', nus: 'Nos', pcs: 'Nos', pc: 'Nos', piece: 'Nos', pieces: 'Nos', numbers: 'Nos', number: 'Nos', m: 'Mtr', mtr: 'Mtr', mtrs: 'Mtr', meter: 'Mtr', meters: 'Mtr', metre: 'Mtr', metres: 'Mtr', rmt: 'Mtr', len: 'Length', length: 'Length', lengths: 'Length', coil: 'Coil', coils: 'Coil', roll: 'Roll', rolls: 'Roll', box: 'Box', boxes: 'Box', set: 'Set', sets: 'Set', pkt: 'Pkt', packet: 'Pkt', kg: 'Kg', kgs: 'Kg', ltr: 'Ltr', litre: 'Ltr', liter: 'Ltr', l: 'Ltr' };
+  return map[s] || (u ? String(u).trim() : 'Nos');
+}
+function parseListOut(t) {
+  let customer = '', site = '', from = '', fromPhone = ''; const items = [];
+  t.split(/\r?\n/).forEach(l => {
+    l = l.trim(); if (!l) return;
+    let h = l.match(/^Site:\s*(.+)$/i); if (h) { site = h[1].trim(); return; }
+    h = l.match(/^From:\s*(.+?)(?:\s*\((\+?[\d\s-]{10,})\))?$/i); if (h) { from = h[1].trim(); fromPhone = ph10(h[2]); return; }
+    let m = l.match(/^\*?Material List\*?\s*[–—-]\s*(.+)$/i); if (m) { customer = m[1].replace(/\*/g, '').trim(); return; }
+    m = l.match(/^(\d+)[.)]\s*(.+?)\s[–—-]\s\*?\s*([\d.]+)\s*([A-Za-z.]*)\s*\*?\s*$/); if (!m) return;
+    let body = m[2], size = '', brand = '';
+    const hasSize = /\[[^\]]*\]/.test(body), b = body.match(/\(([^()]*)\)\s*$/);
+    if (b && (hasSize || !/\d/.test(b[1]))) { brand = b[1].trim(); body = body.slice(0, b.index).trim(); }
+    const s = body.match(/\[([^\]]*)\]\s*$/); if (s) { size = s[1].trim(); body = body.slice(0, s.index).trim(); }
+    items.push({ name: body, size, brand, qty: num(m[3]), unit: normUnit(m[4]) });
+  });
+  return { customer, site, from, fromPhone, items };
+}
+const SIZE_RE = /(\d+(?:\.\d+)?(?:\s*\/\s*\d+)?\s*(?:"|''|inch(?:es)?|in\b|mm\b|sq\.?\s*mm|sqmm|a\b|amp\b))/i;
+function parseLoose(t) {
+  const items = []; let lines = 0;
+  t.split(/\r?\n/).forEach(l => {
+    l = l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*/g, '').trim(); if (!l || l.length < 3) return; lines++;
+    const UN = '(nos|no|pcs|pc|mtr|mtrs|m|meters?|metres?|length|len|coils?|rolls?|box|sets?|pkt|kg|ltr)';
+    let m = l.match(new RegExp('^(.*?)[\\s:=x×–-]+(\\d+(?:\\.\\d+)?)\\s*' + UN + '?\\.?$', 'i')), name, qty, unit;
+    if (m && m[1]) { name = m[1]; qty = m[2]; unit = m[3]; }
+    else { m = l.match(new RegExp('^(\\d+(?:\\.\\d+)?)\\s*' + UN + '?\\.?\\s+(.+)$', 'i')); if (!m) return; qty = m[1]; unit = m[2]; name = m[3]; }
+    let size = ''; const s = name.match(SIZE_RE);
+    if (s) { size = s[1].replace(/\s+/g, '').replace(/inch(es)?|in$|''/i, '"').replace(/sq\.?mm/i, ' sqmm').toUpperCase().replace('MM', 'mm').replace('SQ', 'sq'); name = (name.slice(0, s.index) + name.slice(s.index + s[1].length)).replace(/\s{2,}/g, ' ').trim(); }
+    items.push({ name: name.replace(/[–-]\s*$/, '').trim(), size, brand: '', qty: num(qty), unit: normUnit(unit) });
+  });
+  return { items, lines };
+}
+
+/* ---------- price matching ---------- */
+const SYN = { bend: 'elbow', elbo: 'elbow', socket: 'coupler', coupling: 'coupler', mtr: 'm', cable: 'wire', 'sq.mm': 'sqmm' };
+function toks(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\/."]+/g, ' ').split(/\s+/).filter(Boolean).map(t => SYN[t] || t.replace(/s$/, '')); }
+function nsz(s) { return String(s || '').toLowerCase().replace(/\s+/g, '').replace(/inches|inch|''|in$/g, '"').replace(/sq\.?mm/g, 'sqmm').replace(/amps?$/, 'a'); }
+function score(it, p) {
+  const a = new Set(toks(it.name)), b = new Set(toks(p.name)); if (!a.size || !b.size) return 0;
+  let inter = 0; a.forEach(t => { if (b.has(t)) inter++; });
+  let sc = (inter / Math.min(a.size, b.size)) * 0.6 + (inter / (a.size + b.size - inter)) * 0.4;
+  const sa = nsz(it.size), sb = nsz(p.size); if (sa && sb) sc += sa === sb ? 0.3 : -0.6; else if (sa !== sb) sc -= 0.1;
+  const ba = String(it.brand || '').toLowerCase().trim(), bb = String(p.brand || '').toLowerCase().trim(); if (ba && bb) sc += ba === bb ? 0.15 : -0.25;
+  return sc;
+}
+function ranked(it, n) { return S.p.map(p => ({ p, s: score(it, p) })).filter(x => x.s > 0.15).sort((a, b) => b.s - a.s).slice(0, n); }
+function bestMatch(it) { const r = ranked(it, 1)[0]; return r && r.s >= 0.62 ? r.p : null; }
+function applyMatch(it, p, how) { it.price = p.price; it.matched = p.id; it.how = how; if (p.gst != null && p.gst !== '') it.gst = p.gst; if (!it.unit && p.unit) it.unit = p.unit; }
+function autoFill(e, onlyEmpty) { let n = 0; e.items.forEach(it => { if (onlyEmpty && it.price !== '') return; const m = bestMatch(it); if (m) { applyMatch(it, m, 'auto'); n++; } }); return n; }
+
+/* ---------- electrician contacts ---------- */
+function linkContact(e) {
+  const p = ph10(e.fromPhone), n = String(e.from || '').trim();
+  if (p.length !== 10 && !n) { e.cid = null; return; }
+  let c = (p.length === 10 && S.c.find(x => ph10(x.phone) === p)) || (n && S.c.find(x => x.name.toLowerCase() === n.toLowerCase()));
+  if (!c) { c = { id: uid(), name: n || 'Electrician ' + p, phone: p, place: '', trade: '', note: '', created: Date.now() }; S.c.push(c); save('c', c); }
+  else { let ch = false; if (!c.phone && p.length === 10) { c.phone = p; ch = true; } if (ch) save('c', c); if (!e.fromPhone && c.phone) e.fromPhone = c.phone; if (!e.from) e.from = c.name; }
+  e.cid = c.id;
+}
+function linkAll() { S.e.forEach(e => { if (!e.cid || !getCon(e.cid)) { const before = e.cid; linkContact(e); if (e.cid !== before) save('e', e); } }); }
+
+/* ---------- enquiries ---------- */
+let openId = null, fStatus = 'all';
+function addEnquiry(d, source) {
+  const items = (d.items || []).filter(x => x && String(x.name || '').trim());
+  if (!items.length) throw new Error('empty');
+  if (d.docNo) { const dup = S.e.find(e => e.docNo === d.docNo && e.items.length === items.length); if (dup) return dup; }
+  const e = fixEnq({
+    id: uid(), received: Date.now(), source: source || 'text', docNo: d.docNo || '', from: d.from || '', fromPhone: ph10(d.fromPhone),
+    customer: d.customer || '', phone: d.phone || '', site: d.site || '', status: 'new', disc: 0, quoteNo: '',
+    items: items.map(x => ({ name: String(x.name).trim(), size: x.size || '', brand: x.brand || '', qty: num(x.qty), unit: normUnit(x.unit), price: '', gst: '', avail: true, matched: null, note: x.note || '' }))
+  });
+  autoFill(e, false); linkContact(e); S.e.unshift(e); save('e', e); return e;
+}
+const gstOf = it => it.gst !== '' && it.gst != null ? num(it.gst) : num(shop.gst);
+function calc(e) {
+  let sub = 0, tax = 0; const d = num(e.disc) / 100;
+  e.items.forEach(it => { if (!it.avail || it.price === '') return; const a = num(it.price) * num(it.qty); sub += a; if (shop.gstMode === 'add') tax += a * (1 - d) * gstOf(it) / 100; });
+  const disc = sub * d; return { sub, disc, tax, total: sub - disc + tax };
+}
+const ST = { new: ['NEW', 'b-new'], quoted: ['QUOTED', 'b-q'], confirmed: ['ORDER', 'b-c'], lost: ['CLOSED', 'b-l'] };
+function ago(t) { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' hr ago'; return new Date(t).toLocaleDateString('en-IN'); }
+
+function renderToday() {
+  const t = todayISO(), wd = new Date().getDay();
+  const sups = S.v.filter(v => (v.days || []).includes(wd));
+  const due = S.o.filter(o => poOpen(o) && o.expDate && o.expDate <= t);
+  if (!sups.length && !due.length) { $('today-card').innerHTML = ''; return; }
+  $('today-card').innerHTML = `<div class="card alert"><div class="h">Today</div>
+   ${sups.length ? `<div class="mu" style="margin-top:4px">Order day for:</div><div>${sups.map(v => `<button class="chipb" data-a="poFor" data-i="${esc(v.id)}">${esc(v.name)} +</button>`).join('')}</div>` : ''}
+   ${due.length ? `<div class="mu" style="margin-top:6px">Deliveries due:</div><div>${due.map(o => `<button class="chipb ${o.expDate < t ? 'late' : 'dl'}" data-a="openPo" data-i="${esc(o.id)}">${esc(o.no)} · ${esc((getSup(o.sid) || {}).name || '')}${o.expDate < t ? ' · late' : ''}</button>`).join('')}</div>` : ''}</div>`;
+}
+function renderStats() {
+  const nNew = S.e.filter(e => e.status === 'new').length, nQ = S.e.filter(e => e.status === 'quoted').length;
+  const ord = S.e.filter(e => e.status === 'confirmed').reduce((s, e) => s + calc(e).total, 0);
+  $('stats').innerHTML = `<div class="stat"><b>${nNew}</b><span>To quote</span></div><div class="stat"><b>${nQ}</b><span>Quoted</span></div><div class="stat"><b style="font-size:16px;padding-top:5px">${esc(rs(ord).replace('.00', ''))}</b><span>Orders won</span></div>`;
+  $('nv-dot').innerHTML = nNew ? `<span class="dot">${nNew}</span>` : '';
+  const F = [['all', 'All'], ['new', 'To quote'], ['quoted', 'Quoted'], ['confirmed', 'Orders'], ['lost', 'Closed']];
+  $('filters').innerHTML = F.map(f => `<button class="${fStatus === f[0] ? 'on' : ''}" data-a="filter" data-i="${f[0]}">${f[1]}</button>`).join('');
+}
+function enqCard(e) {
+  const priced = e.items.filter(i => i.price !== '').length, s = ST[e.status] || ST.new;
+  return `<div class="card eq" data-a="openEnq" data-i="${esc(e.id)}"><div class="row" style="align-items:flex-start">
+   <div style="flex:1"><div class="h">${esc(e.customer || e.from || 'Enquiry')}</div>
+    <div class="mu">${esc([e.from && e.customer ? 'via ' + e.from : '', e.site, e.quoteNo].filter(Boolean).join(' · '))}</div>
+    <div class="mu">${e.items.length} items · ${priced} priced · ${ago(e.received)}</div></div>
+   <div style="flex:0 0 auto;text-align:right"><span class="badge ${s[1]}">${s[0]}</span><div class="amt" style="margin-top:6px">${priced ? esc(rs(calc(e).total)) : ''}</div></div></div></div>`;
+}
+function renderEnqs() {
+  renderToday(); renderStats();
+  const q = $('e-search').value.trim().toLowerCase();
+  const list = S.e.filter(e => (fStatus === 'all' || e.status === fStatus) && (!q || [e.customer, e.from, e.site, e.quoteNo, e.phone].join(' ').toLowerCase().includes(q)));
+  if (!S.e.length) { $('enq-list').innerHTML = '<div class="empty"><b>No lists yet.</b><br>When an electrician or plumber sends a list from ListOut, paste it in <b>Add list</b>. Photos of handwritten lists, PDFs and voice work too.<br><br><button class="btn bp" data-a="tab" data-i="add">Add a list</button></div>'; return; }
+  $('enq-list').innerHTML = list.length ? list.map(enqCard).join('') : '<div class="empty">Nothing here.</div>';
+}
+function openEnq(id) { openId = id; $('enq-view').classList.add('open'); renderEnq(); $('enq-view').scrollTop = 0; }
+function renderEnq() {
+  const e = getEnq(openId); if (!e) return;
+  $('ev-title').textContent = e.customer || e.from || 'Enquiry';
+  $('ev-sub').textContent = [e.quoteNo, e.site, new Date(e.received).toLocaleDateString('en-IN')].filter(Boolean).join(' · ');
+  const unp = e.items.filter(i => i.price === '' && i.avail).length, noStock = e.items.filter(i => !i.avail).length, showG = shop.gstMode === 'add';
+  $('ev-body').innerHTML = `
+  <div class="card">
+   <div class="g2"><div><label style="margin-top:0" for="e-customer">Customer</label><input id="e-customer" data-c="e" data-f="customer" value="${esc(e.customer)}"></div>
+   <div><label style="margin-top:0" for="e-site">Site</label><input id="e-site" data-c="e" data-f="site" value="${esc(e.site)}"></div>
+   <div><label for="e-from">Electrician / plumber</label><input id="e-from" list="cons" data-c="e" data-f="from" value="${esc(e.from)}"></div>
+   <div><label for="e-fromPhone">Their WhatsApp</label><input id="e-fromPhone" data-c="e" data-f="fromPhone" type="tel" inputmode="numeric" maxlength="10" value="${esc(e.fromPhone)}"></div></div>
+   <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-status">Status</label><select id="e-status" data-c="e" data-f="status">${Object.keys(ST).map(k => `<option value="${k}" ${e.status === k ? 'selected' : ''}>${{ new: 'To quote', quoted: 'Quoted', confirmed: 'Order confirmed', lost: 'Closed' }[k]}</option>`).join('')}</select></div>
+   <div><label style="margin-top:0" for="e-disc">Discount %</label><input id="e-disc" data-c="e" data-f="disc" type="number" inputmode="decimal" min="0" max="100" value="${esc(e.disc || '')}"></div></div>
+  </div>
+  <div class="card"><div class="g3">
+   <button class="btn bd bs" data-a="refill">Auto-fill rates</button>
+   <button class="btn bo bs ai-only" data-a="aiMatch" ${SAMPLE ? '' : 'disabled'}>AI match</button>
+   <button class="btn bo bs" data-a="itemNew">Add item</button></div>
+   ${noStock ? `<button class="btn bo bb bs" style="margin-top:8px" data-a="orderMissing">Order ${noStock} no-stock item(s) from a supplier</button>` : ''}
+   <div class="mu" style="margin-top:8px">${unp ? `<b style="color:var(--rd)">${unp} item(s) need a rate.</b>` : 'All rates filled.'} Rates come from your price list; change any of them.</div></div>` +
+  e.items.map((it, i) => `
+  <div class="card" style="${it.avail ? '' : 'opacity:.6'}">
+   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div><div class="mu">${esc([it.size, it.brand].filter(Boolean).join(' · ') || '—')}${it.note ? ' · <b style="color:var(--rd)">' + esc(it.note) + '</b>' : ''}</div></div>
+    <button class="btn bo bs" data-a="itemEdit" data-i="${i}">Edit</button></div>
+   <div class="g3" style="margin-top:8px">
+    <div><label style="margin-top:0" for="q${i}">Qty (${esc(it.unit)})</label><input id="q${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="e" data-f="qty" data-i="${i}"></div>
+    <div><label style="margin-top:0" for="r${i}">Rate</label><input id="r${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(it.price)}" data-c="e" data-f="price" data-i="${i}"></div>
+    <div><label style="margin-top:0" for="a${i}">Stock</label><select id="a${i}" data-c="e" data-f="avail" data-i="${i}"><option value="1" ${it.avail ? 'selected' : ''}>Have</option><option value="0" ${it.avail ? '' : 'selected'}>No stock</option></select></div>
+   </div>
+   <div class="row" style="margin-top:8px"><div>${it.matched ? `<span class="badge ${it.how === 'ai' ? 'b-ai' : 'b-q'}">${it.how === 'ai' ? 'AI matched' : 'From price list'}</span>` : it.price === '' ? '<span class="badge b-no">Enter rate</span>' : `<button class="btn bo bs" data-a="toList" data-i="${i}">Save rate to price list</button>`}${showG ? ` <span class="mu">GST ${gstOf(it)}%</span>` : ''}</div>
+    <div class="num h">${it.avail && it.price !== '' ? esc(rs(num(it.price) * num(it.qty))) : '—'}</div></div>
+  </div>`).join('') +
+  `<div class="g2"><button class="btn bo" data-a="dupEnq">Duplicate</button><button class="btn bo" style="color:var(--rd)" data-a="delEnq">Delete</button></div>`;
+  renderSum();
+}
+function renderSum() {
+  const e = getEnq(openId); if (!e) return; const c = calc(e);
+  $('ev-sum').innerHTML = `<div class="in">
+   ${c.disc ? `<div class="tl"><span>Subtotal</span><span>${esc(rs(c.sub))}</span></div><div class="tl"><span>Discount ${esc(e.disc)}%</span><span>− ${esc(rs(c.disc))}</span></div>` : ''}
+   ${shop.gstMode === 'add' ? `<div class="tl"><span>GST</span><span>${esc(rs(c.tax))}</span></div>` : ''}
+   <div class="tl big"><span>Total</span><span class="amt">${esc(rs(c.total))}</span></div>
+   <div class="g3"><a class="btn bg" href="${esc(wa(e.fromPhone || e.phone, quoteText(e)))}" target="_blank" rel="noopener" data-a="sent">WhatsApp</a><button class="btn bd" data-a="pdf">PDF</button><button class="btn bo" data-a="copyQ">Copy</button></div></div>`;
+}
+function ensureQNo(e) { if (!e.quoteNo) { e.quoteNo = (shop.prefix || 'Q') + '-' + pad4(shop.next || 1); shop.next = (shop.next || 1) + 1; putShop(); } return e.quoteNo; }
+const pad4 = n => String(n).padStart(4, '0');
+function itemLine(it, i) { return (i + 1) + '. ' + it.name + (it.size ? ' [' + it.size + ']' : '') + (it.brand ? ' (' + it.brand + ')' : '') + ' – ' + it.qty + ' ' + it.unit; }
+function quoteText(e) {
+  const c = calc(e), L = [];
+  L.push('*QUOTATION' + (e.quoteNo ? ' ' + e.quoteNo : '') + '*' + (shop.name ? ' – ' + shop.name : ''));
+  if (e.customer || e.site) L.push([e.customer, e.site].filter(Boolean).join(', '));
+  L.push(today()); L.push('');
+  e.items.forEach((it, i) => { const d = itemLine(it, i); L.push(!it.avail ? d + ': _not in stock_' : it.price === '' ? d + ': rate to confirm' : d + ' × ' + rs(it.price) + ' = *' + rs(num(it.price) * num(it.qty)) + '*'); });
+  L.push('');
+  if (c.disc) { L.push('Subtotal: ' + rs(c.sub)); L.push('Discount ' + e.disc + '%: −' + rs(c.disc)); }
+  if (shop.gstMode === 'add') L.push('GST: ' + rs(c.tax));
+  L.push('*Total: ' + rs(c.total) + '*' + (shop.gstMode === 'incl' ? ' (incl. GST)' : ''));
+  if (shop.note) { L.push(''); L.push(shop.note); }
+  L.push(''); L.push('– ' + (shop.name || 'Shop') + (shop.phone ? ' · ' + shop.phone : '') + (shop.place ? ' · ' + shop.place : ''));
+  return L.join('\n');
+}
+function markQuoted(e) { ensureQNo(e); if (e.status === 'new') e.status = 'quoted'; save('e', e); }
+
+/* ---------- supplier orders (purchase orders) ---------- */
+let openPo = null, poF = 'open', pickCb = null;
+const PST = { draft: ['DRAFT', 'b-l', 'Draft'], sent: ['SENT', 'b-new', 'Sent to supplier'], confirmed: ['CONFIRMED', 'b-q', 'Confirmed by supplier'], partial: ['PART RECEIVED', 'b-ai', 'Part received'], delivered: ['RECEIVED', 'b-c', 'Fully received'], cancelled: ['CANCELLED', 'b-no', 'Cancelled'] };
+const poOpen = o => ['draft', 'sent', 'confirmed', 'partial'].includes(o.status);
+const poTotal = o => o.items.reduce((s, it) => s + (it.price === '' ? 0 : num(it.price) * num(it.qty)), 0);
+function nextOrderDay(v) { const d = v.days || []; if (!d.length) return ''; for (let i = 0; i < 7; i++) { const s = addDays(todayISO(), i); if (d.includes(parseD(s).getDay())) return s; } return ''; }
+function newPo(sid, items) {
+  const v = getSup(sid) || {};
+  const o = fixPo({ id: uid(), no: (shop.poPrefix || 'PO') + '-' + pad4(shop.poNext || 1), sid, created: Date.now(), orderDate: todayISO(), expDate: addDays(todayISO(), v.lead !== '' && v.lead != null ? num(v.lead) : 1), status: 'draft', items: items || [], deliv: {}, note: '' });
+  shop.poNext = (shop.poNext || 1) + 1; putShop();
+  S.o.unshift(o); save('o', o); return o;
+}
+function pickSupplier(cb) {
+  pickCb = cb;
+  $('pick-list').innerHTML = S.v.length ? S.v.slice().sort((a, b) => a.name.localeCompare(b.name)).map(v => `<button class="sug" data-a="pickSup" data-i="${esc(v.id)}"><b>${esc(v.name)}</b><br><span class="mu">${esc([v.brands, v.cats].filter(Boolean).join(' · ') || v.phone || '')}</span></button>`).join('') : '<div class="empty">No suppliers yet. Add your first supplier.</div>';
+  $('pick-modal').classList.add('open');
+}
+function weekHTML() {
+  const t = todayISO(), late = S.o.filter(o => poOpen(o) && o.expDate && o.expDate < t);
+  let h = late.length ? `<div class="wk"><b style="color:var(--rd)">Late</b><div>${late.map(o => `<button class="chipb late" data-a="openPo" data-i="${esc(o.id)}">${esc(o.no)} · ${esc((getSup(o.sid) || {}).name || '')}</button>`).join('')}</div></div>` : '';
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(t, i), wd = parseD(d).getDay();
+    const sups = S.v.filter(v => (v.days || []).includes(wd)), dels = S.o.filter(o => poOpen(o) && o.expDate === d);
+    h += `<div class="wk ${i ? '' : 'today'}"><b>${i ? fmtD(d) : 'Today'}</b><div>${sups.map(v => `<button class="chipb" data-a="poFor" data-i="${esc(v.id)}">Order: ${esc(v.name)}</button>`).join('')}${dels.map(o => `<button class="chipb dl" data-a="openPo" data-i="${esc(o.id)}">Delivery: ${esc(o.no)} · ${esc((getSup(o.sid) || {}).name || '')}</button>`).join('')}${!sups.length && !dels.length ? '<span class="mu">—</span>' : ''}</div></div>`;
+  }
+  return h;
+}
+function renderOrders() {
+  $('week').innerHTML = S.v.length || S.o.length ? weekHTML() : '<div class="empty" style="padding:14px">Add your suppliers in <b>Contacts</b> with their weekly order days, and they show here.</div>';
+  const F = [['open', 'Open'], ['delivered', 'Received'], ['all', 'All']];
+  $('po-filters').innerHTML = F.map(f => `<button class="${poF === f[0] ? 'on' : ''}" data-a="poFilter" data-i="${f[0]}">${f[1]}</button>`).join('');
+  const list = S.o.filter(o => poF === 'all' || (poF === 'open' ? poOpen(o) : !poOpen(o)));
+  $('po-list').innerHTML = list.length ? list.map(poCard).join('') : '<div class="empty">No supplier orders here.</div>';
+  const n = S.o.filter(o => poOpen(o) && o.expDate && o.expDate <= todayISO()).length;
+  $('nv-odot').innerHTML = n ? `<span class="dot">${n}</span>` : '';
+}
+function poCard(o) {
+  const s = PST[o.status] || PST.draft, v = getSup(o.sid) || {}, tot = poTotal(o);
+  return `<div class="card eq" data-a="openPo" data-i="${esc(o.id)}"><div class="row" style="align-items:flex-start">
+   <div style="flex:1"><div class="h">${esc(v.name || 'Supplier')}</div><div class="mu">${esc(o.no)} · ${o.items.length} items · ordered ${esc(fmtD(o.orderDate))}</div>
+    <div class="mu">${o.status === 'delivered' ? 'Received ' + esc(fmtD(o.deliv.date)) : 'Delivery ' + esc(fmtD(o.expDate) || '—')}</div></div>
+   <div style="flex:0 0 auto;text-align:right"><span class="badge ${s[1]}">${s[0]}</span><div class="amt" style="margin-top:6px">${tot ? esc(rs(tot)) : ''}</div></div></div></div>`;
+}
+function openPoV(id) { openPo = id; $('po-view').classList.add('open'); renderPo(); $('po-view').scrollTop = 0; }
+function renderPo() {
+  const o = getPo(openPo); if (!o) return; const v = getSup(o.sid) || {};
+  $('pv-title').textContent = v.name || 'Supplier order'; $('pv-sub').textContent = o.no + ' · ' + (PST[o.status] || PST.draft)[2];
+  $('pv-body').innerHTML = `
+  <div class="card">
+   <div class="g2">
+    <div><label style="margin-top:0" for="o-orderDate">Order date</label><input id="o-orderDate" type="date" data-c="o" data-f="orderDate" value="${esc(o.orderDate)}"></div>
+    <div><label style="margin-top:0" for="o-expDate">Delivery needed by</label><input id="o-expDate" type="date" data-c="o" data-f="expDate" value="${esc(o.expDate)}"></div>
+   </div>
+   <label for="o-status">Status</label><select id="o-status" data-c="o" data-f="status">${Object.keys(PST).map(k => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${PST[k][2]}</option>`).join('')}</select>
+   <label for="o-note">Note to supplier</label><input id="o-note" data-c="o" data-f="note" value="${esc(o.note)}" placeholder="e.g. Send before 11 am">
+   ${v.deliv ? `<div class="mu" style="margin-top:8px">Supplier delivery: ${esc(v.deliv)}</div>` : ''}
+  </div>
+  <div class="card"><div class="g2"><button class="btn bo bs" data-a="itemNewPo">Add item</button><button class="btn bo bs" data-a="openSup" data-i="${esc(o.sid)}">Supplier details</button></div></div>` +
+  (o.items.length ? o.items.map((it, i) => `
+  <div class="card">
+   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div><div class="mu">${esc([it.size, it.brand].filter(Boolean).join(' · ') || '—')}</div></div><button class="btn bo bs" data-a="itemEditPo" data-i="${i}">Edit</button></div>
+   <div class="g3 st" style="margin-top:8px">
+    <div><label style="margin-top:0" for="oq${i}">Qty (${esc(it.unit)})</label><input id="oq${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="o" data-f="qty" data-i="${i}"></div>
+    <div><label style="margin-top:0" for="or${i}">Rate</label><input id="or${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(it.price)}" data-c="o" data-f="price" data-i="${i}" placeholder="optional"></div>
+    <div><label style="margin-top:0" for="ov${i}">Received</label><input id="ov${i}" type="number" inputmode="decimal" min="0" value="${esc(it.recv)}" data-c="o" data-f="recv" data-i="${i}" placeholder="0"></div>
+   </div>
+   <div class="row" style="margin-top:6px"><div class="mu">${it.recv !== '' && num(it.recv) < num(it.qty) ? '<b style="color:var(--rd)">' + esc(num(it.qty) - num(it.recv)) + ' pending</b>' : it.recv !== '' ? 'Received' : ''}</div><div class="num h">${it.price !== '' ? esc(rs(num(it.price) * num(it.qty))) : '—'}</div></div>
+  </div>`).join('') : '<div class="empty">No items yet. Tap <b>Add item</b>.</div>') + `
+  <div class="card">
+   <div class="h">Delivery received</div>
+   <div class="g2">
+    <div><label for="o-dd">Received on</label><input id="o-dd" type="date" data-c="o" data-f="deliv.date" value="${esc(o.deliv.date || '')}"></div>
+    <div><label for="o-di">Supplier invoice no.</label><input id="o-di" data-c="o" data-f="deliv.invoice" value="${esc(o.deliv.invoice || '')}"></div>
+   </div>
+   <label for="o-db">Delivered by / vehicle</label><input id="o-db" data-c="o" data-f="deliv.by" value="${esc(o.deliv.by || '')}">
+   <label for="o-dn">Delivery note</label><input id="o-dn" data-c="o" data-f="deliv.note" value="${esc(o.deliv.note || '')}" placeholder="e.g. 2 elbows damaged">
+   <button class="btn bg bb" style="margin-top:10px" data-a="poReceived">Mark all received</button>
+  </div>
+  <div class="g2"><button class="btn bo" data-a="poDup">Order again</button><button class="btn bo" style="color:var(--rd)" data-a="poDel">Delete</button></div>`;
+  const tot = poTotal(o);
+  $('pv-sum').innerHTML = `<div class="in"><div class="tl big"><span>${o.items.length} items</span><span class="amt">${tot ? esc(rs(tot)) : ''}</span></div>
+   <div class="g3"><a class="btn bg" href="${esc(wa(v.phone, poText(o)))}" target="_blank" rel="noopener" data-a="poSent">WhatsApp</a><button class="btn bd" data-a="poPdf">PDF</button><button class="btn bo" data-a="poCopy">Copy</button></div></div>`;
+}
+function lp1(o) {
+  return 'LP1:' + b64({ v: 1, k: 'po', no: o.no, d: o.orderDate, x: o.expDate, n: o.note || '', s: { n: shop.name, p: ph10(shop.phone), g: shop.gstin, a: shop.address || shop.place }, i: o.items.map(it => [it.name, it.size || '', it.brand || '', num(it.qty), it.unit || 'Nos']) });
+}
+function poText(o) {
+  const v = getSup(o.sid) || {}, L = [], tot = poTotal(o);
+  L.push('*PURCHASE ORDER ' + o.no + '*' + (shop.name ? ' – ' + shop.name : ''));
+  if (v.name) L.push('To: ' + v.name + (v.person ? ' (' + v.person + ')' : ''));
+  L.push('Order date: ' + fmtD(o.orderDate) + (o.expDate ? ' · Delivery by: ' + fmtD(o.expDate) : '')); L.push('');
+  o.items.forEach((it, i) => L.push(itemLine(it, i) + (it.price !== '' ? ' @ ' + rs(it.price) : '')));
+  if (tot) { L.push(''); L.push('Approx. total: ' + rs(tot)); }
+  if (o.note) { L.push(''); L.push('Note: ' + o.note); }
+  L.push(''); L.push('Deliver to: ' + [shop.name, shop.address || shop.place, shop.phone].filter(Boolean).join(', '));
+  L.push(''); L.push('LO Connect code (suppliers: paste this message in LO Vendors):'); L.push(lp1(o));
+  return L.join('\n');
+}
+function readLV(t) {
+  const m = String(t || '').match(/LV1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
+  const d = unb64(m[1]), sd = d.s || {};
+  let v = (ph10(sd.p).length === 10 && S.v.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.v.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+  if (!v) { v = { id: uid(), name: sd.n || 'Supplier', person: '', phone: ph10(sd.p), place: '', gstin: sd.g || '', cats: '', brands: '', days: [], lead: '', credit: '', deliv: '', note: '' }; S.v.push(v); save('v', v); }
+  let o = S.o.find(x => d.po && x.no === d.po);
+  if (!o) { o = newPo(v.id, []); o.status = 'confirmed'; }
+  (d.i || []).forEach(r => {
+    const row = { name: r[0], size: r[1] || '', brand: r[2] || '', qty: num(r[3]), unit: normUnit(r[4]) };
+    let it = o.items.find(x => x.name.toLowerCase() === String(row.name).toLowerCase() && nsz(x.size) === nsz(row.size));
+    if (!it) { it = Object.assign(row, { price: '', recv: '' }); o.items.push(it); }
+    if (r[5] != null && r[5] !== '') it.price = num(r[5]);
+    if (d.k === 'invoice') it.recv = num(r[3]);
+  });
+  if (d.k === 'invoice') { o.deliv.invoice = d.n || o.deliv.invoice || ''; o.deliv.date = d.d || todayISO(); o.status = o.items.every(x => num(x.recv) >= num(x.qty)) ? 'delivered' : 'partial'; }
+  else if (['draft', 'sent'].includes(o.status)) o.status = 'confirmed';
+  let costs = 0;
+  o.items.forEach(it => { if (it.price === '') return; const p = bestMatch(it); if (p) { p.cost = num(it.price); p.sid = v.id; save('p', p); costs++; } });
+  save('o', o); return { o, costs };
+}
+
+/* ---------- PDF (quotes and orders) ---------- */
+async function docPdf(c) {
+  if (!window.jspdf) { toast('Preparing PDF…'); await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'); }
+  const { jsPDF } = window.jspdf, d = new jsPDF({ unit: 'mm', format: 'a4' }), W = 210, M = 12, G = !!c.gst;
+  const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  d.setFillColor(15, 23, 42); d.rect(0, 0, W, 30, 'F'); d.setFillColor(234, 88, 12); d.rect(0, 30, W, 1.5, 'F');
+  d.setTextColor(255); d.setFont('helvetica', 'bold'); d.setFontSize(16); d.text(shop.name || 'LO Connect', M, 12);
+  d.setFont('helvetica', 'normal'); d.setFontSize(9); d.setTextColor(253, 186, 116);
+  d.text([shop.address || shop.place, [shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin ? 'GSTIN: ' + shop.gstin : ''].filter(Boolean).join('   ')].filter(Boolean), M, 18);
+  d.setTextColor(255); d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(c.title, W - M, 12, { align: 'right' });
+  d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text([c.no, c.date].filter(Boolean), W - M, 18, { align: 'right' });
+  let y = 40; d.setTextColor(15, 23, 42); d.setFontSize(10);
+  if (c.to.length) { d.text(c.to, M, y); y += c.to.length * 5 + 3; }
+  const cols = G ? [[M, '#'], [M + 8, 'Item'], [130, 'Qty'], [150, 'Rate'], [172, 'GST'], [W - M, 'Amount']] : [[M, '#'], [M + 8, 'Item'], [140, 'Qty'], [167, 'Rate'], [W - M, 'Amount']];
+  const head = () => { d.setFillColor(241, 245, 249); d.rect(M - 2, y - 4.5, W - 2 * M + 4, 7, 'F'); d.setFont('helvetica', 'bold'); d.setFontSize(9); cols.forEach((cl, k) => d.text(cl[1], cl[0], y, { align: k >= 2 ? 'right' : 'left' })); y += 6; d.setFont('helvetica', 'normal'); };
+  head();
+  c.rows.forEach((r, i) => {
+    const nm = d.splitTextToSize(r.d, G ? 92 : 102), h = nm.length * 4.2 + 2;
+    if (y + h > 275) { d.addPage(); y = 18; head(); }
+    d.setTextColor(r.mute ? 150 : 15, r.mute ? 150 : 23, r.mute ? 150 : 42);
+    d.text(String(i + 1), M, y); d.text(nm, M + 8, y);
+    d.text(r.qty, cols[2][0], y, { align: 'right' });
+    if (r.label) d.text(r.label, W - M, y, { align: 'right' });
+    else { if (r.rate !== '') d.text(money(r.rate), cols[3][0], y, { align: 'right' }); if (G && r.gst !== '') d.text(r.gst + '%', cols[4][0], y, { align: 'right' }); if (r.amt !== '') d.text(money(r.amt), W - M, y, { align: 'right' }); }
+    y += h; d.setDrawColor(226, 232, 240); d.line(M - 2, y - 3.2, W - M + 2, y - 3.2);
+  });
+  d.setTextColor(15, 23, 42); if (y > 250) { d.addPage(); y = 20; } y += 3;
+  c.totals.forEach(t => { d.setFont('helvetica', t[2] ? 'bold' : 'normal'); d.setFontSize(t[2] ? 12 : 10); d.text(t[0], 150, y, { align: 'right' }); d.text(money(t[1]), W - M, y, { align: 'right' }); y += t[2] ? 7 : 5.5; });
+  if (c.note) { y += 4; d.setFont('helvetica', 'normal'); d.setFontSize(9); d.setTextColor(71, 85, 105); d.text(d.splitTextToSize(c.note, W - 2 * M), M, y); }
+  d.setFontSize(8); d.setTextColor(148, 163, 184); d.text('Made with LO Connect · part of ListOut', W / 2, 290, { align: 'center' });
+  await saveFile(c.file.replace(/[^\w .-]+/g, '').trim() + '.pdf', d.output('blob'));
+}
+const qtyTxt = it => String(num(it.qty)) + ' ' + (it.unit || '');
+async function quotePdf(e) {
+  ensureQNo(e); const c = calc(e), G = shop.gstMode === 'add', tot = [];
+  if (c.disc) { tot.push(['Subtotal', c.sub]); tot.push(['Discount ' + e.disc + '%', -c.disc]); }
+  if (G) tot.push(['GST', c.tax]);
+  tot.push(['Total (Rs.)' + (shop.gstMode === 'incl' ? ' incl. GST' : ''), c.total, 1]);
+  await docPdf({ title: 'QUOTATION', no: e.quoteNo, date: today(), gst: G, file: 'Quotation ' + e.quoteNo + ' ' + (e.customer || ''), note: shop.note,
+    to: [e.customer && 'To: ' + e.customer, e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone ? ' (' + e.fromPhone + ')' : '')].filter(Boolean),
+    rows: e.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (it.brand ? '  (' + it.brand + ')' : ''), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
+  if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
+}
+async function poPdf(o) {
+  const v = getSup(o.sid) || {}, tot = poTotal(o);
+  await docPdf({ title: 'PURCHASE ORDER', no: o.no, date: fmtD(o.orderDate), gst: false, file: 'Order ' + o.no + ' ' + (v.name || ''), note: [o.note && 'Note: ' + o.note, 'Deliver to: ' + [shop.name, shop.address || shop.place, shop.phone].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
+    to: [v.name && 'To: ' + v.name + (v.person ? ' (' + v.person + ')' : ''), v.phone && 'Ph: ' + v.phone, o.expDate && 'Delivery needed by: ' + fmtD(o.expDate)].filter(Boolean),
+    rows: o.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (it.brand ? '  (' + it.brand + ')' : ''), qty: qtyTxt(it), rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot ? [['Approx. total (Rs.)', tot, 1]] : [] });
+  if (o.status === 'draft') { o.status = 'sent'; save('o', o); } renderPo();
+}
+async function saveFile(name, blob) {
+  if (DL) { try { await DL.save({ filename: name, data: blob }); toast('Saved ' + name); return; } catch (err) { if (err && /declin|cancel/i.test(err.code || err.message || '')) { toast('Not saved'); return; } } }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Downloading ' + name); } catch (err) { toast('Could not save the file here'); }
+}
+function copy(t, msg) { if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast(msg || 'Copied'), () => toast('Could not copy')); else toast('Copy not supported here'); }
+
+/* ---------- draft (review before saving) ---------- */
+let draft = null;
+function openDraft(d, source) {
+  draft = { customer: d.customer || '', site: d.site || '', from: d.from || '', fromPhone: ph10(d.fromPhone || d.phone), docNo: d.docNo || '', source: source || 'text', items: (d.items || []).map(x => ({ name: x.name || '', size: x.size || '', brand: x.brand || '', qty: num(x.qty), unit: normUnit(x.unit), note: x.note || '' })) };
+  if (!draft.items.length) draft.items.push({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', note: '' });
+  $('draft-view').classList.add('open'); renderDraft(); $('draft-view').scrollTop = 0;
+}
+function renderDraft() {
+  const unsure = draft.items.filter(x => x.note).length;
+  $('dv-sub').textContent = draft.items.length + ' items' + (unsure ? ' · ' + unsure + ' to check' : '');
+  $('dv-body').innerHTML = `<div class="card"><div class="g2">
+   <div><label style="margin-top:0" for="d-customer">Customer</label><input id="d-customer" data-d="customer" value="${esc(draft.customer)}"></div>
+   <div><label style="margin-top:0" for="d-site">Site</label><input id="d-site" data-d="site" value="${esc(draft.site)}"></div>
+   <div><label for="d-from">Electrician / plumber</label><input id="d-from" list="cons" data-d="from" value="${esc(draft.from)}"></div>
+   <div><label for="d-fromPhone">Their WhatsApp</label><input id="d-fromPhone" data-d="fromPhone" type="tel" inputmode="numeric" maxlength="10" value="${esc(draft.fromPhone)}"></div></div></div>` +
+   draft.items.map((x, i) => `<div class="drow" ${x.note ? 'style="border-color:var(--rd)"' : ''}>
+    <div class="row"><input aria-label="Item ${i + 1} name" data-d="name" data-i="${i}" value="${esc(x.name)}" placeholder="Item name"><button class="x" style="flex:0 0 auto" data-a="draftDel" data-i="${i}">Remove</button></div>
+    <div class="g4"><input aria-label="Size" data-d="size" data-i="${i}" value="${esc(x.size)}" placeholder="Size"><input aria-label="Brand" data-d="brand" data-i="${i}" value="${esc(x.brand)}" placeholder="Brand">
+     <input aria-label="Qty" type="number" inputmode="decimal" min="0" data-d="qty" data-i="${i}" value="${esc(x.qty)}"><select aria-label="Unit" data-d="unit" data-i="${i}">${(UNITS.includes(x.unit) ? UNITS : UNITS.concat([x.unit])).map(u => `<option ${u === x.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></div>
+    ${x.note ? '<div class="mu" style="color:var(--rd);margin-top:4px">AI was unsure about this line – please check.</div>' : ''}</div>`).join('');
+}
+function closeDraft() { draft = null; $('draft-view').classList.remove('open'); }
+
+/* ---------- contacts ---------- */
+let cSeg = 'el', editCon = null, editSup = null;
+function renderContacts() {
+  $('ct-seg').innerHTML = `<button class="${cSeg === 'el' ? 'on' : ''}" data-a="cSeg" data-i="el">Electricians & plumbers (${S.c.length})</button><button class="${cSeg === 'su' ? 'on' : ''}" data-a="cSeg" data-i="su">Suppliers (${S.v.length})</button>`;
+  const q = $('c-search').value.trim().toLowerCase();
+  if (cSeg === 'el') {
+    const list = S.c.filter(c => !q || [c.name, c.phone, c.place, c.trade].join(' ').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    $('c-list').innerHTML = !S.c.length ? '<div class="empty"><b>No electricians yet.</b><br>They are added automatically when their lists come in. You can also add them here.</div>' : !list.length ? '<div class="empty">No match.</div>' :
+      list.map(c => { const es = S.e.filter(e => e.cid === c.id), won = es.filter(e => e.status === 'confirmed').reduce((s, e) => s + calc(e).total, 0);
+        return `<div class="card eq" data-a="conEdit" data-i="${esc(c.id)}"><div class="row" style="align-items:flex-start"><div style="flex:1"><div class="h">${esc(c.name)}</div><div class="mu">${esc([c.trade, c.place, c.phone].filter(Boolean).join(' · ') || '—')}</div><div class="mu">${es.length} lists${es.length ? ' · last ' + esc(ago(Math.max(...es.map(e => e.received)))) : ''}</div></div><div style="flex:0 0 auto;text-align:right"><div class="amt">${won ? esc(rs(won)) : ''}</div><div class="mu">${won ? 'orders won' : ''}</div></div></div></div>`; }).join('');
+  } else {
+    const list = S.v.filter(v => !q || [v.name, v.person, v.phone, v.place, v.cats, v.brands].join(' ').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    $('c-list').innerHTML = !S.v.length ? '<div class="empty"><b>No suppliers yet.</b><br>Add each supplier or distributor with the materials and brands they give, and their weekly order day.</div>' : !list.length ? '<div class="empty">No match.</div>' :
+      list.map(v => { const open = S.o.filter(o => o.sid === v.id && poOpen(o)).length, nx = nextOrderDay(v);
+        return `<div class="card eq" data-a="openSup" data-i="${esc(v.id)}"><div class="h">${esc(v.name)}</div><div class="mu">${esc([v.person, v.place, v.phone].filter(Boolean).join(' · ') || '—')}</div>
+         ${v.brands ? `<div class="mu"><b>Brands:</b> ${esc(v.brands)}</div>` : ''}${v.cats ? `<div class="mu"><b>Materials:</b> ${esc(v.cats)}</div>` : ''}
+         <div class="mu" style="margin-top:4px">${(v.days || []).length ? 'Order day: ' + esc(v.days.map(d => DAYS[d]).join(', ')) + (nx ? ' · next ' + esc(nx === todayISO() ? 'today' : fmtD(nx)) : '') : 'No order day set'}${open ? ' · <b>' + open + ' open order(s)</b>' : ''}</div></div>`; }).join('');
+  }
+  $('cons').innerHTML = S.c.map(c => `<option value="${esc(c.name)}"></option>`).join('');
+}
+function openCon(id) {
+  editCon = id || null; const c = id ? getCon(id) : {};
+  $('cm-title').textContent = id ? 'Electrician / plumber' : 'Add electrician / plumber';
+  ['name', 'phone', 'place', 'trade', 'note'].forEach(k => { $('cm-' + k).value = c[k] || ''; });
+  $('cm-wa').href = wa(c.phone); $('cm-wa').style.display = c.phone ? '' : 'none'; $('cm-del').style.display = id ? '' : 'none';
+  const es = id ? S.e.filter(e => e.cid === id) : [];
+  $('cm-hist').innerHTML = es.length ? '<label>Their lists</label>' + es.slice(0, 20).map(e => `<button class="sug" data-a="openEnqC" data-i="${esc(e.id)}"><b>${esc(e.customer || 'List')}</b> · ${e.items.length} items · ${esc(ago(e.received))} · <span class="badge ${(ST[e.status] || ST.new)[1]}">${(ST[e.status] || ST.new)[0]}</span></button>`).join('') : '';
+  $('con-modal').classList.add('open');
+}
+function openSupV(id) {
+  editSup = id || null; const v = id ? getSup(id) : { days: [] };
+  $('sv-title').textContent = id ? v.name : 'Add supplier';
+  ['name', 'person', 'phone', 'place', 'gstin', 'cats', 'brands', 'lead', 'credit', 'deliv', 'note'].forEach(k => { $('v-' + k).value = v[k] == null ? '' : v[k]; });
+  $('v-days').innerHTML = DAYS.map((d, i) => `<button class="chipb ${(v.days || []).includes(i) ? 'on' : ''}" data-a="supDay" data-i="${i}" aria-pressed="${(v.days || []).includes(i)}">${d}</button>`).join('');
+  $('v-wa').href = wa(v.phone); $('v-wa').style.display = v.phone ? '' : 'none'; $('v-del').style.display = id ? '' : 'none';
+  const os = id ? S.o.filter(o => o.sid === id) : [];
+  $('sv-orders').innerHTML = id ? `<div class="card"><div class="row"><div class="h">Orders</div><button class="btn bp bs" style="flex:0 0 auto" data-a="poFor" data-i="${esc(id)}">New order</button></div>${os.length ? os.slice(0, 15).map(o => `<button class="sug" data-a="openPo" data-i="${esc(o.id)}"><b>${esc(o.no)}</b> · ${o.items.length} items · ${esc(fmtD(o.orderDate))} · <span class="badge ${(PST[o.status] || PST.draft)[1]}">${(PST[o.status] || PST.draft)[0]}</span></button>`).join('') : '<div class="mu" style="margin-top:6px">No orders yet.</div>'}</div>` : '';
+  $('sup-view').classList.add('open'); $('sup-view').scrollTop = 0;
+}
+
+/* ---------- price list ---------- */
+let editPrice = null, itemCtx = 'e', editItem = null, picked = null;
+function renderPrices() {
+  const q = $('p-search').value.trim().toLowerCase();
+  const list = S.p.filter(p => !q || [p.name, p.size, p.brand, (getSup(p.sid) || {}).name].join(' ').toLowerCase().includes(q)).sort((a, b) => (a.name + a.size).localeCompare(b.name + b.size));
+  $('p-count').textContent = S.p.length ? S.p.length + ' items in your price list' + (q ? ' · ' + list.length + ' match' : '') : '';
+  if (!S.p.length) { $('price-list').innerHTML = '<div class="empty"><b>Your price list is empty.</b><br>Add items one by one, paste many lines, upload a CSV, or let AI read a supplier price list photo.<br><br><button class="btn bp" data-a="openImp">Import price list</button></div>'; return; }
+  if (!list.length) { $('price-list').innerHTML = '<div class="empty">No item matches your search.</div>'; return; }
+  $('price-list').innerHTML = list.slice(0, 250).map(p => { const v = getSup(p.sid);
+    return `<div class="card pr" data-a="priceEdit" data-i="${esc(p.id)}">
+   <div style="flex:1"><div class="h">${esc(p.name)}</div><div class="mu">${esc([p.size, p.brand].filter(Boolean).join(' · ') || '—')}</div>${p.cost || v ? `<div class="mu">${p.cost ? 'Cost ' + esc(rs(p.cost)) : ''}${p.cost && v ? ' · ' : ''}${v ? esc(v.name) : ''}</div>` : ''}</div>
+   <div class="r"><div class="amt">${esc(rs(p.price))}</div><div class="mu">per ${esc(p.unit || 'unit')}${p.gst !== '' && p.gst != null ? ' · ' + esc(p.gst) + '%' : ''}</div></div></div>`; }).join('') + (list.length > 250 ? '<div class="empty">Showing 250. Search to find more.</div>' : '');
+}
+function openPrice(id, pre) {
+  editPrice = id || null; const p = id ? S.p.find(x => x.id === id) : (pre || {});
+  $('pm-title').textContent = id ? 'Edit item' : 'Add item';
+  ['name', 'size', 'brand', 'unit', 'price', 'cost', 'gst'].forEach(k => { $('pm-' + k).value = p[k] == null ? '' : p[k]; });
+  $('pm-sid').innerHTML = '<option value="">—</option>' + S.v.map(v => `<option value="${esc(v.id)}" ${p.sid === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+  $('pm-del').style.display = id ? '' : 'none'; $('price-modal').classList.add('open');
+}
+function addPriceRows(rows) {
+  let n = 0, u = 0;
+  rows.forEach(r => {
+    if (!r.name || !(num(r.price) > 0)) return;
+    const ex = S.p.find(p => p.name.toLowerCase() === r.name.toLowerCase() && nsz(p.size) === nsz(r.size) && String(p.brand || '').toLowerCase() === String(r.brand || '').toLowerCase());
+    if (ex) { ex.price = num(r.price); if (r.unit) ex.unit = r.unit; if (r.gst !== '' && r.gst != null) ex.gst = num(r.gst); save('p', ex); u++; }
+    else { const p = { id: uid(), name: r.name.trim(), size: r.size || '', brand: r.brand || '', unit: r.unit ? normUnit(r.unit) : 'Nos', price: num(r.price), gst: r.gst === '' || r.gst == null ? '' : num(r.gst), cost: '', sid: '' }; S.p.push(p); save('p', p); n++; }
+  });
+  return [n, u];
+}
+function csvSplit(line) { const out = []; let cur = '', q = false; for (const ch of line) { if (ch === '"' && !(cur && !q && /\d$/.test(cur))) { q = !q; continue; } if ((ch === ',' || ch === '\t' || ch === ';') && !q) { out.push(cur.trim()); cur = ''; } else cur += ch; } out.push(cur.trim()); return out; }
+function importText(t) {
+  const rows = t.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const c = csvSplit(l); if (c.length < 2) return null;
+    let gst = '', pi = c.length - 1;
+    if (c.length >= 6 && num(c[c.length - 1]) <= 28 && num(c[c.length - 2]) > 0) { gst = c[c.length - 1]; pi = c.length - 2; }
+    return { name: c[0], size: c.length > 3 ? c[1] : '', brand: c.length > 4 ? c[2] : '', unit: c.length > 4 ? c[3] : '', price: num(String(c[pi]).replace(/[^\d.]/g, '')), gst };
+  }).filter(Boolean);
+  return addPriceRows(rows);
+}
+function priceCSV() { return 'name,size,brand,unit,rate,gst,cost\n' + S.p.map(p => [p.name, p.size, p.brand, p.unit, p.price, p.gst, p.cost].map(v => /[,"]/.test(String(v == null ? '' : v)) ? '"' + String(v).replace(/"/g, '""') + '"' : (v == null ? '' : v)).join(',')).join('\n'); }
+
+/* ---------- item modal (enquiry or order) ---------- */
+const ctxObj = () => itemCtx === 'o' ? getPo(openPo) : getEnq(openId);
+function openItem(it) {
+  picked = null; $('im-title').textContent = editItem >= 0 ? 'Edit item' : 'Add item';
+  $('im-name').value = it.name || ''; $('im-size').value = it.size || ''; $('im-brand').value = it.brand || ''; $('im-qty').value = it.qty; $('im-unit').value = it.unit || 'Nos'; $('im-price').value = it.price; $('im-gst').value = it.gst == null ? '' : it.gst;
+  $('im-price-l').textContent = itemCtx === 'o' ? 'Buying rate (Rs.)' : 'Rate (Rs.)';
+  $('im-gst-w').style.display = itemCtx === 'e' && shop.gstMode === 'add' ? '' : 'none'; $('im-del').style.display = editItem >= 0 ? '' : 'none';
+  renderSug(); $('item-modal').classList.add('open');
+}
+function renderSug() {
+  const it = { name: $('im-name').value, size: $('im-size').value, brand: $('im-brand').value };
+  const r = it.name.trim().length > 1 ? ranked(it, 4) : [];
+  $('im-sug').innerHTML = r.length ? '<div class="mu" style="margin-top:6px">From your price list:</div>' + r.map(x => `<button class="sug" data-a="pick" data-i="${esc(x.p.id)}"><b>${esc(x.p.name)}</b> ${esc([x.p.size, x.p.brand].filter(Boolean).join(' · '))} — <span class="amt">${esc(rs(itemCtx === 'o' ? (x.p.cost || 0) : x.p.price))}</span>${itemCtx === 'o' && !x.p.cost ? ' <span class="mu">(no cost saved)</span>' : ''}</button>`).join('') : '';
+}
+
+/* ---------- shop ---------- */
+const SF = ['name', 'phone', 'place', 'address', 'gstin', 'prefix', 'poPrefix', 'gstMode', 'gst', 'note'];
+function renderShop() { $('h-shop').textContent = shop.name || 'LO Connect'; $('h-sub').textContent = shop.place || 'Lists from ListOut → quotations'; SF.forEach(k => { $('s-' + k).value = shop[k] == null ? '' : shop[k]; }); }
+function renderAll() { renderShop(); renderPrices(); renderEnqs(); renderOrders(); renderContacts(); if (openId) renderEnq(); if (openPo) renderPo(); }
+
+let askFn = null;
+function confirmBox(t, m, yes, fn) { $('ask-t').textContent = t; $('ask-m').textContent = m; $('ask-y').textContent = yes; askFn = fn; $('ask-modal').classList.add('open'); }
+
+/* ---------- voice ---------- */
+let listening = false, REC = null;
+function micUI(on, msg) { listening = on; $('mic').classList.toggle('live', on); $('mic-state').textContent = msg || (on ? 'Listening… tap to stop' : 'Tap to talk'); }
+function addHeard(t) { if (!t) return; const b = $('v-text'); b.value = (b.value.trim() ? b.value.trim() + '\n' : '') + t.trim(); $('v-partial').textContent = ''; }
+function wireDict() { DICT.onPartial(({ text }) => { $('v-partial').textContent = text || ''; }); DICT.onFinal(({ text }) => addHeard(text)); DICT.onState(({ state }) => micUI(state === 'listening')); }
+function micToggle() {
+  if (DICT) {
+    if (listening) { DICT.stop().catch(() => { }); return; }
+    DICT.start().then(() => { }, err => { micUI(false, err && err.code === 'not_granted' ? 'Microphone not allowed. Type the list instead.' : 'Could not start. Tap to try again.'); });
+    micUI(true); return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { micUI(false, 'Voice is not available here. Type the list, or open this app in Claude.'); return; }
+  $('v-lang').style.display = '';
+  if (listening && REC) { REC.stop(); return; }
+  try {
+    REC = new SR(); REC.lang = $('v-lang-sel').value; REC.continuous = true; REC.interimResults = true;
+    REC.onresult = ev => { let part = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) addHeard(r[0].transcript); else part += r[0].transcript; } $('v-partial').textContent = part; };
+    REC.onend = () => micUI(false); REC.onerror = () => micUI(false, 'Voice stopped. Tap to try again.');
+    REC.start(); micUI(true);
+  } catch (e) { micUI(false, 'Voice is not available here.'); }
+}
+
+/* ---------- actions ---------- */
+async function busy(btn, fn) { if (btn) btn.disabled = true; try { await fn(); } finally { if (btn) btn.disabled = false; } }
+function lvApply(t) { try { const r = readLV(t); if (!r) return false; renderAll(); openPoV(r.o.id); toast('Supplier reply added to ' + r.o.no + (r.costs ? ' · ' + r.costs + ' costs updated' : '')); return true; } catch (e) { toast('This supplier code is not valid'); return true; } }
+const A = {
+  tab(n) { ['inbox', 'add', 'orders', 'contacts', 'prices', 'shop'].forEach(x => { $('tab-' + x).classList.toggle('on', x === n); const b = $('nv-' + x); if (b) b.classList.toggle('on', x === n); }); ['enq-view', 'po-view', 'sup-view'].forEach(v => $(v).classList.remove('open')); openId = null; openPo = null; window.scrollTo(0, 0); },
+  pane(n) { ['text', 'file', 'voice'].forEach(x => $('pane-' + x).classList.toggle('on', x === n)); document.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', t.dataset.i === n)); },
+  manual() { openDraft({ items: [] }, 'manual'); },
+  filter(s) { fStatus = s; renderEnqs(); },
+  readText() {
+    const t = $('t-box').value.trim(); if (!t) { toast('Paste a list first'); return; }
+    if (/LV1:/.test(t)) { lvApply(t); $('t-box').value = ''; return; }
+    try { const lo = decodeLO(t); if (lo && lo.items.length) { openDraft(lo, 'listout'); return; } } catch (e) { }
+    if (/enq=|^[A-Za-z0-9_\-+/=]{40,}$/.test(t)) { try { openDraft(decodeCode(t), 'link'); return; } catch (e) { } }
+    const a = parseListOut(t); if (a.items.length) { openDraft(a, 'listout'); return; }
+    const b = parseLoose(t); if (b.items.length && b.items.length >= b.lines * 0.5) { openDraft(b, 'text'); return; }
+    if (SAMPLE) toast('This list needs AI. Tap “Read with AI”.'); else if (b.items.length) openDraft(b, 'text'); else toast('Could not read this list');
+  },
+  aiText(_, btn) { const t = $('t-box').value.trim(); if (!t) { toast('Paste a list first'); return; } busy(btn, async () => { toast('Reading with AI…'); try { openDraft(await ask(LIST_PROMPT + '\n\nTEXT:\n' + t), 'ai-text'); } catch (e) { aiErr(e); } }); },
+  readFiles(_, btn) {
+    const files = Array.from($('f-in').files || []), pr = $('f-prog');
+    if (!files.length) { toast('Choose a photo or PDF'); return; }
+    busy(btn, async () => {
+      try {
+        const r = await readFilesTo(files, pr);
+        if (!SAMPLE) { const a = parseListOut(r.text); if (a.items.length) { pr.textContent = ''; openDraft(a, 'pdf'); } else pr.textContent = 'Reading photos and handwritten lists needs AI. Open this app in Claude.'; return; }
+        if (r.images.length && !IMG) { pr.textContent = 'AI cannot read pictures in this view.'; return; }
+        pr.textContent = 'Reading with AI…';
+        const d = await ask(LIST_PROMPT + (r.text ? '\n\nPDF TEXT:\n' + r.text.slice(0, 20000) : '\n\nThe list is in the attached image(s).'), r.images, pr);
+        pr.textContent = ''; $('f-in').value = ''; openDraft(d, r.images.length ? 'photo' : 'pdf');
+      } catch (e) { aiErr(e, pr); }
+    });
+  },
+  mic() { micToggle(); },
+  aiVoice(_, btn) {
+    const t = $('v-text').value.trim(); if (!t) { toast('Speak or type the list first'); return; }
+    if (!SAMPLE) { const b = parseLoose(t); if (b.items.length) openDraft(b, 'voice'); else toast('Could not read this. Type it as one item per line.'); return; }
+    busy(btn, async () => { toast('Making the list…'); try { openDraft(await ask(LIST_PROMPT + '\n\nSPOKEN WORDS (speech-to-text, may have errors; numbers may be words):\n' + t), 'voice'); } catch (e) { aiErr(e); } });
+  },
+  closeDraft() { closeDraft(); },
+  draftAdd() { draft.items.push({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', note: '' }); renderDraft(); setTimeout(() => { const ins = $('dv-body').querySelectorAll('[data-d="name"]'); ins[ins.length - 1].focus(); }, 30); },
+  draftDel(i) { draft.items.splice(+i, 1); renderDraft(); },
+  draftSave() {
+    try {
+      draft.items.forEach(x => { x.note = ''; });
+      const e = addEnquiry(draft, draft.source);
+      closeDraft(); $('t-box').value = ''; $('v-text').value = ''; A.tab('inbox'); renderAll(); openEnq(e.id);
+      toast(e.items.filter(i => i.price !== '').length + ' of ' + e.items.length + ' rates filled from your price list');
+    } catch (err) { toast('Add at least one item'); }
+  },
+  openEnq(id) { openEnq(id); },
+  openEnqC(id) { $('con-modal').classList.remove('open'); openEnq(id); },
+  closeEnq() { openId = null; $('enq-view').classList.remove('open'); renderEnqs(); renderContacts(); },
+  refill() { const e = getEnq(openId); const n = autoFill(e, false); save('e', e); renderEnq(); toast(n ? n + ' rates filled' : 'No matches in your price list'); },
+  aiMatch(_, btn) {
+    const e = getEnq(openId); const todo = e.items.map((it, i) => ({ it, i })).filter(x => !x.it.matched && x.it.avail).slice(0, 40);
+    if (!todo.length) { toast('Every item is already matched'); return; }
+    if (!S.p.length) { toast('Add your price list first'); return; }
+    const req = todo.map(x => ({ i: x.i, item: [x.it.name, x.it.size, x.it.brand].filter(Boolean).join(' | '), options: ranked(x.it, 8).map(r => ({ id: r.p.id, item: [r.p.name, r.p.size, r.p.brand, r.p.unit].filter(Boolean).join(' | ') })) })).filter(r => r.options.length);
+    if (!req.length) { toast('Nothing similar in your price list'); return; }
+    busy(btn, async () => {
+      toast('AI is matching…');
+      try {
+        const r = await ask('Match each requested material to the SAME product in the shop price list options. Size must be the same (1/2" = half inch; 20mm conduit is not 20mm CPVC). Brand must match if the request names one. If no option is the same product, use null.\nReply JSON only: {"m":[{"i":0,"id":"option id or null"}]}\n\n' + JSON.stringify(req));
+        let n = 0; (r.m || []).forEach(x => { const it = e.items[x.i], p = S.p.find(q => q.id === x.id); if (it && p) { applyMatch(it, p, 'ai'); n++; } });
+        save('e', e); renderEnq(); toast(n ? n + ' more items matched – please check them' : 'AI found no sure matches');
+      } catch (err) { aiErr(err); }
+    });
+  },
+  orderMissing() {
+    const e = getEnq(openId), items = e.items.filter(i => !i.avail).map(i => { const p = bestMatch(i); return { name: i.name, size: i.size, brand: i.brand, qty: i.qty, unit: i.unit, price: p && p.cost ? p.cost : '', recv: '' }; });
+    pickSupplier(sid => { const o = newPo(sid, items); o.note = 'For ' + (e.customer || e.quoteNo || 'customer order'); save('o', o); renderOrders(); openPoV(o.id); toast('Order ' + o.no + ' made'); });
+  },
+  itemNew() { itemCtx = 'e'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '', gst: '' }); },
+  itemEdit(i) { itemCtx = 'e'; editItem = +i; openItem(getEnq(openId).items[+i]); },
+  itemNewPo() { itemCtx = 'o'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '' }); },
+  itemEditPo(i) { itemCtx = 'o'; editItem = +i; openItem(getPo(openPo).items[+i]); },
+  itemSave() {
+    const obj = ctxObj(), name = $('im-name').value.trim(); if (!obj) return; if (!name) { toast('Enter the item name'); return; }
+    const pv = $('im-price').value, base = editItem >= 0 ? obj.items[editItem] : (itemCtx === 'o' ? { recv: '' } : { avail: true, matched: null, note: '' });
+    const it = Object.assign({}, base, { name, size: $('im-size').value.trim(), brand: $('im-brand').value.trim(), qty: num($('im-qty').value), unit: $('im-unit').value.trim() || 'Nos', price: pv === '' ? '' : Math.max(0, num(pv)) });
+    if (itemCtx === 'e') {
+      it.gst = $('im-gst').value === '' ? '' : num($('im-gst').value); it.note = '';
+      if (it.matched) { const m = S.p.find(p => p.id === it.matched); if (!m || m.price !== it.price) it.matched = null; } else if (picked && picked.price === it.price) { it.matched = picked.id; it.how = 'auto'; }
+    }
+    if (editItem >= 0) obj.items[editItem] = it; else obj.items.push(it);
+    save(itemCtx, obj); $('item-modal').classList.remove('open'); itemCtx === 'o' ? renderPo() : renderEnq();
+  },
+  itemDel() { const obj = ctxObj(); obj.items.splice(editItem, 1); save(itemCtx, obj); $('item-modal').classList.remove('open'); itemCtx === 'o' ? renderPo() : renderEnq(); },
+  pick(id) { const p = S.p.find(x => x.id === id); if (!p) return; picked = p; $('im-name').value = p.name; $('im-size').value = p.size || ''; $('im-brand').value = p.brand || ''; $('im-unit').value = p.unit || 'Nos'; $('im-price').value = itemCtx === 'o' ? (p.cost || '') : p.price; if (itemCtx === 'e' && p.gst !== '' && p.gst != null) $('im-gst').value = p.gst; $('im-sug').innerHTML = ''; },
+  toList(i) { const it = getEnq(openId).items[+i]; openPrice(null, { name: it.name, size: it.size, brand: it.brand, unit: it.unit, price: it.price, gst: it.gst }); },
+  dupEnq() { const e = JSON.parse(JSON.stringify(getEnq(openId))); e.id = uid(); e.received = Date.now(); e.status = 'new'; e.quoteNo = ''; e.docNo = ''; S.e.unshift(e); save('e', e); openEnq(e.id); toast('Copy made'); },
+  delEnq() { confirmBox('Delete this enquiry?', 'The list and its rates will be removed from this inbox.', 'Delete', () => { const id = openId; remove('e', id); A.closeEnq(); toast('Deleted'); }); },
+  sent() { const e = getEnq(openId); setTimeout(() => { markQuoted(e); renderEnq(); }, 300); },
+  pdf(_, btn) { busy(btn, async () => { try { await quotePdf(getEnq(openId)); } catch (err) { toast('Could not make the PDF'); } }); },
+  copyQ() { const e = getEnq(openId); markQuoted(e); copy(quoteText(e), 'Quotation copied'); renderEnq(); },
+  /* orders */
+  poNew() { pickSupplier(sid => { const o = newPo(sid, []); renderOrders(); openPoV(o.id); }); },
+  poFor(sid) { const o = newPo(sid, []); $('sup-view').classList.remove('open'); renderOrders(); openPoV(o.id); },
+  pickSup(sid) { $('pick-modal').classList.remove('open'); const cb = pickCb; pickCb = null; if (cb) cb(sid); },
+  pickNewSup() { $('pick-modal').classList.remove('open'); openSupV(null); },
+  poFilter(f) { poF = f; renderOrders(); },
+  openPo(id) { $('sup-view').classList.remove('open'); openPoV(id); },
+  closePo() { openPo = null; $('po-view').classList.remove('open'); renderOrders(); renderToday(); },
+  poSent() { const o = getPo(openPo); setTimeout(() => { if (o.status === 'draft') { o.status = 'sent'; save('o', o); } renderPo(); }, 300); },
+  poCopy() { const o = getPo(openPo); if (o.status === 'draft') { o.status = 'sent'; save('o', o); } copy(poText(o), 'Order copied'); renderPo(); },
+  poPdf(_, btn) { busy(btn, async () => { try { await poPdf(getPo(openPo)); } catch (err) { toast('Could not make the PDF'); } }); },
+  poReceived() { const o = getPo(openPo); o.items.forEach(it => { if (it.recv === '') it.recv = num(it.qty); }); if (!o.deliv.date) o.deliv.date = todayISO(); o.status = o.items.every(x => num(x.recv) >= num(x.qty)) ? 'delivered' : 'partial'; save('o', o); renderPo(); toast(o.status === 'delivered' ? 'Marked as received' : 'Some items are still pending'); },
+  poDup() { const s = getPo(openPo), o = newPo(s.sid, s.items.map(it => ({ name: it.name, size: it.size, brand: it.brand, qty: it.qty, unit: it.unit, price: it.price, recv: '' }))); openPoV(o.id); toast('New order ' + o.no); },
+  poDel() { confirmBox('Delete this order?', 'The supplier order will be removed.', 'Delete', () => { remove('o', openPo); A.closePo(); toast('Deleted'); }); },
+  readLV() { const t = $('lv-box').value.trim(); if (!t) { toast('Paste the supplier message first'); return; } if (!lvApply(t)) toast('No LV1 code found in this message'); else $('lv-box').value = ''; },
+  /* contacts */
+  cSeg(s) { cSeg = s; renderContacts(); },
+  conNew() { if (cSeg === 'su') openSupV(null); else openCon(null); },
+  conEdit(id) { openCon(id); },
+  conSave() {
+    const name = $('cm-name').value.trim(), phone = ph10($('cm-phone').value); if (!name) { toast('Enter the name'); return; }
+    if ($('cm-phone').value.trim() && phone.length !== 10) { toast('Enter a 10-digit number'); return; }
+    const rec = Object.assign(editCon ? getCon(editCon) : { id: uid(), created: Date.now() }, { name, phone, place: $('cm-place').value.trim(), trade: $('cm-trade').value, note: $('cm-note').value.trim() });
+    if (!editCon) S.c.push(rec); save('c', rec);
+    S.e.forEach(e => { if (e.cid === rec.id) { e.from = rec.name; if (rec.phone) e.fromPhone = rec.phone; save('e', e); } });
+    $('con-modal').classList.remove('open'); renderAll(); toast('Saved');
+  },
+  conDel() { const id = editCon; confirmBox('Delete this contact?', 'Their lists stay in your inbox.', 'Delete', () => { S.e.forEach(e => { if (e.cid === id) { e.cid = null; save('e', e); } }); remove('c', id); $('con-modal').classList.remove('open'); renderContacts(); toast('Deleted'); }); },
+  openSup(id) { openSupV(id); },
+  closeSup() { $('sup-view').classList.remove('open'); pickCb = null; renderContacts(); },
+  supDay(i, btn) { btn.classList.toggle('on'); btn.setAttribute('aria-pressed', btn.classList.contains('on')); },
+  supSave() {
+    const name = $('v-name').value.trim(), phone = ph10($('v-phone').value); if (!name) { toast('Enter the supplier name'); return; }
+    if ($('v-phone').value.trim() && phone.length !== 10) { toast('Enter a 10-digit number'); return; }
+    const days = Array.from($('v-days').querySelectorAll('.chipb.on')).map(b => +b.dataset.i);
+    const rec = Object.assign(editSup ? getSup(editSup) : { id: uid(), created: Date.now() }, { name, phone, days, person: $('v-person').value.trim(), place: $('v-place').value.trim(), gstin: $('v-gstin').value.trim(), cats: $('v-cats').value.trim(), brands: $('v-brands').value.trim(), lead: $('v-lead').value === '' ? '' : num($('v-lead').value), credit: $('v-credit').value === '' ? '' : num($('v-credit').value), deliv: $('v-deliv').value.trim(), note: $('v-note').value.trim() });
+    const isNew = !editSup; if (isNew) S.v.push(rec); save('v', rec);
+    $('sup-view').classList.remove('open'); renderAll(); toast('Supplier saved');
+    if (pickCb) { const cb = pickCb; pickCb = null; cb(rec.id); }
+  },
+  supDel() { const id = editSup; confirmBox('Delete this supplier?', 'Their past orders stay in your orders list.', 'Delete', () => { remove('v', id); S.p.forEach(p => { if (p.sid === id) { p.sid = ''; save('p', p); } }); $('sup-view').classList.remove('open'); renderAll(); toast('Deleted'); }); },
+  /* prices */
+  priceNew() { openPrice(null); },
+  priceEdit(id) { openPrice(id); },
+  priceSave() {
+    const name = $('pm-name').value.trim(), price = num($('pm-price').value);
+    if (!name) { toast('Enter the item name'); return; } if ($('pm-price').value === '' || price < 0) { toast('Enter the selling rate'); return; }
+    const rec = { id: editPrice || uid(), name, size: $('pm-size').value.trim(), brand: $('pm-brand').value.trim(), unit: $('pm-unit').value.trim() || 'Nos', price, cost: $('pm-cost').value === '' ? '' : num($('pm-cost').value), gst: $('pm-gst').value === '' ? '' : num($('pm-gst').value), sid: $('pm-sid').value };
+    if (editPrice) S.p = S.p.map(p => p.id === editPrice ? rec : p); else S.p.push(rec);
+    save('p', rec); $('price-modal').classList.remove('open'); renderPrices();
+    if (openId) { const e = getEnq(openId); e.items.forEach(it => { if (it.matched === rec.id) applyMatch(it, rec, it.how); }); autoFill(e, true); save('e', e); renderEnq(); }
+    toast('Saved to price list');
+  },
+  priceDel() { const id = editPrice; confirmBox('Delete this item?', 'It will be removed from your price list.', 'Delete', () => { remove('p', id); $('price-modal').classList.remove('open'); renderPrices(); toast('Deleted'); }); },
+  openImp() { $('imp-box').value = ''; $('imp-prog').textContent = ''; $('imp-modal').classList.add('open'); },
+  impLines() { const [n, u] = importText($('imp-box').value); if (!n && !u) { toast('No valid lines. Use: name, size, brand, unit, rate'); return; } renderPrices(); $('imp-modal').classList.remove('open'); toast(n + ' added, ' + u + ' updated'); },
+  impAI(_, btn) {
+    const files = Array.from($('imp-ai').files || []), pr = $('imp-prog'); if (!files.length) { toast('Choose a photo or PDF'); return; }
+    busy(btn, async () => {
+      try {
+        const r = await readFilesTo(files, pr); pr.textContent = 'Reading prices with AI…';
+        const d = await ask(PRICE_PROMPT + (r.text ? '\n\nTEXT:\n' + r.text.slice(0, 20000) : ''), r.images, pr);
+        const rows = (d.items || []).map(x => [x.name, x.size, x.brand, x.unit, x.price, x.gst == null ? '' : x.gst].join(', '));
+        $('imp-box').value = rows.join('\n'); pr.textContent = rows.length + ' lines found. Check them in the box above, then tap “Import lines”.';
+      } catch (e) { aiErr(e, pr); }
+    });
+  },
+  expCSV() { if (!S.p.length) { toast('Price list is empty'); return; } saveFile('LO Connect price list.csv', new Blob([priceCSV()], { type: 'text/csv' })); },
+  expCopy() { $('imp-box').value = S.p.map(p => [p.name, p.size, p.brand, p.unit, p.price, p.gst].join(', ')).join('\n'); copy($('imp-box').value, 'Price list copied'); },
+  samples() {
+    const s = [['PVC Pipe 4 kg/cm2', '1"', 'Astral', 'Length', 420], ['PVC Pipe 4 kg/cm2', '2.5"', 'Astral', 'Length', 1150], ['CPVC Pipe (SDR 11)', '3/4"', 'Astral', 'Length', 610], ['PVC Elbow', '1"', 'Astral', 'Nos', 28], ['PVC Elbow', '2.5"', 'Astral', 'Nos', 95], ['Ball Valve', '1/2"', 'Cera', 'Nos', 210], ['PVC Conduit Pipe (3m)', '20mm', 'Polycab', 'Length', 58], ['FR Wire', '1.5 sqmm', 'Finolex', 'Coil', 1450], ['MCB SP', '16A', 'Havells', 'Nos', 245], ['Modular Switch', '6A', 'Legrand', 'Nos', 62]];
+    const [n] = addPriceRows(s.map(r => ({ name: r[0], size: r[1], brand: r[2], unit: r[3], price: r[4], gst: 18 }))); renderPrices(); $('imp-modal').classList.remove('open'); toast(n + ' sample items added (made-up rates)');
+  },
+  closeModal(id) { $(id).classList.remove('open'); if (id === 'pick-modal') pickCb = null; },
+  saveShop() {
+    const ph = ph10($('s-phone').value); if ($('s-phone').value.trim() && ph.length !== 10) { toast('Enter a 10-digit WhatsApp number'); return; }
+    SF.forEach(k => { shop[k] = $('s-' + k).value.trim(); }); shop.phone = ph; shop.gst = num(shop.gst); shop.prefix = shop.prefix || 'Q'; shop.poPrefix = shop.poPrefix || 'PO';
+    putShop(); renderShop(); toast('Shop details saved');
+  },
+  backup() { saveFile('LO Connect backup ' + todayISO() + '.json', new Blob([JSON.stringify({ app: 'LO Connect', v: 4, map: MAP, shop, prices: S.p, enqs: S.e, contacts: S.c, suppliers: S.v, orders: S.o })], { type: 'application/json' })); },
+  askYes() { $('ask-modal').classList.remove('open'); const f = askFn; askFn = null; if (f) f(); },
+  askNo() { $('ask-modal').classList.remove('open'); askFn = null; }
+};
+
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-a]'); if (!t) return;
+  const f = A[t.dataset.a]; if (!f) return;
+  if (t.tagName !== 'A') ev.preventDefault();
+  f(t.dataset.i, t, ev);
+});
+document.addEventListener('change', ev => {
+  const el = ev.target, k = el.dataset.f;
+  if (k) {
+    const isPo = el.dataset.c === 'o', obj = isPo ? getPo(openPo) : getEnq(openId);
+    if (obj) {
+      if (el.dataset.i != null) {
+        const it = obj.items[+el.dataset.i];
+        if (k === 'qty') it.qty = Math.max(0, num(el.value));
+        if (k === 'recv') it.recv = el.value === '' ? '' : Math.max(0, num(el.value));
+        if (k === 'avail') it.avail = el.value === '1';
+        if (k === 'price') { it.price = el.value === '' ? '' : Math.max(0, num(el.value)); if (!isPo && it.matched) { const m = S.p.find(p => p.id === it.matched); if (!m || m.price !== it.price) it.matched = null; } }
+        if (isPo && k === 'recv' && obj.items.some(x => x.recv !== '') && ['draft', 'sent', 'confirmed'].includes(obj.status)) obj.status = 'partial';
+        save(isPo ? 'o' : 'e', obj); isPo ? renderPo() : renderEnq();
+      } else if (isPo) {
+        if (k.startsWith('deliv.')) obj.deliv[k.slice(6)] = el.value.trim(); else obj[k] = el.value.trim();
+        if (k === 'orderDate') { const v = getSup(obj.sid); if (v && v.lead !== '' && v.lead != null && el.value) obj.expDate = addDays(el.value, num(v.lead)); }
+        save('o', obj); renderPo();
+      } else {
+        obj[k] = k === 'disc' ? Math.min(100, Math.max(0, num(el.value))) : k === 'fromPhone' ? ph10(el.value) : el.value.trim();
+        if (k === 'from' || k === 'fromPhone') { obj.cid = null; linkContact(obj); renderEnq(); }
+        save('e', obj); $('ev-title').textContent = obj.customer || obj.from || 'Enquiry'; renderSum();
+      }
+    }
+  }
+  if (el.dataset.d && draft) {
+    const dk = el.dataset.d;
+    if (el.dataset.i != null) draft.items[+el.dataset.i][dk] = dk === 'qty' ? num(el.value) : el.value.trim();
+    else { draft[dk] = el.value.trim(); if (dk === 'from' && !draft.fromPhone) { const c = S.c.find(x => x.name.toLowerCase() === draft.from.toLowerCase()); if (c && c.phone) { draft.fromPhone = c.phone; $('d-fromPhone').value = c.phone; } } }
+  }
+  if (el.id === 'imp-csv' && el.files[0]) { el.files[0].text().then(t => { $('imp-box').value = t.split(/\r?\n/).filter((l, i) => !(i === 0 && /name/i.test(l) && /rate|price/i.test(l))).join('\n'); toast('Check the lines, then tap Import lines'); }); el.value = ''; }
+  if (el.id === 'rs-in' && el.files[0]) {
+    el.files[0].text().then(t => {
+      try {
+        const o = JSON.parse(t); if (!['ShopOut', 'LO Outlets', 'LO Connect'].includes(o.app)) throw 0; if (o.map) { MAP = Object.assign(MAP, o.map); saveMap(); }
+        const map = { p: o.prices, e: o.enqs, c: o.contacts, v: o.suppliers, o: o.orders };
+        confirmBox('Restore this backup?', (o.prices || []).length + ' price items, ' + (o.enqs || []).length + ' lists, ' + (o.suppliers || []).length + ' suppliers, ' + (o.orders || []).length + ' orders. Items with the same id will be replaced.', 'Restore', () => {
+          shop = Object.assign({}, SHOP0, o.shop || {}); putShop();
+          Object.keys(map).forEach(k => (map[k] || []).forEach(x => { if (k === 'e') fixEnq(x); if (k === 'o') fixPo(x); S[k] = S[k].filter(y => y.id !== x.id); S[k].push(x); save(k, x); }));
+          S.e.sort((a, b) => b.received - a.received); svl(K.e, S.e); linkAll(); renderAll(); toast('Backup restored');
+        });
+      } catch (e) { toast('This is not an LO Connect backup'); }
+    }); el.value = '';
+  }
+  if (el.id === 'v-audio' && el.files[0]) { const p = $('v-player'); p.src = URL.createObjectURL(el.files[0]); p.style.display = ''; }
+});
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (el.id === 'e-search') renderEnqs();
+  if (el.id === 'p-search') renderPrices();
+  if (el.id === 'c-search') renderContacts();
+  if (['im-name', 'im-size', 'im-brand'].includes(el.id)) renderSug();
+  if (el.dataset && el.dataset.d && draft) { const k = el.dataset.d; if (el.dataset.i != null) draft.items[+el.dataset.i][k] = k === 'qty' ? num(el.value) : el.value; else draft[k] = el.value; }
+});
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', ev => { if (ev.target === m) { m.classList.remove('open'); if (m.id === 'pick-modal') pickCb = null; } }));
+
+function fromHash() {
+  if (location.hash.indexOf('enq=') < 0) return;
+  try { const d = decodeCode(location.hash); history.replaceState(null, '', location.pathname + location.search); openDraft(d, 'link'); } catch (e) { toast('This enquiry link is not valid'); }
+}
+window.addEventListener('hashchange', fromHash);
+
+
+/* ================= LO Connect v4: SincA price list, matching memory, order / quotation pricing ================= */
+const LISTOUT_URL = 'https://sharifmech-lo.github.io/listout/';
+const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+const b64u = o => b64(o).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const IDB = (() => {
+  let p; const open = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('lo_connect', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  return {
+    get: async k => { const db = await open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+    set: async (k, v) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+  };
+})();
+let SC = [], SCX = new Map(), SCT = new Map(), scMeta = ld('so_sinca_meta', null);
+let MAP = ld('so_map', {});
+const saveMap = () => svl('so_map', MAP);
+const STOP = new Set(['with', 'and', 'of', 'the', 'for', 'type', 'nos', 'pcs', 'no', 'loose', 'pack', 'roll', 'rolls', 'length', 'lengths', 'mtr', 'm', 'way']);
+function snorm(s) {
+  return String(s || '').toLowerCase().replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
+    .replace(/sq\.?\s*mm|mm2|mm²/g, 'sqmm').replace(/(\d)\s+(sqmm|mm|a|amp|kg|w)\b/g, '$1$2').replace(/(\d)\s*amps?\b/g, '$1a')
+    .replace(/×/g, 'x').replace(/(\d"?)\s*x\s*(\d)/g, '$1 x $2');
+}
+function stoks(s) { return snorm(s).split(/[^a-z0-9."\/]+/).map(t => t.replace(/^\.+|\.+$/g, '')).filter(t => t && !STOP.has(t)); }
+const isSize = t => /\d/.test(t);
+const U = u => { const s = String(u || '').toUpperCase().replace(/[^A-Z]/g, ''); return ({ NOS: 'Nos', NO: 'Nos', PCS: 'Nos', PC: 'Nos', MTR: 'Mtr', M: 'Mtr', MTRS: 'Mtr', ROL: 'Roll', ROLL: 'Roll', ROLLS: 'Roll', LENGTH: 'Length', LEN: 'Length', KGS: 'Kg', KG: 'Kg', SET: 'Set', PAC: 'Pkt', PKT: 'Pkt', BOX: 'Box', LTR: 'Ltr' })[s] || (u ? String(u) : 'Nos'); };
+const costOf = r => { const a = num(r.avg), p = num(r.pur); return a > 0 ? Math.max(a, p) : p; };
+function scIndex() {
+  SCX = new Map(); SCT = new Map();
+  SC.forEach(r => { r.t = new Set(stoks(r.name + ' ' + (r.brand || ''))); SCX.set(String(r.id), r); r.t.forEach(t => { let a = SCT.get(t); if (!a) SCT.set(t, a = []); a.push(r); }); });
+}
+async function scLoad() { try { const d = await IDB.get('sinca'); if (d && d.length) { SC = d; scIndex(); renderScCard(); } } catch (e) { } }
+const liKey = it => [it.name, it.size, it.brand].map(x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
+function scRank(q, n, brand) {
+  const Q = [...new Set(stoks(q))]; if (!Q.length || !SC.length) return [];
+  const cand = new Map();
+  Q.forEach(t => { const a = SCT.get(t); if (a && a.length < 3000) a.forEach(r => cand.set(r, (cand.get(r) || 0) + 1)); });
+  const sz = Q.filter(isSize), b = String(brand || '').toLowerCase().trim();
+  const out = [];
+  cand.forEach((hits, r) => {
+    let s = hits / Q.length;
+    sz.forEach(t => { if (!r.t.has(t)) s -= 0.35; });
+    if (b) { const rb = String(r.brand || '').toLowerCase(); if (rb.includes(b.split(' ')[0]) || r.t.has(b.split(' ')[0])) s += 0.2; else if (rb && rb !== 'local') s -= 0.15; }
+    s -= Math.max(0, r.t.size - Q.length) * 0.01;
+    out.push({ r, s });
+  });
+  return out.sort((x, y) => y.s - x.s).slice(0, n || 20);
+}
+function guessF(liUnit, r) {
+  const su = U(r.unit), m = String(liUnit || '').match(/(\d+(?:\.\d+)?)\s*m\b/i);
+  if (su === 'Mtr' && m) return num(m[1]);
+  if (su === 'Mtr' && /length/i.test(liUnit)) return 3;
+  if (su === 'Mtr' && /roll|coil/i.test(liUnit)) return 90;
+  return 1;
+}
+const enqKind = e => e.kind === 'order' ? 'order' : 'rfq';
+function marginFor(e, it, r) {
+  if (it.m !== '' && it.m != null) return num(it.m);
+  if (e.margin !== '' && e.margin != null) return num(e.margin);
+  const dm = shop.dm || {}, d = String((r && r.dept) || '').trim().toUpperCase();
+  if (d && dm[d] != null && dm[d] !== '') return num(dm[d]);
+  return shop.margin == null || shop.margin === '' ? 15 : num(shop.margin);
+}
+function scPrice(e, it) {
+  const r = SCX.get(String(it.sc)); if (!r) return;
+  const f = num(it.f) || 1; it.cost = r2(costOf(r) * f); it.sell = r2(num(r.sell) * f); it.dept = r.dept || '';
+  if (it.manual) return;
+  it.price = enqKind(e) === 'order' ? it.sell : r2(it.cost * (1 + marginFor(e, it, r) / 100));
+}
+function scApply(e, it, id, f, how) { it.sc = String(id); it.f = num(f) || 1; it.how = how; it.matched = null; it.manual = false; scPrice(e, it); }
+function scFill(e, onlyEmpty) {
+  let n = 0; if (!SC.length) return 0;
+  e.items.forEach(it => {
+    if (onlyEmpty && it.price !== '') return;
+    const mp = MAP[liKey(it)];
+    if (mp && SCX.get(String(mp.id))) { scApply(e, it, mp.id, mp.f, 'saved'); n++; return; }
+    if (it.sc && SCX.get(String(it.sc))) { scPrice(e, it); n++; return; }
+    const top = scRank([it.name, it.size, it.brand].join(' '), 2, it.brand)[0];
+    if (top && top.s >= 0.75) { scApply(e, it, top.r.id, guessF(it.unit, top.r), 'check'); n++; }
+  });
+  return n;
+}
+const _autoFill = autoFill;
+autoFill = function (e, onlyEmpty) { const n = scFill(e, onlyEmpty); return n + _autoFill(e, true); };
+
+/* --- links: ListOut v2 payload in, quotation link out --- */
+const _decodeCode = decodeCode;
+decodeCode = function (raw) {
+  const o = _decodeCode(raw);
+  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : 'rfq', listNote: o.n || '', items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) };
+  return o;
+};
+const _openDraft = openDraft;
+openDraft = function (d, source) { _openDraft(d, source); draft.kind = d.kind || (/ORDER/.test(d.head || '') ? 'order' : 'rfq'); draft.listNote = d.listNote || ''; $('dv-sub').textContent += ' · ' + (draft.kind === 'order' ? 'ORDER' : 'QUOTATION REQUEST'); };
+const _addEnquiry = addEnquiry;
+addEnquiry = function (d, source) {
+  const e = _addEnquiry(d, source);
+  if (!e.kind) { e.kind = d.kind === 'order' ? 'order' : 'rfq'; e.margin = ''; e.listNote = d.listNote || ''; autoFill(e, false); save('e', e); }
+  return e;
+};
+function lcqLink(e) {
+  const c = calc(e);
+  return LISTOUT_URL + '#lcq=' + b64u({ sh: shop.name, sp: ph10(shop.phone), q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: r2(c.total), i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) });
+}
+const _quoteText = quoteText;
+quoteText = function (e) {
+  let t = _quoteText(e);
+  if (enqKind(e) === 'order') t = t.replace(/^\*QUOTATION/, '*ORDER CONFIRMATION');
+  return t + '\n\n🔗 Open in ListOut:\n' + lcqLink(e);
+};
+
+/* --- enquiry screen additions --- */
+const _renderEnq0 = null;
+const _renderEnq = renderEnq;
+renderEnq = function () {
+  _renderEnq();
+  const e = getEnq(openId); if (!e) return;
+  const body = $('ev-body'), first = body.querySelector('.card'), rfq = enqKind(e) === 'rfq';
+  const k = document.createElement('div'); k.className = 'card';
+  k.innerHTML = `<div class="row"><div><span class="badge ${rfq ? 'b-q' : 'b-c'}">${rfq ? 'QUOTATION REQUEST' : 'ORDER'}</span>${e.docNo ? ` <span class="mu">${esc(e.docNo)}</span>` : ''}</div>
+   <select style="flex:0 0 auto;width:auto" id="e-kind" aria-label="Price as"><option value="rfq" ${rfq ? 'selected' : ''}>Quotation: cost + margin</option><option value="order" ${rfq ? '' : 'selected'}>Order: selling price</option></select></div>
+   ${rfq ? `<div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-margin">Margin % for this quote</label><input id="e-margin" type="number" inputmode="decimal" step="0.5" value="${esc(e.margin)}" placeholder="${esc(shop.margin == null || shop.margin === '' ? 15 : shop.margin)} (shop default)"></div><div style="align-self:end"><button class="btn bd bb" data-a="scReprice">Apply margin to all</button></div></div>
+   <div class="mu" style="margin-top:6px">Cost = Average price, or Last purchase price if that is higher. Cost and margin are never shown to the customer.</div>` : `<div class="mu" style="margin-top:6px">Rates are SincA selling prices.</div>`}
+   ${e.listNote ? `<div class="mu" style="margin-top:6px">📝 ${esc(e.listNote)}</div>` : ''}
+   ${SC.length ? '' : `<div class="mu" style="margin-top:6px;color:var(--rd)">SincA price list not imported yet – Prices tab → Import SincA Excel.</div>`}`;
+  if (first) first.after(k); else body.prepend(k);
+  const tools = body.querySelector('[data-a="refill"]'); if (tools) { const g = tools.parentElement; if (!g.querySelector('[data-a="scExport"]')) { const b = document.createElement('button'); b.className = 'btn bo bs'; b.dataset.a = 'scExport'; b.textContent = 'SincA Excel'; g.appendChild(b); g.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))'; } }
+  e.items.forEach((it, i) => {
+    const inp = $('r' + i); if (!inp) return; const card = inp.closest('.card'); const r = it.sc ? SCX.get(String(it.sc)) : null;
+    const d = document.createElement('div'); d.style.cssText = 'margin-top:8px;border-top:1px dashed var(--line);padding-top:8px';
+    if (r) {
+      const f = num(it.f) || 1, uLi = it.unit, uS = U(r.unit);
+      d.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><div class="mu"><b>SincA #${esc(r.id)}</b> · ${esc(r.name)}</div>
+        <div class="mu">${f !== 1 || uS !== U(uLi) ? `1 ${esc(uLi)} = ${esc(f)} ${esc(uS)} · ` : ''}${rfq ? `Cost <b>${esc(rs(it.cost))}</b> · Sell ${esc(rs(it.sell))}` : `Sell <b>${esc(rs(it.sell))}</b>`}</div>
+        ${rfq ? `<div class="row" style="margin-top:6px;gap:6px"><label style="margin:0;flex:0 0 auto" for="m${i}">Margin %</label><input id="m${i}" data-sm="${i}" type="number" inputmode="decimal" step="0.5" style="flex:0 0 90px;padding:6px 8px" value="${esc(it.m == null ? '' : it.m)}" placeholder="${esc(marginFor(e, Object.assign({}, it, { m: '' }), r))}">${it.price !== '' && num(it.price) < num(it.cost) ? '<span class="badge b-no">Below cost</span>' : it.manual ? '<span class="badge b-l">Rate typed</span>' : ''}</div>` : ''}</div>
+        <div style="flex:0 0 auto;text-align:right">${it.how === 'check' ? `<button class="btn bg bs" data-a="scOk" data-i="${i}">✓ Correct</button>` : '<span class="badge b-c">Saved match</span>'}<br><button class="btn bo bs" style="margin-top:6px" data-a="scPick" data-i="${i}">Change</button></div></div>`;
+    } else d.innerHTML = `<div class="row"><span class="mu">${SC.length ? 'Not matched with SincA yet' : ''}</span><button class="btn bo bs" style="flex:0 0 auto" data-a="scPick" data-i="${i}" ${SC.length ? '' : 'disabled'}>Find in SincA</button></div>`;
+    card.appendChild(d);
+    if (r) { const t = card.querySelector('[data-a="toList"]'); if (t) t.remove(); }
+  });
+};
+const _renderSum = renderSum;
+renderSum = function () {
+  _renderSum(); const e = getEnq(openId); if (!e || enqKind(e) !== 'rfq') return;
+  let cost = 0, sale = 0; e.items.forEach(it => { if (!it.avail || it.price === '' || !it.sc) return; cost += num(it.cost) * num(it.qty); sale += num(it.price) * num(it.qty); });
+  if (!cost) return; const pr = sale - cost;
+  const el = document.createElement('div'); el.className = 'tl'; el.innerHTML = `<span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu">Profit ${esc(rs(pr))} (${(pr / cost * 100).toFixed(1)}%)</span>`;
+  const big = $('ev-sum').querySelector('.tl.big'); if (big) big.before(el);
+};
+
+const _renderPrices = renderPrices;
+renderPrices = function () { _renderPrices(); if (SC.length && !S.p.length && !$('p-search').value.trim()) $('price-list').innerHTML = '<div class="mu" style="padding:6px 4px">Your own extra price list is empty. Items from SincA are used first; add items here only for things not in SincA.</div>'; };
+/* --- SincA search / match sheet --- */
+let scCtx = null;
+function scSheet(title, q, onPick, it) {
+  scCtx = { onPick, it };
+  $('sc-title').textContent = title; $('sc-q').value = q || ''; $('sc-fw').style.display = it ? '' : 'none';
+  if (it) $('sc-ul').textContent = it.unit;
+  scList(); $('sc-modal').classList.add('open'); setTimeout(() => $('sc-q').focus(), 50);
+}
+function scList() {
+  const q = $('sc-q').value.trim(), it = scCtx && scCtx.it;
+  const res = q.length > 1 ? scRank(q, 30, it && it.brand) : [];
+  $('sc-res').innerHTML = !SC.length ? '<div class="empty">Import the SincA Excel first (Prices tab).</div>' : !res.length ? '<div class="empty">Type a few words: brand, item, size.</div>' :
+    res.map(x => `<button class="sug" data-a="scChoose" data-i="${esc(x.r.id)}"><b>${esc(x.r.name)}</b><br><span class="mu">#${esc(x.r.id)} · ${esc(U(x.r.unit))} · ${esc(x.r.dept || '')}</span> — <span class="amt">${esc(rs(x.r.sell))}</span> <span class="mu">cost ${esc(rs(costOf(x.r)))}</span></button>`).join('');
+}
+function renderScCard() {
+  let c = $('sc-card');
+  if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'sc-card'; $('price-list').before(c); }
+  c.innerHTML = `<div class="h">SincA price list</div>
+   <div class="mu" style="margin:4px 0 8px">${SC.length ? `<b>${SC.length.toLocaleString('en-IN')}</b> items · imported ${esc(scMeta ? new Date(scMeta.at).toLocaleDateString('en-IN') : '')}${scMeta && scMeta.file ? ' · ' + esc(scMeta.file) : ''} · ${Object.keys(MAP).length} saved matches` : 'Import the item list Excel from SincA (Items List, Item Description, Unit, Purchase / Average / Selling price). It stays on this phone only.'}</div>
+   <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">Import SincA Excel<input type="file" id="sc-in" accept=".xlsx,.xls,.csv" hidden></label><button class="btn bo" data-a="scBrowse" ${SC.length ? '' : 'disabled'}>Search SincA</button></div>
+   <div class="prog" id="sc-prog"></div>`;
+}
+async function xlsxLib() { if (!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); return window.XLSX; }
+async function scImport(file) {
+  const pr = $('sc-prog'); pr.textContent = 'Reading ' + file.name + '…';
+  try {
+    const X = await xlsxLib(), wb = X.read(await file.arrayBuffer(), { type: 'array' });
+    let rows = null, h = -1;
+    for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); const k = a.findIndex(r => r.some(c => /item\s*description/i.test(String(c)))); if (k >= 0) { rows = a; h = k; break; } }
+    if (!rows) { pr.textContent = 'Could not find the "ITEM DESCRIPTION" column. Export the item list from SincA and try again.'; return; }
+    const H = rows[h].map(c => String(c).toUpperCase().trim()), col = re => H.findIndex(c => re.test(c));
+    const ci = { id: col(/ITEMS? LIST|ITEM ?ID|^ID$|ITEM ?CODE/), name: col(/ITEM ?DESCRIPTION/), code: col(/PRODUCT ?CODE/), hsn: col(/HSN/), dept: col(/DEPARTMENT/), brand: col(/BRAND/), unit: col(/^UNIT/), tax: col(/^TAX|GST/), pur: col(/PURCHASE/), avg: col(/AVERAGE/), sell: col(/SELLING/), mrp: col(/^MRP/) };
+    if (ci.id < 0) ci.id = 0;
+    const out = [];
+    rows.slice(h + 1).forEach(r => { const name = String(r[ci.name] || '').trim(); if (!name) return; const g = k => ci[k] >= 0 ? r[ci[k]] : ''; out.push({ id: String(g('id')).trim(), name, code: String(g('code') || '').trim(), hsn: String(g('hsn') || '').trim(), dept: String(g('dept') || '').trim(), brand: String(g('brand') || '').trim(), unit: String(g('unit') || 'NOS').trim(), tax: num(g('tax')), pur: num(g('pur')), avg: num(g('avg')), sell: num(g('sell')), mrp: num(g('mrp')) }); });
+    if (!out.length) { pr.textContent = 'No items found in this file.'; return; }
+    SC = out; scIndex(); await IDB.set('sinca', out.map(r => { const c = Object.assign({}, r); delete c.t; return c; }));
+    scMeta = { at: Date.now(), n: out.length, file: file.name }; svl('so_sinca_meta', scMeta);
+    const hi = out.filter(r => r.pur > r.avg && r.avg > 0).length;
+    renderScCard(); $('sc-prog').textContent = `${out.length.toLocaleString('en-IN')} items imported. ${hi} items use last purchase price as cost (higher than average). Saved matches are kept.`;
+    toast('SincA price list imported');
+  } catch (err) { pr.textContent = 'Could not read this file. Is it the Excel exported from SincA?'; }
+}
+function scExport() {
+  const e = getEnq(openId); if (!e) return;
+  xlsxLib().then(X => {
+    const rows = [['Item ID', 'Product Code', 'Item Description', 'Unit', 'Qty', 'Rate', 'Amount', 'ListOut item']];
+    e.items.filter(it => it.avail).forEach(it => { const r = it.sc ? SCX.get(String(it.sc)) : null, f = num(it.f) || 1, q = r2(num(it.qty) * f), rate = it.price === '' ? '' : r2(num(it.price) / f);
+      rows.push([r ? r.id : '', r ? r.code : '', r ? r.name : '(not matched)', r ? r.unit : it.unit, q, rate, rate === '' ? '' : r2(q * rate), [it.name, it.size, it.brand].filter(Boolean).join(' ')]); });
+    const ws = X.utils.aoa_to_sheet([[(enqKind(e) === 'order' ? 'Order' : 'Quotation') + ' ' + (e.quoteNo || ''), e.customer || '', e.docNo || ''], []].concat(rows)), wb = X.utils.book_new();
+    ws['!cols'] = [{ wch: 9 }, { wch: 12 }, { wch: 46 }, { wch: 7 }, { wch: 8 }, { wch: 10 }, { wch: 11 }, { wch: 34 }];
+    X.utils.book_append_sheet(wb, ws, 'SincA');
+    const out = X.write(wb, { bookType: 'xlsx', type: 'array' });
+    saveFile(('SincA ' + (e.quoteNo || '') + ' ' + (e.customer || '')).replace(/[^\w .-]+/g, '').trim() + '.xlsx', new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  }).catch(() => toast('Could not make the Excel file'));
+}
+Object.assign(A, {
+  scReprice() { const e = getEnq(openId); e.margin = $('e-margin').value === '' ? '' : num($('e-margin').value); e.items.forEach(it => { if (it.sc) { it.m = ''; it.manual = false; scPrice(e, it); } }); save('e', e); renderEnq(); toast('Margin applied'); },
+  scOk(i) { const e = getEnq(openId), it = e.items[+i]; MAP[liKey(it)] = { id: it.sc, f: num(it.f) || 1 }; saveMap(); it.how = 'saved'; e.items.forEach(x => { if (x !== it && liKey(x) === liKey(it)) scApply(e, x, it.sc, it.f, 'saved'); }); save('e', e); renderEnq(); toast('Match saved – next time it fills by itself'); },
+  scPick(i) {
+    const e = getEnq(openId), it = e.items[+i];
+    scSheet('Match: ' + [it.name, it.size, it.brand].filter(Boolean).join(' · '), [it.brand, it.name, it.size].filter(Boolean).join(' '), id => {
+      const r = SCX.get(String(id)), f = num($('sc-f').value) || guessF(it.unit, r);
+      MAP[liKey(it)] = { id: r.id, f }; saveMap();
+      e.items.forEach(x => { if (liKey(x) === liKey(it)) scApply(e, x, r.id, f, 'saved'); });
+      save('e', e); renderEnq(); toast('Match saved');
+    }, it);
+    $('sc-f').value = it.sc ? (num(it.f) || 1) : '';
+  },
+  scChoose(id) {
+    const cb = scCtx && scCtx.onPick, it = scCtx && scCtx.it;
+    if (it && $('sc-f').value === '') { const r = SCX.get(String(id)); $('sc-f').value = guessF(it.unit, r); $('sc-su').textContent = U(r.unit); if (guessF(it.unit, r) !== 1 || U(r.unit) !== U(it.unit)) { toast('Check the unit, then tap the item again'); scCtx.pending = id; return; } }
+    $('sc-modal').classList.remove('open'); if (cb) cb(id);
+  },
+  scBrowse() { scSheet('Search SincA', '', null, null); },
+  scExport() { scExport(); }
+});
+document.addEventListener('input', ev => { if (ev.target.id === 'sc-q') scList(); });
+document.addEventListener('change', ev => {
+  const el = ev.target;
+  if (el.id === 'sc-in' && el.files[0]) { scImport(el.files[0]); el.value = ''; }
+  if (el.id === 'e-kind') { const e = getEnq(openId); e.kind = el.value; e.items.forEach(it => { if (it.sc) { it.manual = false; scPrice(e, it); } }); save('e', e); renderEnq(); renderEnqs(); }
+  if (el.dataset && el.dataset.sm != null) { const e = getEnq(openId), it = e.items[+el.dataset.sm]; it.m = el.value === '' ? '' : num(el.value); it.manual = false; scPrice(e, it); save('e', e); renderEnq(); }
+  if (el.dataset && el.dataset.c === 'e' && el.dataset.f === 'price' && el.dataset.i != null) { const e = getEnq(openId), it = e && e.items[+el.dataset.i]; if (it && it.sc) { it.manual = true; save('e', e); renderEnq(); } }
+});
+/* enquiry list: kind badge */
+const _enqCard = enqCard;
+enqCard = function (e) { return _enqCard(e).replace('<span class="badge', `<span class="badge ${enqKind(e) === 'order' ? 'b-c' : 'b-l'}" style="margin-right:4px">${enqKind(e) === 'order' ? 'ORDER' : 'RFQ'}</span><span class="badge`); };
+/* shop tab: margins */
+const _renderShop = renderShop;
+renderShop = function () {
+  _renderShop(); $('h-shop').textContent = shop.name || 'LO Connect'; if (!shop.place) $('h-sub').textContent = 'Lists from ListOut → orders & quotations';
+  let c = $('mg-card');
+  if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'mg-card'; $('tab-shop').querySelector('.card').after(c); }
+  const dm = shop.dm || {};
+  c.innerHTML = `<div class="ttl">Quotation margin</div><div class="mu">Quotations use cost + margin. Orders use the SincA selling price.</div>
+   <label for="mg-def">Default margin %</label><input id="mg-def" type="number" inputmode="decimal" step="0.5" value="${esc(shop.margin == null || shop.margin === '' ? 15 : shop.margin)}">
+   <div class="g3">${['ELECTRICAL', 'PLUMBING', 'HW', 'PAINT', 'GEN', 'LIGHT'].map(d => `<div><label for="mg-${d}">${d === 'HW' ? 'Hardware' : d.charAt(0) + d.slice(1).toLowerCase()} %</label><input id="mg-${d}" data-dm="${d}" type="number" inputmode="decimal" step="0.5" value="${esc(dm[d] == null ? '' : dm[d])}" placeholder="default"></div>`).join('')}</div>
+   <button class="btn bp bb" style="margin-top:10px" data-a="mgSave">Save margins</button>`;
+};
+A.mgSave = () => { shop.margin = num($('mg-def').value); shop.dm = {}; document.querySelectorAll('[data-dm]').forEach(i => { if (i.value !== '') shop.dm[i.dataset.dm] = num(i.value); }); putShop(); toast('Margins saved'); };
+/* sheet HTML */
+document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="sc-modal"><div class="sheet">
+ <div class="ttl" id="sc-title">SincA</div>
+ <input type="search" id="sc-q" placeholder="e.g. astral cpvc elbow 1&quot;" aria-label="Search SincA items">
+ <div id="sc-fw" class="row" style="margin-top:8px;gap:6px"><span class="mu" style="flex:0 0 auto">1 <span id="sc-ul"></span> =</span><input id="sc-f" type="number" inputmode="decimal" step="any" style="flex:0 0 90px;padding:6px 8px" placeholder="1"><span class="mu" id="sc-su" style="flex:0 0 auto">SincA unit</span></div>
+ <div id="sc-res" style="margin-top:6px"></div>
+ <button class="btn bo bb" style="margin-top:10px" data-a="closeModal" data-i="sc-modal">Close</button>
+</div></div>`);
+document.getElementById('sc-modal').addEventListener('click', ev => { if (ev.target.id === 'sc-modal') ev.target.classList.remove('open'); });
+renderScCard(); scLoad();
+
+linkAll(); renderAll(); aiNote(); fromHash(); initCaps(); initDb();
+}
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("../sw.js",{scope:"../"}).catch(()=>{});}</script>
+</body>
+</html>
