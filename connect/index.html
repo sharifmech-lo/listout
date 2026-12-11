@@ -2119,7 +2119,7 @@ let accOk = null;
 const permBoxes = sel => `<label>Can open</label><div class="perm">${ALL_MODS.map(k => `<label class="tick"><input type="checkbox" class="acc-m" value="${k}" ${(sel || []).includes(k) ? 'checked' : ''}> ${MOD_NAMES[k]}</label>`).join('')}</div>`;
 const authErr = e => { const c = String(e && (e.code || e.message) || ''); return /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'Wrong username or password' : /email-already-in-use/.test(c) ? 'This login already exists' : /weak-password/.test(c) ? 'Password must be at least 6 characters' : /too-many-requests/.test(c) ? 'Too many tries. Wait a few minutes.' : /network/.test(c) ? 'No internet' : /operation-not-allowed/.test(c) ? 'Email/password sign-in is not switched on in Firebase yet' : 'Could not sign in. ' + c; };
 A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Username or email</label><input id="ac-u" autocapitalize="none" autocomplete="username">
-  <label for="ac-c">Shop code (for staff usernames)</label><input id="ac-c" autocapitalize="characters" maxlength="6" value="${esc((ld('lo_acc', {}) || {}).code || shop.code || '')}" style="text-transform:uppercase;letter-spacing:2px">
+  <label for="ac-c">Shop code (for staff usernames)</label><input id="ac-c" autocapitalize="characters" maxlength="6" value="${esc((ld('lo_acc', {}) || {}).code || '')}" placeholder="Leave empty if you sign in with email" style="text-transform:uppercase;letter-spacing:2px">
   <label for="ac-p">Password</label><input id="ac-p" type="password" autocomplete="current-password">`, async () => {
   const u = $('ac-u').value.trim(), code = $('ac-c').value.trim().toUpperCase(), p = $('ac-p').value;
   if (!u || !p) { toast('Enter username and password'); return false; }
@@ -2128,7 +2128,12 @@ A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Username 
     const { Au, auth, F, db } = await authMods();
     await Au.signInWithEmailAndPassword(auth, loginEmail(u, code), p);
     let sc = code;
-    if (/@/.test(u) && !sc) { const own = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('owner', '==', auth.currentUser.uid), F.limit(1))); if (!own.empty) sc = own.docs[0].id; }
+    if (/@/.test(u)) {   // an email login: use the shop this email owns; the code box matters only for a partner who signs in by email
+      const own = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('owner', '==', auth.currentUser.uid), F.limit(1)));
+      if (!own.empty) sc = own.docs[0].id;
+      else if (sc) { const m = await F.getDoc(F.doc(db, 'shops', sc, 'members', auth.currentUser.uid)).catch(() => null); if (!m || !m.exists()) sc = ''; }
+      if (!sc) { toast('This email has no shop yet. Tap “Create shop account” and use the same email and password.'); return true; }
+    }
     if (!sc) { toast('Enter the shop code'); return false; }
     return (await accStart(sc)) ? true : false;
   } catch (e) { toast(authErr(e)); return false; }
