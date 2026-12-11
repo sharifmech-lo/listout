@@ -1,11 +1,11 @@
 {
- "name": "LO Connect \u2013 Shop App for ListOut",
+ "name": "LO Connect – Shop App for ListOut",
  "short_name": "LO Connect",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#0f172a",
- "theme_color": "#0f172a",
+ "background_color": "#FFFBEF",
+ "theme_color": "#F7CD47",
  "icons": [
   {
    "src": "../icons/icon-192.png",
