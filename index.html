@@ -2457,7 +2457,7 @@ function confirmNewList() {
  const cPhoneVal = (document.getElementById('cust-phone')?.value || '').trim();
  const siteVal = (document.getElementById('site-loc')?.value || '').trim();
  const bldgVal = (document.getElementById('bldg-cfg')?.value || '').trim();
- if (!isEditingCustomerOnly && !window._lxSkipCust && !cNameVal && !cPhoneVal && !siteVal && !bldgVal) {
+ if (false) {   // customer details are optional: an empty form just starts the list
  toast('Enter customer details, or tap Skip below');
  return;
  }
@@ -2486,7 +2486,7 @@ function confirmNewList() {
  if (!isEditingCustomerOnly) {
  switchTab('catalog', document.querySelectorAll('.nav-item')[0]);
  window.scrollTo({ top: 0, behavior: 'smooth' });
- toast('Customer saved — choose a tab below');
+ toast((cNameVal || cPhoneVal || siteVal || bldgVal) ? 'Customer saved — choose a tab below' : 'List started — choose a tab below');
  } else {
  toast('Customer details updated');
  }
@@ -10411,7 +10411,7 @@ function v47TypeChips() {
  const box = document.getElementById('v47-ctype-chips'); if (!box) return; const cur = document.getElementById('v47-ctype').value;
  box.innerHTML = ['Owner', 'Contractor', 'Builder'].map(t => `<button type="button" class="v47-chip ${cur === t ? 'on' : ''}" onclick="v47SetType('${t}')">${t}</button>`).join('');
  const ow = document.getElementById('v47-owner-wrap'); if (ow) ow.style.display = cur === 'Owner' ? 'none' : '';
- const lbl = document.getElementById('cust-name')?.previousElementSibling; if (lbl && lbl.tagName === 'LABEL') lbl.textContent = cur === 'Owner' ? 'Customer / Owner Name' : `${cur} Name`;
+ const lbl = document.getElementById('cust-name')?.previousElementSibling; if (lbl && lbl.tagName === 'LABEL') lbl.textContent = (cur === 'Owner' ? 'Customer / Owner Name' : `${cur} Name`) + ' (Optional)';
 }
 function v47SetType(t) { document.getElementById('v47-ctype').value = t; v47TypeChips(); }
 function v47ConnChips() {
