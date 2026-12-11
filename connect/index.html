@@ -478,6 +478,8 @@ Extract every material line. Rules:
 - brand: only if written (Astral, Ashirvad, Supreme, Finolex, Polycab, Havells, Legrand, Anchor, Cera…).
 - qty: a number (spoken or Malayalam number words to digits). 0 if not given.
 - unit: one of Nos, Mtr, Length, Coil, Roll, Box, Set, Pkt, Kg, Ltr. Default Nos.
+- "JB", "J.B" and "junction box" are the same item: name it "Junction Box (JB)". If no colour, grade or brand is written, it is ISI, Black, Polycab (leave brand empty unless written).
+- Wiring clamps (16mm, 20mm, 25mm) come 144 in a box: "1 box 20mm clamp" is qty 1, unit Box.
 - note: "?" if you are unsure of that line, else empty.
 Do not invent items. Skip headings, totals, prices and signatures. If a customer, site or electrician name/phone is written, fill those.
 Reply with JSON only: {"customer":"","site":"","from":"","phone":"","items":[{"name":"","size":"","brand":"","qty":0,"unit":"Nos","note":""}]}`;
@@ -1310,7 +1312,7 @@ let MAP = ld('so_map', {});
 const saveMap = () => svl('so_map', MAP);
 const STOP = new Set(['with', 'and', 'of', 'the', 'for', 'type', 'nos', 'pcs', 'no', 'loose', 'pack', 'roll', 'rolls', 'length', 'lengths', 'mtr', 'm', 'way']);
 function snorm(s) {
-  return String(s || '').toLowerCase().replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
+  return String(s || '').toLowerCase().replace(/\bjunction\s*box(es)?\b|\bj\s*\.?\s*b\b\.?/g, ' jb ').replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
     .replace(/sq\.?\s*mm|mm2|mm²/g, 'sqmm').replace(/(\d)\s+(sqmm|mm|a|amp|kg|w)\b/g, '$1$2').replace(/(\d)\s*amps?\b/g, '$1a')
     .replace(/×/g, 'x').replace(/(\d"?)\s*x\s*(\d)/g, '$1 x $2');
 }
@@ -1335,12 +1337,22 @@ function scRank(q, n, brand) {
     sz.forEach(t => { if (!r.t.has(t)) s -= 0.35; });
     if (b) { const rb = String(r.brand || '').toLowerCase(); if (rb.includes(b.split(' ')[0]) || r.t.has(b.split(' ')[0])) s += 0.2; else if (rb && rb !== 'local') s -= 0.15; }
     s -= Math.max(0, r.t.size - Q.length) * 0.01;
+    if (Q.includes('jb') && r.t.has('jb')) {   // shop rule: a JB with no colour / grade given means ISI black
+      if (!Q.some(t => /^(white|ivory|grey|gray|red|blue)$/.test(t))) s += r.t.has('black') ? 0.12 : -0.05;
+      if (!Q.includes('isi') && !Q.includes('non')) s += r.t.has('isi') ? 0.12 : 0;
+      if (!b) s += /polycab/i.test(r.brand || '') || r.t.has('polycab') ? 0.15 : 0;   // no brand given: Polycab
+    }
     out.push({ r, s });
   });
   return out.sort((x, y) => y.s - x.s).slice(0, n || 20);
 }
+// shop rules: how many pieces come in one box (add more lines here)
+const PACKS = [{ re: /clamp/i, size: /\b(16|20|25)\s*mm\b/i, n: 144 }];   // wiring clamps 16 / 20 / 25 mm: 144 in a box
+const packOf = name => { const p = PACKS.find(x => x.re.test(name) && (!x.size || x.size.test(snorm(name).replace(/(\d)(mm)/, '$1 $2')))); return p ? p.n : 0; };
 function guessF(liUnit, r) {
-  const su = U(r.unit), m = String(liUnit || '').match(/(\d+(?:\.\d+)?)\s*m\b/i);
+  const su = U(r.unit), m = String(liUnit || '').match(/(\d+(?:\.\d+)?)\s*m\b/i), pk = packOf(r.name || '');
+  if (pk && /box|pkt|pack/i.test(liUnit || '') && su !== 'Box') return pk;      // list says boxes, shop sells pieces
+  if (pk && !/box|pkt|pack/i.test(liUnit || '') && su === 'Box') return 1 / pk;  // list says pieces, shop sells boxes
   if (su === 'Mtr' && m) return num(m[1]);
   if (su === 'Mtr' && /length/i.test(liUnit)) return 3;
   if (su === 'Mtr' && /roll|coil/i.test(liUnit)) return 90;
