@@ -12,6 +12,9 @@
 <meta name="apple-mobile-web-app-title" content="LO Connect">
 
 <title>LO Connect ERP</title>
+<meta property="og:title" content="ListOut – material list">
+<meta property="og:description" content="Material list sent from ListOut">
+<meta property="og:site_name" content="ListOut">
 <meta name="claude:search" content="LO Connect is a phone app for electrical and plumbing shops in the ListOut family. Lists sent from ListOut arrive straight in the inbox or open with one tap; items are matched with the shop's SincA price list and priced as orders (selling price) or quotations (cost + margin). Shops receive material lists from electricians (WhatsApp text, photos, PDFs, voice), price them from their own price list and send quotations, keep contacts of electricians, customers and suppliers, read dropped list photos and PDFs with AI, plan weekly supplier orders, send purchase orders and track deliveries. ListOut logo in a dark slate header with orange accents, bottom tab bar and card lists, like a shop's order book.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
@@ -1002,7 +1005,9 @@ function importText(t) {
   }).filter(Boolean);
   return addPriceRows(rows);
 }
-const showCost = () => { try { return !ACC || accCan('costs'); } catch (e) { return true; } };   // staff never see buying cost
+const canCost = () => { try { return !ACC || accCan('costs'); } catch (e) { return true; } };   // staff never see buying cost
+let costOpen = false, _costT = null;                                // and even allowed people see it only after tapping 👁 (hidden again after 30 s)
+const showCost = () => canCost() && costOpen;
 function priceCSV() { const sc = showCost(); return 'name,size,brand,unit,rate,gst' + (sc ? ',cost' : '') + '\n' + S.p.map(p => [p.name, p.size, p.brand, p.unit, p.price, p.gst].concat(sc ? [p.cost] : []).map(v => /[,"]/.test(String(v == null ? '' : v)) ? '"' + String(v).replace(/"/g, '""') + '"' : (v == null ? '' : v)).join(',')).join('\n'); }
 
 /* ---------- item modal (enquiry or order) ---------- */
@@ -2343,6 +2348,102 @@ let _pubT = null;
     PROS.map(p => `<div class="biz-row"><div class="t"><b>${esc(p.name || 'ListOut user')}</b><small>${esc([p.trade, p.place, p.phone].filter(Boolean).join(' · '))}${p.last ? ' · last list ' + esc(ago(tms(p.last))) : ''}</small></div><div class="act">${p.wa || p.phone ? `<a class="btn bo bs" href="https://wa.me/91${esc(p.wa || p.phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${known.has(ph10(p.phone)) ? '<span class="badge b-c">In contacts</span>' : `<button class="btn bd bs" data-a="proAdd" data-i="${esc(p.uid)}">Add</button>`}</div></div>`).join('') + '</div>');
 }; }
 A.proAdd = pid => { const p = PROS.find(x => x.uid === pid); if (!p) return; const c = { id: uid(), name: p.name || 'ListOut user', phone: ph10(p.wa || p.phone), call: ph10(p.phone), place: p.place || '', trade: p.trade || '', note: 'Connected on ListOut' }; S.c.push(c); save('c', c); renderAll(); toast('Added ' + c.name); };
+/* ---- change brand in a received list; ListOut suggestions for the ListOut admin ---- */
+{ const _re = renderEnq; renderEnq = function () {
+  _re.apply(this, arguments);
+  const e = getEnq(openId); if (!e) return;
+  const brands = [...new Set(e.items.map(it => String(it.brand || '').trim()).filter(b => b && b !== '-'))].sort();
+  if (!brands.length) return;
+  const all = [...new Set([].concat(brands, S.p.map(p => String(p.brand || '').trim())))].filter(Boolean).sort();
+  const cards = $('ev-body').querySelectorAll(':scope > .card'); const after = cards[1] || cards[0]; if (!after) return;
+  after.insertAdjacentHTML('afterend', `<div class="card"><div class="h">🔄 Change brand</div><div class="mu" style="margin:2px 0 8px">Quote another brand for all items of one brand. Rates are filled again from your price list.</div>
+   <div class="row" style="gap:6px"><select id="bs-from" style="flex:1;min-width:0">${brands.map(b => `<option>${esc(b)}</option>`).join('')}</select><span>→</span>
+   <input id="bs-to" list="bs-dl" placeholder="New brand" style="flex:1;min-width:0" autocomplete="off"><datalist id="bs-dl">${all.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
+   <button class="btn bd bs" data-a="brandSwap">Change</button></div></div>`);
+}; }
+A.brandSwap = () => {
+  const e = getEnq(openId), f = $('bs-from').value, t = $('bs-to').value.trim(); if (!t) { toast('Type or pick the new brand'); return; } if (t === f) return;
+  let n = 0; e.items.forEach(it => { if (String(it.brand || '').trim() === f) { it.brand = t; it.price = ''; it.matched = false; n++; } });
+  const r = autoFill(e, false); save('e', e); renderEnq(); toast(`${n} item(s) changed to ${t}` + (r ? ` · ${r} rate(s) filled` : ''));
+};
+const LX_ADMIN = ['sharifmech@gmail.com'];
+async function renderSuggest() {
+  let c = $('sug-card'); const em = AU && AU.auth.currentUser && AU.auth.currentUser.email;
+  if (!em || !LX_ADMIN.includes(em.toLowerCase())) { if (c) c.remove(); return; }
+  if (!c) { $('tab-shop').insertAdjacentHTML('beforeend', '<div class="card" id="sug-card"></div>'); c = $('sug-card'); }
+  c.innerHTML = '<div class="h">💡 ListOut suggestions</div><div class="mu">Loading…</div>';
+  try {
+    const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'suggest'));
+    const rows = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => tms(b.at) - tms(a.at));
+    c.innerHTML = `<div class="h">💡 ListOut suggestions (${rows.length})</div><div class="mu" style="margin-bottom:6px">New items people added in ListOut. Approve the ones to put in everybody's list in the next version.</div>` +
+      (rows.map(x => `<div class="biz-row"><div class="t"><b>${esc(x.name)}${x.size ? ' · ' + esc(x.size) : ''}</b><small>${esc(x.unit || '')} · near ${esc(x.nearName || x.near || '')}${x.fn ? ' · by ' + esc(x.fn) : ''} · ${esc(ago(tms(x.at) || Date.now()))}${x.ok ? ' · <b style="color:#15803d">approved</b>' : ''}</small></div><div class="act">${x.ok ? '' : `<button class="btn bd bs" data-a="sugOk" data-i="${esc(x.id)}">Approve</button>`}<button class="btn bo bs" data-a="sugNo" data-i="${esc(x.id)}">${x.ok ? 'Remove' : 'Reject'}</button></div></div>`).join('') || '<div class="mu">No suggestions yet.</div>');
+  } catch (e) { c.innerHTML = '<div class="h">💡 ListOut suggestions</div><div class="mu">Could not load (publish the new Firestore rules).</div>'; }
+}
+A.sugOk = async id => { const { F, db } = await authMods(), r = F.doc(db, 'suggest', id), d = await F.getDoc(r); if (d.exists()) await F.setDoc(r, Object.assign({}, d.data(), { ok: true })); renderSuggest(); };
+A.sugNo = async id => { const { F, db } = await authMods(); await F.deleteDoc(F.doc(db, 'suggest', id)); renderSuggest(); };
+{ const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); renderSuggest(); return r; }; }
+/* ---- one SincA price list for the whole shop: uploaded once, the same on every device ---- */
+// shops/{code}/sinca/meta + sinca/c0..cN (no buying cost) and sincacost/c0..cN (cost, only for people allowed to see it)
+let _scUnsub = null, _scBusy = false;
+const SC_CHUNK = 600000;
+function scChunks(arr) { const out = []; let cur = [], size = 2; arr.forEach(x => { const j = JSON.stringify(x); if (size + j.length > SC_CHUNK && cur.length) { out.push(cur); cur = []; size = 2; } cur.push(x); size += j.length + 1; }); if (cur.length) out.push(cur); return out; }
+async function scUpload() {
+  if (!ACC || !SC.length) return;
+  if (!accCan('prices')) { toast('Saved on this device only – you do not have access to change the shop price list'); return; }
+  try {
+    const { F, db } = await authMods(), code = ACC.code, v = Date.now().toString(36);
+    const pub = SC.map(r => { const c = Object.assign({}, r); delete c.t; delete c.pur; delete c.avg; return c; });
+    const cost = SC.map(r => [String(r.id), r.pur || 0, r.avg || 0]);
+    const pc = scChunks(pub), cc = scChunks(cost);
+    $('sc-prog') && ($('sc-prog').textContent = 'Saving the price list for all devices…');
+    for (let i = 0; i < pc.length; i++) await F.setDoc(F.doc(db, 'shops', code, 'sinca', 'c' + i), { v, d: JSON.stringify(pc[i]) });
+    if (accCan('costs')) for (let i = 0; i < cc.length; i++) await F.setDoc(F.doc(db, 'shops', code, 'sincacost', 'c' + i), { v, d: JSON.stringify(cc[i]) });
+    await F.setDoc(F.doc(db, 'shops', code, 'sinca', 'meta'), { v, n: SC.length, chunks: pc.length, cchunks: accCan('costs') ? cc.length : 0, file: (scMeta && scMeta.file) || '', by: ACC.name || '', at: Date.now() });
+    scMeta = Object.assign({}, scMeta || {}, { at: Date.now(), v, by: ACC.name || '' }); svl('so_sinca_meta', scMeta); renderScCard();
+    $('sc-prog') && ($('sc-prog').textContent = `${SC.length.toLocaleString('en-IN')} items saved. Every phone and computer of this shop now uses this price list.`);
+  } catch (e) { toast('Could not save the price list for other devices'); $('sc-prog') && ($('sc-prog').textContent = 'Saved on this device. Not saved for other devices: ' + (e.code || e.message || e)); }
+}
+async function scPull(meta) {
+  if (_scBusy || !ACC || !meta || (scMeta && scMeta.v === meta.v)) return;
+  if (!(accCan('sales') || accCan('prices'))) return;
+  _scBusy = true;
+  try {
+    const { F, db } = await authMods(), code = ACC.code; let rows = [];
+    for (let i = 0; i < meta.chunks; i++) { const d = await F.getDoc(F.doc(db, 'shops', code, 'sinca', 'c' + i)); if (!d.exists() || d.data().v !== meta.v) throw new Error('changing'); rows = rows.concat(JSON.parse(d.data().d)); }
+    let cost = new Map();
+    if (meta.cchunks && accCan('costs')) try { for (let i = 0; i < meta.cchunks; i++) { const d = await F.getDoc(F.doc(db, 'shops', code, 'sincacost', 'c' + i)); JSON.parse(d.data().d).forEach(([id, p, a]) => cost.set(id, [p, a])); } } catch (e) { cost = new Map(); }
+    rows.forEach(r => { const c = cost.get(String(r.id)); r.pur = c ? c[0] : 0; r.avg = c ? c[1] : 0; });
+    SC = rows; scIndex(); await IDB.set('sinca', rows);
+    scMeta = { at: meta.at, n: meta.n, file: meta.file, v: meta.v, by: meta.by }; svl('so_sinca_meta', scMeta);
+    renderScCard(); try { renderAll(); } catch (e) { }
+    toast('Price list updated' + (meta.by ? ' by ' + meta.by : '') + ' – ' + meta.n.toLocaleString('en-IN') + ' items');
+  } catch (e) { if (String(e.message) === 'changing') setTimeout(() => { _scBusy = false; scPull(meta); }, 4000); }
+  _scBusy = false;
+}
+async function scWatch() {
+  if (_scUnsub) { _scUnsub(); _scUnsub = null; }
+  if (!ACC || !(accCan('sales') || accCan('prices'))) return;
+  try { const { F, db } = await authMods(); _scUnsub = F.onSnapshot(F.doc(db, 'shops', ACC.code, 'sinca', 'meta'), d => { if (d.exists()) scPull(d.data()); }, () => { }); } catch (e) { }
+}
+{ const _si = scImport; scImport = async function () { const before = scMeta && scMeta.at; await _si.apply(this, arguments); if (scMeta && scMeta.at !== before && ACC) await scUpload(); }; }
+{ const _as2 = accStart; accStart = async function () { const r = await _as2.apply(this, arguments); if (r) scWatch(); return r; }; }
+{ const _rsc = renderScCard; renderScCard = function () { _rsc.apply(this, arguments); const c = $('sc-card'); if (!c || !ACC) return; const m = c.querySelector('.mu'); if (m && scMeta) m.insertAdjacentHTML('beforeend', `<br><span style="color:#15803d;font-weight:700">● Same list on every device of this shop${scMeta.by ? ' · updated by ' + esc(scMeta.by) : ''}</span>`); }; }
+/* ---- buying cost stays hidden until 👁 is tapped, so a customer at the counter cannot see it ---- */
+function costBtn() {
+  let b = $('cost-eye');
+  if (!canCost()) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.id = 'cost-eye'; b.type = 'button'; b.className = 'hbtn'; b.onclick = () => costToggle(); const h = document.querySelector('body>header .in') || document.querySelector('body>header'); const ref = h && h.querySelector('.hbtn'); if (ref) ref.before(b); else if (h) h.appendChild(b); }
+  b.textContent = costOpen ? '🙈' : '👁'; b.setAttribute('aria-label', costOpen ? 'Hide buying cost' : 'Show buying cost'); b.title = costOpen ? 'Hide buying cost' : 'Show buying cost for 30 seconds';
+  b.classList.toggle('on', costOpen);
+}
+function costToggle(v) {
+  costOpen = v === undefined ? !costOpen : v; clearTimeout(_costT);
+  if (costOpen) _costT = setTimeout(() => costToggle(false), 30000);
+  costBtn(); try { renderAll(); if (openId && $('enq-view').classList.contains('open')) renderEnq(); } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && costOpen) costToggle(false); });
+{ const _ra2 = renderAll; renderAll = function () { const r = _ra2.apply(this, arguments); try { costBtn(); } catch (e) { } return r; }; }
+(function () { const st = document.createElement('style'); st.textContent = '#cost-eye{white-space:nowrap;min-width:38px;padding:6px 9px!important;font-size:17px!important}#cost-eye.on{background:#b91c1c;color:#fff;border-color:#b91c1c}'; document.head.appendChild(st); })();
 /* start: a signed-in (non-anonymous) user goes straight to the shared shop */
 renderAcct();
 if (!inClaude) lcFb().then(async () => {

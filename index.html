@@ -1497,6 +1497,7 @@
  <div style="font-size:14px; font-weight:700; color:var(--dark);">Your Material List is Empty</div>
  <div style="font-size:12px; margin-top:3px;">Tap <strong>New List</strong> above to enter customer details and view templates, or add items below.</div>
  </div>
+ <div id="lx-brand-swap" class="lx-swap" style="display:none"></div>
  <div style="overflow-x:auto;">
  <table id="list-table" style="display:none;">
  <thead>
@@ -1759,7 +1760,7 @@
  <button type="button" class="btn btn-outline" onclick="closeSent(); saveCurrentAsTemplate();">⭐ Save as template</button>
  </div>
  <button type="button" id="sent-continue" class="btn btn-outline btn-block" style="margin-top:8px; display:none;" onclick="closeSent();">Continue this list</button>
- <button type="button" class="tp-link" style="margin-top:12px; color:#64748b;" onclick="closeSent(); lxLogout();">🚪 Log out</button>
+ <button type="button" class="tp-link" style="margin-top:12px; color:#64748b;" onclick="closeSent(); lxLogout();">✕ Close app</button>
  </div>
 </div>
 
@@ -1837,7 +1838,7 @@
  <div style="margin-top:12px; padding:10px; border:1.5px dashed #fdba74; border-radius:12px; background:#fffbf5;">
  <button type="button" class="btn btn-sm btn-outline btn-block" style="margin-bottom:10px;" onclick="resetBrandPrefs(); try { localStorage.removeItem('lo_sw_pref'); } catch (e) {}">↺ Reset preferred brands</button>
  <button type="button" class="btn btn-sm btn-outline btn-block" style="margin-bottom:10px;" onclick="openMyLists()">📂 My Lists</button>
- <button type="button" class="btn btn-sm btn-outline btn-block" style="margin-bottom:10px; color:#b91c1c;" onclick="lxLogout()">🚪 Log out</button>
+ <button type="button" class="btn btn-sm btn-outline btn-block" style="margin-bottom:10px; color:#b91c1c;" onclick="lxLogout()">✕ Close app</button>
  <label style="margin-bottom:4px;">Shop list format</label>
  <select id="list-mode-pref" style="margin-bottom:10px;" onchange="setListModePref(this.value)"><option value="mini">Mini (easy to read on phone)</option><option value="full">Full (A4 page)</option></select>
  <div style="font-size:12.5px; font-weight:900; color:var(--dark); margin-bottom:3px;">💾 Backup &amp; Restore</div>
@@ -4347,7 +4348,8 @@ const SWITCH_SERIES = {
  'GM': ['G9','Casa Viva','Zurico','GX'],
  'Polycab': ['Levana','Etira'],
  'Panasonic': ['Akina'],
- 'Great White': ['Trivo']
+ 'Great White': ['Trivo'],
+ 'Elleys': ['E Square','Gamma']
 };
 const EL_SW_BRANDS = Object.keys(SWITCH_SERIES);
 // Official pages (model page where found, else the brand's switch range page)
@@ -5583,7 +5585,8 @@ async function lxNewList(skipAsk) {
   if (k === 1) { try { const sv = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]'); const j = sv.findIndex(s => s.title === window._activeSavedListTitle && !s.sent); if (j >= 0) { sv.splice(j, 1); localStorage.setItem('lo_saved_lists', JSON.stringify(sv)); } } catch (e) {} }
  } else if (cart.length) autoSaveListSnapshot();
  lxGoHome(true);
- openNewListModal(false);
+ // straight to the list: the customer form is skipped (customer details can be added later from the Send screen)
+ openNewListModal(false); window._lxSkipCust = true; try { confirmNewList(); } finally { window._lxSkipCust = false; }
 }
 function lxGoHome(noToast) {
  switchTab('catalog', document.querySelectorAll('.nav-item')[0]);
@@ -5610,7 +5613,8 @@ async function lxRenameActive() {
  toast('Renamed');
 }
 async function lxLogout() {
- if (!(await lxConfirm('Close ListOut? Your access code and lists stay saved on this phone.'))) return;
+ if (!(await lxConfirm('Close ListOut?'))) return;
+ try { if (typeof cart !== 'undefined' && cart.length) autoSaveListSnapshot(); } catch (e) { }
  try { window.close(); } catch (e) {}
  setTimeout(() => { if (!document.hidden) lxClosedScreen(); }, 350);
 }
@@ -8666,19 +8670,33 @@ function saveDraftAsCustomTemplate() {
 
 async function saveCurrentAsTemplate() {
  if (cart.length === 0) { toast('Add items to list first to create a template'); return; }
- const tplName = await lxPrompt('Enter Custom Template name (e.g. 2BHK Slab / Shop Wiring):', (activeTrade === 'Electrical' ? 'My Electrical Template' : 'My Plumbing Template'));
- if (!tplName || !tplName.trim()) return;
  const templates = JSON.parse(localStorage.getItem('lo_custom_templates') || '[]');
- templates.unshift({
- id: 'ctpl_' + Date.now(),
- name: tplName.trim(),
- trade: activeTrade,
- date: new Date().toLocaleDateString('en-IN'),
- items: JSON.parse(JSON.stringify(cart))
+ const def = (typeof getCustName === 'function' && getCustName()) || (activeTrade === 'Electrical' ? 'My Electrical Template' : activeTrade === 'Plumbing' ? 'My Plumbing Template' : 'My Template');
+ const w = document.createElement('div'); w.className = 'v50-kind';
+ w.innerHTML = `<div class="bx"><div style="font-size:17px;font-weight:900">⭐ Save as template</div>
+  <div style="font-size:12.5px;color:#64748b;margin:3px 0 10px">${cart.length} items</div>
+  <label style="font-size:12px;font-weight:800">Template name</label><input id="tpl-nm" placeholder="e.g. 2BHK Slab / Shop Wiring" style="margin-bottom:10px">
+  <div style="font-size:12px;font-weight:800;margin-bottom:6px">Quantities</div>
+  <div class="row" style="display:flex;gap:8px"><button type="button" data-q="1" class="on" style="flex:1">✓ Keep quantities</button><button type="button" data-q="0" style="flex:1">Items only (no quantities)</button></div>
+  <div id="tpl-msg" style="font-size:12.5px;color:#b45309;min-height:18px;margin-top:8px"></div>
+  <div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn btn-outline" style="flex:1" data-x="1">Cancel</button><button type="button" class="btn btn-primary" style="flex:1" data-ok="1">Save</button></div></div>`;
+ document.body.appendChild(w);
+ const nm = w.querySelector('#tpl-nm'); nm.value = def; setTimeout(() => { nm.focus(); nm.select(); }, 60);
+ let keep = true;
+ const warn = () => { const ex = templates.find(t => t.name.trim().toLowerCase() === nm.value.trim().toLowerCase()); w.querySelector('#tpl-msg').textContent = ex ? 'A template with this name already exists – saving will replace it. Change the name to keep both.' : ''; };
+ nm.addEventListener('input', warn); warn();
+ w.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (e.target === w || (b && b.dataset.x)) { w.remove(); return; }
+  if (b && b.dataset.q) { keep = b.dataset.q === '1'; w.querySelectorAll('[data-q]').forEach(x => { x.classList.toggle('on', x === b); x.textContent = x.textContent.replace(/^✓ /, ''); }); b.textContent = '✓ ' + b.textContent; return; }
+  if (!b || !b.dataset.ok) return;
+  const name = nm.value.trim(); if (!name) { toast('Type a name for the template'); nm.focus(); return; }
+  const items = JSON.parse(JSON.stringify(cart)).map(it => keep ? it : Object.assign(it, { qty: 0 }));
+  const old = templates.findIndex(t => t.name.trim().toLowerCase() === name.toLowerCase()); if (old >= 0) templates.splice(old, 1);
+  templates.unshift({ id: 'ctpl_' + Date.now(), name, trade: activeTrade, date: new Date().toLocaleDateString('en-IN'), noQty: !keep, items });
+  localStorage.setItem('lo_custom_templates', JSON.stringify(templates));
+  w.remove(); renderCustomTemplates(); toast('Template saved: ' + name + (keep ? '' : ' (items only)'));
  });
- localStorage.setItem('lo_custom_templates', JSON.stringify(templates));
- renderCustomTemplates();
- toast('Custom template saved: ' + tplName.trim());
 }
 
 function applyCustomTemplate(tplId) {
@@ -8690,12 +8708,12 @@ function applyCustomTemplate(tplId) {
  name: it.name,
  brand: it.brand || '',
  size: it.size || 'Standard',
- qty: parseFloat(it.qty) || 1,
+ qty: parseFloat(it.qty) || 1,   // items-only templates come in as 1: change the quantities in the list
  unit: it.unit || 'Nos',
  diagram: it.diagram || ''
  });
  });
- toast(`Added template "${tpl.name}" (${tpl.items.length} items)`);
+ toast(tpl.noQty ? `Added "${tpl.name}" – ${tpl.items.length} items at qty 1. Type the real quantities in the list.` : `Added template "${tpl.name}" (${tpl.items.length} items)`);
 }
 
 async function renameCustomTemplate(tplId) {
@@ -11213,8 +11231,8 @@ V47P.conduit = {
   ] },
   { t: 'Other Conduit Fittings', rows: [
    { k: 'oth', name: 'Conduit Fittings', noBrand: true, sel: [ { k: 'sz', label: 'Size', opts: ['20 mm', '25 mm', '16 mm', '32 mm'] }, { k: 'isi', label: 'Standard', opts: ['Non ISI', 'ISI'], def: 'Non ISI' } ],
-    tiles: ['Tee', 'Coupler', 'Elbow', 'Wiring Clamp (Saddle)', 'Inspection Bend', 'Reducer'], compact: true,
-    out: c => ({ name: /Saddle/.test(c.tile.v) ? `Wiring Clamp (Saddle) [${c.s.shared.col}]` : `PVC Conduit ${c.tile.v} [${c.rs.sel.isi}] [${c.s.shared.col}]`, size: c.rs.sel.sz, brand: c.s.shared.brand, unit: 'Nos' }) }
+    tiles: ['Tee', 'Coupler', 'Elbow', 'Wiring Clamp (Saddle)', 'Patta Clamp', 'Inspection Bend', 'Reducer'], compact: true,
+    out: c => ({ name: /Patta/.test(c.tile.v) ? 'Patta Clamp' : /Saddle/.test(c.tile.v) ? `Wiring Clamp (Saddle) [${c.s.shared.col}]` : `PVC Conduit ${c.tile.v} [${c.rs.sel.isi}] [${c.s.shared.col}]`, size: c.rs.sel.sz, brand: c.s.shared.brand, unit: 'Nos' }) }
   ] }
  ]
 };
@@ -13156,7 +13174,7 @@ function lxShortLink(t, payload) {
 const _lcLink56 = lcLink;
 // only ever the short link (#e=ABCD2345). If LO Connect cannot be reached, no link at all: the shop can paste the WhatsApp text itself.
 lcLink = function () { const id = lxShortLink('e', lcPayload()); return id ? LX_CONNECT_URL + '#e=' + id : ''; };
-lcLinkText = function () { const u = lcLink(); return u ? '🔗 LO Connect: ' + u : ''; };
+lcLinkText = function () { const u = lcLink(); return u ? '🔗 ListOut: ' + u : ''; };
 // which saved shops are on LO Connect (looked up by WhatsApp number, refreshed once a day)
 async function lxShopCodes(force) {
  let fb; try { fb = await lxFb(); } catch (e) { return; }
@@ -13628,6 +13646,151 @@ const lxReady = () => window.claude ? Promise.resolve() : Promise.race([lxFb().c
  #v47-listbar.lx-hide,#live-add-bar.lx-hide{transform:translateY(140%);opacity:0;pointer-events:none}`;
  document.head.appendChild(st);
  setTimeout(show, 500);
+})();
+
+// customer details are optional, so the Send screen offers a way to add them later
+(function () {
+ const _r = lxRenderTo;
+ lxRenderTo = function () {
+  const r = _r.apply(this, arguments);
+  const box = document.getElementById('co-to'); if (!box) return r;
+  const has = ((document.getElementById('cust-name') || {}).value || '').trim() || ((document.getElementById('cust-phone') || {}).value || '').trim();
+  let b = document.getElementById('lx-add-cust');
+  if (has) { if (b) b.remove(); return r; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'lx-add-cust'; b.className = 'lx-add'; b.textContent = '👤 Add customer details'; b.onclick = () => openNewListModal(true); }
+  box.insertBefore(b, box.firstChild);
+  return r;
+ };
+ const _c = confirmNewList; confirmNewList = function () { const r = _c.apply(this, arguments); try { lxRenderTo(); } catch (e) { } return r; };
+})();
+
+// a close button always in reach: small ✕ at the top right of the home screen
+(function () {
+ const b = document.createElement('button'); b.type = 'button'; b.id = 'lx-close-app'; b.textContent = '✕ Close'; b.title = 'Close ListOut'; b.onclick = () => lxLogout();
+ b.style.cssText = 'display:block;margin:4px 0 12px auto;background:#fff;border:1.5px solid #e2e8f0;color:#475569;font-weight:800;font-size:13px;border-radius:999px;padding:7px 14px;cursor:pointer';
+ const hero = document.getElementById('home-hero-banner'); if (hero && hero.parentNode) hero.parentNode.insertBefore(b, hero);
+})();
+
+// ===================== pipes & fittings: one size at a time =====================
+// Pick a size, type quantities, tap Add. Changing the size first adds what was typed, then shows the new size empty.
+// What was already added from this card is listed in the card.
+(function () {
+ const ids = () => Object.keys(V42_FIT);
+ const sameIt = (a, b) => a.name === b.name && a.size === b.size && (a.brand || '') === (b.brand || '');
+ v42FitSize = async function (id, sz) {
+  const st = v42FitState(id); if (st.on.length === 1 && st.on[0] === sz) return;
+  if (v42FitEntries(id).length) { await v42FitAdd(id); }
+  st.on = [sz]; st.q = {}; v42FitRerender(id);
+ };
+ const _add = v42FitAdd;
+ v42FitAdd = async function (id) {
+  const st = v42FitState(id), before = v42FitEntries(id).map(({ _lbl, ...x }) => x);
+  const n0 = cart.length, q0 = JSON.stringify(cart.map(c => c.qty));
+  const r = await _add.apply(this, arguments);
+  if (before.length && (cart.length !== n0 || JSON.stringify(cart.map(c => c.qty)) !== q0)) {
+   st.log = st.log || []; before.forEach(x => { if (!st.log.some(y => sameIt(x, y))) st.log.push(x); });
+   st.q = {}; v42FitRerender(id); toast('Added ' + before.length + ' fitting' + (before.length > 1 ? 's' : '') + ' (' + before[0].size + ')');
+  }
+  return r;
+ };
+ const _rf = v42RenderFit;
+ v42RenderFit = function (card, id) {
+  const st = v42FitState(id);
+  if (st.on.length > 1) st.on = [st.on[st.on.length - 1]];
+  if (!st.on.length) st.on = [V42_FIT[id].def || V42_FIT[id].sizes[0]];
+  _rf.apply(this, arguments);
+  // size chips work like a choice: one size shown at a time
+  card.querySelectorAll('.sb-chip').forEach(b => { const on = b.classList.contains('on'); b.textContent = (on ? '● ' : '') + b.textContent.replace(/^[✓+●]\s*/, ''); });
+  const sz = st.on[0], addBtn = Array.from(card.querySelectorAll('.btn-primary.btn-block')).pop();
+  if (addBtn) addBtn.textContent = '+ Add ' + sz + ' fittings to list';
+  // already added from this card (still in the list)
+  const added = (st.log || []).map(x => cart.find(c => sameIt(c, x))).filter(Boolean);
+  if (added.length) {
+   const by = {}; added.forEach(c => { (by[c.size] = by[c.size] || []).push(c); });
+   const box = document.createElement('div'); box.className = 'lx-fit-added';
+   box.innerHTML = '<div class="t">✓ Already added</div>' + Object.keys(by).map(k => `<div class="r"><b>${tpEsc(k)}</b> ${by[k].map(c => tpEsc(c.name.replace(/^\S+\s+/, '')) + ' × ' + c.qty).join(', ')}</div>`).join('');
+   if (addBtn) addBtn.after(box); else card.appendChild(box);
+  }
+ };
+ const st = document.createElement('style');
+ st.textContent = `.lx-fit-added{margin-top:10px;padding:9px 11px;border-radius:12px;background:#f0fdf4;border:1.5px solid #86efac;font-size:12.5px;line-height:1.5}
+ .lx-fit-added .t{font-weight:900;color:#15803d;margin-bottom:3px}.lx-fit-added .r b{color:#0f172a}`;
+ document.head.appendChild(st);
+})();
+
+// ===================== change brand in the list (all items of one brand at once) =====================
+function lxSwapRender() {
+ const box = document.getElementById('lx-brand-swap'); if (!box) return;
+ const brands = [...new Set(cart.map(c => (c.brand || '').trim()).filter(b => b && b !== '-'))].sort();
+ if (!brands.length) { box.style.display = 'none'; return; }
+ const all = [...new Set([].concat(...CATALOG.map(it => it.brands || []), ...Object.keys(typeof SWITCH_SERIES !== 'undefined' ? SWITCH_SERIES : {}), brands))].filter(b => b && b !== '-').sort();
+ const prev = (document.getElementById('lx-sw-from') || {}).value;
+ box.style.display = '';
+ box.innerHTML = `<div class="t">🔄 Change brand</div>
+  <div class="r"><select id="lx-sw-from" onchange="lxSwapCount()">${brands.map(b => `<option ${b === prev ? 'selected' : ''}>${rvEsc(b)}</option>`).join('')}</select><span>→</span>
+  <input id="lx-sw-to" list="lx-sw-dl" placeholder="New brand" autocomplete="off"><datalist id="lx-sw-dl">${all.map(b => `<option value="${rvEsc(b)}">`).join('')}</datalist>
+  <button type="button" class="btn btn-primary" onclick="lxSwapGo()">Change</button></div><div class="n" id="lx-sw-n"></div>`;
+ lxSwapCount();
+}
+function lxSwapCount() { const f = (document.getElementById('lx-sw-from') || {}).value || '', n = cart.filter(c => (c.brand || '').trim() === f).length; const el = document.getElementById('lx-sw-n'); if (el) el.textContent = n ? `${n} item${n > 1 ? 's' : ''} in ${f}` : ''; }
+function lxSwapGo() {
+ const f = document.getElementById('lx-sw-from').value, t = document.getElementById('lx-sw-to').value.trim();
+ if (!t) { toast('Type or pick the new brand'); return; }
+ if (t === f) return;
+ let n = 0; cart.forEach(c => { if ((c.brand || '').trim() === f) { c.brand = t; n++; } });
+ try { autoSaveListSnapshot(); } catch (e) { } updateCartUI(); try { renderFullListTable(); renderPreview(); } catch (e) { }
+ toast(`${n} item${n > 1 ? 's' : ''} changed from ${f} to ${t}`);
+}
+(function () { const _u = updateCartUI; updateCartUI = function () { const r = _u.apply(this, arguments); try { lxSwapRender(); } catch (e) { } return r; }; })();
+
+// ===================== my own items under each catalog card =====================
+// Kept on this phone, shown under the card it was added to, and sent as a suggestion for the common list.
+const lxMyItems = () => { try { return JSON.parse(localStorage.getItem('lo_my_items') || '[]'); } catch (e) { return []; } };
+const lxMySave = a => { try { localStorage.setItem('lo_my_items', JSON.stringify(a)); } catch (e) { } };
+function lxMyBlock(card) {
+ const id = card.id.slice(5), mine = lxMyItems().filter(x => x.near === id);
+ let b = card.querySelector(':scope > .lx-my'); if (!b) { b = document.createElement('div'); b.className = 'lx-my'; card.appendChild(b); }
+ b.innerHTML = mine.map(x => `<div class="lx-my-r"><span class="n">⭐ ${rvEsc(x.name)}${x.size ? ' <small>' + rvEsc(x.size) + '</small>' : ''}</span><input type="number" min="0" inputmode="decimal" placeholder="Qty" id="lxm-${x.id}"><span class="u">${rvEsc(x.unit)}</span><button type="button" onclick="lxMyAdd('${x.id}')">+ Add</button><button type="button" class="x" onclick="lxMyDel('${x.id}')" title="Remove">✕</button></div>`).join('')
+  + `<button type="button" class="lx-my-new" onclick="lxMyNew('${id}')">＋ Add a related item that is not here</button>`;
+ b.dataset.n = mine.length;
+}
+function lxMyAll() { document.querySelectorAll('.item-card[id^="card-"]').forEach(c => { const b = c.querySelector(':scope > .lx-my'); if (!b || +b.dataset.n !== lxMyItems().filter(x => x.near === c.id.slice(5)).length) lxMyBlock(c); }); }
+new MutationObserver(() => { clearTimeout(window._lxMyT); window._lxMyT = setTimeout(lxMyAll, 150); }).observe(document.body, { childList: true, subtree: true });
+async function lxMyNew(near) {
+ const it = CATALOG.find(x => x.id === near) || {};
+ const w = document.createElement('div'); w.className = 'v50-kind';
+ w.innerHTML = `<div class="bx"><div style="font-size:16px;font-weight:900">＋ New item near “${rvEsc(it.name || near)}”</div>
+  <div style="font-size:12.5px;color:#64748b;margin:4px 0 10px">It is saved on this phone and shown under this item. It is also sent to ListOut as a suggestion for everyone's list.</div>
+  <label style="font-size:12px;font-weight:800">Item name</label><input id="lxn-n" placeholder="e.g. PVC Long Bend" style="margin-bottom:8px">
+  <div style="display:flex;gap:8px"><div style="flex:1"><label style="font-size:12px;font-weight:800">Size (optional)</label><input id="lxn-s" placeholder='e.g. 1"'></div>
+  <div style="flex:1"><label style="font-size:12px;font-weight:800">Unit</label><select id="lxn-u"><option>Nos</option><option>Mtr</option><option>Coil</option><option>Box</option><option>Pkt</option><option>Set</option><option>Kg</option><option>Ltr</option><option>Roll</option><option>Length</option></select></div></div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn btn-outline" style="flex:1" data-x="1">Cancel</button><button type="button" class="btn btn-primary" style="flex:1" data-ok="1">Save</button></div></div>`;
+ document.body.appendChild(w); setTimeout(() => w.querySelector('#lxn-n').focus(), 50);
+ w.addEventListener('click', async e => {
+  if (e.target === w || e.target.dataset.x) { w.remove(); return; }
+  if (!e.target.dataset.ok) return;
+  const name = w.querySelector('#lxn-n').value.trim(); if (!name) { toast('Type the item name'); return; }
+  const x = { id: 'm' + Date.now().toString(36), near, name: name.slice(0, 80), size: w.querySelector('#lxn-s').value.trim().slice(0, 30), unit: w.querySelector('#lxn-u').value };
+  const a = lxMyItems(); a.push(x); lxMySave(a); w.remove(); lxMyAll(); toast('Saved: ' + x.name);
+  if (!window.claude) try { const fb = await lxFb(); await fb.F.addDoc(fb.F.collection(fb.db, 'suggest'), { name: x.name, size: x.size, unit: x.unit, near, nearName: String(it.name || '').slice(0, 80), cat: String(it.cat || '').slice(0, 30), by: fb.uid, fn: (localStorage.getItem('lo_user_name') || '').slice(0, 60), at: fb.F.serverTimestamp() }); } catch (er) { }
+ });
+}
+async function lxMyAdd(mid) {
+ const x = lxMyItems().find(y => y.id === mid), q = parseFloat((document.getElementById('lxm-' + mid) || {}).value) || 0;
+ if (!x) return; if (!(q > 0)) { toast('Enter the quantity'); return; }
+ if (await lxPutEntries([{ name: x.name, brand: '', size: x.size || '-', qty: q, unit: x.unit }], x.name)) { try { updateCartUI(); } catch (e) { } document.getElementById('lxm-' + mid).value = ''; toast('Added: ' + x.name + ' × ' + q); }
+}
+async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under the card?'))) return; lxMySave(lxMyItems().filter(y => y.id !== mid)); lxMyAll(); }
+(function () {
+ const st = document.createElement('style');
+ st.textContent = `.lx-swap{margin:0 0 10px;padding:10px;border:1.5px solid #fdba74;border-radius:14px;background:#fff7ed}
+ .lx-swap .t{font-weight:900;font-size:13px;color:#9a3412;margin-bottom:6px}.lx-swap .r{display:flex;gap:6px;align-items:center}
+ .lx-swap select,.lx-swap input{flex:1;min-width:0;margin:0;height:42px}.lx-swap .btn{flex:0 0 auto;height:42px;padding:0 14px}.lx-swap .n{font-size:12px;color:#64748b;margin-top:5px}
+ .lx-my{margin-top:8px}.lx-my-r{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1.5px solid #fde68a;background:#fffbeb;border-radius:10px;margin-bottom:6px}
+ .lx-my-r .n{flex:1;min-width:0;font-weight:800;font-size:13px}.lx-my-r .n small{color:#64748b;font-weight:700}.lx-my-r input{width:64px;margin:0;height:36px;text-align:center}
+ .lx-my-r .u{font-size:11px;color:#64748b;font-weight:700}.lx-my-r button{border:0;border-radius:8px;background:#ea580c;color:#fff;font-weight:800;padding:7px 9px;font-size:12px}.lx-my-r button.x{background:#e2e8f0;color:#475569}
+ .lx-my-new{display:block;width:100%;border:1.5px dashed #cbd5e1;background:#fff;border-radius:10px;padding:8px;font-size:12.5px;font-weight:800;color:#475569;cursor:pointer}`;
+ document.head.appendChild(st);
 })();
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script></body>
