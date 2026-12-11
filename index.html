@@ -13195,6 +13195,9 @@ async function lxSendSelected() {
  if (!(await v47AskBrands())) return;
  try { autoSaveListSnapshot(); } catch (e) { }
  if (shops[0]) try { localStorage.setItem('lo_last_shop', shops[0].phone); } catch (e) { }
+ // look the shops up again right now, so a shop that changed its code (new account) still gets the list
+ try { await Promise.race([lxShopCodes(true), new Promise(r => setTimeout(r, 4000))]); } catch (e) { }
+ { const fresh = getShops(); shops.forEach(s => { const f = fresh.find(x => lxKey(x) === lxKey(s)); if (f) s.lc = f.lc; }); }
  const direct = shops.filter(s => s.lc), sent = [], wa = shops.filter(s => !s.lc);
  if (direct.length) {
   toast('Sending…');

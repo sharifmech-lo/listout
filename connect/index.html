@@ -1727,7 +1727,7 @@ renderScCard();
 /* ================= LO Connect v7: LO network (Firebase) – shop online, direct lists from ListOut, short links ================= */
 const LC_FB_CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
 const LC_FB_V = '12.19.0';
-let _lcFbP = null, LCFB = null, _inboxUnsub = null, netState = 'off';
+let _lcFbP = null, LCFB = null, _inboxUnsub = null, _inboxCode = '', netState = 'off';
 const inClaude = !!window.claude;
 function lcFb() {
   if (_lcFbP) return _lcFbP;
@@ -1795,7 +1795,7 @@ async function startInbox() {
   if (!shop.code || _inboxUnsub) return;
   let fb; try { fb = await lcFb(); } catch (e) { setNet('err'); return; }
   const { F, db } = fb;
-  _inboxUnsub = F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', shop.code)), snap => {
+  _inboxCode = shop.code; _inboxUnsub = F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', shop.code)), snap => {
     netState = 'on'; let n = 0, who = '';
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') return;
@@ -2001,7 +2001,7 @@ async function authMods() { const fb = await lcFb(); if (!AU) { const [Au, Ap] =
 function kindOfKey(key) { return key === 'shop' ? 's' : key.split('_')[0]; }
 function applyShared(key, data, del) {
   const k = kindOfKey(key);
-  if (k === 's') { if (!del && data) { shop = Object.assign({}, SHOP0, strip(data)); svl('so_shop', shop); } return; }
+  if (k === 's') { if (!del && data) { shop = Object.assign({}, SHOP0, strip(data)); if (typeof ACC !== 'undefined' && ACC && ACC.code) shop.code = ACC.code; svl('so_shop', shop); } return; }
   if (!K[k]) return;
   const id = key.slice(k.length + 1);
   S[k] = S[k].filter(x => x.id !== id);
@@ -2049,9 +2049,10 @@ async function accStart(code) {
     if (n) accRenderSoon(); setSync('on');
   }, () => setSync('err')));
   _accUnsub = () => unsubs.forEach(u => u());
-  if (!shop.code) { shop.code = code; putShop(); }
+  if (shop.code !== code) { shop.code = code; svl('so_shop', shop); }   // the inbox always follows the account's shop code (not an older code)
   linkAll(); accPerms(); renderAll(); renderAcct(); setSync('on');
-  if (shop.code && !_inboxUnsub) startInbox();
+  if (_inboxUnsub && _inboxCode !== code) { try { _inboxUnsub(); } catch (e) { } _inboxUnsub = null; }
+  if (!_inboxUnsub) startInbox();
   return true;
 }
 const _setSyncA = setSync; setSync = function (s) { _setSyncA(s); if (ACC) { const c = $('sync'); c.textContent = s === 'on' ? '● ' + (ACC.name || 'Signed in') : 'Offline'; c.className = 'chip' + (s === 'on' ? ' on' : ''); $('bk-note').textContent = 'Saved in your shop account. Every phone and computer signed in to this shop sees the same lists, prices and contacts.'; } };
@@ -2067,7 +2068,7 @@ startInbox = async function () {
   if (!shop.code || _inboxUnsub) return;
   let fb; try { fb = await lcFb(); } catch (e) { setNet('err'); return; }
   const { F, db } = fb;
-  _inboxUnsub = F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', shop.code)), snap => {
+  _inboxCode = shop.code; _inboxUnsub = F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', shop.code)), snap => {
     netState = 'on';
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') return;
