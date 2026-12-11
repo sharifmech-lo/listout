@@ -187,10 +187,8 @@ main{padding:12px;max-width:680px;margin:0 auto}
 
 <!-- SHOP -->
 <section class="tab" id="tab-shop">
- <div class="card">
+ <div class="card" id="shop-card">
   <div class="ttl">Shop details</div>
-  <button class="btn bo bb" data-a="locFind">📍 Find my shop by location</button>
-  <div class="prog" id="loc-prog"></div><div id="loc-res"></div>
   <label for="s-name">Shop name</label><input id="s-name" placeholder="e.g. Al Ameen Sanitary & Electricals">
   <div class="ph"><label for="s-call">Contact number</label><input id="s-call" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits"><label class="tick"><input type="checkbox" id="same-s-phone" data-same="s-phone" data-call="s-call" checked> Same number on WhatsApp</label><div id="waw-s-phone" hidden><label for="s-phone">WhatsApp number</label><input id="s-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits"></div></div>
   <label for="s-place">Place</label><input id="s-place" placeholder="e.g. Mukkam">
@@ -204,7 +202,9 @@ main{padding:12px;max-width:680px;margin:0 auto}
    <div><label for="s-gstMode">GST on quotes</label><select id="s-gstMode"><option value="none">Don't show GST</option><option value="incl">Rates include GST</option><option value="add">Add GST on top</option></select></div>
    <div><label for="s-gst">Default GST %</label><input id="s-gst" type="number" inputmode="decimal" min="0" max="28"></div>
   </div>
-  <label for="s-note">Note at the end of every quote</label><textarea id="s-note" style="min-height:70px" placeholder="Prices valid for 3 days. Free delivery within 5 km."></textarea>
+  <button class="btn bo bb" style="margin-top:12px" data-a="locFind">📍 Find my shop by location</button>
+  <div class="prog" id="loc-prog"></div><div id="loc-res"></div>
+  <details class="note-box" style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--muted);padding:6px 0">Note at the end of every quote (tap to open)</summary><textarea id="s-note" aria-label="Note at the end of every quote" style="min-height:90px;margin-top:4px" placeholder="Prices valid for 3 days. Free delivery within 5 km."></textarea></details>
   <button class="btn bp bb" style="margin-top:12px" data-a="saveShop">Save shop details</button>
  </div>
  <div class="card">
@@ -1309,7 +1309,7 @@ const IDB = (() => {
 })();
 let SC = [], SCX = new Map(), SCT = new Map(), scMeta = ld('so_sinca_meta', null);
 let MAP = ld('so_map', {});
-const saveMap = () => svl('so_map', MAP);
+const saveMap = () => { svl('so_map', MAP); if (typeof mapSync === 'function') mapSync(); };
 const STOP = new Set(['with', 'and', 'of', 'the', 'for', 'type', 'nos', 'pcs', 'no', 'loose', 'pack', 'roll', 'rolls', 'length', 'lengths', 'mtr', 'm', 'way']);
 function snorm(s) {
   return String(s || '').toLowerCase().replace(/\bjunction\s*box(es)?\b|\bj\s*\.?\s*b\b\.?/g, ' jb ').replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
@@ -1844,7 +1844,7 @@ async function syncShopDoc() {
 }
 function renderOnline() {
   let c = $('online-card');
-  if (!c) { $('tab-shop').firstElementChild.insertAdjacentHTML('afterend', '<div class="card" id="online-card"></div>'); c = $('online-card'); }
+  if (!c) { ($('acct-card') || $('shop-card')).insertAdjacentHTML('afterend', '<div class="card" id="online-card"></div>'); c = $('online-card'); }
   const ph = ph10(shop.phone || shop.call);
   if (inClaude) { c.innerHTML = '<div class="h">LO network</div><div class="mu" style="margin-top:4px">Lists sent straight from ListOut arrive in the installed LO Connect app (sharifmech-lo.github.io/listout/connect), not in this Claude view.</div>'; return; }
   if (!shop.code) {
@@ -2103,7 +2103,7 @@ startInbox = async function () {
 /* account card + sign-in screens */
 function renderAcct() {
   let c = $('acct-card');
-  if (!c) { $('tab-shop').insertAdjacentHTML('afterbegin', '<div class="card" id="acct-card"></div>'); c = $('acct-card'); }
+  if (!c) { $('shop-card').insertAdjacentHTML('afterend', '<div class="card" id="acct-card"></div>'); c = $('acct-card'); }   // shop details first, then the account
   if (inClaude) { c.style.display = 'none'; return; }
   if (!ACC) {
     c.innerHTML = `<div class="h">Shop account</div><div class="mu" style="margin:4px 0 10px">Sign in to use LO Connect on many phones and computers in your shop, all with the same lists, prices and contacts. Each person gets their own login.</div>
@@ -2212,6 +2212,68 @@ if (!inClaude) lcFb().then(async () => {
   if (u && !u.isAnonymous && saved && saved.code) accStart(saved.code).catch(() => setSync('err'));
 }).catch(() => { });
 
+
+
+/* --- v11: SincA matching that learns, shared by every phone and computer of the shop --- */
+// Every match you confirm (✓ Correct, or choosing another SincA item) is saved for the whole shop account,
+// so the same list line is matched by itself next time, on every device.
+const mapId = k => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return 'm_' + (h >>> 0).toString(36) + k.length.toString(36); };
+let _mapSent = {};
+function mapSync(all) {
+  if (!ACC || !LCFB || !LCFB.F) return;
+  const { F, db } = LCFB, by = LCFB.uid;
+  Object.keys(MAP).forEach(k => {
+    const v = JSON.stringify(MAP[k]); if (!all && _mapSent[k] === v) return; _mapSent[k] = v;
+    F.setDoc(F.doc(db, 'shops', ACC.code, 'mods', 'prices', 'docs', mapId(k)), { k: 'm', d: JSON.stringify({ key: k, v: MAP[k] }), t: F.serverTimestamp(), by }).catch(() => { });
+  });
+}
+{
+  const _ap = applyShared;
+  applyShared = function (key, data, del) {
+    if (kindOfKey(key) === 'm') { if (!del && data && data.key && data.v) { MAP[data.key] = data.v; _mapSent[data.key] = JSON.stringify(data.v); svl('so_map', MAP); } return; }
+    return _ap.apply(this, arguments);
+  };
+  const _as = accStart;
+  accStart = async function () { const r = await _as.apply(this, arguments); if (r) { try { if (ACC.role === 'owner' || accCan('prices')) mapSync(true); } catch (e) { } } return r; };
+}
+// a match you used in a quotation without changing it counts as correct
+function learnFromQuote(e) {
+  let n = 0;
+  (e.items || []).forEach(it => { if (it.avail && it.sc && SCX.get(String(it.sc)) && !it.manual) { const k = liKey(it), v = { id: String(it.sc), f: num(it.f) || 1 }; if (!MAP[k] || MAP[k].id !== v.id || MAP[k].f !== v.f) { MAP[k] = v; n++; } if (it.how === 'check') it.how = 'saved'; } });
+  if (n) saveMap();
+}
+{
+  const _qp = quotePdf; quotePdf = async function (e) { learnFromQuote(e); return _qp.apply(this, arguments); };
+  const _sent = A.sent; A.sent = function () { const e = getEnq(openId); if (e) { learnFromQuote(e); save('e', e); } return _sent ? _sent.apply(this, arguments) : undefined; };
+}
+// AI match with SincA (works where AI is on: LO Connect opened inside Claude)
+A.aiSc = (_, btn) => {
+  const e = getEnq(openId); if (!e) return;
+  if (!SC.length) { toast('Load the SincA price list first'); return; }
+  if (!SAMPLE) { toast('AI works when LO Connect is opened inside Claude'); return; }
+  const todo = e.items.map((it, i) => ({ it, i })).filter(x => x.it.avail && (!x.it.sc || x.it.how === 'check') && !MAP[liKey(x.it)]).slice(0, 40);
+  if (!todo.length) { toast('Every item already has a SincA match'); return; }
+  const req = todo.map(x => ({ i: x.i, item: [x.it.name, x.it.size, x.it.brand, num(x.it.qty) + ' ' + (x.it.unit || '')].filter(Boolean).join(' | '),
+    options: scRank([x.it.name, x.it.size, x.it.brand].join(' '), 10, x.it.brand).map(o => ({ id: String(o.r.id), item: [o.r.name, o.r.brand, o.r.unit].filter(Boolean).join(' | ') })) })).filter(r => r.options.length);
+  if (!req.length) { toast('Nothing similar in SincA'); return; }
+  busy(btn, async () => {
+    toast('AI is matching with SincA…');
+    try {
+      const r = await ask('You match material-list lines from electricians to the SAME product in an Indian electrical/plumbing shop\'s SincA item list. Only choose from the options given for that line.\nRules: the size must be the same (1/2" = 15mm = half inch, 3/4" = 20mm, 1" = 25mm for pipes and fittings; 20mm conduit is not 20mm CPVC). Brand must match if the line names one. "JB", "J.B" and "junction box" are the same: with no colour, grade or brand written, prefer ISI, Black, Polycab. If no option is the same product, use null.\nReply JSON only: {"m":[{"i":0,"id":"option id or null"}]}\n\nLINES:\n' + JSON.stringify(req));
+      let n = 0;
+      (r.m || []).forEach(x => { const it = e.items[x.i], rr = x.id != null ? SCX.get(String(x.id)) : null; if (it && rr) { scApply(e, it, rr.id, guessF(it.unit, rr), 'check'); n++; } });
+      save('e', e); renderEnq(); toast(n ? n + ' items matched by AI – tap ✓ Correct on each to teach the app' : 'AI found no sure matches');
+    } catch (err) { aiErr(err); }
+  });
+};
+{
+  const _rs2 = renderSum;
+  renderSum = function () {
+    _rs2.apply(this, arguments);
+    const b = document.querySelector('#enq-view [data-a="aiMatch"]');
+    if (b && SC.length && !document.querySelector('#enq-view [data-a="aiSc"]')) b.insertAdjacentHTML('afterend', ` <button class="btn bo bs" data-a="aiSc" ${SAMPLE ? '' : 'title="Works when LO Connect is opened inside Claude"'}>AI match SincA</button>`);
+  };
+}
 
 /* --- v10: bills from a list: GST tax invoice, cash bill, estimate --- */
 const BILLS = { inv: { t: 'TAX INVOICE', p: 'invPrefix', n: 'invNext', d: 'INV', f: 'invNo' }, cash: { t: 'CASH BILL', p: 'cbPrefix', n: 'cbNext', d: 'CB', f: 'cbNo' }, est: { t: 'ESTIMATE', p: 'estPrefix', n: 'estNext', d: 'EST', f: 'estNo' } };
