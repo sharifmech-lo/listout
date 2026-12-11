@@ -2005,7 +2005,7 @@ const FBV = 'https://www.gstatic.com/firebasejs/' + LC_FB_V + '/';
 let ACC = null, AU = null, _accUnsub = null;
 const KMOD = { e: 'sales', p: 'prices', o: 'purchase', v: 'purchase', c: 'crm', u: 'crm', f: 'crm', pt: 'crm', cr: 'crm', h: 'hr', a: 'hr', y: 'hr', l: 'hr', s: 'shop' };
 const modOfKey = key => KMOD[kindOfKey(key)] || 'sales';
-const myMods = () => ACC.role === 'owner' ? ['shop', 'sales', 'prices', 'purchase', 'crm', 'hr'] : ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
+const myMods = () => ACC.role === 'owner' ? ['shop', 'sales', 'prices', 'purchase', 'crm', 'hr', 'costs'] : ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
 const docRef = (F, db, key) => F.doc(db, 'shops', ACC.code, 'mods', modOfKey(key), 'docs', key);
 const ALL_MODS = ['sales', 'prices', 'purchase', 'crm', 'hr', 'settings'];
 const MOD_NAMES = { sales: 'Inbox & quotes', prices: 'Prices', purchase: 'Supplier orders', crm: 'Contacts', hr: 'Staff', settings: 'Shop settings' };
@@ -2218,6 +2218,56 @@ if (!inClaude) lcFb().then(async () => {
 
 
 
+
+
+/* --- v13: buying cost kept apart, readable only by the owner and partners (shops/CODE/mods/costs) --- */
+// Price items are shared without their cost; the cost goes to a separate document only owners/partners can open.
+// Lists (enquiries) are shared without cost at all; an owner's device works the cost out again from SincA.
+let COSTS = {};
+const isBoss = () => { try { return !!ACC && ACC.role === 'owner'; } catch (e) { return false; } };
+function costRecalc(e) { (e.items || []).forEach(it => { const r = it.sc ? SCX.get(String(it.sc)) : null; if (r) it.cost = r2(incl(costOf(r), r) * (num(it.f) || 1)); }); }
+{
+  const _ac = accCol;
+  accCol = function (fb) {
+    const base = _ac(fb), { F, db } = fb;
+    const cRef = key => F.doc(db, 'shops', ACC.code, 'mods', 'costs', 'docs', 'c-' + key);
+    return { doc: key => {
+      const d = base.doc(key), k = kindOfKey(key);
+      return {
+        set: v => {
+          let pub = v;
+          if (k === 'p') { pub = Object.assign({}, v); delete pub.cost; if (isBoss()) F.setDoc(cRef(key), { k: 'c', d: JSON.stringify({ cost: v.cost == null ? '' : v.cost }), t: F.serverTimestamp(), by: fb.uid }).catch(() => { }); }
+          if (k === 'e') { pub = Object.assign({}, v, { items: (v.items || []).map(it => { const x = Object.assign({}, it); delete x.cost; return x; }) }); }
+          return d.set(pub);
+        },
+        delete: () => { if (k === 'p' && isBoss()) F.deleteDoc(cRef(key)).catch(() => { }); return d.delete(); }
+      };
+    } };
+  };
+  const _ap = applyShared;
+  applyShared = function (key, data, del) {
+    if (key.startsWith('c-')) {
+      const pk = key.slice(2); if (del) delete COSTS[pk]; else if (data) COSTS[pk] = data.cost;
+      const p = S.p.find(x => 'p_' + x.id === pk); if (p) { p.cost = del ? '' : (data ? data.cost : ''); svl(K.p, S.p); }
+      return;
+    }
+    const r = _ap.apply(this, arguments), k = kindOfKey(key);
+    if (!del && data && k === 'p' && key in COSTS) { const p = S.p.find(x => 'p_' + x.id === key); if (p) p.cost = COSTS[key]; }
+    if (!del && data && k === 'e' && isBoss()) { const e = S.e.find(x => 'e_' + x.id === key); if (e) costRecalc(e); }
+    return r;
+  };
+  // once per shop: owner's device re-shares prices and lists without cost (older copies had it)
+  const _as3 = accStart;
+  accStart = async function (code) {
+    const r = await _as3.apply(this, arguments);
+    if (r && isBoss()) {
+      const f = 'lo_cost_moved_' + code; let done = false; try { done = localStorage.getItem(f) === '1'; } catch (e) { }
+      if (!done) { try { S.p.forEach(p => COL.doc('p_' + p.id).set(Object.assign({ _k: 'p' }, p)).catch(() => { })); S.e.forEach(e => COL.doc('e_' + e.id).set(Object.assign({ _k: 'e' }, e)).catch(() => { })); localStorage.setItem(f, '1'); } catch (e) { } }
+      S.e.forEach(costRecalc);
+    }
+    return r;
+  };
+}
 
 /* --- v12: the owner sets a new password for a staff login (the username stays the same) --- */
 // The app cannot change someone else's password directly, so it makes a fresh login behind the same username
