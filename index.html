@@ -10929,20 +10929,38 @@ async function v47QuickAddGo() {
  toast(`Added: ${name} ${ent.size !== '-' ? ent.size : ''} – ${qty} ${e.unit}`);
 }
 // ---- 126: voice search ----
-let _v47Rec = null;
+// v57: never let the mic hang. Stops after 8 s of silence, stops when anything else is tapped,
+// and on an iPhone home-screen app (where Apple's voice engine often hangs) uses the keyboard mic instead.
+let _v47Rec = null, _v47RecT = null;
+function v47IosApp() {
+ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+ const app = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+ return ios && app;
+}
+function v47VoiceStop() {
+ clearTimeout(_v47RecT); _v47RecT = null;
+ const r = _v47Rec; _v47Rec = null;
+ const mic = document.getElementById('v47-mic'); mic && mic.classList.remove('on');
+ if (r) { try { r.onresult = r.onerror = r.onend = null; r.abort(); } catch (e) { try { r.stop(); } catch (e2) {} } }
+}
+function v47VoiceArm() { clearTimeout(_v47RecT); _v47RecT = setTimeout(() => { if (_v47Rec) { v47VoiceStop(); toast('Could not hear — try again'); } }, 8000); }
 function v47Voice() {
  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; const mic = document.getElementById('v47-mic');
- if (!SR) { toast('Voice search is not available in this browser'); return; }
- if (_v47Rec) { try { _v47Rec.stop(); } catch (e) {} return; }
+ const q = document.getElementById('v47-sq');
+ if (_v47Rec) { v47VoiceStop(); return; }
+ if (!SR || v47IosApp()) { if (q) q.focus(); toast('Tap the 🎤 on your keyboard and speak'); return; }
  try {
   const r = new SR(); _v47Rec = r; r.lang = 'en-IN'; r.interimResults = true; r.maxAlternatives = 1;
-  mic.classList.add('on');
-  r.onresult = ev => { const t = Array.from(ev.results).map(x => x[0].transcript).join(' '); const q = document.getElementById('v47-sq'); q.value = v47NumWords(t.toLowerCase()); v47SearchRun(); };
-  r.onerror = ev => { toast(ev.error === 'not-allowed' ? 'Allow microphone to use voice search' : 'Could not hear — try again'); };
-  r.onend = () => { _v47Rec = null; mic.classList.remove('on'); };
-  r.start();
- } catch (e) { _v47Rec = null; mic && mic.classList.remove('on'); toast('Voice search is not available here'); }
+  mic && mic.classList.add('on');
+  r.onresult = ev => { if (_v47Rec !== r) return; const t = Array.from(ev.results).map(x => x[0].transcript).join(' '); if (q) { q.value = v47NumWords(t.toLowerCase()); v47SearchRun(); } v47VoiceArm(); };
+  r.onerror = ev => { if (_v47Rec !== r) return; v47VoiceStop(); toast(ev.error === 'not-allowed' ? 'Allow microphone to use voice search' : 'Could not hear — try again'); };
+  r.onend = () => { if (_v47Rec === r) v47VoiceStop(); };
+  r.start(); v47VoiceArm();
+ } catch (e) { v47VoiceStop(); if (q) q.focus(); toast('Tap the 🎤 on your keyboard and speak'); }
 }
+// any tap outside the mic button, or leaving the app, stops listening
+document.addEventListener('pointerdown', e => { if (_v47Rec && !(e.target.closest && e.target.closest('#v47-mic'))) v47VoiceStop(); }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden && _v47Rec) v47VoiceStop(); });
 
 
 // ================= v47 D0: TILE PANEL ENGINE (sections, chips, small tiles, own Add buttons) =================
