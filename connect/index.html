@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LO Connect">
 
-<title>LO Connect</title>
+<title>LO Connect ERP</title>
 <meta name="claude:search" content="LO Connect is a phone app for electrical and plumbing shops in the ListOut family. Lists sent from ListOut arrive straight in the inbox or open with one tap; items are matched with the shop's SincA price list and priced as orders (selling price) or quotations (cost + margin). Shops receive material lists from electricians (WhatsApp text, photos, PDFs, voice), price them from their own price list and send quotations, keep contacts of electricians, customers and suppliers, read dropped list photos and PDFs with AI, plan weekly supplier orders, send purchase orders and track deliveries. ListOut logo in a dark slate header with orange accents, bottom tab bar and card lists, like a shop's order book.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
@@ -1314,7 +1314,7 @@ let MAP = ld('so_map', {});
 const saveMap = () => { svl('so_map', MAP); if (typeof mapSync === 'function') mapSync(); };
 const STOP = new Set(['with', 'and', 'of', 'the', 'for', 'type', 'nos', 'pcs', 'no', 'loose', 'pack', 'roll', 'rolls', 'length', 'lengths', 'mtr', 'm', 'way']);
 function snorm(s) {
-  return String(s || '').toLowerCase().replace(/\bjunction\s*box(es)?\b|\bj\s*\.?\s*b\b\.?/g, ' jb ').replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
+  return String(s || '').toLowerCase().replace(/\bjunction(\s*box(es)?)?\b|\bj\s*\.?\s*b\b\.?/g, ' jb ').replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
     .replace(/sq\.?\s*mm|mm2|mm²/g, 'sqmm').replace(/(\d)\s+(sqmm|mm|a|amp|kg|w)\b/g, '$1$2').replace(/(\d)\s*amps?\b/g, '$1a')
     .replace(/×/g, 'x').replace(/(\d"?)\s*x\s*(\d)/g, '$1 x $2');
 }
@@ -1570,7 +1570,7 @@ enqCard = function (e) { return _enqCard(e).replace('<span class="badge', `<span
 /* shop tab: no tax settings */
 const _renderShop = renderShop;
 renderShop = function () {
-  _renderShop(); $('h-shop').textContent = shop.name || 'LO Connect'; if (!shop.place) $('h-sub').textContent = 'Orders & quotations';
+  _renderShop(); $('h-shop').textContent = shop.name || 'LO Connect ERP'; if (!shop.place) $('h-sub').textContent = 'LO Connect ERP';
   const g = $('s-gstMode') && $('s-gstMode').closest('.g2'); if (g) g.style.display = 'none';
 };
 const _saveShop = A.saveShop; A.saveShop = function () { _saveShop.apply(this, arguments); shop.gstMode = 'none'; putShop(); renderEnqs(); };
@@ -2006,7 +2006,7 @@ const FBV = 'https://www.gstatic.com/firebasejs/' + LC_FB_V + '/';
 let ACC = null, AU = null, _accUnsub = null;
 const KMOD = { e: 'sales', p: 'prices', o: 'purchase', v: 'purchase', c: 'crm', u: 'crm', f: 'crm', pt: 'crm', cr: 'crm', h: 'hr', a: 'hr', y: 'hr', l: 'hr', s: 'shop' };
 const modOfKey = key => KMOD[kindOfKey(key)] || 'sales';
-const myMods = () => ACC.main ? ['shop', 'sales', 'prices', 'purchase', 'crm', 'hr', 'costs'] : (p => ['shop'].concat(p).concat(p.includes('sales') ? ['prices'] : []).filter((x, i, a) => !['settings', 'bills', 'logins'].includes(x) && a.indexOf(x) === i))(myPerms()) ||  ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
+const myMods = () => ACC.main ? ['shop', 'sales', 'prices', 'stock', 'purchase', 'crm', 'hr', 'costs'] : (p => ['shop'].concat(p).concat(p.includes('sales') ? ['prices'] : []).filter((x, i, a) => !['settings', 'bills', 'logins'].includes(x) && a.indexOf(x) === i))(myPerms()) ||  ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
 const docRef = (F, db, key) => F.doc(db, 'shops', ACC.code, 'mods', modOfKey(key), 'docs', key);
 const ALL_MODS = ['sales', 'bills', 'prices', 'costs', 'purchase', 'crm', 'hr', 'settings', 'logins'];
 const OLD_MODS = ['sales', 'prices', 'purchase', 'crm', 'hr', 'settings'];
@@ -2522,6 +2522,178 @@ A.bill = k => {
       ${(e.bills || []).length ? '<div class="mu" style="margin-top:6px">Made: ' + e.bills.map(b => esc(b.no) + ' (' + esc(rs(b.total)) + ')').join(', ') + '</div>' : ''}</div>`);
   };
 }
+
+
+/* ================= LO Connect ERP – phase 1: INVENTORY & STOCK ================= */
+// Stock = opening stock + stock in (purchase orders received, manual stock in) − stock out (GST invoices, cash bills) ± adjustments.
+// Every change is a movement (S.k). Movements made from a bill or a purchase order are rebuilt from it, so editing them stays correct.
+K.k = 'so_stock'; S.k = ld(K.k, []); KMOD.k = 'stock';
+if (!ALL_MODS.includes('stock')) ALL_MODS.splice(ALL_MODS.indexOf('purchase'), 0, 'stock');
+MOD_NAMES.stock = 'Stock & inventory';
+let SKL = ld('so_stock_min', {});            // low-stock levels, this device: { key: min }
+const MV = { open: ['Opening', 'b-l'], in: ['Stock in', 'b-c'], po: ['Purchase received', 'b-c'], out: ['Sold', 'b-new'], adj: ['Adjustment', 'b-ai'] };
+const skKey = it => it.sc ? String(it.sc) : 'n:' + snorm([it.name, it.size, it.brand].filter(Boolean).join(' ')).trim();
+const skName = k => { const r = SCX.get(k); return r ? r.name : (k.startsWith('n:') ? k.slice(2) : '#' + k); };
+const skUnit = k => { const r = SCX.get(k); return r ? U(r.unit) : 'Nos'; };
+function stockMap() {
+  const m = new Map();
+  S.k.forEach(v => (v.lines || []).forEach(l => { const q = num(l.qty) * (v.type === 'out' ? -1 : 1); m.set(l.k, r2((m.get(l.k) || 0) + q)); }));
+  return m;
+}
+function mvPut(mv) {   // add or replace one movement; an empty one is removed
+  const old = S.k.find(x => x.id === mv.id);
+  if (!mv.lines.length) { if (old) { S.k = S.k.filter(x => x.id !== mv.id); svl(K.k, S.k); if (COL) queue(() => COL.doc('k_' + mv.id).delete()); } return; }
+  if (old && JSON.stringify(old.lines) === JSON.stringify(mv.lines) && old.date === mv.date) return;
+  S.k = S.k.filter(x => x.id !== mv.id); S.k.unshift(mv); save('k', mv);
+}
+// bills take stock out
+function stockFromBill(e, k, no) {
+  if (k === 'est') return;
+  const lines = e.items.filter(it => it.avail && it.price !== '' && num(it.qty) > 0).map(it => ({ k: skKey(it), qty: r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name }));
+  mvPut({ id: 'b-' + no.replace(/[^A-Za-z0-9-]/g, ''), type: 'out', date: todayISO(), ref: no + (e.customer ? ' · ' + e.customer : ''), lines });
+}
+{ const _bp = billPdf; billPdf = async function (e, k, opt) { const r = await _bp.apply(this, arguments); const b = BILLS[k]; if (e[b.f]) stockFromBill(e, k, e[b.f]); return r; }; }
+// purchase orders bring stock in as items are received
+function stockFromPo(o) {
+  if (!o || o.status === 'cancelled') { if (o) mvPut({ id: 'po-' + o.id, type: 'po', lines: [] }); return; }
+  const lines = (o.items || []).filter(it => num(it.recv) > 0).map(it => ({ k: skKey(it), qty: r2(num(it.recv) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name }));
+  const v = getSup(o.sid);
+  mvPut({ id: 'po-' + o.id, type: 'po', date: todayISO(), ref: (o.no || 'PO') + (v ? ' · ' + v.name : ''), lines });
+}
+{ const _sv = save; save = function (k, obj) { const r = _sv.apply(this, arguments); if (k === 'o' && obj) { try { stockFromPo(obj); } catch (e) { } } return r; }; }
+
+/* ---------- Stock tab ---------- */
+let skF = 'all', skQ = '', skOpen = null, skLines = [];
+(function stockUi() {
+  const st = document.createElement('style');
+  st.textContent = `.sk-row{display:flex;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid var(--line);cursor:pointer}
+  .sk-row .t{flex:1;min-width:0}.sk-row .t b{display:block;font-size:14px;overflow-wrap:anywhere}.sk-row .q{text-align:right;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sk-row .q small{display:block;font-weight:600;color:var(--muted);font-size:11.5px}.sk-neg{color:var(--rd)}.sk-low{color:#b45309}
+  .sk-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.sk-kpi div{background:var(--bg);border-radius:12px;padding:10px}.sk-kpi b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.sk-kpi span{font-size:11.5px;color:var(--muted)}
+  .sk-led{width:100%;border-collapse:collapse;font-size:13px}.sk-led td,.sk-led th{padding:6px 4px;border-top:1px solid var(--line);text-align:left}.sk-led td.n,.sk-led th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}`;
+  document.head.appendChild(st);
+  $('tab-prices').insertAdjacentHTML('afterend', `<section class="tab" id="tab-stock">
+   <div class="card"><div class="row"><div class="ttl" style="margin:0">Stock</div><button class="btn bp bs" style="flex:0 0 auto" data-a="skIn">Stock in</button><button class="btn bo bs" style="flex:0 0 auto" data-a="skAdj">Adjust</button></div>
+    <div class="sk-kpi" id="sk-kpi"></div>
+    <div class="row" style="margin-top:10px"><input type="search" id="sk-q" placeholder="Search item, brand, code" aria-label="Search stock"></div>
+    <div class="filters" style="margin-top:8px" id="sk-f"></div></div>
+   <div class="card" id="sk-list"></div>
+   <div class="card"><div class="h">Opening stock</div><div class="mu">Load your current stock once from Excel or CSV: one column with the SincA item ID (or the item name) and one column named <b>Stock</b>, <b>Qty</b> or <b>Closing</b>. Loading again replaces the opening stock.</div>
+    <div class="g2" style="margin-top:8px"><label class="btn bo" style="margin:0">Load opening stock<input type="file" id="sk-open" accept=".xlsx,.xls,.csv" hidden></label><button class="btn bo" data-a="skExport">Stock to Excel</button></div><div class="prog" id="sk-prog"></div></div>
+  </section>`);
+  $('nv-prices').insertAdjacentHTML('afterend', `<button id="nv-stock" data-a="tab" data-i="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span>Stock</span></button>`);
+  $('sk-q').addEventListener('input', e => { skQ = e.target.value; renderStock(); });
+  $('sk-open').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) skOpening(f); });
+  const _tab = A.tab; A.tab = function (n) { _tab.apply(this, arguments); $('tab-stock').classList.toggle('on', n === 'stock'); $('nv-stock').classList.toggle('on', n === 'stock'); if (n === 'stock') renderStock(); };
+  const _ra = renderAll; renderAll = function () { _ra.apply(this, arguments); if ($('tab-stock').classList.contains('on')) renderStock(); };
+  const _ap = accPerms; accPerms = function () { _ap.apply(this, arguments); const b = $('nv-stock'); if (b) b.style.display = accCan('stock') ? '' : 'none'; };
+})();
+function renderStock() {
+  const m = stockMap(), keys = new Set([...m.keys()]), sc = showCost();
+  let low = 0, neg = 0, val = 0;
+  keys.forEach(k => { const q = m.get(k), mn = num(SKL[k]); if (q < 0) neg++; else if (mn && q <= mn) low++; const r = SCX.get(k); if (r && q > 0) val += q * incl(costOf(r), r); });
+  $('sk-kpi').innerHTML = `<div><b>${[...m.values()].filter(q => q > 0).length.toLocaleString('en-IN')}</b><span>items in stock</span></div><div><b class="${low ? 'sk-low' : ''}">${low}</b><span>low stock</span></div>` + (sc ? `<div><b>${esc(rs(Math.round(val)))}</b><span>stock value (cost)</span></div>` : `<div><b class="${neg ? 'sk-neg' : ''}">${neg}</b><span>below zero</span></div>`);
+  const F = [['all', 'All'], ['in', 'In stock'], ['low', 'Low'], ['neg', 'Below zero'], ['zero', 'Not in stock']];
+  $('sk-f').innerHTML = F.map(f => `<button class="${skF === f[0] ? 'on' : ''}" data-a="skFilter" data-i="${f[0]}">${f[1]}</button>`).join('');
+  const words = snorm(skQ).split(/\s+/).filter(Boolean);
+  let rows;
+  if (skF === 'zero' || (words.length && skF === 'all')) rows = SC.map(r => String(r.id)).concat([...keys].filter(k => !SCX.get(k)));
+  else rows = [...keys];
+  rows = rows.filter(k => {
+    const q = m.get(k) || 0, mn = num(SKL[k]);
+    if (skF === 'in' && !(q > 0)) return false; if (skF === 'neg' && !(q < 0)) return false; if (skF === 'zero' && q > 0) return false; if (skF === 'low' && !(mn && q <= mn && q >= 0)) return false;
+    if (!words.length) return true; const r = SCX.get(k), t = snorm([skName(k), r && r.brand, r && r.code, r && r.dept, k].filter(Boolean).join(' '));
+    return words.every(w => t.includes(w));
+  });
+  rows.sort((a, b) => skName(a).localeCompare(skName(b)));
+  const total = rows.length; rows = rows.slice(0, 150);
+  $('sk-list').innerHTML = (total ? `<div class="mu" style="margin-bottom:4px">${total.toLocaleString('en-IN')} items${total > 150 ? ' – showing 150, search to narrow' : ''}</div>` : '') + (rows.map(k => {
+    const q = m.get(k) || 0, mn = num(SKL[k]), r = SCX.get(k);
+    return `<div class="sk-row" data-a="skItem" data-i="${esc(k)}"><div class="t"><b>${esc(skName(k))}</b><small class="mu">${esc([r && r.brand, r && r.dept, r ? '#' + r.id : 'not in SincA'].filter(Boolean).join(' · '))}</small></div>
+      <div class="q ${q < 0 ? 'sk-neg' : mn && q <= mn ? 'sk-low' : ''}">${esc(q.toLocaleString('en-IN'))} ${esc(skUnit(k))}<small>${mn ? 'min ' + esc(mn) : ''}</small></div></div>`;
+  }).join('') || `<div class="empty">${S.k.length ? 'Nothing matches.' : (SC.length ? 'No stock yet. Load your opening stock below, or tap Stock in.' : 'Import the SincA item list first (Prices tab), then load your opening stock.')}</div>`);
+}
+async function skOpening(file) {
+  const pr = $('sk-prog'); pr.textContent = 'Reading…';
+  try {
+    const X = await xlsxLib(), wb = X.read(await file.arrayBuffer(), { type: 'array' }), rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+    const h = rows.findIndex(r => r.some(c => /stock|qty|quantity|closing|balance/i.test(String(c))));
+    if (h < 0) { pr.textContent = 'Could not find a Stock / Qty / Closing column.'; return; }
+    const H = rows[h].map(c => String(c).toUpperCase().trim()), col = re => H.findIndex(c => re.test(c));
+    const cq = col(/CLOSING|STOCK|BALANCE|^QTY|QUANTITY/), cid = col(/ITEMS? LIST|ITEM ?ID|^ID$|ITEM ?CODE|^CODE/), cn = col(/ITEM ?DESCRIPTION|ITEM ?NAME|^NAME|^ITEM$/);
+    const byName = new Map(SC.map(r => [snorm(r.name), String(r.id)]));
+    const lines = [], miss = [];
+    rows.slice(h + 1).forEach(r => {
+      const q = num(String(r[cq]).replace(/,/g, '')); if (!q) return;
+      let k = cid >= 0 && SCX.get(String(r[cid]).trim()) ? String(r[cid]).trim() : '';
+      if (!k && cn >= 0) k = byName.get(snorm(r[cn])) || '';
+      if (!k && cn >= 0 && String(r[cn]).trim()) { k = 'n:' + snorm(r[cn]).trim(); miss.push(r[cn]); }
+      if (k) lines.push({ k, qty: r2(q) });
+    });
+    if (!lines.length) { pr.textContent = 'No stock quantities found in that file.'; return; }
+    mvPut({ id: 'opening', type: 'open', date: todayISO(), ref: 'Opening stock · ' + file.name, lines });
+    pr.textContent = `${lines.length.toLocaleString('en-IN')} items loaded as opening stock.` + (miss.length ? ` ${miss.length} were not found in the SincA list and are kept by name.` : '');
+    renderStock();
+  } catch (e) { pr.textContent = 'Could not read that file.'; }
+}
+function skItemSheet(k) {
+  skOpen = k; const m = stockMap(), q = m.get(k) || 0; let bal = 0;
+  const led = S.k.slice().filter(v => (v.lines || []).some(l => l.k === k)).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.type === 'open' ? -1 : 1))
+    .map(v => { const l = v.lines.filter(x => x.k === k).reduce((s, x) => s + num(x.qty), 0) * (v.type === 'out' ? -1 : 1); bal = r2(bal + l); return { v, l, bal }; }).reverse();
+  accForm(skName(k), `<div class="mu">${esc(skUnit(k))}${SCX.get(k) ? ' · SincA #' + esc(k) : ''}</div>
+   <div class="sk-kpi"><div><b class="${q < 0 ? 'sk-neg' : ''}">${esc(q)}</b><span>in stock</span></div><div><b>${esc(num(SKL[k]) || '—')}</b><span>low-stock level</span></div><div><b>${led.length}</b><span>movements</span></div></div>
+   <label for="sk-min">Low-stock level (alert when stock is at or below)</label><input id="sk-min" type="number" inputmode="decimal" min="0" value="${esc(SKL[k] || '')}">
+   <div class="g2" style="margin-top:10px"><button class="btn bo" data-a="skAdj" data-i="${esc(k)}">Adjust this item</button><button class="btn bo" data-a="skIn" data-i="${esc(k)}">Stock in</button></div>
+   <div class="h" style="margin-top:12px">Item ledger</div>
+   <table class="sk-led"><thead><tr><th>Date</th><th>What</th><th class="n">Qty</th><th class="n">Balance</th></tr></thead><tbody>${led.slice(0, 80).map(x => `<tr><td>${esc(x.v.date || '')}</td><td><span class="badge ${MV[x.v.type][1]}">${MV[x.v.type][0]}</span> <span class="mu">${esc(x.v.ref || x.v.note || '')}</span></td><td class="n">${x.l > 0 ? '+' : ''}${esc(r2(x.l))}</td><td class="n">${esc(x.bal)}</td></tr>`).join('') || '<tr><td colspan="4" class="mu">No movements yet</td></tr>'}</tbody></table>`, () => {
+    const v = $('sk-min').value.trim(); if (v === '') delete SKL[k]; else SKL[k] = num(v); svl('so_stock_min', SKL); renderStock(); return true;
+  }, 'Save');
+}
+// stock in / adjustment form: pick items, enter quantities
+function skForm(type, k0) {
+  skLines = k0 ? [{ k: k0, qty: '' }] : [];
+  const draw = () => {
+    $('skf-lines').innerHTML = skLines.map((l, i) => `<div class="row" style="margin-top:6px"><div style="flex:1;min-width:0"><b style="font-size:13.5px">${esc(skName(l.k))}</b><div class="mu">${esc(skUnit(l.k))} · now ${esc(stockMap().get(l.k) || 0)}</div></div>
+      <input type="number" inputmode="decimal" style="flex:0 0 96px" data-skq="${i}" value="${esc(l.qty)}" placeholder="${type === 'adj' ? '+5 or -2' : 'qty'}" aria-label="Quantity"><button class="btn bo bs" style="flex:0 0 auto" data-skdel="${i}">✕</button></div>`).join('') || '<div class="mu" style="margin-top:6px">Search and add items.</div>';
+  };
+  accForm(type === 'adj' ? 'Adjust stock' : 'Stock in', `<div class="mu">${type === 'adj' ? 'Use + to add and − to remove (damage, count correction, own use, return to supplier).' : 'Goods received without a purchase order in this app. Orders received in the Orders tab add stock by themselves.'}</div>
+    <label for="skf-q">Add item</label><input id="skf-q" type="search" autocomplete="off" placeholder="Search SincA items"><div id="skf-sug"></div>
+    <div id="skf-lines"></div>
+    <label for="skf-note">${type === 'adj' ? 'Reason' : 'Supplier / bill no.'}</label><input id="skf-note" placeholder="${type === 'adj' ? 'e.g. Damaged, stock count' : 'e.g. Supreme Sales inv 1528'}">
+    <label for="skf-d">Date</label><input id="skf-d" type="date" value="${todayISO()}">`, () => {
+    const lines = skLines.map(l => ({ k: l.k, qty: r2(num(l.qty)) })).filter(l => l.qty && (type === 'adj' || l.qty > 0));
+    if (!lines.length) { toast('Enter a quantity'); return false; }
+    mvPut({ id: uid(), type, date: $('skf-d').value || todayISO(), ref: $('skf-note').value.trim(), lines, by: ACC ? ACC.name : '' });
+    toast(type === 'adj' ? 'Stock adjusted' : 'Stock added'); renderStock(); if (skOpen && document.querySelector('.sk-led')) skOpen = null; return true;
+  }, 'Save');
+  draw();
+  $('skf-q').addEventListener('input', e => {
+    const w = snorm(e.target.value).split(/\s+/).filter(Boolean);
+    const res = w.length ? scRank(e.target.value, 8) : [];
+    $('skf-sug').innerHTML = res.map(x => `<button class="sug" data-skadd="${esc(x.r.id)}"><b>${esc(x.r.name)}</b> <span class="mu">${esc([x.r.brand, U(x.r.unit), '#' + x.r.id].filter(Boolean).join(' · '))}</span></button>`).join('');
+  });
+  const box = $('skf-lines').closest('.sheet') || document.body;
+  box.addEventListener('click', e => {
+    const a = e.target.closest('[data-skadd]'), d = e.target.closest('[data-skdel]');
+    if (a) { const k = String(a.dataset.skadd); if (!skLines.some(l => l.k === k)) skLines.push({ k, qty: '' }); $('skf-q').value = ''; $('skf-sug').innerHTML = ''; draw(); const ins = document.querySelectorAll('[data-skq]'); if (ins.length) ins[ins.length - 1].focus(); }
+    if (d) { skLines.splice(+d.dataset.skdel, 1); draw(); }
+  });
+  box.addEventListener('input', e => { const i = e.target.dataset && e.target.dataset.skq; if (i != null) skLines[+i].qty = e.target.value; });
+}
+A.skFilter = f => { skF = f; renderStock(); };
+A.skItem = k => skItemSheet(k);
+A.skIn = k => skForm('in', typeof k === 'string' ? k : '');
+A.skAdj = k => skForm('adj', typeof k === 'string' ? k : '');
+A.skExport = async () => {
+  const m = stockMap(); if (!m.size) { toast('No stock yet'); return; }
+  const X = await xlsxLib(), sc = showCost();
+  const rows = [['SincA ID', 'Item', 'Brand', 'Unit', 'Stock', 'Low-stock level'].concat(sc ? ['Cost', 'Value'] : [])].concat([...m.keys()].sort((a, b) => skName(a).localeCompare(skName(b))).map(k => {
+    const r = SCX.get(k), q = m.get(k), c = r ? r2(incl(costOf(r), r)) : '';
+    return [r ? r.id : '', skName(k), r ? r.brand || '' : '', skUnit(k), q, SKL[k] || ''].concat(sc ? [c, c !== '' ? r2(c * q) : ''] : []);
+  }));
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), 'Stock');
+  saveFile('Stock ' + todayISO() + '.xlsx', new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+};
 
 linkAll(); renderAll(); aiNote(); fromHash(); initCaps(); initDb();
 }
