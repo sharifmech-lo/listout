@@ -1511,6 +1511,9 @@
  <tbody id="list-tbody"></tbody>
  </table>
  </div>
+ <div class="lx-type" id="lx-type-l"><div class="lx-type-t">✍️ Add an item by typing</div>
+ <div class="lx-type-r"><input id="lxt-n-l" placeholder="Item, e.g. MCB 32A Havells" autocomplete="off" list="lxt-dl" onkeydown="if(event.key==='Enter')lxTypeAdd('l')"><input id="lxt-s-l" placeholder="Size" autocomplete="off" onkeydown="if(event.key==='Enter')lxTypeAdd('l')"></div>
+ <div class="lx-type-r"><input id="lxt-q-l" type="number" inputmode="decimal" min="0" placeholder="Qty" onkeydown="if(event.key==='Enter')lxTypeAdd('l')"><select id="lxt-u-l"><option>Nos</option><option>Mtr</option><option>Coil</option><option>Box</option><option>Pkt</option><option>Set</option><option>Kg</option><option>Ltr</option><option>Roll</option><option>Bundle</option></select><button type="button" class="btn btn-primary lx-type-add" onclick="lxTypeAdd('l')">＋ Add</button></div></div>
  <div id="list-note-wrap" style="margin-top:12px;">
  <label>Note for shop (optional)</label>
  <textarea id="list-note" rows="2" placeholder="e.g. Deliver to site by 10 am • Call before coming" style="width:100%; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 10px; font-size:14px;" oninput="window._listNote = this.value; autoSaveListSnapshot()"></textarea>
@@ -1537,6 +1540,9 @@
  <strong style="font-size:16px; color:var(--dark);">Send list</strong>
  </div>
  <div id="co-cust" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:4px;"></div>
+ <div class="lx-type" id="lx-type-c"><div class="lx-type-t">✍️ Add an item by typing</div>
+ <div class="lx-type-r"><input id="lxt-n-c" placeholder="Item, e.g. MCB 32A Havells" autocomplete="off" list="lxt-dl" onkeydown="if(event.key==='Enter')lxTypeAdd('c')"><input id="lxt-s-c" placeholder="Size" autocomplete="off" onkeydown="if(event.key==='Enter')lxTypeAdd('c')"></div>
+ <div class="lx-type-r"><input id="lxt-q-c" type="number" inputmode="decimal" min="0" placeholder="Qty" onkeydown="if(event.key==='Enter')lxTypeAdd('c')"><select id="lxt-u-c"><option>Nos</option><option>Mtr</option><option>Coil</option><option>Box</option><option>Pkt</option><option>Set</option><option>Kg</option><option>Ltr</option><option>Roll</option><option>Bundle</option></select><button type="button" class="btn btn-primary lx-type-add" onclick="lxTypeAdd('c')">＋ Add</button></div></div>
  <div class="co-sec-title">Send to</div>
  <div id="co-to"></div>
  <button type="button" class="co-big wa" onclick="lxSendSelected()"><span class="co-ic">📨</span><span>Send to ticked<small id="co-to-hint">Tick the customer and/or shops above</small></span></button>
@@ -13148,8 +13154,9 @@ function lxShortLink(t, payload) {
  return (_lxLinks[t + p] = id);
 }
 const _lcLink56 = lcLink;
-lcLink = function () { const id = lxShortLink('e', lcPayload()); return id ? LX_CONNECT_URL + '#e=' + id : _lcLink56(); };
-lcLinkText = function () { return '🔗 LO Connect: ' + lcLink(); };
+// only ever the short link (#e=ABCD2345). If LO Connect cannot be reached, no link at all: the shop can paste the WhatsApp text itself.
+lcLink = function () { const id = lxShortLink('e', lcPayload()); return id ? LX_CONNECT_URL + '#e=' + id : ''; };
+lcLinkText = function () { const u = lcLink(); return u ? '🔗 LO Connect: ' + u : ''; };
 // which saved shops are on LO Connect (looked up by WhatsApp number, refreshed once a day)
 async function lxShopCodes(force) {
  let fb; try { fb = await lxFb(); } catch (e) { return; }
@@ -13157,7 +13164,11 @@ async function lxShopCodes(force) {
  for (const s of all) {
   const ph = lxPh(s.phone); if (ph.length !== 10) continue;
   if (!force && s.lcAt && Date.now() - s.lcAt < (s.lc ? 86400000 : 120000)) continue;
-  try { const q = await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db, 'shops'), fb.F.where('phone', '==', ph), fb.F.limit(1))); s.lc = q.empty ? '' : q.docs[0].id; s.lcAt = Date.now(); ch = true; } catch (e) { }
+  try {   // one number can have more than one shop account (an old one): use the newest
+   const q = await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db, 'shops'), fb.F.where('phone', '==', ph), fb.F.limit(5)));
+   const ms = d => { const t = d.data().at; return !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000; };
+   const best = q.docs.slice().sort((x, y) => ms(y) - ms(x))[0];
+   s.lc = best ? best.id : ''; s.lcAt = Date.now(); ch = true; } catch (e) { }
  }
  if (ch) { lsSet('lo_shops', all); lxRenderTo(); }
 }
@@ -13190,7 +13201,10 @@ async function lxAddShop() {
  const all = getShops(); const s = { id: 'sh_' + Date.now(), name: name.trim(), phone: ph, place: '', type: 'Electrical' }; all.push(s); lsSet('lo_shops', all);
  if (_lxTo) _lxTo.shops.add(lxKey(s)); lxRenderTo(); lxShopCodes(true);
 }
-async function lxSendSelected() {
+const lxWhy = e => { const c = String(e && (e.code || e.message) || e || ''); return /permission/i.test(c) ? 'LO Connect refused it (Firestore rules)' : /unavailable|network|offline|internet/i.test(c) ? 'No internet / LO Connect not reachable' : c.slice(0, 90); };
+async function lxSendSelected() { try { return await lxSendSelected0(); } catch (e) { toast('Could not send: ' + lxWhy(e)); try { console.error(e); } catch (er) { } } }
+async function lxSendSelected0() {
+ toast('Sending…');
  if (!cart.length) { toast('List is empty'); return; }
  if (!_lxTo) lxRenderTo();
  const cw = lxCustWa(), cn = (document.getElementById('cust-name')?.value || '').trim() || 'Customer';
@@ -13206,14 +13220,16 @@ async function lxSendSelected() {
  if (direct.length) {
   toast('Sending…');
   try {
-   const fb = await lxFb(), p = JSON.stringify(lcPayload()), fn = localStorage.getItem('lo_user_name') || '';
-   await Promise.all(direct.map(s => fb.F.addDoc(fb.F.collection(fb.db, 'inbox'), { to: s.lc, by: fb.uid, p, fn, at: fb.F.serverTimestamp() }).then(() => sent.push(s), () => wa.push(s))));
-  } catch (e) { direct.forEach(s => { if (!sent.includes(s)) wa.push(s); }); }
+   const fb = await Promise.race([lxFb(), new Promise((_, rj) => setTimeout(() => rj(new Error('No answer from LO Connect (check the internet)')), 8000))]), p = JSON.stringify(lcPayload()), fn = localStorage.getItem('lo_user_name') || '';
+   // never wait for ever: after 12 s a shop that did not answer gets the list on WhatsApp instead
+   const tmo = new Promise((_, rj) => setTimeout(() => rj(new Error('No answer from LO Connect (check the internet)')), 12000));
+   await Promise.all(direct.map(s => Promise.race([fb.F.addDoc(fb.F.collection(fb.db, 'inbox'), { to: s.lc, by: fb.uid, p, fn, at: fb.F.serverTimestamp() }), tmo]).then(() => sent.push(s), er => { s._err = lxWhy(er); wa.push(s); })));
+  } catch (e) { direct.forEach(s => { if (!sent.includes(s)) { s._err = lxWhy(e); wa.push(s); } }); }
  }
  if (lxAlsoWa()) sent.forEach(s => { if (!wa.includes(s)) wa.push(s); });
  window._lcAdd = true; const shopText = coListText(); window._lcAdd = false;
  const custText = coListText();
- const q = wa.map(s => ({ who: '🏪 ' + s.name, url: `https://wa.me/91${lxPh(s.phone)}?text=${encodeURIComponent(shopText)}` }));
+ const q = wa.map(s => ({ who: '🏪 ' + s.name, err: s._err || '', url: `https://wa.me/91${lxPh(s.phone)}?text=${encodeURIComponent(shopText)}` }));
  if (cust) q.push({ who: '👤 ' + cn, url: `https://wa.me/91${cw}?text=${encodeURIComponent(custText)}` });
  lxSentSheet(sent, q);
 }
@@ -13236,6 +13252,7 @@ async function lxShopInfo(key) {
   <button type="button" class="btn btn-outline btn-block" style="margin-top:12px" data-x="1">Close</button></div>`; };
  draw({}); document.body.appendChild(w);
  w.addEventListener('click', e => { if (e.target === w || (e.target.closest('button') || {}).dataset?.x) w.remove(); });
+ try { await lxShopCodes(true); const f = getShops().find(x => lxKey(x) === key); if (f) s.lc = f.lc; draw({}); } catch (e) { }   // look the code up again first
  if (s.lc) try { const fb = await lxFb(), d = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', s.lc)); if (d.exists()) draw(d.data()); } catch (e) { }
 }
 function lxSentSheet(sent, q) {
@@ -13243,6 +13260,7 @@ function lxSentSheet(sent, q) {
  const w = document.createElement('div'); w.className = 'v50-kind';
  w.innerHTML = `<div class="bx"><div style="font-size:16px;font-weight:900;margin-bottom:6px;">${sent.length ? '✅ List sent' : 'Send on WhatsApp'}</div>
   ${sent.length ? `<div style="font-size:13.5px;color:#166534;background:#f0fdf4;border-radius:10px;padding:8px 10px;margin-bottom:10px;">Delivered straight to LO Connect: <b>${sent.map(s => lxEsc(s.name) + (s.lc ? ' (code ' + lxEsc(s.lc) + ')' : '')).join(', ')}</b></div>` : ''}
+  ${q.some(x => x.err) ? `<div style="font-size:13px;color:#9a3412;background:#fff7ed;border-radius:10px;padding:8px 10px;margin-bottom:10px;">Not delivered to LO Connect: ${q.filter(x => x.err).map(x => lxEsc(x.who + ' – ' + x.err)).join('<br>')}. Send it on WhatsApp below.</div>` : ''}
   ${q.length ? `<div class="lbl">Tap each to send on WhatsApp</div>` + q.map((x, i) => `<button type="button" class="btn btn-block lx-q" data-q="${i}" style="margin-top:8px;background:#16a34a;color:#fff;font-weight:900;">💬 ${lxEsc(x.who)}</button>`).join('') : ''}
   <button type="button" class="btn btn-outline btn-block" style="margin-top:12px;" data-x="1">Done</button></div>`;
  w.addEventListener('click', e => {
@@ -13539,6 +13557,78 @@ async function lxsPrices() {
  lxsRender();
 })();
 
+
+// ===================== typed items on the review and send screens; short notices; Add button always in reach =====================
+async function lxTypeAdd(k) {
+ const g = id => document.getElementById(id + '-' + k), n = g('lxt-n'), q = g('lxt-q');
+ const name = (n.value || '').trim(), qty = parseFloat(q.value) || 0;
+ if (!name) { toast('Type the item name'); n.focus(); return; }
+ if (!(qty > 0)) { toast('Enter the quantity'); q.focus(); return; }
+ const ent = { name, brand: '', size: (g('lxt-s').value || '').trim() || '-', qty, unit: g('lxt-u').value || 'Nos' };
+ if (!(await lxPutEntries([ent], name))) return;
+ try { updateCartUI(); } catch (e) { } try { renderFullListTable(); } catch (e) { } try { renderCheckoutTop(); } catch (e) { }
+ n.value = ''; g('lxt-s').value = ''; q.value = ''; n.focus();
+ toast('Added: ' + name + (ent.size !== '-' ? ' ' + ent.size : '') + ' – ' + qty + ' ' + ent.unit);
+}
+// names already used, as suggestions while typing
+(function () {
+ const dl = document.createElement('datalist'); dl.id = 'lxt-dl'; document.body.appendChild(dl);
+ const fill = () => { try { const seen = new Set(); (cart || []).forEach(c => seen.add(c.name)); (typeof catalogData !== 'undefined' ? catalogData : []).forEach(c => c && c.name && seen.add(c.name)); dl.innerHTML = Array.from(seen).slice(0, 400).map(x => `<option value="${String(x).replace(/"/g, '&quot;')}">`).join(''); } catch (e) { } };
+ document.addEventListener('focusin', e => { if (e.target && /^lxt-n-/.test(e.target.id)) fill(); });
+})();
+// short notices: "Added …" goes away quickly; longer hints stay a little longer
+(function () {
+ const _t0 = toast;
+ toast = function (msg) {
+  _t0.apply(this, arguments);
+  const el = document.getElementById('toast'); if (!el) return;
+  const ms = /^(Added|✓|Updated|Removed|Saved)/i.test(String(msg)) ? 1300 : String(msg).length > 60 ? 2600 : 1800;
+  if (window._t) clearTimeout(window._t);
+  window._t = setTimeout(() => { el.style.display = 'none'; }, ms);
+ };
+ // "✓ Added to list" under a catalog card fades after a moment
+ const _sa = v42ShowAdded;
+ v42ShowAdded = function (id) { _sa.apply(this, arguments); const box = document.querySelector('#card-' + id + ' .v42-added'); if (!box) return; box.style.opacity = '1'; clearTimeout(box._t); box._t = setTimeout(() => { box.style.opacity = '0'; setTimeout(() => { if (box.style.opacity === '0') box.remove(); }, 400); }, 2500); };
+ const st = document.createElement('style');
+ st.textContent = `.lx-type{margin:12px 0 4px;padding:10px;border:1.5px dashed #fdba74;border-radius:14px;background:#fff7ed}
+ .lx-type-t{font-size:13px;font-weight:900;color:#9a3412;margin-bottom:6px}
+ .lx-type-r{display:flex;gap:6px;margin-bottom:6px}.lx-type-r:last-child{margin-bottom:0}
+ .lx-type-r input,.lx-type-r select{margin:0;min-width:0;height:44px;font-size:15px}
+ .lx-type-r input[id^=lxt-n]{flex:2}.lx-type-r input[id^=lxt-s]{flex:1}.lx-type-r input[id^=lxt-q]{flex:1}.lx-type-r select{flex:1}
+ .lx-type-add{flex:0 0 auto;height:44px;padding:0 16px;font-weight:900;white-space:nowrap}
+ .v42-added{transition:opacity .35s}
+ [id^=card-] .btn-primary.btn-block{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:5;box-shadow:0 6px 18px rgba(234,88,12,.35)}
+ .modal-box .btn-primary.btn-block{position:sticky;bottom:0;z-index:5}`;
+ document.head.appendChild(st);
+})();
+
+// get LO Connect ready before any WhatsApp text is made, so the short link is used (wait at most 4 s)
+const lxReady = () => window.claude ? Promise.resolve() : Promise.race([lxFb().catch(() => { }), new Promise(r => setTimeout(r, 4000))]);
+(function () {
+ const _l = coListText; coListText = function () { const t = _l.apply(this, arguments); return t.replace(/\n\n$/, '').replace(/\n+$/, ''); };
+ const _st = coShareText; coShareText = async function () { await lxReady(); return _st.apply(this, arguments); };
+ const _sa = coSendAs; coSendAs = async function () { await lxReady(); return _sa.apply(this, arguments); };
+ const _ss = lxSendSelected; lxSendSelected = async function () { await lxReady(); return _ss.apply(this, arguments); };
+ if (!window.claude) lxFb().catch(() => { });   // start connecting at once, not after a delay
+})();
+
+// the floating "List · Checkout · Save" bar and the "Live List Preview" bar show for a few seconds after an item is added
+// or when you scroll up, then slide away so they do not cover the screen
+(function () {
+ let t = null, lastY = window.scrollY;
+ const bars = () => ['v47-listbar', 'live-add-bar'].map(id => document.getElementById(id)).filter(Boolean);
+ const show = () => { bars().forEach(b => b.classList.remove('lx-hide')); clearTimeout(t); t = setTimeout(hide, 3500); };
+ const hide = () => { if (document.querySelector('#v47-listbar:hover, #live-add-bar:hover')) { t = setTimeout(hide, 2000); return; } bars().forEach(b => b.classList.add('lx-hide')); };
+ window.lxBarsShow = show;
+ const _u = updateCartUI; updateCartUI = function () { const r = _u.apply(this, arguments); show(); return r; };
+ window.addEventListener('scroll', () => { const y = window.scrollY; if (y < lastY - 30) show(); if (Math.abs(y - lastY) > 30) lastY = y; }, { passive: true });
+ document.addEventListener('touchstart', e => { if (e.target.closest && e.target.closest('#v47-listbar, #live-add-bar')) show(); }, { passive: true });
+ const st = document.createElement('style');
+ st.textContent = `#v47-listbar,#live-add-bar{transition:transform .3s ease, opacity .3s ease}
+ #v47-listbar.lx-hide,#live-add-bar.lx-hide{transform:translateY(140%);opacity:0;pointer-events:none}`;
+ document.head.appendChild(st);
+ setTimeout(show, 500);
+})();
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script></body>
 </html>
