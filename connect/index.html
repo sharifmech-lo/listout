@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-0459">
+<meta name="lo-build" content="20261212-0529">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2468,6 +2468,35 @@ function notifCard() {
 }
 A.notifOn = async () => { try { await Notification.requestPermission(); } catch (e) { } notifCard(); };
 { const _ra3 = renderAcct; renderAcct = function () { const r = _ra3.apply(this, arguments); try { notifCard(); } catch (e) { } return r; }; }
+/* ---- ⏻ in the header: Close app / Sign out ---- */
+function powerBtn() {
+  if ($('pw-btn')) return;
+  const b = document.createElement('button'); b.id = 'pw-btn'; b.type = 'button'; b.className = 'hbtn'; b.textContent = '⏻'; b.title = 'Close or sign out'; b.setAttribute('aria-label', 'Close or sign out');
+  b.onclick = () => {
+    const w = document.createElement('div'); w.className = 'modal open'; w.id = 'pw-sheet';
+    w.innerHTML = `<div class="box" style="max-width:360px;margin:auto"><div class="h" style="margin-bottom:10px">LO Connect</div>
+      <button class="btn bp bb" data-pw="close" style="margin-bottom:8px">✕ Close app</button>
+      ${ACC ? '<button class="btn bo bb" data-pw="out" style="margin-bottom:8px">⎋ Sign out of this device</button>' : ''}
+      <button class="btn bo bb" data-pw="x">Cancel</button></div>`;
+    w.addEventListener('click', e => {
+      const k = (e.target.closest('[data-pw]') || {}).dataset?.pw; if (e.target === w || k === 'x') { w.remove(); return; }
+      if (k === 'close') { w.remove(); closeApp(); }
+      if (k === 'out') { w.remove(); A.accOut(); }
+    });
+    document.body.appendChild(w);
+  };
+  const h = document.querySelector('body>header .in') || document.querySelector('body>header');
+  if (h) h.appendChild(b);
+}
+function closeApp() {
+  try { document.querySelectorAll('.modal.open,.full.open').forEach(m => { if (m.id !== 'acc-gate') m.classList.remove('open'); }); } catch (e) { }
+  try { A.tab('inbox'); window.scrollTo(0, 0); } catch (e) { }
+  try { sessionStorage.setItem('lc_closed', '1'); } catch (e) { }
+  try { window.close(); } catch (e) { }          // Android may close it; iPhone does not let a web app close itself
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) try { if (sessionStorage.getItem('lc_closed')) { sessionStorage.removeItem('lc_closed'); A.tab('inbox'); window.scrollTo(0, 0); } } catch (e) { } });
+powerBtn();
+(function () { const st = document.createElement('style'); st.textContent = '#pw-btn{min-width:38px;padding:6px 9px!important;font-size:17px!important}#pw-sheet{display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);position:fixed;inset:0;z-index:400}#pw-sheet .box{background:#fff;border-radius:18px;padding:18px;width:calc(100% - 40px)}'; document.head.appendChild(st); })();
 /* start: a signed-in (non-anonymous) user goes straight to the shared shop */
 renderAcct();
 if (!inClaude) lcFb().then(async () => {
