@@ -13366,6 +13366,38 @@ function lxsRender() {
      <button type="button" onclick="lxsPrices()">₹ Prices</button><button type="button" class="o" onclick="lxsMenu()">⋯</button>`
   : `<div class="t"><b>🏪 Shop staff?</b><small>Sign in to your shop to send lists straight to it</small></div><button type="button" onclick="lxsSignIn()">Sign in</button>`;
 }
+// sign in a shop staff member; returns the staff record or null (a toast says why)
+async function lxsResolve(u, code) {   // a username may point to a newer login after the owner set a new password
+ if (/@/.test(u)) return u.trim().toLowerCase();
+ try { const fb = await lxFb(), d = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', code, 'logins', u.trim().toLowerCase())); if (d.exists() && d.data().e) return d.data().e; } catch (e) { }
+ return lxsEmail(u, code);
+}
+async function lxsDoSignIn(codeIn, uIn, p) {
+ const code = String(codeIn || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), u = String(uIn || '').trim();
+ if (!/^[A-Z0-9]{6}$/.test(code) || !u || !p) { toast('Enter shop code, username and password'); return null; }
+ try {
+  const { Au, auth } = await lxsAuth(), fb = LXFB;
+  const em = await lxsResolve(u, code);
+  await Au.signInWithEmailAndPassword(auth, em, p);
+  fb.uid = auth.currentUser.uid;
+  const m = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', code, 'members', fb.uid));
+  if (!m.exists() || m.data().active === false) { await Au.signOut(auth); await Au.signInAnonymously(auth); fb.uid = auth.currentUser.uid; toast('This login is not active for shop ' + code); return null; }
+  const sd = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', code)), sh = sd.exists() ? sd.data() : {};
+  const md = m.data(), s = { code, name: md.name || u, login: md.login || u, role: md.role || 'staff', perms: md.perms || [], shopName: sh.name || '', shopPhone: lxPh(sh.phone) };
+  localStorage.setItem(LXS_KEY, JSON.stringify(s));
+  localStorage.setItem('lo_user_name', s.name);
+  const all = getShops(); let x = all.find(a => a.lc === code || (s.shopPhone && lxPh(a.phone) === s.shopPhone));
+  if (!x) { x = { id: 'sh_' + Date.now(), name: s.shopName || ('Shop ' + code), phone: s.shopPhone, place: sh.place || '', type: 'Electrical' }; all.push(x); }
+  x.lc = code; x.lcAt = Date.now(); x.staff = true; lsSet('lo_shops', all);
+  if (x.phone) localStorage.setItem('lo_last_shop', x.phone);
+  _lxTo = null; lxsRender(); try { updateUserHeader(s.name, '', '', s.shopName ? 'Staff · ' + s.shopName : ''); } catch (e) { }
+  toast('Signed in to ' + (s.shopName || code)); return s;
+ } catch (e) {
+  const c = String(e && (e.code || e.message) || '');
+  toast(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'Wrong shop code, username or password' : 'Could not sign in. Check the internet and try again.');
+  return null;
+ }
+}
 function lxsSignIn() {
  const w = lxsSheet(`<div style="font-size:16px;font-weight:900;margin-bottom:4px;">Sign in to your shop</div>
   <div style="font-size:12.5px;color:#64748b;margin-bottom:8px;">Use the login your shop owner made for you in LO Connect.</div>
@@ -13375,29 +13407,9 @@ function lxsSignIn() {
   <button type="button" class="btn btn-primary btn-block" id="lxs-go" style="margin-top:6px;">Sign in</button>
   <button type="button" class="btn btn-outline btn-block" data-x="1" style="margin-top:8px;">Cancel</button>`);
  w.querySelector('#lxs-go').onclick = async () => {
-  const code = w.querySelector('#lxs-c').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), u = w.querySelector('#lxs-u').value.trim(), p = w.querySelector('#lxs-p').value;
-  if (!/^[A-Z0-9]{6}$/.test(code) || !u || !p) { toast('Enter shop code, username and password'); return; }
   const b = w.querySelector('#lxs-go'); b.disabled = true; b.textContent = 'Signing in…';
-  try {
-   const { Au, auth } = await lxsAuth(), fb = LXFB;
-   await Au.signInWithEmailAndPassword(auth, lxsEmail(u, code), p);
-   fb.uid = auth.currentUser.uid;
-   const m = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', code, 'members', fb.uid));
-   if (!m.exists() || m.data().active === false) { await Au.signOut(auth); await Au.signInAnonymously(auth); fb.uid = auth.currentUser.uid; toast('This login is not active for shop ' + code); return; }
-   const sd = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', code)), sh = sd.exists() ? sd.data() : {};
-   const md = m.data(), s = { code, name: md.name || u, login: md.login || u, role: md.role || 'staff', perms: md.perms || [], shopName: sh.name || '', shopPhone: lxPh(sh.phone) };
-   localStorage.setItem(LXS_KEY, JSON.stringify(s));
-   if (!localStorage.getItem('lo_user_name')) localStorage.setItem('lo_user_name', s.name);
-   // keep the shop in the "send to" list, ready and ticked
-   const all = getShops(); let x = all.find(a => a.lc === code || (s.shopPhone && lxPh(a.phone) === s.shopPhone));
-   if (!x) { x = { id: 'sh_' + Date.now(), name: s.shopName || ('Shop ' + code), phone: s.shopPhone, place: sh.place || '', type: 'Electrical' }; all.push(x); }
-   x.lc = code; x.lcAt = Date.now(); x.staff = true; lsSet('lo_shops', all);
-   if (x.phone) localStorage.setItem('lo_last_shop', x.phone);
-   _lxTo = null; w.remove(); lxsRender(); toast('Signed in to ' + (s.shopName || code));
-  } catch (e) {
-   const c = String(e && (e.code || e.message) || '');
-   toast(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'Wrong shop code, username or password' : 'Could not sign in. Check the internet and try again.');
-  } finally { if (document.body.contains(b)) { b.disabled = false; b.textContent = 'Sign in'; } }
+  try { const s = await lxsDoSignIn(w.querySelector('#lxs-c').value, w.querySelector('#lxs-u').value, w.querySelector('#lxs-p').value); if (s) w.remove(); }
+  finally { if (document.body.contains(b)) { b.disabled = false; b.textContent = 'Sign in'; } }
  };
  setTimeout(() => w.querySelector('#lxs-c').focus(), 60);
 }
@@ -13444,6 +13456,59 @@ async function lxsPrices() {
  lxsRender();
  // a signed-out device (e.g. password changed) falls back to the normal mode
  if (lxStaff() && !window.claude) setTimeout(() => lxsAuth().then(({ auth }) => { if (!auth.currentUser || auth.currentUser.isAnonymous) { localStorage.removeItem(LXS_KEY); lxsRender(); } }).catch(() => { }), 2500);
+})();
+
+
+// ================= v65: WHO ARE YOU on the welcome screen =================
+// Electrician / Plumber / Contractor fill in their details as before. Shop staff sign in with their shop's login instead.
+{
+ const _ok = lxAccessOk;
+ lxAccessOk = function () { return !!lxStaff() || _ok.apply(this, arguments); };
+ const _r = lxsRender;   // the home card is only for staff who are signed in
+ lxsRender = function () { _r.apply(this, arguments); const c = document.getElementById('lxs-card'); if (c && !lxStaff()) c.style.display = 'none'; else if (c && !window.claude) c.style.display = ''; };
+}
+(function lxWho() {
+ if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', lxWho); return; }
+ const box = document.querySelector('#login-modal .modal-box'); if (!box || document.getElementById('lxw-who')) return;
+ const st = document.createElement('style');
+ st.textContent = `#lxw-who { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:0 0 12px; }
+ #lxw-who button { border:2px solid #e2e8f0; background:#fff; border-radius:12px; padding:8px 2px; font-weight:900; font-size:12px; line-height:1.2; cursor:pointer; color:#334155; }
+ #lxw-who button span { display:block; font-size:19px; margin-bottom:2px; }
+ #lxw-who button.on { border-color:#ea580c; background:#fff7ed; color:#9a3412; }
+ #lxw-staff label { display:block; font-size:12px; font-weight:800; color:#64748b; margin-top:6px; }`;
+ document.head.appendChild(st);
+ const head = box.firstElementChild;
+ head.insertAdjacentHTML('afterend', `<div style="font-size:12px;font-weight:900;color:#64748b;margin-bottom:4px;">I am</div><div id="lxw-who">
+  <button type="button" data-w="Electrician"><span>⚡</span>Electrician</button><button type="button" data-w="Plumber"><span>🔧</span>Plumber</button>
+  <button type="button" data-w="Contractor"><span>🏗️</span>Contractor</button><button type="button" data-w="staff"><span>🏪</span>Shop staff</button></div>
+  <div id="lxw-staff" style="display:none;">
+   <div style="font-size:12.5px;color:#64748b;margin-bottom:4px;">Use the login your shop owner made for you in LO Connect. You do not need an access code.</div>
+   <label for="lxw-c">Shop code</label><input id="lxw-c" class="lxs-in" autocapitalize="characters" autocomplete="off" placeholder="e.g. K7M2QX" style="text-transform:uppercase;letter-spacing:1px;">
+   <label for="lxw-u">Username</label><input id="lxw-u" class="lxs-in" autocapitalize="none" autocomplete="username">
+   <label for="lxw-p">Password</label><input id="lxw-p" class="lxs-in" type="password" autocomplete="current-password">
+   <button type="button" class="btn btn-primary btn-block" id="lxw-go" style="margin-top:8px;">Sign in to my shop</button>
+  </div>`);
+ const who = document.getElementById('lxw-who'), staff = document.getElementById('lxw-staff');
+ const rest = () => Array.from(box.children).filter(el => el !== head && el !== who && el !== staff && el !== who.previousElementSibling);
+ let job = 'Electrician'; try { job = (JSON.parse(localStorage.getItem('lo_user_prof2') || '{}').job) || 'Electrician'; } catch (e) { }
+ const set = w => {
+  who.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.w === w));
+  const isStaff = w === 'staff';
+  staff.style.display = isStaff ? '' : 'none'; rest().forEach(el => { el.style.display = isStaff ? 'none' : (el.dataset.lxwD || ''); });
+  if (!isStaff) { job = w; const lab = box.querySelector('label[for="login-name"]') || Array.from(box.querySelectorAll('label')).find(l => /Electrician \/ Plumber Name|Your name/.test(l.textContent)); if (lab) lab.textContent = w === 'Contractor' ? 'Your name / Company' : 'Your name'; }
+ };
+ rest().forEach(el => { el.dataset.lxwD = el.style.display || ''; });
+ who.addEventListener('click', e => { const b = e.target.closest('button'); if (b) set(b.dataset.w); });
+ set(['Electrician', 'Plumber', 'Contractor'].includes(job) ? job : (/Plumber/.test(job) && !/Electrician/.test(job) ? 'Plumber' : 'Electrician'));
+ document.getElementById('lxw-go').onclick = async () => {
+  const b = document.getElementById('lxw-go'); b.disabled = true; b.textContent = 'Signing in…';
+  try { const s = await lxsDoSignIn(document.getElementById('lxw-c').value, document.getElementById('lxw-u').value, document.getElementById('lxw-p').value); if (s) document.getElementById('login-modal').classList.remove('open'); }
+  finally { b.disabled = false; b.textContent = 'Sign in to my shop'; }
+ };
+ // electricians, plumbers and contractors: remember the work they chose
+ const _sl = submitLogin;
+ submitLogin = function () { try { const p = JSON.parse(localStorage.getItem('lo_user_prof2') || 'null') || { email: '', gst: '', upi: '', bank: '', custom: [], inv: { gst: true, upi: true } }; if (!(job === 'Electrician' && /&/.test(p.job || ''))) p.job = job; localStorage.setItem('lo_user_prof2', JSON.stringify(p)); } catch (e) { } return _sl.apply(this, arguments); };
+ lxsRender();
 })();
 
 </script>

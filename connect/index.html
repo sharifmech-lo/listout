@@ -322,7 +322,7 @@ nav .dot{background:var(--or);color:#fff;border-radius:99px;font-size:10px;paddi
   <div><label for="pm-brand">Brand</label><input id="pm-brand" placeholder="e.g. Astral"></div>
   <div><label for="pm-unit">Unit</label><input id="pm-unit" list="units" placeholder="Nos / Mtr / Length"></div>
   <div><label for="pm-price">Selling rate (Rs.)</label><input id="pm-price" type="number" inputmode="decimal" min="0" step="0.01"></div>
-  <div><label for="pm-cost">Buying cost (Rs.)</label><input id="pm-cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="optional"></div>
+  <div id="pm-cost-w"><label for="pm-cost">Buying cost (Rs.)</label><input id="pm-cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="optional"></div>
   <div><label for="pm-gst">GST %</label><input id="pm-gst" type="number" inputmode="decimal" min="0" max="28" placeholder="default"></div>
  </div>
  <label for="pm-sid">Usual supplier</label><select id="pm-sid"></select>
@@ -971,7 +971,7 @@ function renderPrices() {
   if (!list.length) { $('price-list').innerHTML = '<div class="empty">No item matches your search.</div>'; return; }
   $('price-list').innerHTML = list.slice(0, 250).map(p => { const v = getSup(p.sid);
     return `<div class="card pr" data-a="priceEdit" data-i="${esc(p.id)}">
-   <div style="flex:1"><div class="h">${esc(p.name)}</div><div class="mu">${esc([p.size, p.brand].filter(Boolean).join(' · ') || '—')}</div>${p.cost || v ? `<div class="mu">${p.cost ? 'Cost ' + esc(rs(p.cost)) : ''}${p.cost && v ? ' · ' : ''}${v ? esc(v.name) : ''}</div>` : ''}</div>
+   <div style="flex:1"><div class="h">${esc(p.name)}</div><div class="mu">${esc([p.size, p.brand].filter(Boolean).join(' · ') || '—')}</div>${(p.cost && showCost()) || v ? `<div class="mu">${p.cost && showCost() ? 'Cost ' + esc(rs(p.cost)) : ''}${p.cost && showCost() && v ? ' · ' : ''}${v ? esc(v.name) : ''}</div>` : ''}</div>
    <div class="r"><div class="amt">${esc(rs(p.price))}</div><div class="mu">per ${esc(p.unit || 'unit')}${p.gst !== '' && p.gst != null ? ' · ' + esc(p.gst) + '%' : ''}</div></div></div>`; }).join('') + (list.length > 250 ? '<div class="empty">Showing 250. Search to find more.</div>' : '');
 }
 function openPrice(id, pre) {
@@ -1001,7 +1001,8 @@ function importText(t) {
   }).filter(Boolean);
   return addPriceRows(rows);
 }
-function priceCSV() { return 'name,size,brand,unit,rate,gst,cost\n' + S.p.map(p => [p.name, p.size, p.brand, p.unit, p.price, p.gst, p.cost].map(v => /[,"]/.test(String(v == null ? '' : v)) ? '"' + String(v).replace(/"/g, '""') + '"' : (v == null ? '' : v)).join(',')).join('\n'); }
+const showCost = () => { try { return !ACC || ACC.role === 'owner'; } catch (e) { return true; } };   // staff never see buying cost
+function priceCSV() { const sc = showCost(); return 'name,size,brand,unit,rate,gst' + (sc ? ',cost' : '') + '\n' + S.p.map(p => [p.name, p.size, p.brand, p.unit, p.price, p.gst].concat(sc ? [p.cost] : []).map(v => /[,"]/.test(String(v == null ? '' : v)) ? '"' + String(v).replace(/"/g, '""') + '"' : (v == null ? '' : v)).join(',')).join('\n'); }
 
 /* ---------- item modal (enquiry or order) ---------- */
 const ctxObj = () => itemCtx === 'o' ? getPo(openPo) : getEnq(openId);
@@ -1456,8 +1457,8 @@ renderEnq = function () {
     if (r) {
       const f = num(it.f) || 1, uLi = it.unit, uS = U(r.unit);
       d.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><div class="mu"><b>SincA #${esc(r.id)}</b> · ${esc(r.name)}</div>
-        <div class="mu">${f !== 1 || uS !== U(uLi) ? `1 ${esc(uLi)} = ${esc(f)} ${esc(uS)} · ` : ''}Sell <b>${esc(rs(it.sell))}</b> · Cost ${esc(rs(it.cost))}</div>
-        <div style="margin-top:4px">${it.price !== '' && num(it.price) * (1 - dfr) < num(it.cost) ? '<span class="badge b-no">Below cost after discount</span>' : it.manual ? '<span class="badge b-l">Rate typed</span>' : ''}</div></div>
+        <div class="mu">${f !== 1 || uS !== U(uLi) ? `1 ${esc(uLi)} = ${esc(f)} ${esc(uS)} · ` : ''}Sell <b>${esc(rs(it.sell))}</b>${showCost() ? ' · Cost ' + esc(rs(it.cost)) : ''}</div>
+        <div style="margin-top:4px">${it.price !== '' && showCost() && num(it.price) * (1 - dfr) < num(it.cost) ? '<span class="badge b-no">Below cost after discount</span>' : it.manual ? '<span class="badge b-l">Rate typed</span>' : ''}</div></div>
         <div style="flex:0 0 auto;text-align:right">${it.how === 'check' ? `<button class="btn bg bs" data-a="scOk" data-i="${i}">✓ Correct</button>` : '<span class="badge b-c">Saved match</span>'}<br><button class="btn bo bs" style="margin-top:6px" data-a="scPick" data-i="${i}">Change</button></div></div>`;
     } else d.innerHTML = `<div class="row"><span class="mu">${SC.length ? 'Not matched with SincA yet' : ''}</span><button class="btn bo bs" style="flex:0 0 auto" data-a="scPick" data-i="${i}" ${SC.length ? '' : 'disabled'}>Find in SincA</button></div>`;
     card.appendChild(d);
@@ -1470,7 +1471,7 @@ renderSum = function () {
   const pr = sale - cost;
   $('ev-sum').innerHTML = `<div class="in">
    ${c.disc ? `<div class="tl"><span>Total</span><span>${esc(rs(c.sub))}</span></div><div class="tl"><span>${esc(discLabel(e))}</span><span>− ${esc(rs(c.disc))}</span></div>` : ''}
-   ${cost ? `<div class="tl"><span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu" style="${pr < 0 ? 'color:var(--rd);font-weight:900' : ''}">${pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(pr)))} (${(pr / cost * 100).toFixed(1)}%)</span></div>` : ''}
+   ${cost && showCost() ? `<div class="tl"><span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu" style="${pr < 0 ? 'color:var(--rd);font-weight:900' : ''}">${pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(pr)))} (${(pr / cost * 100).toFixed(1)}%)</span></div>` : ''}
    <div class="tl big"><span>Net Total</span><span class="amt">${esc(rs(c.total))}</span></div>
    <div class="g3"><a class="btn bg" href="${esc(wa(e.fromPhone || e.phone, quoteText(e)))}" target="_blank" rel="noopener" data-a="sent">WhatsApp</a><button class="btn bd" data-a="pdf">PDF</button><button class="btn bo" data-a="copyQ">Copy</button></div></div>`;
 };
@@ -1488,7 +1489,7 @@ function scList() {
   const q = $('sc-q').value.trim(), it = scCtx && scCtx.it;
   const res = q.length > 1 ? scRank(q, 30, it && it.brand) : [];
   $('sc-res').innerHTML = !SC.length ? '<div class="empty">Import the SincA Excel first (Prices tab).</div>' : !res.length ? '<div class="empty">Type a few words: brand, item, size.</div>' :
-    res.map(x => `<button class="sug" data-a="scChoose" data-i="${esc(x.r.id)}"><b>${esc(x.r.name)}</b><br><span class="mu">#${esc(x.r.id)} · ${esc(U(x.r.unit))} · ${esc(x.r.dept || '')}</span> — <span class="amt">${esc(rs(x.r.sell))}</span> <span class="mu">cost ${esc(rs(costOf(x.r)))}</span></button>`).join('');
+    res.map(x => `<button class="sug" data-a="scChoose" data-i="${esc(x.r.id)}"><b>${esc(x.r.name)}</b><br><span class="mu">#${esc(x.r.id)} · ${esc(U(x.r.unit))} · ${esc(x.r.dept || '')}</span> — <span class="amt">${esc(rs(x.r.sell))}</span>${showCost() ? ` <span class="mu">cost ${esc(rs(costOf(x.r)))}</span>` : ''}</button>`).join('');
 }
 function renderScCard() {
   let c = $('sc-card');
@@ -2074,6 +2075,7 @@ function accPerms() {
   show('nv-inbox', accCan('sales')); show('nv-add', accCan('sales')); show('nv-orders', accCan('purchase')); show('nv-contacts', accCan('crm')); show('nv-prices', accCan('sales') || accCan('prices'));
   document.querySelectorAll('.desk-sub').forEach(b => { b.style.display = accCan('crm') ? '' : 'none'; });
   const sv = document.querySelector('[data-a=saveShop]'); if (sv) sv.style.display = accCan('settings') ? '' : 'none';
+  show('pm-cost-w', showCost());
   if (!accCan('sales')) { const t = ['orders', 'contacts', 'prices'].find(x => $('nv-' + x).style.display !== 'none'); if (t) A.tab(t); }
 }
 /* inbox: with several devices only one imports each list (a transaction removes it) */
@@ -2123,7 +2125,7 @@ async function accListStaff() {
     const { F, db } = await authMods(); const q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members'));
     const sd = await F.getDoc(F.doc(db, 'shops', ACC.code)).catch(() => null), mainOwner = sd && sd.exists() ? sd.data().owner : '';
     const el = $('acct-staff'); if (!el) return;
-    el.innerHTML = '<label style="margin-top:0">Logins</label>' + q.docs.map(d => { const m = d.data(); return `<div class="biz-row"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.login || '')} · ${esc(m.role === 'owner' ? (d.id === mainOwner ? 'Main owner – everything' : 'Partner – everything') : (m.perms || []).map(p => MOD_NAMES[p] || p).join(', ') || 'Nothing')}</small></div>${d.id === mainOwner || d.id === ACC.uid ? '' : `<div class="act"><button class="btn bo bs" data-a="accEditUser" data-i="${esc(d.id)}">Access</button><button class="btn bo bs" data-a="accToggleUser" data-i="${esc(d.id)}">${m.active === false ? 'Turn on' : 'Turn off'}</button></div>`}</div>`; }).join('');
+    el.innerHTML = '<label style="margin-top:0">Logins</label>' + q.docs.map(d => { const m = d.data(); return `<div class="biz-row"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.login || '')} · ${esc(m.role === 'owner' ? (d.id === mainOwner ? 'Main owner – everything' : 'Partner – everything') : (m.perms || []).map(p => MOD_NAMES[p] || p).join(', ') || 'Nothing')}</small></div>${d.id === mainOwner || d.id === ACC.uid ? '' : `<div class="act"><button class="btn bo bs" data-a="accEditUser" data-i="${esc(d.id)}">Access</button><button class="btn bo bs" data-a="accPw" data-i="${esc(d.id)}">Password</button><button class="btn bo bs" data-a="accToggleUser" data-i="${esc(d.id)}">${m.active === false ? 'Turn on' : 'Turn off'}</button></div>`}</div>`; }).join('');
   } catch (e) { }
 }
 function accForm(title, html, ok, label) { $('ask-t').textContent = title; $('ask-m').innerHTML = html; $('ask-y').textContent = label || 'OK'; askFn = null; accOk = ok; $('ask-modal').classList.add('open'); setTimeout(() => { const i = $('ask-m').querySelector('input'); if (i) i.focus(); }, 60); }
@@ -2140,7 +2142,7 @@ A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Username 
   if (!/@/.test(u) && !/^[A-Z0-9]{6}$/.test(code)) { toast('Enter the 6-letter shop code'); return false; }
   try {
     const { Au, auth, F, db } = await authMods();
-    await Au.signInWithEmailAndPassword(auth, loginEmail(u, code), p);
+    await Au.signInWithEmailAndPassword(auth, /@/.test(u) ? loginEmail(u, code) : await resolveLogin(u, code), p);
     let sc = code;
     if (/@/.test(u)) {   // an email login: use the shop this email owns; the code box matters only for a partner who signs in by email
       const own = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('owner', '==', auth.currentUser.uid), F.limit(1)));
@@ -2188,6 +2190,7 @@ A.accAddUser = () => accForm('Add a login', `<label for="au-n">Name</label><inpu
     const app2 = Ap.getApps().find(a => a.name === 'staff-maker') || Ap.initializeApp(LC_FB_CFG, 'staff-maker'), auth2 = Au.getAuth(app2);
     const cr = await Au.createUserWithEmailAndPassword(auth2, loginEmail(u, ACC.code), p);
     await F.setDoc(F.doc(db, 'shops', ACC.code, 'members', cr.user.uid), { name: n, login: u, role: $('au-r').value, perms, active: true, at: F.serverTimestamp() });
+    await F.setDoc(F.doc(db, 'shops', ACC.code, 'logins', u), { e: loginEmail(u, ACC.code), uid: cr.user.uid, at: F.serverTimestamp() }).catch(() => { });
     await Au.signOut(auth2);
     toast('Login made for ' + n); accListStaff(); return true;
   } catch (e) { toast(authErr(e)); return false; }
@@ -2214,6 +2217,36 @@ if (!inClaude) lcFb().then(async () => {
 }).catch(() => { });
 
 
+
+
+/* --- v12: the owner sets a new password for a staff login (the username stays the same) --- */
+// The app cannot change someone else's password directly, so it makes a fresh login behind the same username
+// and points the username to it (shops/CODE/logins/USERNAME). The old password stops working at once.
+async function resolveLogin(u, code) {
+  const un = String(u || '').trim().toLowerCase();
+  try { const { F, db } = await lcFb(); const d = await F.getDoc(F.doc(db, 'shops', String(code || '').toUpperCase(), 'logins', un)); if (d.exists() && d.data().e) return d.data().e; } catch (e) { }
+  return loginEmail(un, code);
+}
+A.accPw = async uid => {
+  const { F, db } = await authMods(); const old = await F.getDoc(F.doc(db, 'shops', ACC.code, 'members', uid)); if (!old.exists()) return;
+  const m = old.data(), u = String(m.login || '').toLowerCase();
+  if (/@/.test(u)) { toast('This login uses an email. They can reset it with “Forgot password” in Firebase'); return; }
+  accForm('New password – ' + m.name, `<div class="mu">Username stays <b>${esc(u)}</b>. Their old password stops working, and they sign in again with the new one.</div>
+    <label for="pw-n">New password (6+)</label><input id="pw-n" type="text" autocomplete="off">`, async () => {
+    const p = $('pw-n').value; if (p.length < 6) { toast('Password must be at least 6 characters'); return false; }
+    try {
+      const { Au, Ap, F, db } = await authMods();
+      const app2 = Ap.getApps().find(a => a.name === 'staff-maker') || Ap.initializeApp(LC_FB_CFG, 'staff-maker'), auth2 = Au.getAuth(app2);
+      const em = u.replace(/[^a-z0-9._-]/g, '') + '.' + Date.now().toString(36) + '@' + ACC.code.toLowerCase() + '.lo-connect.app';
+      const cr = await Au.createUserWithEmailAndPassword(auth2, em, p);
+      await F.setDoc(F.doc(db, 'shops', ACC.code, 'members', cr.user.uid), { name: m.name, login: u, role: m.role || 'staff', perms: m.perms || [], active: m.active !== false, at: F.serverTimestamp() });
+      await F.setDoc(F.doc(db, 'shops', ACC.code, 'logins', u), { e: em, uid: cr.user.uid, at: F.serverTimestamp() });
+      await F.deleteDoc(F.doc(db, 'shops', ACC.code, 'members', uid)).catch(() => { });
+      await Au.signOut(auth2);
+      toast('New password set for ' + m.name); accListStaff(); return true;
+    } catch (e) { toast(/permission/i.test(String(e && (e.code || e.message))) ? 'Publish the new Firebase rules first' : authErr(e)); return false; }
+  }, 'Set password');
+};
 
 /* --- v11: SincA matching that learns, shared by every phone and computer of the shop --- */
 // Every match you confirm (✓ Correct, or choosing another SincA item) is saved for the whole shop account,
