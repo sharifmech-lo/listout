@@ -2194,6 +2194,80 @@ if (!inClaude) lcFb().then(async () => {
   if (u && !u.isAnonymous && saved && saved.code) accStart(saved.code).catch(() => setSync('err'));
 }).catch(() => { });
 
+
+/* --- v10: bills from a list: GST tax invoice, cash bill, estimate --- */
+const BILLS = { inv: { t: 'TAX INVOICE', p: 'invPrefix', n: 'invNext', d: 'INV', f: 'invNo' }, cash: { t: 'CASH BILL', p: 'cbPrefix', n: 'cbNext', d: 'CB', f: 'cbNo' }, est: { t: 'ESTIMATE', p: 'estPrefix', n: 'estNext', d: 'EST', f: 'estNo' } };
+function billNo(e, k) {
+  const b = BILLS[k];
+  if (!e[b.f]) { e[b.f] = (shop[b.p] || b.d) + '-' + pad4(shop[b.n] || 1); shop[b.n] = (shop[b.n] || 1) + 1; putShop(); }
+  return e[b.f];
+}
+const amtWords = n => {
+  n = Math.round(Number(n) || 0); if (!n) return 'Zero';
+  const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'], t = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const two = x => x < 20 ? a[x] : t[Math.floor(x / 10)] + (x % 10 ? ' ' + a[x % 10] : ''), three = x => (x >= 100 ? a[Math.floor(x / 100)] + ' Hundred' + (x % 100 ? ' ' : '') : '') + (x % 100 ? two(x % 100) : '');
+  const parts = [[10000000, 'Crore'], [100000, 'Lakh'], [1000, 'Thousand']], out = [];
+  parts.forEach(([v, w]) => { if (n >= v) { out.push(three(Math.floor(n / v)) + ' ' + w); n %= v; } });
+  if (n) out.push(three(n)); return out.join(' ');
+};
+async function billPdf(e, k, opt) {
+  const no = billNo(e, k), G = k === 'inv', items = e.items.filter(it => it.avail && it.price !== '');
+  if (!items.length) { toast('Add rates first: no item has a rate'); return; }
+  let sub = 0; items.forEach(it => { sub += num(it.price) * num(it.qty); });
+  const df = discFrac(e, sub), incl = shop.gstMode === 'incl', tot = [];
+  let taxable = 0, tax = 0;
+  const rows = items.map(it => {
+    const g = G ? gstOf(it) : 0, line = num(it.price) * num(it.qty) * (1 - df);
+    const base = G && incl ? line / (1 + g / 100) : line, gst = G ? base * g / 100 : 0;
+    taxable += base; tax += gst;
+    const rate = G && incl ? num(it.price) / (1 + g / 100) : num(it.price);
+    return { d: it.name + (it.size ? '  ' + it.size : '') + (it.brand ? '  (' + it.brand + ')' : '') + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
+  });
+  if (G) {
+    if (df) tot.push(['Discount', -r2((incl ? sub / (1 + num(shop.gst) / 100) : sub) - taxable)]);
+    tot.push(['Taxable value', r2(taxable)]);
+    if (opt.igst) tot.push(['IGST', r2(tax)]); else { tot.push(['CGST', r2(tax / 2)]); tot.push(['SGST', r2(tax / 2)]); }
+  } else if (df) { tot.push(['Total', r2(sub)]); tot.push([discLabel(e), -r2(sub * df)]); }
+  const grand = Math.round(G ? taxable + tax : sub * (1 - df));
+  tot.push(['Grand Total (Rs.)', grand, 1]);
+  if (G && !shop.gstin) toast('Tip: add your GSTIN in Shop settings – it prints on the invoice');
+  const note = [G ? 'Amount in words: Rupees ' + amtWords(grand) + ' Only' : '', k === 'est' ? 'This is an estimate, not a bill.' : '', opt.paid ? 'Paid: ' + opt.paid : '', shop.note].filter(Boolean).join('\n');
+  await docPdf({ title: BILLS[k].t, no, date: opt.date || today(), gst: G, file: (k === 'inv' ? 'Invoice ' : k === 'cash' ? 'Cash bill ' : 'Estimate ') + no + ' ' + (e.customer || ''), note,
+    to: [e.customer && 'Bill to: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), G && opt.gstin && 'Customer GSTIN: ' + opt.gstin, e.site && 'Site: ' + e.site, G && opt.pos && 'Place of supply: ' + opt.pos].filter(Boolean),
+    rows, totals: tot });
+  if (G && opt.gstin) e.custGstin = opt.gstin;
+  if (k !== 'est') e.status = 'confirmed';
+  e.bills = (e.bills || []).filter(b => b.no !== no).concat([{ k, no, total: grand, at: Date.now() }]);
+  save('e', e); renderEnq(); toast(BILLS[k].t.charAt(0) + BILLS[k].t.slice(1).toLowerCase() + ' ' + no + ' made');
+}
+A.bill = k => {
+  const e = getEnq(openId); if (!e) return;
+  const G = k === 'inv';
+  accForm(G ? 'GST tax invoice' : k === 'cash' ? 'Cash bill' : 'Estimate', `<div class="mu">For <b>${esc(e.customer || 'customer')}</b>${e[BILLS[k].f] ? ' · ' + esc(e[BILLS[k].f]) : ''}. Rates and discount come from this list.</div>
+    ${G ? `<label for="bl-g">Customer GSTIN (optional)</label><input id="bl-g" class="gst" maxlength="15" autocapitalize="characters" value="${esc(e.custGstin || '')}">
+    <label for="bl-pos">Place of supply</label><input id="bl-pos" value="${esc(e.pos || 'Kerala')}">
+    <label class="tick" style="margin-top:8px"><input type="checkbox" id="bl-ig"> Customer is in another state (IGST)</label>` : ''}
+    ${k === 'cash' ? '<label for="bl-pd">Paid (optional)</label><input id="bl-pd" placeholder="e.g. Cash / UPI / ₹5,000 advance">' : ''}`, async () => {
+    const opt = { gstin: G ? $('bl-g').value.trim().toUpperCase() : '', pos: G ? $('bl-pos').value.trim() : '', igst: G && $('bl-ig').checked, paid: k === 'cash' ? $('bl-pd').value.trim() : '' };
+    if (G) e.pos = opt.pos;
+    try { await billPdf(e, k, opt); } catch (er) { toast('Could not make the PDF'); }
+    return true;
+  }, 'Make PDF');
+};
+{
+  const _rs = renderSum;
+  renderSum = function () {
+    _rs.apply(this, arguments);
+    const e = typeof openId !== 'undefined' && getEnq(openId), box = $('ev-sum') && $('ev-sum').querySelector('.in');
+    if (!e || !box || box.querySelector('.bills')) return;
+    const can = typeof accCan !== 'function' || accCan('sales');
+    if (!can) return;
+    box.insertAdjacentHTML('beforeend', `<div class="bills" style="margin-top:8px"><div class="mu" style="margin-bottom:4px">Make a bill</div>
+      <div class="g3"><button class="btn bd" data-a="bill" data-i="inv">GST invoice</button><button class="btn bo" data-a="bill" data-i="cash">Cash bill</button><button class="btn bo" data-a="bill" data-i="est">Estimate</button></div>
+      ${(e.bills || []).length ? '<div class="mu" style="margin-top:6px">Made: ' + e.bills.map(b => esc(b.no) + ' (' + esc(rs(b.total)) + ')').join(', ') + '</div>' : ''}</div>`);
+  };
+}
+
 linkAll(); renderAll(); aiNote(); fromHash(); initCaps(); initDb();
 }
 </script>
