@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LO Connect">
 
-<title>LO Connect – Shop App for ListOut</title>
+<title>LO Connect</title>
 <meta name="claude:search" content="LO Connect is a phone app for electrical and plumbing shops in the ListOut family. Lists sent from ListOut arrive straight in the inbox or open with one tap; items are matched with the shop's SincA price list and priced as orders (selling price) or quotations (cost + margin). Shops receive material lists from electricians (WhatsApp text, photos, PDFs, voice), price them from their own price list and send quotations, keep contacts of electricians, customers and suppliers, read dropped list photos and PDFs with AI, plan weekly supplier orders, send purchase orders and track deliveries. ListOut logo in a dark slate header with orange accents, bottom tab bar and card lists, like a shop's order book.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
@@ -1878,7 +1878,7 @@ const bigScreen = () => DESK.matches;
   const _op = openPoV; openPoV = function (id) { $('enq-view').classList.remove('open'); openId = null; _op(id); mark(); };
   const _os = openSupV; openSupV = function (id) { _os(id); mark(); };
   // wording: "On this computer"
-  const _ss = setSync; setSync = function (s) { _ss(s); if (bigScreen() && s !== 'on' && s !== 'err') $('sync').textContent = 'On this computer'; if (bigScreen()) $('bk-note').textContent = $('bk-note').textContent.replace(/this phone/g, 'this computer').replace(/other devices/g, 'your phone too'); };
+  const _ss = setSync; setSync = function (s) { _ss(s); if (bigScreen() && s !== 'on' && s !== 'err') $('sync').textContent = 'On this computer'; if (bigScreen()) $('bk-note').textContent = $('bk-note').textContent.replace(/this phone/g, 'this computer').replace(/your other devices too/g, 'your phone too'); };
   setSync(COL ? 'on' : '');
   // keyboard: Ctrl+V pastes a list, Esc closes the open sheet
   document.addEventListener('paste', ev => {

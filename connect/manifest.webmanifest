@@ -1,5 +1,5 @@
 {
- "name": "LO Connect – Shop App for ListOut",
+ "name": "LO Connect",
  "short_name": "LO Connect",
  "start_url": "./",
  "scope": "./",
@@ -23,5 +23,7 @@
    "type": "image/png",
    "purpose": "maskable"
   }
- ]
+ ],
+ "id": "./",
+ "description": "Shop app for ListOut: lists, quotations, orders"
 }
