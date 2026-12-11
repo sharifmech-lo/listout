@@ -1739,7 +1739,7 @@ renderScCard();
 /* ================= LO Connect v7: LO network (Firebase) – shop online, direct lists from ListOut, short links ================= */
 const LC_FB_CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
 const LC_FB_V = '12.19.0';
-let _lcFbP = null, LCFB = null, _inboxUnsub = null, _inboxCode = '', netState = 'off';
+let _lcFbP = null, LCFB = null, _inboxUnsub = null, _inboxCode = '', _inboxErr = '', _inboxRt = 0, netState = 'off';
 const inClaude = !!window.claude;
 function lcFb() {
   if (_lcFbP) return _lcFbP;
@@ -1816,7 +1816,7 @@ async function startInbox() {
       F.deleteDoc(ch.doc.ref).catch(() => { });
     });
     renderOnline(); if (n) { renderAll(); notifyNew(n, who); }
-  }, () => { _inboxUnsub = null; setNet('err'); });
+  }, err => { _inboxUnsub = null; _inboxErr = String(err && (err.code || err.message) || ''); setNet('err'); clearTimeout(_inboxRt); _inboxRt = setTimeout(() => { if (!_inboxUnsub) startInbox(); }, 20000); });
   renderOnline();
 }
 async function goOnline(btn) {
@@ -1851,10 +1851,11 @@ function renderOnline() {
     c.innerHTML = `<div class="h">Get lists straight from ListOut</div><div class="mu" style="margin:4px 0 10px">Put your shop online. Electricians who have your WhatsApp number${ph ? ' (' + esc(ph) + ')' : ''} saved as a shop in ListOut can then send lists straight into this inbox, with an alert.</div><button class="btn bp bb" data-a="goOnline">Put my shop online</button>`;
     return;
   }
-  const st = netState === 'on' ? '<span class="badge b-c">● Online – receiving lists</span>' : netState === 'err' ? '<span class="badge b-no">Offline – will retry</span>' : '<span class="badge b-l">Connecting…</span>';
+  const st = netState === 'on' ? '<span class="badge b-c">● Online – receiving lists</span>' : netState === 'err' ? (/permission/i.test(_inboxErr) ? '<span class="badge b-no">Not allowed to read this shop’s lists</span>' : '<span class="badge b-no">Offline – will retry</span>') : '<span class="badge b-l">Connecting…</span>';
   const np = window.Notification ? Notification.permission : 'unsupported';
   c.innerHTML = `<div class="row"><div class="h">LO network</div><div style="flex:0 0 auto">${st}</div></div>
    <div class="mu" style="margin-top:6px">Shop code <b style="font-size:16px;letter-spacing:2px;color:var(--ink)">${esc(shop.code)}</b> · WhatsApp ${esc(ph)}</div>
+   ${netState === 'err' && /permission/i.test(_inboxErr) ? '<div class="mu" style="margin-top:4px;color:var(--rd);font-weight:800">This device is not signed in as this shop’s owner, partner or staff with “Inbox & quotes”. Sign in on the Shop account card.</div>' : ''}
    <div class="mu" style="margin-top:4px">Lists from ListOut arrive here while this app is open, and the moment you open it after. ${np === 'granted' ? 'Alerts are on.' : ''}</div>
    ${np === 'default' ? '<button class="btn bo bb" style="margin-top:8px" data-a="askNotif">Allow alerts</button>' : ''}`;
 }
@@ -2097,7 +2098,7 @@ startInbox = async function () {
       }).catch(() => { });
     });
     renderOnline();
-  }, () => { _inboxUnsub = null; setNet('err'); });
+  }, err => { _inboxUnsub = null; _inboxErr = String(err && (err.code || err.message) || ''); setNet('err'); clearTimeout(_inboxRt); _inboxRt = setTimeout(() => { if (!_inboxUnsub) startInbox(); }, 20000); });
   renderOnline();
 };
 /* account card + sign-in screens */

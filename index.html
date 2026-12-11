@@ -13215,7 +13215,7 @@ async function lxSendSelected() {
 function lxSentSheet(sent, q) {
  const w = document.createElement('div'); w.className = 'v50-kind';
  w.innerHTML = `<div class="bx"><div style="font-size:16px;font-weight:900;margin-bottom:6px;">${sent.length ? '✅ List sent' : 'Send on WhatsApp'}</div>
-  ${sent.length ? `<div style="font-size:13.5px;color:#166534;background:#f0fdf4;border-radius:10px;padding:8px 10px;margin-bottom:10px;">Delivered straight to LO Connect: <b>${sent.map(s => lxEsc(s.name)).join(', ')}</b></div>` : ''}
+  ${sent.length ? `<div style="font-size:13.5px;color:#166534;background:#f0fdf4;border-radius:10px;padding:8px 10px;margin-bottom:10px;">Delivered straight to LO Connect: <b>${sent.map(s => lxEsc(s.name) + (s.lc ? ' (code ' + lxEsc(s.lc) + ')' : '')).join(', ')}</b></div>` : ''}
   ${q.length ? `<div class="lbl">Tap each to send on WhatsApp</div>` + q.map((x, i) => `<button type="button" class="btn btn-block lx-q" data-q="${i}" style="margin-top:8px;background:#16a34a;color:#fff;font-weight:900;">💬 ${lxEsc(x.who)}</button>`).join('') : ''}
   <button type="button" class="btn btn-outline btn-block" style="margin-top:12px;" data-x="1">Done</button></div>`;
  w.addEventListener('click', e => {
