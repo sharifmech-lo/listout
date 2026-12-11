@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="LO Connect">
 
 <title>LO Connect – Shop App for ListOut</title>
-<meta name="claude:search" content="LO Connect is a phone app for electrical and plumbing shops in the ListOut family. Lists sent from ListOut arrive straight in the inbox or open with one tap; items are matched with the shop's SincA price list and priced as orders (selling price) or quotations (cost + margin). Shops receive material lists from electricians (WhatsApp text, photos, PDFs, voice), price them from their own price list and send quotations, keep contacts of electricians and suppliers, plan weekly supplier orders, send purchase orders and track deliveries. ListOut logo in a dark slate header with orange accents, bottom tab bar and card lists, like a shop's order book.">
+<meta name="claude:search" content="LO Connect is a phone app for electrical and plumbing shops in the ListOut family. Lists sent from ListOut arrive straight in the inbox or open with one tap; items are matched with the shop's SincA price list and priced as orders (selling price) or quotations (cost + margin). Shops receive material lists from electricians (WhatsApp text, photos, PDFs, voice), price them from their own price list and send quotations, keep contacts of electricians, customers and suppliers, read dropped list photos and PDFs with AI, plan weekly supplier orders, send purchase orders and track deliveries. ListOut logo in a dark slate header with orange accents, bottom tab bar and card lists, like a shop's order book.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -401,7 +401,7 @@ function unb64(c) { c = c.replace(/-/g, '+').replace(/_/g, '/'); while (c.length
 /* ---------- data ---------- */
 const SHOP0 = { name: '', phone: '', place: '', address: '', gstin: '', prefix: 'Q', next: 1, poPrefix: 'PO', poNext: 1, gstMode: 'none', gst: 18, note: '' };
 let shop = Object.assign({}, SHOP0, ld('so_shop', {}));
-const K = { p: 'so_prices', e: 'so_enqs', c: 'so_contacts', v: 'so_suppliers', o: 'so_pos' };
+const K = { p: 'so_prices', e: 'so_enqs', c: 'so_contacts', v: 'so_suppliers', o: 'so_pos', u: 'so_customers' };
 const S = {}; Object.keys(K).forEach(k => { S[k] = ld(K[k], []); });
 function fixEnq(e) { if (e.disc == null) e.disc = 0; if (!e.status) e.status = 'new'; e.items = e.items || []; e.items.forEach(it => { if (it.gst == null) it.gst = ''; if (it.avail == null) it.avail = true; if (it.price == null) it.price = ''; }); return e; }
 function fixPo(o) { o.items = o.items || []; o.deliv = o.deliv || {}; o.items.forEach(it => { if (it.price == null) it.price = ''; if (it.recv == null) it.recv = ''; }); return o; }
@@ -429,7 +429,7 @@ async function initDb() {
     const cached = !!(snap.metadata && snap.metadata.fromCache);
     COL = col;
     if (snap.docs.length) {
-      const R = { p: [], e: [], c: [], v: [], o: [] }; let SS = null;
+      const R = {}; Object.keys(K).forEach(k => { R[k] = []; }); let SS = null;
       snap.docs.forEach(d => { const v = d.data(); if (!v) return; if (v._k === 's') SS = strip(v); else if (R[v._k]) R[v._k].push(strip(v)); });
       Object.keys(K).forEach(k => {
         const ids = new Set(R[k].map(x => x.id)), localOnly = S[k].filter(x => !ids.has(x.id));
@@ -1221,7 +1221,7 @@ const A = {
     SF.forEach(k => { shop[k] = $('s-' + k).value.trim(); }); shop.phone = ph; shop.gst = num(shop.gst); shop.prefix = shop.prefix || 'Q'; shop.poPrefix = shop.poPrefix || 'PO';
     putShop(); renderShop(); toast('Shop details saved');
   },
-  backup() { saveFile('LO Connect backup ' + todayISO() + '.json', new Blob([JSON.stringify({ app: 'LO Connect', v: 4, map: MAP, shop, prices: S.p, enqs: S.e, contacts: S.c, suppliers: S.v, orders: S.o })], { type: 'application/json' })); },
+  backup() { saveFile('LO Connect backup ' + todayISO() + '.json', new Blob([JSON.stringify({ app: 'LO Connect', v: 4, map: MAP, shop, prices: S.p, enqs: S.e, contacts: S.c, customers: S.u, suppliers: S.v, orders: S.o })], { type: 'application/json' })); },
   askYes() { $('ask-modal').classList.remove('open'); const f = askFn; askFn = null; if (f) f(); },
   askNo() { $('ask-modal').classList.remove('open'); askFn = null; }
 };
@@ -1266,7 +1266,7 @@ document.addEventListener('change', ev => {
     el.files[0].text().then(t => {
       try {
         const o = JSON.parse(t); if (!['ShopOut', 'LO Outlets', 'LO Connect'].includes(o.app)) throw 0; if (o.map) { MAP = Object.assign(MAP, o.map); saveMap(); }
-        const map = { p: o.prices, e: o.enqs, c: o.contacts, v: o.suppliers, o: o.orders };
+        const map = { p: o.prices, e: o.enqs, c: o.contacts, u: o.customers, v: o.suppliers, o: o.orders };
         confirmBox('Restore this backup?', (o.prices || []).length + ' price items, ' + (o.enqs || []).length + ' lists, ' + (o.suppliers || []).length + ' suppliers, ' + (o.orders || []).length + ' orders. Items with the same id will be replaced.', 'Restore', () => {
           shop = Object.assign({}, SHOP0, o.shop || {}); putShop();
           Object.keys(map).forEach(k => (map[k] || []).forEach(x => { if (k === 'e') fixEnq(x); if (k === 'o') fixPo(x); S[k] = S[k].filter(y => y.id !== x.id); S[k].push(x); save(k, x); }));
@@ -1896,6 +1896,96 @@ const bigScreen = () => DESK.matches;
   });
 })();
 
+/* ================= LO Connect v8: customers folder, contacts sub-menu, drop a list for AI reading ================= */
+/* --- customers (made from the lists, like electricians) --- */
+const getCust = id => S.u.find(x => x.id === id);
+function linkCustomer(e) {
+  const p = ph10(e.phone || e.custCall), n = String(e.customer || '').trim();
+  if (p.length !== 10 && !n) { e.kid = null; return; }
+  let u = (p.length === 10 && S.u.find(x => ph10(x.phone) === p || ph10(x.call) === p)) || (n && S.u.find(x => x.name.toLowerCase() === n.toLowerCase() && (p.length !== 10 || !(x.phone || x.call))));
+  if (!u) { u = { id: uid(), name: n || 'Customer ' + p, phone: ph10(e.phone), call: ph10(e.custCall), place: e.site || '', note: '', created: Date.now() }; S.u.push(u); save('u', u); }
+  else { let ch = false; if (!u.phone && ph10(e.phone)) { u.phone = ph10(e.phone); ch = true; } if (!u.call && ph10(e.custCall)) { u.call = ph10(e.custCall); ch = true; } if (!u.place && e.site) { u.place = e.site; ch = true; } if (ch) save('u', u); }
+  e.kid = u.id;
+}
+const _linkAll8 = linkAll; linkAll = function () { _linkAll8(); S.e.forEach(e => { if (!e.kid || !getCust(e.kid)) { const b = e.kid; linkCustomer(e); if (e.kid !== b) save('e', e); } }); };
+const _addEnquiry8 = addEnquiry; addEnquiry = function (d, source) { const e = _addEnquiry8(d, source); const b = e.kid; linkCustomer(e); if (e.kid !== b) save('e', e); return e; };
+document.addEventListener('change', ev => {
+  const el = ev.target; if (!(el.dataset && el.dataset.c === 'e' && ['customer', 'phone', 'custCall'].includes(el.dataset.f))) return;
+  const e = getEnq(openId); if (!e) return; e.kid = null; linkCustomer(e); save('e', e);
+});
+document.addEventListener('change', ev => { const el = ev.target; if (el.dataset && el.dataset.same === 'e-phone') { const e = getEnq(openId); if (e) { e.kid = null; linkCustomer(e); save('e', e); } } });
+let cmMode = 'c';
+const SEG = [['el', 'Electricians & plumbers', () => S.c.length], ['cu', 'Customers', () => S.u.length], ['su', 'Suppliers', () => S.v.length]];
+const _renderContacts8 = renderContacts;
+renderContacts = function () {
+  _renderContacts8();
+  $('ct-seg').innerHTML = SEG.map(([k, t, n]) => `<button class="${cSeg === k ? 'on' : ''}" data-a="cSeg" data-i="${k}">${t} (${n()})</button>`).join('');
+  document.querySelectorAll('.desk-sub').forEach(b => b.classList.toggle('on', $('tab-contacts').classList.contains('on') && b.dataset.i === cSeg));
+  if (cSeg !== 'cu') return;
+  const q = $('c-search').value.trim().toLowerCase();
+  const list = S.u.filter(u => !q || [u.name, u.phone, u.call, u.place].join(' ').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+  $('c-list').innerHTML = !S.u.length ? '<div class="empty"><b>No customers yet.</b><br>Customers are added automatically from the lists that come in. You can also add them here.</div>' : !list.length ? '<div class="empty">No match.</div>' :
+    list.map(u => { const es = S.e.filter(e => e.kid === u.id), won = es.filter(e => e.status === 'confirmed').reduce((s, e) => s + calc(e).total, 0);
+      return `<div class="card eq" data-a="custEdit" data-i="${esc(u.id)}"><div class="row" style="align-items:flex-start"><div style="flex:1"><div class="h">${esc(u.name)}</div><div class="mu">${esc([u.place, phTxt(u.phone, u.call)].filter(Boolean).join(' · ') || '—')}</div><div class="mu">${es.length} lists${es.length ? ' · last ' + esc(ago(Math.max(...es.map(e => e.received)))) : ''}</div></div><div style="flex:0 0 auto;text-align:right"><div class="amt">${won ? esc(rs(won)) : ''}</div><div class="mu">${won ? 'orders won' : ''}</div></div></div></div>`; }).join('');
+};
+function tradeBox(show) { const w = $('cm-trade') && $('cm-trade').parentElement; if (w) w.style.display = show ? '' : 'none'; }
+const _openCon8 = openCon; openCon = function (id) { cmMode = 'c'; tradeBox(true); $('cm-name').placeholder = 'e.g. Hameed Poyilil'; _openCon8(id); };
+function openCust(id) {
+  cmMode = 'u'; editCon = id || null; const u = id ? getCust(id) : {};
+  $('cm-title').textContent = id ? 'Customer' : 'Add customer'; tradeBox(false);
+  $('cm-name').value = u.name || ''; $('cm-name').placeholder = 'e.g. Nizam House'; $('cm-place').value = u.place || ''; $('cm-note').value = u.note || '';
+  phSet('cm-phone', 'cm-call', u.phone, u.call);
+  $('cm-wa').href = wa(u.phone || u.call); $('cm-wa').style.display = (u.phone || u.call) ? '' : 'none'; $('cm-del').style.display = id ? '' : 'none';
+  const es = id ? S.e.filter(e => e.kid === id) : [];
+  $('cm-hist').innerHTML = es.length ? '<label>Their lists</label>' + es.slice(0, 20).map(e => `<button class="sug" data-a="openEnqC" data-i="${esc(e.id)}"><b>${esc(e.site || e.from || 'List')}</b> · ${e.items.length} items · ${esc(ago(e.received))} · <span class="badge ${(ST[e.status] || ST.new)[1]}">${(ST[e.status] || ST.new)[0]}</span></button>`).join('') : '';
+  $('con-modal').classList.add('open');
+}
+A.custEdit = function (id) { openCust(id); };
+const _conNew8 = A.conNew; A.conNew = function () { if (cSeg === 'cu') openCust(null); else _conNew8.apply(this, arguments); };
+const _conSave8 = A.conSave; A.conSave = function () {
+  if (cmMode !== 'u') return _conSave8.apply(this, arguments);
+  const name = $('cm-name').value.trim(); if (!name) { toast('Enter the name'); return; }
+  const call = phSync('cm-phone', 'cm-call'); if (call === null) return;
+  const waN = ph10($('cm-phone').value); if ($('cm-phone').value.trim() && waN.length !== 10) { toast('Enter a 10-digit WhatsApp number'); return; }
+  const rec = Object.assign(editCon ? getCust(editCon) : { id: uid(), created: Date.now() }, { name, phone: waN, call, place: $('cm-place').value.trim(), note: $('cm-note').value.trim() });
+  if (!editCon) S.u.push(rec); save('u', rec);
+  S.e.forEach(e => { if (e.kid === rec.id) { e.customer = rec.name; if (rec.phone) e.phone = rec.phone; if (rec.call) e.custCall = rec.call; save('e', e); } });
+  $('con-modal').classList.remove('open'); renderAll(); toast('Saved');
+};
+const _conDel8 = A.conDel; A.conDel = function () {
+  if (cmMode !== 'u') return _conDel8.apply(this, arguments);
+  const id = editCon; confirmBox('Delete this customer?', 'Their lists stay in your inbox.', 'Delete', () => { S.e.forEach(e => { if (e.kid === id) { e.kid = null; save('e', e); } }); remove('u', id); $('con-modal').classList.remove('open'); renderContacts(); toast('Deleted'); });
+};
+A.cGo = function (seg) { A.tab('contacts'); cSeg = seg; renderContacts(); };
+{ const _t8 = A.tab; A.tab = function (n) { _t8.apply(this, arguments); document.querySelectorAll('.desk-sub').forEach(x => x.classList.toggle('on', n === 'contacts' && x.dataset.i === cSeg)); }; }
+$('nv-contacts').insertAdjacentHTML('afterend', SEG.map(([k, t]) => `<button class="desk-sub" data-a="cGo" data-i="${k}"><span>${t}</span></button>`).join(''));
+
+/* --- drop a list (photo, PDF or text) anywhere: AI reads the items, they are matched with your price list --- */
+document.body.insertAdjacentHTML('beforeend', '<div id="drop-ov"><div class="bx"><b>Drop the list here</b><span>Photo of a written list, a PDF, or WhatsApp text. AI reads the items, then they are matched with your price list.</span></div></div>');
+$('pane-file').querySelector('input[type=file]').insertAdjacentHTML('beforebegin', '<label for="f-in" id="drop-zone"><b>Drag photos or a PDF here</b><span>or tap to choose files · up to 6 pages</span></label>');
+let dragN = 0;
+const hasList = dt => dt && Array.from(dt.types || []).some(t => t === 'Files' || t === 'text/plain');
+function takeFiles(list) {
+  const ok = Array.from(list || []).filter(f => /^image\//.test(f.type) || f.type === 'application/pdf' || /\.(pdf|jpe?g|png|webp|heic)$/i.test(f.name)).slice(0, 6);
+  if (!ok.length) { toast('Drop a photo, an image or a PDF of the list'); return; }
+  const dt = new DataTransfer(); ok.forEach(f => dt.items.add(f)); $('f-in').files = dt.files;
+  A.tab('add'); A.pane('file'); $('f-prog').textContent = ok.length + ' file(s) ready';
+  if (!SAMPLE) { $('f-prog').textContent = 'Reading photos and PDFs needs AI: open LO Connect in the Claude app. Typed WhatsApp lists work everywhere.'; return; }
+  A.readFiles(null, $('pane-file').querySelector('[data-a=readFiles]'));
+}
+function takeText(t) { A.tab('add'); A.pane('text'); $('t-box').value = t; A.readText(); }
+window.addEventListener('dragenter', ev => { if (!hasList(ev.dataTransfer)) return; dragN++; $('drop-ov').classList.add('on'); });
+window.addEventListener('dragover', ev => { if (hasList(ev.dataTransfer)) ev.preventDefault(); });
+window.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; $('drop-ov').classList.remove('on'); } });
+window.addEventListener('drop', ev => {
+  dragN = 0; $('drop-ov').classList.remove('on'); const dt = ev.dataTransfer; if (!dt) return;
+  if (ev.target && ev.target.closest && ev.target.closest('textarea,input')) { if (!dt.files.length) return; }
+  ev.preventDefault();
+  if (dt.files && dt.files.length) takeFiles(dt.files); else { const t = dt.getData('text/plain'); if (t && t.trim()) takeText(t); }
+});
+document.addEventListener('paste', ev => { const cd = ev.clipboardData; if (!cd || !cd.files || !cd.files.length) return; const t = ev.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return; ev.preventDefault(); takeFiles(cd.files); });
+renderContacts();
+
 linkAll(); renderAll(); aiNote(); fromHash(); initCaps(); initDb();
 }
 </script>
@@ -1939,13 +2029,13 @@ nav .dot{background:var(--rr)}
 @media (min-width:1000px){
 :root{--side:228px;--list:430px;--pl:calc(var(--side) + var(--list))}
 body{padding-bottom:0}
-nav{top:0;bottom:0;right:auto;width:var(--side);flex-direction:column;justify-content:flex-start;padding:84px 12px 16px;gap:4px;z-index:35}
+nav{top:74px;bottom:0;right:auto;width:var(--side);flex-direction:column;justify-content:flex-start;padding:14px 12px 16px;gap:4px;z-index:35;overflow-y:auto}
 nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:6px 10px;font-size:14.5px;border-radius:14px;text-align:left}
 nav button svg{width:46px;height:28px;padding:3px 12px}
 nav button.on{background:rgba(247,205,71,.08)}
 nav button:hover{background:rgba(255,255,255,.06)}
 #desk-menu-shop{display:flex;margin-top:auto}
-header{padding-left:calc(var(--side) + 20px)}
+body>header{padding-left:20px}
 body>header{position:fixed;left:0;right:0;top:0;z-index:36;box-shadow:0 4px 0 var(--rr)}
 body>header .in,.full header .in{max-width:none}
 main{max-width:none;margin:0 0 0 var(--side);padding:84px 20px 24px}
@@ -1972,6 +2062,23 @@ body.desk-split #desk-empty{display:flex}
 #toast{bottom:28px;left:calc(50% + var(--side) / 2)}
 .btn:hover{filter:brightness(.96)}
 .card.eq:hover{border-color:var(--y)}
+}
+</style>
+
+<style>
+/* v8: contacts sub-menu, drop zone */
+.desk-sub{display:none}
+#drop-zone{display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px 0 4px;padding:22px 12px;border:2px dashed var(--inl);border-radius:6px 22px 22px 6px;background:var(--orl);color:var(--ink);text-align:center;cursor:pointer}
+#drop-zone b{font-size:15px}#drop-zone span{font-size:12.5px;color:var(--muted);font-weight:600}
+#drop-zone+input[type=file]{display:none}
+#drop-ov{display:none;position:fixed;inset:0;z-index:95;background:rgba(28,25,23,.55);align-items:center;justify-content:center;padding:24px}
+#drop-ov.on{display:flex}
+#drop-ov .bx{background:var(--card);border:3px dashed var(--y);border-radius:8px 28px 28px 8px;padding:40px 36px;max-width:520px;text-align:center;display:flex;flex-direction:column;gap:8px;box-shadow:inset 8px 0 0 var(--rr)}
+#drop-ov .bx b{font-family:Outfit,Inter,sans-serif;font-size:24px}#drop-ov .bx span{color:var(--muted)}
+@media (min-width:1000px){
+ nav .desk-sub{display:flex;min-height:38px;padding:4px 10px 4px 70px;font-size:13px;font-weight:700;border-radius:12px}
+ nav .desk-sub.on{color:var(--y);background:rgba(247,205,71,.1)}
+ #pane-file{max-width:none}#drop-zone{padding:48px 16px}
 }
 </style>
 
