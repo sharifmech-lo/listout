@@ -2129,7 +2129,7 @@ async function accListStaff() {
     const { F, db } = await authMods(); const q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members'));
     const sd = await F.getDoc(F.doc(db, 'shops', ACC.code)).catch(() => null), mainOwner = sd && sd.exists() ? sd.data().owner : '';
     const el = $('acct-staff'); if (!el) return;
-    el.innerHTML = '<label style="margin-top:0">Logins</label>' + q.docs.map(d => { const m = d.data(); return `<div class="biz-row"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.login || '')} · ${esc(d.id === mainOwner ? 'Main owner – everything' : (m.role === 'owner' ? 'Partner: ' : m.role === 'manager' ? 'Manager: ' : 'Staff: ') + ((m.perms || []).map(p => MOD_NAMES[p] || p).join(', ') || 'nothing'))}</small></div>${d.id === mainOwner || d.id === ACC.uid ? '' : `<div class="act"><button class="btn bo bs" data-a="accEditUser" data-i="${esc(d.id)}">Access</button><button class="btn bo bs" data-a="accPw" data-i="${esc(d.id)}">Password</button><button class="btn bo bs" data-a="accToggleUser" data-i="${esc(d.id)}">${m.active === false ? 'Turn on' : 'Turn off'}</button></div>`}</div>`; }).join('');
+    el.innerHTML = '<label style="margin-top:0">Logins</label>' + q.docs.map(d => { const m = d.data(); return `<div class="biz-row" data-uid="${esc(d.id)}"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.login || '')} · ${esc(d.id === mainOwner ? 'Main owner – everything' : (m.role === 'owner' ? 'Partner: ' : m.role === 'manager' ? 'Manager: ' : 'Staff: ') + ((m.perms || []).map(p => MOD_NAMES[p] || p).join(', ') || 'nothing'))}</small></div>${d.id === mainOwner || d.id === ACC.uid ? '' : `<div class="act"><button class="btn bo bs" data-a="accEditUser" data-i="${esc(d.id)}">Access</button><button class="btn bo bs" data-a="accPw" data-i="${esc(d.id)}">Password</button><button class="btn bo bs" data-a="accToggleUser" data-i="${esc(d.id)}">${m.active === false ? 'Turn on' : 'Turn off'}</button></div>`}</div>`; }).join('');
   } catch (e) { }
 }
 function accForm(title, html, ok, label) { $('ask-t').textContent = title; $('ask-m').innerHTML = html; $('ask-y').textContent = label || 'OK'; askFn = null; accOk = ok; $('ask-modal').classList.add('open'); setTimeout(() => { const i = $('ask-m').querySelector('input'); if (i) i.focus(); }, 60); }
@@ -2299,6 +2299,50 @@ A.gateCreate = async () => {
 A.accSignIn = () => gateShow('code');
 A.accCreate = () => gateShow('new');
 document.addEventListener('keydown', ev => { if (ev.key !== 'Enter' || !ev.target.closest || !ev.target.closest('#acc-gate')) return; const b = document.querySelector('#gate-body .btn.bp'); if (b && !b.disabled) b.click(); });
+/* ---- who is connected: ListOut users who sent lists, staff devices, and the shop's public card ---- */
+let PROS = [], _prosAt = 0;
+function devName() { const u = navigator.userAgent, app = matchMedia('(display-mode: standalone)').matches ? ' app' : ''; return (/iPhone|iPad/.test(u) ? 'iPhone' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Android phone' : 'Android tablet') : /Windows/.test(u) ? 'Windows computer' : /Mac/.test(u) ? 'Mac' : 'Device') + app; }
+async function seenPing() {
+  if (!ACC) return;
+  try { const { F, db } = await authMods(); await F.setDoc(F.doc(db, 'shops', ACC.code, 'seen', ACC.uid), { name: ACC.name || '', dev: devName(), at: F.serverTimestamp() }); } catch (e) { }
+}
+setInterval(() => { if (ACC && document.visibilityState === 'visible') seenPing(); }, 5 * 60000);
+document.addEventListener('visibilitychange', () => { if (ACC && document.visibilityState === 'visible') seenPing(); });
+async function loadPros(force) {
+  if (!ACC || !(accCan('crm') || accCan('sales'))) return;
+  if (!force && Date.now() - _prosAt < 20000) return; _prosAt = Date.now();
+  try { const { F, db } = await authMods(); const q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'pros')); PROS = q.docs.map(d => Object.assign({ uid: d.id }, d.data())).sort((a, b) => tms(b.last) - tms(a.last)); if (cSeg === 'el') renderContacts(); } catch (e) { }
+}
+const tms = t => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : 0;
+async function publishCard() {
+  if (!ACC || !shop.code) return;
+  try {
+    const { F, db } = await authMods(), r = F.doc(db, 'shops', ACC.code), d = await F.getDoc(r);
+    if (!d.exists() || d.data().owner !== ACC.uid) return;
+    const o = d.data(), card = { name: shop.name || o.name, place: shop.place || '', phone: ph10(shop.phone || shop.call) || o.phone, owner: o.owner, at: o.at || F.serverTimestamp(), addr: String(shop.address || '').slice(0, 300), gst: String(shop.gstin || '').slice(0, 20) };
+    if (['name', 'place', 'phone', 'addr', 'gst'].some(k => (o[k] || '') !== card[k])) await F.setDoc(r, card);
+  } catch (e) { }
+}
+let _pubT = null;
+{ const _ps = putShop; putShop = function () { const r = _ps.apply(this, arguments); clearTimeout(_pubT); _pubT = setTimeout(publishCard, 1500); return r; }; }
+{ const _nn = notifyNew; notifyNew = function () { const r = _nn.apply(this, arguments); setTimeout(() => loadPros(true), 1500); return r; }; }
+{ const _as = accStart; accStart = async function () { const r = await _as.apply(this, arguments); if (r) { seenPing(); loadPros(true); publishCard(); } return r; }; }
+{ const _ls = accListStaff; accListStaff = async function () {
+  await _ls.apply(this, arguments);
+  try {
+    const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'seen'));
+    q.docs.forEach(d => { const row = document.querySelector(`#acct-staff .biz-row[data-uid="${d.id}"] small`); if (!row) return; const v = d.data(); row.insertAdjacentHTML('beforeend', `<br><span class="seen">● ${esc(ago(tms(v.at) || Date.now()))} on ${esc(v.dev || 'a device')}</span>`); });
+  } catch (e) { }
+}; }
+{ const _rc = renderContacts; renderContacts = function () {
+  _rc.apply(this, arguments);
+  if (cSeg !== 'el' || !ACC) return; loadPros();
+  if (!PROS.length) return;
+  const known = new Set(S.c.map(c => ph10(c.phone || c.call)));
+  $('c-list').insertAdjacentHTML('afterbegin', `<div class="card pros"><div class="h">📲 Connected on ListOut (${PROS.length})</div><div class="mu" style="margin-bottom:6px">Electricians and plumbers who sent lists straight to your shop.</div>` +
+    PROS.map(p => `<div class="biz-row"><div class="t"><b>${esc(p.name || 'ListOut user')}</b><small>${esc([p.trade, p.place, p.phone].filter(Boolean).join(' · '))}${p.last ? ' · last list ' + esc(ago(tms(p.last))) : ''}</small></div><div class="act">${p.wa || p.phone ? `<a class="btn bo bs" href="https://wa.me/91${esc(p.wa || p.phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${known.has(ph10(p.phone)) ? '<span class="badge b-c">In contacts</span>' : `<button class="btn bd bs" data-a="proAdd" data-i="${esc(p.uid)}">Add</button>`}</div></div>`).join('') + '</div>');
+}; }
+A.proAdd = pid => { const p = PROS.find(x => x.uid === pid); if (!p) return; const c = { id: uid(), name: p.name || 'ListOut user', phone: ph10(p.wa || p.phone), call: ph10(p.phone), place: p.place || '', trade: p.trade || '', note: 'Connected on ListOut' }; S.c.push(c); save('c', c); renderAll(); toast('Added ' + c.name); };
 /* start: a signed-in (non-anonymous) user goes straight to the shared shop */
 renderAcct();
 if (!inClaude) lcFb().then(async () => {
@@ -2827,5 +2871,6 @@ body.desk-split #desk-empty{display:flex}
 .gate-shop{display:flex;align-items:center;gap:10px;background:#FFF6D6;border:1px solid #F1D27A;border-radius:12px;padding:10px 12px;margin-bottom:4px}.gate-shop b{display:block}.gate-shop small{color:var(--muted)}.gate-shop .gate-link{margin-left:auto}
 .gate-codebox{margin-top:10px;background:#FFF6D6;border:1px dashed #E0B53A;border-radius:12px;padding:10px 12px}.gate-codebox b{font-size:22px;letter-spacing:4px;margin-left:6px}.gate-codebox small{display:block;color:var(--muted)}
 </style>
+<style>.seen{color:#15803d;font-size:12px}.card.pros{border-left:4px solid #F7CD47}.card.pros .biz-row:first-of-type{border-top:0}</style>
 </body>
 </html>

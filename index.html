@@ -13172,7 +13172,7 @@ function lxRenderTo() {
  const row = (key, on, title, sub, badge, dis) => `<label class="lx-to${dis ? ' dis' : ''}"><input type="checkbox" data-to="${lxEsc(key)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><span class="t"><b>${title}</b><small>${sub}</small></span>${badge}</label>`;
  const lcB = '<span class="lx-b lc">LO Connect</span>', waB = '<span class="lx-b wa">WhatsApp</span>';
  box.innerHTML = row('__cust', _lxTo.cust && cw, '👤 ' + lxEsc(cn), cw ? lxEsc(cw) : 'Add the customer’s number in customer details', cw ? waB : '', !cw) +
-  shops.map(s => row(lxKey(s), _lxTo.shops.has(lxKey(s)), '🏪 ' + lxEsc(s.name), lxEsc([s.phone, s.place].filter(Boolean).join(' · ')), s.lc ? lcB : waB)).join('') +
+  shops.map(s => row(lxKey(s), _lxTo.shops.has(lxKey(s)), '🏪 ' + lxEsc(s.name), lxEsc([s.phone, s.place].filter(Boolean).join(' · ')), (s.lc ? lcB : waB) + `<button type="button" class="lx-info" onclick="event.preventDefault();event.stopPropagation();lxShopInfo('${lxEsc(lxKey(s))}')" aria-label="Shop details">ⓘ</button>`)).join('') +
   `<button type="button" class="lx-add" onclick="lxAddShop()">＋ Add a shop</button>` +
   (shops.some(s => s.lc && _lxTo.shops.has(lxKey(s))) ? `<label class="lx-to lx-also"><input type="checkbox" data-to="__alsowa" ${lxAlsoWa() ? 'checked' : ''}><span class="t"><b>💬 Also send on WhatsApp</b><small>LO Connect shops get it in the app and on WhatsApp</small></span></label>` : '');
  const sel = shops.filter(s => _lxTo.shops.has(lxKey(s))), nd = sel.filter(s => s.lc).length, nw = sel.length - (lxAlsoWa() ? 0 : nd) + (_lxTo.cust && cw ? 1 : 0);
@@ -13217,7 +13217,29 @@ async function lxSendSelected() {
  if (cust) q.push({ who: '👤 ' + cn, url: `https://wa.me/91${cw}?text=${encodeURIComponent(custText)}` });
  lxSentSheet(sent, q);
 }
+function lxMyCard() {
+ let job = 'Electrician'; try { job = v47Prof().job || job; } catch (e) { }
+ return { name: (localStorage.getItem('lo_user_name') || '').slice(0, 80), phone: lxPh(localStorage.getItem('lo_user_phone')), wa: lxPh(localStorage.getItem('lo_user_whatsapp') || localStorage.getItem('lo_user_phone')),
+  place: (localStorage.getItem('lo_user_extra') || '').split('\n')[0].slice(0, 80), trade: String(job).slice(0, 40) };
+}
+async function lxConnect(shops) {
+ try { const fb = await lxFb(); await Promise.all(shops.map(s => fb.F.setDoc(fb.F.doc(fb.db, 'shops', s.lc, 'pros', fb.uid), Object.assign(lxMyCard(), { last: fb.F.serverTimestamp() })).catch(() => { }))); } catch (e) { }
+}
+async function lxShopInfo(key) {
+ const s = getShops().find(x => lxKey(x) === key); if (!s) return;
+ const w = document.createElement('div'); w.className = 'v50-kind';
+ const line = (k, v) => v ? `<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--border)"><span style="flex:0 0 92px;color:var(--muted);font-size:12.5px">${k}</span><b style="font-size:14px;word-break:break-word">${lxEsc(v)}</b></div>` : '';
+ const draw = p => { w.innerHTML = `<div class="bx"><div style="font-size:17px;font-weight:900">🏪 ${lxEsc(p.name || s.name)}</div>
+  <div style="margin:6px 0 10px">${s.lc ? `<span class="lx-b lc">On LO Connect · code ${lxEsc(s.lc)}</span>` : '<span class="lx-b wa">WhatsApp only – not on LO Connect yet</span>'}</div>
+  ${line('Place', p.place || s.place)}${line('WhatsApp', p.phone || s.phone)}${line('Address', p.addr)}${line('GSTIN', p.gst)}${line('Timings', p.hours)}${line('About', p.about)}
+  ${s.lc ? '<div style="font-size:12.5px;color:var(--muted);margin-top:8px">Your name, number, place and trade are shared with this shop when you send them a list.</div>' : ''}
+  <button type="button" class="btn btn-outline btn-block" style="margin-top:12px" data-x="1">Close</button></div>`; };
+ draw({}); document.body.appendChild(w);
+ w.addEventListener('click', e => { if (e.target === w || (e.target.closest('button') || {}).dataset?.x) w.remove(); });
+ if (s.lc) try { const fb = await lxFb(), d = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', s.lc)); if (d.exists()) draw(d.data()); } catch (e) { }
+}
 function lxSentSheet(sent, q) {
+ if (sent.length) lxConnect(sent);
  const w = document.createElement('div'); w.className = 'v50-kind';
  w.innerHTML = `<div class="bx"><div style="font-size:16px;font-weight:900;margin-bottom:6px;">${sent.length ? '✅ List sent' : 'Send on WhatsApp'}</div>
   ${sent.length ? `<div style="font-size:13.5px;color:#166534;background:#f0fdf4;border-radius:10px;padding:8px 10px;margin-bottom:10px;">Delivered straight to LO Connect: <b>${sent.map(s => lxEsc(s.name) + (s.lc ? ' (code ' + lxEsc(s.lc) + ')' : '')).join(', ')}</b></div>` : ''}
@@ -13249,6 +13271,7 @@ window.addEventListener('hashchange', lxQuoteShort);
  st.textContent = `.lx-to{text-transform:none;letter-spacing:0;font-weight:600;display:flex;align-items:center;gap:10px;border:1.5px solid var(--border);border-radius:12px;padding:9px 10px;margin-bottom:6px;background:#fff;cursor:pointer}
  .lx-to input{width:22px;height:22px;accent-color:#ea580c;flex:0 0 auto;margin:0}.lx-to .t{flex:1;min-width:0;display:flex;flex-direction:column}.lx-to .t b{font-size:14px;color:var(--dark)}.lx-to .t small{font-size:12px;color:var(--muted)}
  .lx-to.dis{opacity:.6}.lx-b{flex:0 0 auto;font-size:10.5px;font-weight:900;border-radius:99px;padding:3px 8px}.lx-b.lc{background:#F7CD47;color:#1c1917}.lx-b.wa{background:#dcfce7;color:#166534}
+ .lx-info{flex:0 0 auto;border:1.5px solid var(--border);background:#fff;border-radius:50%;width:28px;height:28px;font-size:14px;font-weight:900;color:var(--muted);cursor:pointer;padding:0;line-height:1}
  .lx-add{border:1.5px dashed #cbd5e1;background:none;border-radius:12px;width:100%;padding:10px;font-weight:800;color:var(--muted);cursor:pointer;margin-bottom:4px}`;
  document.head.appendChild(st);
  if (!window.claude) setTimeout(() => { lxFb().then(() => { lxShopCodes(); lxQuoteShort(); }).catch(() => { }); }, 1200);
