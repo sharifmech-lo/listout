@@ -2277,7 +2277,7 @@ function isCustomerSetupComplete() {
  const cPhone = (document.getElementById('cust-phone')?.value || '').trim();
  const siteLoc = (document.getElementById('site-loc')?.value || '').trim();
  const bldgCfg = (document.getElementById('bldg-cfg')?.value || '').trim();
- return Boolean(hasStartedNewList && (cName || cPhone || siteLoc || bldgCfg));
+ return Boolean(hasStartedNewList);   // customer details are optional: a started list is enough
 }
 
 function syncFlowVisibility() {
