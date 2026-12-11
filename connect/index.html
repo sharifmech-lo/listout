@@ -1001,7 +1001,7 @@ function importText(t) {
   }).filter(Boolean);
   return addPriceRows(rows);
 }
-const showCost = () => { try { return !ACC || ACC.role === 'owner'; } catch (e) { return true; } };   // staff never see buying cost
+const showCost = () => { try { return !ACC || accCan('costs'); } catch (e) { return true; } };   // staff never see buying cost
 function priceCSV() { const sc = showCost(); return 'name,size,brand,unit,rate,gst' + (sc ? ',cost' : '') + '\n' + S.p.map(p => [p.name, p.size, p.brand, p.unit, p.price, p.gst].concat(sc ? [p.cost] : []).map(v => /[,"]/.test(String(v == null ? '' : v)) ? '"' + String(v).replace(/"/g, '""') + '"' : (v == null ? '' : v)).join(',')).join('\n'); }
 
 /* ---------- item modal (enquiry or order) ---------- */
@@ -2005,11 +2005,13 @@ const FBV = 'https://www.gstatic.com/firebasejs/' + LC_FB_V + '/';
 let ACC = null, AU = null, _accUnsub = null;
 const KMOD = { e: 'sales', p: 'prices', o: 'purchase', v: 'purchase', c: 'crm', u: 'crm', f: 'crm', pt: 'crm', cr: 'crm', h: 'hr', a: 'hr', y: 'hr', l: 'hr', s: 'shop' };
 const modOfKey = key => KMOD[kindOfKey(key)] || 'sales';
-const myMods = () => ACC.role === 'owner' ? ['shop', 'sales', 'prices', 'purchase', 'crm', 'hr', 'costs'] : ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
+const myMods = () => ACC.main ? ['shop', 'sales', 'prices', 'purchase', 'crm', 'hr', 'costs'] : (p => ['shop'].concat(p).concat(p.includes('sales') ? ['prices'] : []).filter((x, i, a) => !['settings', 'bills', 'logins'].includes(x) && a.indexOf(x) === i))(myPerms()) ||  ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
 const docRef = (F, db, key) => F.doc(db, 'shops', ACC.code, 'mods', modOfKey(key), 'docs', key);
-const ALL_MODS = ['sales', 'prices', 'purchase', 'crm', 'hr', 'settings'];
-const MOD_NAMES = { sales: 'Inbox & quotes', prices: 'Prices', purchase: 'Supplier orders', crm: 'Contacts', hr: 'Staff', settings: 'Shop settings' };
-const accCan = mod => !ACC || ACC.role === 'owner' || (ACC.perms || []).includes(mod);
+const ALL_MODS = ['sales', 'bills', 'prices', 'costs', 'purchase', 'crm', 'hr', 'settings', 'logins'];
+const OLD_MODS = ['sales', 'prices', 'purchase', 'crm', 'hr', 'settings'];
+const MOD_NAMES = { sales: 'Inbox & quotes', bills: 'Invoices & bills', prices: 'Edit prices', costs: 'See buying cost & profit', purchase: 'Purchase orders & vendor quotes', crm: 'Contacts', hr: 'Staff records', settings: 'Shop settings', logins: 'Add logins & set rights' };
+const myPerms = () => { const p = (ACC && ACC.perms) || []; return ACC && ACC.role === 'owner' && OLD_MODS.every(x => p.includes(x)) && !p.includes('costs') && !p.includes('logins') ? ALL_MODS.slice() : p; };   // partners made before v13 keep everything
+const accCan = mod => !ACC || ACC.main || myPerms().includes(mod);
 const loginEmail = (u, code) => /@/.test(u) ? u.trim().toLowerCase() : (u.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@' + String(code || '').toLowerCase() + '.lo-connect.app');
 async function authMods() { const fb = await lcFb(); if (!AU) { const [Au, Ap] = await Promise.all([import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-app.js')]); AU = { Au, Ap, auth: Au.getAuth() }; } return Object.assign({}, fb, AU); }
 function kindOfKey(key) { return key === 'shop' ? 's' : key.split('_')[0]; }
@@ -2044,11 +2046,12 @@ async function accStart(code) {
     return false;
   }
   ACC = Object.assign({ code, uid: fb.uid }, m.data()); svl('lo_acc', { code });
+  try { const sd = await F.getDoc(F.doc(db, 'shops', code)); ACC.main = sd.exists() && sd.data().owner === fb.uid; } catch (e) { ACC.main = false; }
   COL = accCol(fb);
   const mods = myMods(), cols = mods.map(m => F.collection(db, 'shops', code, 'mods', m, 'docs'));
   const firsts = await Promise.all(cols.map(c => F.getDocs(c).catch(() => null))), all = [].concat(...firsts.filter(Boolean).map(q => q.docs));
   const localN = Object.keys(K).reduce((n, k) => n + S[k].length, 0);
-  if (!all.length && localN && ACC.role === 'owner') {                    // first time: this device's data becomes the shop's data
+  if (!all.length && localN && ACC.main) {                    // first time: this device's data becomes the shop's data
     toast('Moving this device’s data to your shop account…');
     if (shop.name) await COL.doc('shop').set(Object.assign({ _k: 's' }, shop)).catch(() => { });
     for (const k of Object.keys(K)) for (const x of S[k]) await COL.doc(k + '_' + x.id).set(Object.assign({ _k: k }, x)).catch(() => { });
@@ -2113,7 +2116,7 @@ function renderAcct() {
      <div class="g2"><button class="btn bp" data-a="accSignIn">Sign in</button><button class="btn bo" data-a="accCreate">Create shop account</button></div>`;
     return;
   }
-  const owner = ACC.role === 'owner';
+  const owner = accCan('logins');
   c.innerHTML = `<div class="row"><div class="h">Shop account</div><span class="badge b-c" style="flex:0 0 auto">${esc(ACC.role || 'staff')}</span></div>
    <div class="mu" style="margin-top:4px">Signed in as <b>${esc(ACC.name || '')}</b> (${esc(ACC.login || '')}) · Shop code <b style="letter-spacing:1px">${esc(ACC.code)}</b></div>
    ${owner ? '<div id="acct-staff" class="mu" style="margin-top:8px">Loading logins…</div><button class="btn bd bb" style="margin-top:8px" data-a="accAddUser">Add a login (staff or partner)</button>' : ''}
@@ -2125,14 +2128,14 @@ async function accListStaff() {
     const { F, db } = await authMods(); const q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members'));
     const sd = await F.getDoc(F.doc(db, 'shops', ACC.code)).catch(() => null), mainOwner = sd && sd.exists() ? sd.data().owner : '';
     const el = $('acct-staff'); if (!el) return;
-    el.innerHTML = '<label style="margin-top:0">Logins</label>' + q.docs.map(d => { const m = d.data(); return `<div class="biz-row"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.login || '')} · ${esc(m.role === 'owner' ? (d.id === mainOwner ? 'Main owner – everything' : 'Partner – everything') : (m.perms || []).map(p => MOD_NAMES[p] || p).join(', ') || 'Nothing')}</small></div>${d.id === mainOwner || d.id === ACC.uid ? '' : `<div class="act"><button class="btn bo bs" data-a="accEditUser" data-i="${esc(d.id)}">Access</button><button class="btn bo bs" data-a="accPw" data-i="${esc(d.id)}">Password</button><button class="btn bo bs" data-a="accToggleUser" data-i="${esc(d.id)}">${m.active === false ? 'Turn on' : 'Turn off'}</button></div>`}</div>`; }).join('');
+    el.innerHTML = '<label style="margin-top:0">Logins</label>' + q.docs.map(d => { const m = d.data(); return `<div class="biz-row"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.login || '')} · ${esc(d.id === mainOwner ? 'Main owner – everything' : (m.role === 'owner' ? 'Partner: ' : m.role === 'manager' ? 'Manager: ' : 'Staff: ') + ((m.perms || []).map(p => MOD_NAMES[p] || p).join(', ') || 'nothing'))}</small></div>${d.id === mainOwner || d.id === ACC.uid ? '' : `<div class="act"><button class="btn bo bs" data-a="accEditUser" data-i="${esc(d.id)}">Access</button><button class="btn bo bs" data-a="accPw" data-i="${esc(d.id)}">Password</button><button class="btn bo bs" data-a="accToggleUser" data-i="${esc(d.id)}">${m.active === false ? 'Turn on' : 'Turn off'}</button></div>`}</div>`; }).join('');
   } catch (e) { }
 }
 function accForm(title, html, ok, label) { $('ask-t').textContent = title; $('ask-m').innerHTML = html; $('ask-y').textContent = label || 'OK'; askFn = null; accOk = ok; $('ask-modal').classList.add('open'); setTimeout(() => { const i = $('ask-m').querySelector('input'); if (i) i.focus(); }, 60); }
 let accOk = null;
 { const _ay = A.askYes; A.askYes = function () { if (accOk) { const f = accOk; Promise.resolve(f()).then(r => { if (r !== false) { accOk = null; $('ask-modal').classList.remove('open'); } }); return; } _ay.apply(this, arguments); }; }
 { const _an = A.askNo; A.askNo = function () { accOk = null; _an.apply(this, arguments); }; }
-const permBoxes = sel => `<label>Can open</label><div class="perm">${ALL_MODS.map(k => `<label class="tick"><input type="checkbox" class="acc-m" value="${k}" ${(sel || []).includes(k) ? 'checked' : ''}> ${MOD_NAMES[k]}</label>`).join('')}</div>`;
+const permBoxes = sel => `<label>Rights <span class="mu">(tick what this person may do)</span></label><div class="perm">${ALL_MODS.map(k => `<label class="tick"><input type="checkbox" class="acc-m" value="${k}" ${(sel || []).includes(k) ? 'checked' : ''}> ${MOD_NAMES[k]}</label>`).join('')}</div>`;
 const authErr = e => { const c = String(e && (e.code || e.message) || ''); return /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'Wrong username or password' : /email-already-in-use/.test(c) ? 'This login already exists' : /weak-password/.test(c) ? 'Password must be at least 6 characters' : /too-many-requests/.test(c) ? 'Too many tries. Wait a few minutes.' : /network/.test(c) ? 'No internet' : /operation-not-allowed/.test(c) ? 'Email/password sign-in is not switched on in Firebase yet' : 'Could not sign in. ' + c; };
 A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Username or email</label><input id="ac-u" autocapitalize="none" autocomplete="username">
   <label for="ac-c">Shop code (for staff usernames)</label><input id="ac-c" autocapitalize="characters" maxlength="6" value="${esc((ld('lo_acc', {}) || {}).code || '')}" placeholder="Leave empty if you sign in with email" style="text-transform:uppercase;letter-spacing:2px">
@@ -2180,9 +2183,9 @@ A.accCreate = () => accForm('Create shop account', `<div class="mu" style="margi
 }, 'Create');
 A.accAddUser = () => accForm('Add a login', `<label for="au-n">Name</label><input id="au-n">
   <div class="g2"><div><label for="au-u">Username</label><input id="au-u" autocapitalize="none" placeholder="e.g. ravi"></div><div><label for="au-p">Password (6+)</label><input id="au-p" type="text" autocomplete="off"></div></div>
-  <label for="au-r">Role</label><select id="au-r"><option value="staff">Staff</option><option value="manager">Manager</option><option value="owner">Partner (owner – everything)</option></select>${permBoxes(['sales'])}
+  <label for="au-r">Role</label><select id="au-r"><option value="staff">Staff</option><option value="manager">Manager</option><option value="owner">Partner (owner)</option></select>${permBoxes(['sales'])}
   <div class="mu" style="margin-top:6px">They sign in with shop code <b>${esc(ACC.code)}</b>, this username and password.</div>`, async () => {
-  const n = $('au-n').value.trim(), u = $('au-u').value.trim().toLowerCase(), p = $('au-p').value, perms = $('au-r').value === 'owner' ? ALL_MODS.slice() : Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value);
+  const n = $('au-n').value.trim(), u = $('au-u').value.trim().toLowerCase(), p = $('au-p').value, perms = Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value);
   if (!n || !/^[a-z0-9._-]{3,30}$/.test(u)) { toast('Enter a name and a username (letters and numbers)'); return false; }
   if (p.length < 6) { toast('Password must be at least 6 characters'); return false; }
   try {
@@ -2197,8 +2200,8 @@ A.accAddUser = () => accForm('Add a login', `<label for="au-n">Name</label><inpu
 }, 'Add login');
 A.accEditUser = async uid => {
   const { F, db } = await authMods(); const d = await F.getDoc(F.doc(db, 'shops', ACC.code, 'members', uid)); const m = d.data();
-  accForm('Access – ' + m.name, `<label for="au-r">Role</label><select id="au-r"><option value="staff" ${m.role === 'staff' ? 'selected' : ''}>Staff</option><option value="manager" ${m.role === 'manager' ? 'selected' : ''}>Manager</option><option value="owner" ${m.role === 'owner' ? 'selected' : ''}>Partner (owner – everything)</option></select>${permBoxes(m.perms)}`, async () => {
-    await F.setDoc(F.doc(db, 'shops', ACC.code, 'members', uid), Object.assign({}, m, { role: $('au-r').value, perms: $('au-r').value === 'owner' ? ALL_MODS.slice() : Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value) }));
+  accForm('Access – ' + m.name, `<label for="au-r">Role</label><select id="au-r"><option value="staff" ${m.role === 'staff' ? 'selected' : ''}>Staff</option><option value="manager" ${m.role === 'manager' ? 'selected' : ''}>Manager</option><option value="owner" ${m.role === 'owner' ? 'selected' : ''}>Partner (owner)</option></select>${permBoxes(m.role === 'owner' && OLD_MODS.every(x => (m.perms || []).includes(x)) && !(m.perms || []).includes('costs') && !(m.perms || []).includes('logins') ? ALL_MODS : m.perms)}`, async () => {
+    await F.setDoc(F.doc(db, 'shops', ACC.code, 'members', uid), Object.assign({}, m, { role: $('au-r').value, perms: Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value) }));
     toast('Saved'); accListStaff(); return true;
   }, 'Save');
 };
@@ -2208,6 +2211,7 @@ A.accOut = () => confirmBox('Sign out of this device?', 'The shop data is remove
   Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
   location.reload();
 });
+document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'au-r' && ev.target.value === 'owner') document.querySelectorAll('.acc-m').forEach(x => { x.checked = true; }); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && accOk && $('ask-modal').classList.contains('open') && ev.target.tagName === 'INPUT') A.askYes(); });
 /* start: a signed-in (non-anonymous) user goes straight to the shared shop */
 renderAcct();
@@ -2224,7 +2228,7 @@ if (!inClaude) lcFb().then(async () => {
 // Price items are shared without their cost; the cost goes to a separate document only owners/partners can open.
 // Lists (enquiries) are shared without cost at all; an owner's device works the cost out again from SincA.
 let COSTS = {};
-const isBoss = () => { try { return !!ACC && ACC.role === 'owner'; } catch (e) { return false; } };
+const isBoss = () => { try { return !!ACC && accCan('costs'); } catch (e) { return false; } };
 function costRecalc(e) { (e.items || []).forEach(it => { const r = it.sc ? SCX.get(String(it.sc)) : null; if (r) it.cost = r2(incl(costOf(r), r) * (num(it.f) || 1)); }); }
 {
   const _ac = accCol;
@@ -2318,7 +2322,7 @@ function mapSync(all) {
     return _ap.apply(this, arguments);
   };
   const _as = accStart;
-  accStart = async function () { const r = await _as.apply(this, arguments); if (r) { try { if (ACC.role === 'owner' || accCan('prices')) mapSync(true); } catch (e) { } } return r; };
+  accStart = async function () { const r = await _as.apply(this, arguments); if (r) { try { if (accCan('prices')) mapSync(true); } catch (e) { } } return r; };
 }
 // a match you used in a quotation without changing it counts as correct
 function learnFromQuote(e) {
@@ -2424,7 +2428,7 @@ A.bill = k => {
     _rs.apply(this, arguments);
     const e = typeof openId !== 'undefined' && getEnq(openId), box = $('ev-sum') && $('ev-sum').querySelector('.in');
     if (!e || !box || box.querySelector('.bills')) return;
-    const can = typeof accCan !== 'function' || accCan('sales');
+    const can = typeof accCan !== 'function' || accCan('bills');
     if (!can) return;
     box.insertAdjacentHTML('beforeend', `<div class="bills" style="margin-top:8px"><div class="mu" style="margin-bottom:4px">Make a bill</div>
       <div class="g3"><button class="btn bd" data-a="bill" data-i="inv">GST invoice</button><button class="btn bo" data-a="bill" data-i="cash">Cash bill</button><button class="btn bo" data-a="bill" data-i="est">Estimate</button></div>
