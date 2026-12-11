@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="LO Connect">
 
 <title>LO Connect – Shop App for ListOut</title>
-<meta name="claude:search" content="LO Connect is a phone app for electrical and plumbing shops in the ListOut family. Lists sent from ListOut open with one tap; items are matched with the shop's SincA price list and priced as orders (selling price) or quotations (cost + margin). Shops receive material lists from electricians (WhatsApp text, photos, PDFs, voice), price them from their own price list and send quotations, keep contacts of electricians and suppliers, plan weekly supplier orders, send purchase orders and track deliveries. ListOut logo in a dark slate header with orange accents, bottom tab bar and card lists, like a shop's order book.">
+<meta name="claude:search" content="LO Connect is a phone app for electrical and plumbing shops in the ListOut family. Lists sent from ListOut arrive straight in the inbox or open with one tap; items are matched with the shop's SincA price list and priced as orders (selling price) or quotations (cost + margin). Shops receive material lists from electricians (WhatsApp text, photos, PDFs, voice), price them from their own price list and send quotations, keep contacts of electricians and suppliers, plan weekly supplier orders, send purchase orders and track deliveries. ListOut logo in a dark slate header with orange accents, bottom tab bar and card lists, like a shop's order book.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=Outfit:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -49,6 +49,7 @@ label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin:10p
 .tick{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:var(--ink);margin:8px 0 0;cursor:pointer;min-height:32px}
 .tick input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--or);margin:0}
 .gst{font-size:17px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700}
+.gst::placeholder{text-transform:none;letter-spacing:0;font-weight:400;font-size:14px}
 .logo{width:34px;height:34px;flex:0 0 auto;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
 </style>
 
@@ -1723,6 +1724,178 @@ document.addEventListener('change', ev => {
 setInterval(() => { if ($('tab-inbox').classList.contains('on') && !openId && !openPo) renderEnqs(); }, 3600000);
 renderScCard();
 
+/* ================= LO Connect v7: LO network (Firebase) – shop online, direct lists from ListOut, short links ================= */
+const LC_FB_CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
+const LC_FB_V = '12.19.0';
+let _lcFbP = null, LCFB = null, _inboxUnsub = null, netState = 'off';
+const inClaude = !!window.claude;
+function lcFb() {
+  if (_lcFbP) return _lcFbP;
+  if (inClaude) return Promise.reject(new Error('claude'));
+  _lcFbP = (async () => {
+    const B = 'https://www.gstatic.com/firebasejs/' + LC_FB_V + '/';
+    const [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+    const app = Ap.initializeApp(LC_FB_CFG), auth = Au.getAuth(app);
+    if (auth.authStateReady) await auth.authStateReady();
+    if (!auth.currentUser) await Au.signInAnonymously(auth);
+    LCFB = { db: F.getFirestore(app), uid: auth.currentUser.uid, F };
+    return LCFB;
+  })().catch(e => { _lcFbP = null; throw e; });
+  return _lcFbP;
+}
+function shortId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 8)); return Array.from(r, x => a[x % 32]).join(''); }
+function v2ToDraft(o) { return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : 'rfq', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) }; }
+
+/* --- short list links: #e=ID opens the list sent from ListOut --- */
+function shortFromHash() {
+  const m = location.hash.match(/(?:^#|&)e=([A-Za-z0-9]{6,})/); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  toast('Opening the list…');
+  lcFb().then(fb => fb.F.getDoc(fb.F.doc(fb.db, 'links', m[1]))).then(d => {
+    if (!d.exists()) { toast('This list link is not valid any more'); return; }
+    openDraft(v2ToDraft(JSON.parse(d.data().p)), 'link');
+  }).catch(() => toast(inClaude ? 'Open this link in the installed LO Connect app' : 'Could not open the list. Check the internet.'));
+}
+window.addEventListener('hashchange', shortFromHash);
+
+/* --- short quotation link back to ListOut: #q=ID --- */
+function lcqPayload(e) {
+  const c = calc(e);
+  return { sh: shop.name, sp: ph10(shop.phone), q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) };
+}
+const _lcqLink7 = lcqLink;
+lcqLink = function (e) {
+  if (!LCFB) return _lcqLink7(e);
+  const sig = JSON.stringify(lcqPayload(e));
+  if (e.qsig !== sig) { e.qid = shortId(8); e.qsig = sig; e.qw = false; svl(K.e, S.e); }
+  return LISTOUT_URL + '#q=' + e.qid;
+};
+function writeQuoteLink(e) {
+  if (!LCFB || !e || !e.qid || e.qw) return;
+  const { F, db, uid } = LCFB;
+  F.setDoc(F.doc(db, 'links', e.qid), { t: 'q', p: e.qsig, by: uid, at: F.serverTimestamp() }).then(() => { e.qw = true; save('e', e); }).catch(() => { });
+}
+{ const fS = A.sent; A.sent = function () { const e = getEnq(openId); if (e) writeQuoteLink(e); return fS.apply(this, arguments); }; }
+{ const fC = A.copyQ; A.copyQ = function () { const r = fC.apply(this, arguments); const e = getEnq(openId); if (e) { quoteText(e); writeQuoteLink(e); } return r; }; }
+{ const fP = A.pdf; A.pdf = function () { const r = fP.apply(this, arguments); setTimeout(() => { const e = getEnq(openId); if (e) { quoteText(e); writeQuoteLink(e); } }, 600); return r; }; }
+
+/* --- shop online + live inbox --- */
+function beep() { try { const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(0.25, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.5); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.5); } catch (e) { } }
+function notifyNew(n, who) {
+  const body = n === 1 ? 'New list' + (who ? ' from ' + who : '') : n + ' new lists from ListOut';
+  toast('📨 ' + body); beep(); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
+  if (window.Notification && Notification.permission === 'granted' && document.hidden) {
+    const opt = { body, icon: '../icons/icon-192.png', tag: 'lo-inbox' };
+    if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('LO Connect', opt) : new Notification('LO Connect', opt)).catch(() => { });
+    else try { new Notification('LO Connect', opt); } catch (e) { }
+  }
+}
+function setNet(s) { netState = s; renderOnline(); }
+async function startInbox() {
+  if (!shop.code || _inboxUnsub) return;
+  let fb; try { fb = await lcFb(); } catch (e) { setNet('err'); return; }
+  const { F, db } = fb;
+  _inboxUnsub = F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', shop.code)), snap => {
+    netState = 'on'; let n = 0, who = '';
+    snap.docChanges().forEach(ch => {
+      if (ch.type === 'removed') return;
+      const v = ch.doc.data();
+      try { const d = v2ToDraft(JSON.parse(v.p)); const e = addEnquiry(d, 'direct'); e.direct = 1; save('e', e); n++; who = d.from || v.fn || ''; } catch (er) { }
+      F.deleteDoc(ch.doc.ref).catch(() => { });
+    });
+    renderOnline(); if (n) { renderAll(); notifyNew(n, who); }
+  }, () => { _inboxUnsub = null; setNet('err'); });
+  renderOnline();
+}
+async function goOnline(btn) {
+  if (inClaude) { toast('Open the installed LO Connect app to go online'); return; }
+  const ph = ph10(shop.phone || shop.call);
+  if (!shop.name || ph.length !== 10) { toast('Save your shop name and WhatsApp number first'); $('s-name').focus(); return; }
+  if (btn) btn.disabled = true;
+  try {
+    const { F, db, uid } = await lcFb();
+    const ex = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('phone', '==', ph), F.limit(1)));
+    let code = '';
+    if (!ex.empty) { const d = ex.docs[0]; if (d.data().owner === uid) code = d.id; else { toast('This WhatsApp number is already online on another phone'); return; } }
+    if (!code) code = shortId(6);
+    await F.setDoc(F.doc(db, 'shops', code), { name: shop.name, place: shop.place || '', phone: ph, owner: uid, at: F.serverTimestamp() });
+    shop.code = code; putShop(); startInbox(); renderOnline();
+    toast('Your shop is online – code ' + code);
+    if (window.Notification && Notification.permission === 'default') Notification.requestPermission().then(renderOnline);
+  } catch (e) { toast('Could not go online. Check the internet and try again.'); }
+  finally { if (btn) btn.disabled = false; }
+}
+async function syncShopDoc() {
+  if (!shop.code || !LCFB) return;
+  const { F, db, uid } = LCFB;
+  F.setDoc(F.doc(db, 'shops', shop.code), { name: shop.name, place: shop.place || '', phone: ph10(shop.phone || shop.call), owner: uid, at: F.serverTimestamp() }).catch(() => { });
+}
+function renderOnline() {
+  let c = $('online-card');
+  if (!c) { $('tab-shop').firstElementChild.insertAdjacentHTML('afterend', '<div class="card" id="online-card"></div>'); c = $('online-card'); }
+  const ph = ph10(shop.phone || shop.call);
+  if (inClaude) { c.innerHTML = '<div class="h">LO network</div><div class="mu" style="margin-top:4px">Lists sent straight from ListOut arrive in the installed LO Connect app (sharifmech-lo.github.io/listout/connect), not in this Claude view.</div>'; return; }
+  if (!shop.code) {
+    c.innerHTML = `<div class="h">Get lists straight from ListOut</div><div class="mu" style="margin:4px 0 10px">Put your shop online. Electricians who have your WhatsApp number${ph ? ' (' + esc(ph) + ')' : ''} saved as a shop in ListOut can then send lists straight into this inbox, with an alert.</div><button class="btn bp bb" data-a="goOnline">Put my shop online</button>`;
+    return;
+  }
+  const st = netState === 'on' ? '<span class="badge b-c">● Online – receiving lists</span>' : netState === 'err' ? '<span class="badge b-no">Offline – will retry</span>' : '<span class="badge b-l">Connecting…</span>';
+  const np = window.Notification ? Notification.permission : 'unsupported';
+  c.innerHTML = `<div class="row"><div class="h">LO network</div><div style="flex:0 0 auto">${st}</div></div>
+   <div class="mu" style="margin-top:6px">Shop code <b style="font-size:16px;letter-spacing:2px;color:var(--ink)">${esc(shop.code)}</b> · WhatsApp ${esc(ph)}</div>
+   <div class="mu" style="margin-top:4px">Lists from ListOut arrive here while this app is open, and the moment you open it after. ${np === 'granted' ? 'Alerts are on.' : ''}</div>
+   ${np === 'default' ? '<button class="btn bo bb" style="margin-top:8px" data-a="askNotif">Allow alerts</button>' : ''}`;
+}
+A.goOnline = function (_, btn) { goOnline(btn); };
+A.askNotif = function () { try { Notification.requestPermission().then(renderOnline); } catch (e) { } };
+const _saveShop7 = A.saveShop; A.saveShop = function () { _saveShop7.apply(this, arguments); syncShopDoc(); renderOnline(); };
+/* list cards: mark lists that came in directly */
+const _enqCard7 = enqCard; enqCard = function (e) { const h = _enqCard7(e); return e.direct ? h.replace('<div class="h">', '<div class="h"><span title="Sent straight from ListOut">📨 </span>') : h; };
+
+renderOnline();
+if (!inClaude) {
+  lcFb().then(() => { if (shop.code) startInbox(); else renderOnline(); }).catch(() => setNet('err'));
+  window.addEventListener('online', () => { if (shop.code && !_inboxUnsub) startInbox(); });
+  shortFromHash();
+}
+
+/* ---------- desktop layout helpers ---------- */
+const DESK = window.matchMedia('(min-width:1000px)');
+const bigScreen = () => DESK.matches;
+(function () {
+  $('nv-prices').insertAdjacentHTML('afterend', '<button id="desk-menu-shop" data-a="tab" data-i="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h16l-1-5H5zM5 9v11h14V9M10 20v-6h4v6"/></svg><span>My shop</span></button>');
+  document.body.insertAdjacentHTML('beforeend', `<div id="desk-empty"><img src="${$('lo-logo').src}" alt=""><div><b>Pick a list on the left</b><br>It opens here, next to your inbox.</div><div class="mu">Tip: press Ctrl+V anywhere to paste a list from WhatsApp.</div></div>`);
+  const split = () => { const t = ['inbox', 'orders', 'contacts'].find(x => $('tab-' + x).classList.contains('on')); document.body.classList.toggle('desk-split', bigScreen() && !!t); };
+  const _tab = A.tab; A.tab = function (n) { _tab.apply(this, arguments); $('desk-menu-shop').classList.toggle('on', n === 'shop'); split(); };
+  DESK.addEventListener && DESK.addEventListener('change', () => { split(); setSync(COL ? 'on' : ''); });
+  split();
+  // highlight the open list / order in the left column
+  const mark = () => { document.querySelectorAll('.card.eq').forEach(c => c.classList.toggle('sel', (c.dataset.a === 'openEnq' && c.dataset.i === openId) || (c.dataset.a === 'openPo' && c.dataset.i === openPo) || (c.dataset.a === 'openSup' && c.dataset.i === editSup && $('sup-view').classList.contains('open')))); };
+  const _re = renderEnqs; renderEnqs = function () { _re.apply(this, arguments); mark(); };
+  const _ro = renderOrders; renderOrders = function () { _ro.apply(this, arguments); mark(); };
+  const _rc = renderContacts; renderContacts = function () { _rc.apply(this, arguments); mark(); };
+  const _oe = openEnq; openEnq = function (id) { $('po-view').classList.remove('open'); $('sup-view').classList.remove('open'); openPo = null; _oe(id); mark(); };
+  const _op = openPoV; openPoV = function (id) { $('enq-view').classList.remove('open'); openId = null; _op(id); mark(); };
+  const _os = openSupV; openSupV = function (id) { _os(id); mark(); };
+  // wording: "On this computer"
+  const _ss = setSync; setSync = function (s) { _ss(s); if (bigScreen() && s !== 'on' && s !== 'err') $('sync').textContent = 'On this computer'; if (bigScreen()) $('bk-note').textContent = $('bk-note').textContent.replace(/this phone/g, 'this computer').replace(/other devices/g, 'your phone too'); };
+  setSync(COL ? 'on' : '');
+  // keyboard: Ctrl+V pastes a list, Esc closes the open sheet
+  document.addEventListener('paste', ev => {
+    const t = ev.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    const txt = (ev.clipboardData || window.clipboardData).getData('text'); if (!txt || txt.trim().length < 3) return;
+    ev.preventDefault(); A.tab('add'); A.pane('text'); $('t-box').value = txt; A.readText();
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape') return;
+    const m = Array.from(document.querySelectorAll('.modal.open')).pop(); if (m) { m.classList.remove('open'); return; }
+    if ($('draft-view').classList.contains('open')) { A.closeDraft(); return; }
+    if ($('enq-view').classList.contains('open')) { A.closeEnq(); return; }
+    if ($('po-view').classList.contains('open')) { A.closePo(); return; }
+    if ($('sup-view').classList.contains('open')) A.closeSup();
+  });
+})();
+
 linkAll(); renderAll(); aiNote(); fromHash(); initCaps(); initDb();
 }
 </script>
@@ -1760,5 +1933,47 @@ nav .dot{background:var(--rr)}
 #toast{background:var(--k);color:var(--y)}
 </style>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("../sw.js",{scope:"../"}).catch(()=>{});}</script>
+<style>
+/* Desktop layout (v7): left menu, list + detail side by side, centred dialogs. Phones keep the one-column layout. */
+#desk-menu-shop,#desk-empty{display:none}
+@media (min-width:1000px){
+:root{--side:228px;--list:430px;--pl:calc(var(--side) + var(--list))}
+body{padding-bottom:0}
+nav{top:0;bottom:0;right:auto;width:var(--side);flex-direction:column;justify-content:flex-start;padding:84px 12px 16px;gap:4px;z-index:35}
+nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:6px 10px;font-size:14.5px;border-radius:14px;text-align:left}
+nav button svg{width:46px;height:28px;padding:3px 12px}
+nav button.on{background:rgba(247,205,71,.08)}
+nav button:hover{background:rgba(255,255,255,.06)}
+#desk-menu-shop{display:flex;margin-top:auto}
+header{padding-left:calc(var(--side) + 20px)}
+body>header{position:fixed;left:0;right:0;top:0;z-index:36;box-shadow:0 4px 0 var(--rr)}
+body>header .in,.full header .in{max-width:none}
+main{max-width:none;margin:0 0 0 var(--side);padding:84px 20px 24px}
+#tab-inbox,#tab-orders,#tab-contacts{width:calc(var(--list) - 40px)}
+#tab-add,#tab-shop{max-width:860px}
+#tab-shop.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px;align-items:start}
+#tab-shop>.card:first-child{grid-row:span 3}
+#tab-prices{max-width:1200px}
+#price-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+#price-list>.card{margin:0}#price-list>.empty{grid-column:1/-1}
+.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.full{left:var(--pl);top:0;border-left:1px solid var(--line);z-index:38;padding-bottom:150px}
+.full header{padding-left:20px;box-shadow:inset 0 -4px 0 var(--rr)}
+.full main{margin:0;padding:16px 20px 24px;max-width:860px}
+.full .sum{left:var(--pl)}
+.full .sum .in{max-width:860px}
+#draft-view{left:var(--side)}#draft-view .sum{left:var(--side)}
+#desk-empty{position:fixed;left:var(--pl);right:0;top:72px;bottom:0;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--muted);font-size:15px;text-align:center;border-left:1px solid var(--line)}
+body.desk-split #desk-empty{display:flex}
+#desk-empty img{width:84px;height:84px;opacity:.85;border-radius:18px}
+.card.eq.sel{outline:3px solid var(--y);outline-offset:-1px}
+.modal{align-items:center}
+.sheet{max-width:560px;border-radius:22px;max-height:86vh}
+#toast{bottom:28px;left:calc(50% + var(--side) / 2)}
+.btn:hover{filter:brightness(.96)}
+.card.eq:hover{border-color:var(--y)}
+}
+</style>
+
 </body>
 </html>

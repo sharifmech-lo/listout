@@ -1536,9 +1536,12 @@
  <strong style="font-size:16px; color:var(--dark);">Send list</strong>
  </div>
  <div id="co-cust" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:4px;"></div>
+ <div class="co-sec-title">Send to</div>
+ <div id="co-to"></div>
+ <button type="button" class="co-big wa" onclick="lxSendSelected()"><span class="co-ic">📨</span><span>Send to ticked<small id="co-to-hint">Tick the customer and/or shops above</small></span></button>
  <div class="co-sec-title">List style</div>
  <div class="co-seg2"><button type="button" id="co-st-simple" onclick="coStyle('simple')">📋 Simple</button><button type="button" id="co-st-table" onclick="coStyle('table')">▦ Table (Brand, Remarks)</button></div>
- <div class="co-sec-title">Send on WhatsApp</div>
+ <div class="co-sec-title">Or send as a file on WhatsApp</div>
  <button type="button" class="co-big wa" onclick="coSendAs('image')"><span class="co-ic">🖼️</span><span>Send as Image<small>Easy to read on any phone</small></span></button>
  <button type="button" class="co-big wa" onclick="coSendAs('pdf')"><span class="co-ic">📄</span><span>Send as PDF</span></button>
  <button type="button" class="co-big wa" onclick="coShareText()"><span class="co-ic">📝</span><span>Send as Text<small>Goes straight to a saved shop</small></span></button>
@@ -13090,6 +13093,139 @@ setTimeout(lcQuoteFromHash, 600);
  });
  const ei = L.findIndex(l => l && l.header && /Earthing/i.test(l.header));
  L.splice(ei >= 0 ? ei : L.length, 0, ...block);
+})();
+
+
+// ===================== v56 =====================
+// LO network (Firebase): "Send to" customer + shops, straight into LO Connect, short links
+const LX_FB_CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
+const LX_FB_V = '12.19.0';
+let _lxFbP = null, LXFB = null, _lxTo = null;
+function lxFb() {
+ if (_lxFbP) return _lxFbP;
+ if (window.claude) return Promise.reject(new Error('claude'));
+ _lxFbP = (async () => {
+  const B = 'https://www.gstatic.com/firebasejs/' + LX_FB_V + '/';
+  const [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+  const app = Ap.initializeApp(LX_FB_CFG), auth = Au.getAuth(app);
+  if (auth.authStateReady) await auth.authStateReady();
+  if (!auth.currentUser) await Au.signInAnonymously(auth);
+  LXFB = { db: F.getFirestore(app), uid: auth.currentUser.uid, F };
+  return LXFB;
+ })().catch(e => { _lxFbP = null; throw e; });
+ return _lxFbP;
+}
+function lxId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 8)); return Array.from(r, x => a[x % 32]).join(''); }
+const lxPh = v => String(v || '').replace(/\D/g, '').slice(-10);
+const lxEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// short link for the shop: one id per list content, written when it is first used
+const _lxLinks = {};
+function lxShortLink(t, payload) {
+ if (!LXFB) return null;
+ const p = JSON.stringify(payload); if (_lxLinks[t + p]) return _lxLinks[t + p];
+ const id = lxId(8), { F, db, uid } = LXFB;
+ F.setDoc(F.doc(db, 'links', id), { t, p, by: uid, at: F.serverTimestamp() }).catch(() => { delete _lxLinks[t + p]; });
+ return (_lxLinks[t + p] = id);
+}
+const _lcLink56 = lcLink;
+lcLink = function () { const id = lxShortLink('e', lcPayload()); return id ? LX_CONNECT_URL + '#e=' + id : _lcLink56(); };
+lcLinkText = function () { return '🔗 LO Connect: ' + lcLink(); };
+// which saved shops are on LO Connect (looked up by WhatsApp number, refreshed once a day)
+async function lxShopCodes(force) {
+ let fb; try { fb = await lxFb(); } catch (e) { return; }
+ const all = getShops(); let ch = false;
+ for (const s of all) {
+  const ph = lxPh(s.phone); if (ph.length !== 10) continue;
+  if (!force && s.lcAt && Date.now() - s.lcAt < 86400000) continue;
+  try { const q = await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db, 'shops'), fb.F.where('phone', '==', ph), fb.F.limit(1))); s.lc = q.empty ? '' : q.docs[0].id; s.lcAt = Date.now(); ch = true; } catch (e) { }
+ }
+ if (ch) { lsSet('lo_shops', all); lxRenderTo(); }
+}
+const lxKey = s => s.id || lxPh(s.phone);
+const lxCustWa = () => lxPh(document.getElementById('cust-whatsapp')?.value || document.getElementById('cust-phone')?.value);
+function lxRenderTo() {
+ const box = document.getElementById('co-to'); if (!box) return;
+ const shops = getShops(), last = localStorage.getItem('lo_last_shop') || '';
+ if (!_lxTo) _lxTo = { cust: false, shops: new Set(shops.filter(s => s.phone === last).map(lxKey)) };
+ const cn = (document.getElementById('cust-name')?.value || '').trim() || 'Customer', cw = lxCustWa();
+ const row = (key, on, title, sub, badge, dis) => `<label class="lx-to${dis ? ' dis' : ''}"><input type="checkbox" data-to="${lxEsc(key)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><span class="t"><b>${title}</b><small>${sub}</small></span>${badge}</label>`;
+ const lcB = '<span class="lx-b lc">LO Connect</span>', waB = '<span class="lx-b wa">WhatsApp</span>';
+ box.innerHTML = row('__cust', _lxTo.cust && cw, '👤 ' + lxEsc(cn), cw ? lxEsc(cw) : 'Add the customer’s number in customer details', cw ? waB : '', !cw) +
+  shops.map(s => row(lxKey(s), _lxTo.shops.has(lxKey(s)), '🏪 ' + lxEsc(s.name), lxEsc([s.phone, s.place].filter(Boolean).join(' · ')), s.lc ? lcB : waB)).join('') +
+  `<button type="button" class="lx-add" onclick="lxAddShop()">＋ Add a shop</button>`;
+ const sel = shops.filter(s => _lxTo.shops.has(lxKey(s))), nd = sel.filter(s => s.lc).length, nw = sel.length - nd + (_lxTo.cust && cw ? 1 : 0);
+ const h = document.getElementById('co-to-hint'); if (h) h.textContent = !sel.length && !(_lxTo.cust && cw) ? 'Tick the customer and/or shops above' : [nd ? nd + ' straight to LO Connect' : '', nw ? nw + ' on WhatsApp' : ''].filter(Boolean).join(' · ');
+}
+document.addEventListener('change', e => {
+ const k = e.target && e.target.dataset && e.target.dataset.to; if (!k || !_lxTo) return;
+ if (k === '__cust') _lxTo.cust = e.target.checked; else if (e.target.checked) _lxTo.shops.add(k); else _lxTo.shops.delete(k);
+ lxRenderTo();
+});
+async function lxAddShop() {
+ const name = await lxPrompt('Shop name'); if (!name || !name.trim()) return;
+ const ph = lxPh(await lxPrompt('Shop WhatsApp number (10 digits)'));
+ if (ph.length !== 10) { toast('Enter a 10-digit number'); return; }
+ const all = getShops(); const s = { id: 'sh_' + Date.now(), name: name.trim(), phone: ph, place: '', type: 'Electrical' }; all.push(s); lsSet('lo_shops', all);
+ if (_lxTo) _lxTo.shops.add(lxKey(s)); lxRenderTo(); lxShopCodes(true);
+}
+async function lxSendSelected() {
+ if (!cart.length) { toast('List is empty'); return; }
+ if (!_lxTo) lxRenderTo();
+ const cw = lxCustWa(), cn = (document.getElementById('cust-name')?.value || '').trim() || 'Customer';
+ const shops = getShops().filter(s => _lxTo.shops.has(lxKey(s))), cust = _lxTo.cust && cw;
+ if (!shops.length && !cust) { toast('Tick the customer or a shop first'); return; }
+ if (!(await v47AskBrands())) return;
+ try { autoSaveListSnapshot(); } catch (e) { }
+ if (shops[0]) try { localStorage.setItem('lo_last_shop', shops[0].phone); } catch (e) { }
+ const direct = shops.filter(s => s.lc), sent = [], wa = shops.filter(s => !s.lc);
+ if (direct.length) {
+  toast('Sending…');
+  try {
+   const fb = await lxFb(), p = JSON.stringify(lcPayload()), fn = localStorage.getItem('lo_user_name') || '';
+   await Promise.all(direct.map(s => fb.F.addDoc(fb.F.collection(fb.db, 'inbox'), { to: s.lc, by: fb.uid, p, fn, at: fb.F.serverTimestamp() }).then(() => sent.push(s), () => wa.push(s))));
+  } catch (e) { direct.forEach(s => { if (!sent.includes(s)) wa.push(s); }); }
+ }
+ window._lcAdd = true; const shopText = coListText(); window._lcAdd = false;
+ const custText = coListText();
+ const q = wa.map(s => ({ who: '🏪 ' + s.name, url: `https://wa.me/91${lxPh(s.phone)}?text=${encodeURIComponent(shopText)}` }));
+ if (cust) q.push({ who: '👤 ' + cn, url: `https://wa.me/91${cw}?text=${encodeURIComponent(custText)}` });
+ lxSentSheet(sent, q);
+}
+function lxSentSheet(sent, q) {
+ const w = document.createElement('div'); w.className = 'v50-kind';
+ w.innerHTML = `<div class="bx"><div style="font-size:16px;font-weight:900;margin-bottom:6px;">${sent.length ? '✅ List sent' : 'Send on WhatsApp'}</div>
+  ${sent.length ? `<div style="font-size:13.5px;color:#166534;background:#f0fdf4;border-radius:10px;padding:8px 10px;margin-bottom:10px;">Delivered straight to LO Connect: <b>${sent.map(s => lxEsc(s.name)).join(', ')}</b></div>` : ''}
+  ${q.length ? `<div class="lbl">Tap each to send on WhatsApp</div>` + q.map((x, i) => `<button type="button" class="btn btn-block lx-q" data-q="${i}" style="margin-top:8px;background:#16a34a;color:#fff;font-weight:900;">💬 ${lxEsc(x.who)}</button>`).join('') : ''}
+  <button type="button" class="btn btn-outline btn-block" style="margin-top:12px;" data-x="1">Done</button></div>`;
+ w.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.q != null) { openExternal(q[+b.dataset.q].url); b.textContent = '✓ ' + q[+b.dataset.q].who; b.style.background = '#94a3b8'; return; }
+  if (b.dataset.x) { w.remove(); try { showSent(); } catch (er) { } }
+ });
+ document.body.appendChild(w);
+}
+// quotation from a shop as a short link: #q=ID
+async function lxQuoteShort() {
+ const m = location.hash.match(/(?:^#|&)q=([A-Za-z0-9]{6,})/); if (!m) return;
+ history.replaceState(null, '', location.pathname + location.search);
+ try {
+  const fb = await lxFb(), d = await fb.F.getDoc(fb.F.doc(fb.db, 'links', m[1]));
+  if (!d.exists()) { toast('This quotation link is not valid any more'); return; }
+  const q = JSON.parse(d.data().p); q.dt = q.dt || new Date().toLocaleDateString('en-IN');
+  const all = JSON.parse(localStorage.getItem('lo_quotes') || '[]'); all.unshift(Object.assign({ at: Date.now() }, q)); localStorage.setItem('lo_quotes', JSON.stringify(all.slice(0, 50)));
+  lcQuoteShow(q);
+ } catch (e) { toast('Could not open the quotation. Check the internet.'); }
+}
+window.addEventListener('hashchange', lxQuoteShort);
+(function () {
+ const _rc = renderCheckoutTop; renderCheckoutTop = function () { const r = _rc.apply(this, arguments); lxRenderTo(); return r; };
+ const st = document.createElement('style');
+ st.textContent = `.lx-to{text-transform:none;letter-spacing:0;font-weight:600;display:flex;align-items:center;gap:10px;border:1.5px solid var(--border);border-radius:12px;padding:9px 10px;margin-bottom:6px;background:#fff;cursor:pointer}
+ .lx-to input{width:22px;height:22px;accent-color:#ea580c;flex:0 0 auto;margin:0}.lx-to .t{flex:1;min-width:0;display:flex;flex-direction:column}.lx-to .t b{font-size:14px;color:var(--dark)}.lx-to .t small{font-size:12px;color:var(--muted)}
+ .lx-to.dis{opacity:.6}.lx-b{flex:0 0 auto;font-size:10.5px;font-weight:900;border-radius:99px;padding:3px 8px}.lx-b.lc{background:#F7CD47;color:#1c1917}.lx-b.wa{background:#dcfce7;color:#166534}
+ .lx-add{border:1.5px dashed #cbd5e1;background:none;border-radius:12px;width:100%;padding:10px;font-weight:800;color:var(--muted);cursor:pointer;margin-bottom:4px}`;
+ document.head.appendChild(st);
+ if (!window.claude) setTimeout(() => { lxFb().then(() => { lxShopCodes(); lxQuoteShort(); }).catch(() => { }); }, 1200);
 })();
 
 </script>
