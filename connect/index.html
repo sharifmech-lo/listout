@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-0447">
+<meta name="lo-build" content="20261212-0459">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1820,7 +1820,7 @@ async function startInbox() {
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') return;
       const v = ch.doc.data();
-      try { const d = v2ToDraft(JSON.parse(v.p)); const e = addEnquiry(d, 'direct'); e.direct = 1; save('e', e); n++; who = d.from || v.fn || ''; } catch (er) { }
+      try { const d = v2ToDraft(JSON.parse(v.p)); const e = addEnquiry(d, 'direct'); e.direct = 1; e.lxBy = v.by || ''; save('e', e); n++; who = d.from || v.fn || ''; } catch (er) { }
       F.deleteDoc(ch.doc.ref).catch(() => { });
     });
     renderOnline(); if (n) { renderAll(); notifyNew(n, who); }
@@ -2105,7 +2105,7 @@ startInbox = async function () {
           const had = new Set(S.e.map(x => x.id)), dd = v2ToDraft(JSON.parse(v.p)), e = addEnquiry(dd, 'direct');
           if (had.has(e.id)) return;                                         // same list already here
           clearTimeout(pend['e_' + e.id]); S.e = S.e.filter(x => x !== e); e.id = 'x' + id; S.e.unshift(e);   // one id on every device
-          e.direct = 1; save('e', e); renderAll(); notifyNew(1, dd.from || v.fn || '');
+          e.direct = 1; e.lxBy = v.by || ''; save('e', e); renderAll(); notifyNew(1, dd.from || v.fn || '');
         } catch (er) { }
       }).catch(() => { });
     });
@@ -2446,6 +2446,28 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && cos
 { const _ra2 = renderAll; renderAll = function () { const r = _ra2.apply(this, arguments); try { costBtn(); } catch (e) { } return r; }; }
 (function () { const st = document.createElement('style'); st.textContent = '#cost-eye{white-space:nowrap;min-width:38px;padding:6px 9px!important;font-size:17px!important}#cost-eye.on{background:#b91c1c;color:#fff;border-color:#b91c1c}'; document.head.appendChild(st); })();
 { const box = $('tab-shop'); if (box && !$('upd-card')) box.insertAdjacentHTML('beforeend', '<div class="card" id="upd-card"><div class="row"><div><div class="h">App version</div><div class="mu">' + esc((document.querySelector('meta[name=lo-build]') || {}).content || '') + '</div></div><button class="btn bo bs" onclick="loCheckUpdate()" style="flex:0 0 auto">🔄 Check for updates</button></div></div>'); }
+/* ---- tell the ListOut user when their quotation is ready (they see it next time ListOut is open) ---- */
+{ const _wq = writeQuoteLink; writeQuoteLink = function (e) {
+  const r = _wq.apply(this, arguments);
+  try {
+    if (e && e.lxBy && e.qid && e.rq !== e.qid && LCFB) {
+      const { F, db } = LCFB, code = (ACC && ACC.code) || shop.code;
+      if (code) F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: e.qid, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() })
+        .then(() => { e.rq = e.qid; save('e', e); }).catch(() => { });
+    }
+  } catch (er) { }
+  return r;
+}; }
+/* phone notifications while LO Connect is open in the background */
+function notifCard() {
+  let c = $('notif-card'); const ok = window.Notification && Notification.permission === 'granted';
+  if (!window.Notification || Notification.permission === 'denied') { if (c) c.remove(); return; }
+  if (!c) { $('tab-shop').insertAdjacentHTML('afterbegin', '<div class="card" id="notif-card"></div>'); c = $('notif-card'); }
+  c.innerHTML = ok ? '<div class="row"><div class="h">🔔 Notifications on</div><span class="badge b-c" style="flex:0 0 auto">On</span></div><div class="mu">You get a phone notification when a list arrives while LO Connect is open.</div>'
+    : '<div class="h">🔔 Turn on notifications</div><div class="mu" style="margin:3px 0 8px">Get a phone notification when an electrician or plumber sends a list.</div><button class="btn bp bb" data-a="notifOn">Turn on</button>';
+}
+A.notifOn = async () => { try { await Notification.requestPermission(); } catch (e) { } notifCard(); };
+{ const _ra3 = renderAcct; renderAcct = function () { const r = _ra3.apply(this, arguments); try { notifCard(); } catch (e) { } return r; }; }
 /* start: a signed-in (non-anonymous) user goes straight to the shared shop */
 renderAcct();
 if (!inClaude) lcFb().then(async () => {
