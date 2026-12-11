@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
+<meta name="lo-build" content="20261212-0431">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2444,6 +2445,7 @@ function costToggle(v) {
 document.addEventListener('visibilitychange', () => { if (document.hidden && costOpen) costToggle(false); });
 { const _ra2 = renderAll; renderAll = function () { const r = _ra2.apply(this, arguments); try { costBtn(); } catch (e) { } return r; }; }
 (function () { const st = document.createElement('style'); st.textContent = '#cost-eye{white-space:nowrap;min-width:38px;padding:6px 9px!important;font-size:17px!important}#cost-eye.on{background:#b91c1c;color:#fff;border-color:#b91c1c}'; document.head.appendChild(st); })();
+{ const box = $('tab-shop'); if (box && !$('upd-card')) box.insertAdjacentHTML('beforeend', '<div class="card" id="upd-card"><div class="row"><div><div class="h">App version</div><div class="mu">' + esc((document.querySelector('meta[name=lo-build]') || {}).content || '') + '</div></div><button class="btn bo bs" onclick="loCheckUpdate()" style="flex:0 0 auto">🔄 Check for updates</button></div></div>'); }
 /* start: a signed-in (non-anonymous) user goes straight to the shared shop */
 renderAcct();
 if (!inClaude) lcFb().then(async () => {
@@ -2973,5 +2975,36 @@ body.desk-split #desk-empty{display:flex}
 .gate-codebox{margin-top:10px;background:#FFF6D6;border:1px dashed #E0B53A;border-radius:12px;padding:10px 12px}.gate-codebox b{font-size:22px;letter-spacing:4px;margin-left:6px}.gate-codebox small{display:block;color:var(--muted)}
 </style>
 <style>.seen{color:#15803d;font-size:12px}.card.pros{border-left:4px solid #F7CD47}.card.pros .biz-row:first-of-type{border-top:0}</style>
+
+<script>
+// ===== Update check: if a newer version is on the server, show "Update now" (works even when the phone keeps an old copy) =====
+(function () {
+ const mine = (document.querySelector('meta[name=lo-build]') || {}).content || '';
+ async function check(manual) {
+  try {
+   const t = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
+   const m = t.match(/<meta name="lo-build" content="([^"]+)"/), srv = m ? m[1] : '';
+   if (srv && srv !== mine) show(srv); else if (manual) alert('You have the latest version (' + mine + ').');
+  } catch (e) { if (manual) alert('Could not check – no internet?'); }
+ }
+ function show(v) {
+  if (document.getElementById('lo-upd')) return;
+  const b = document.createElement('div'); b.id = 'lo-upd';
+  b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:9999;background:#0f172a;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 14px system-ui,sans-serif';
+  b.innerHTML = '<span style="flex:1">🆕 A new version is ready</span><button style="border:0;border-radius:10px;background:#f97316;color:#fff;font-weight:900;padding:9px 14px">Update now</button>';
+  b.querySelector('button').onclick = loUpdateNow; document.body.appendChild(b);
+ }
+ window.loUpdateNow = async function () {
+  try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } catch (e) { }
+  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
+  location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+ };
+ window.loCheckUpdate = () => check(true);
+ setTimeout(() => check(false), 3000);
+ document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
+ // a clean address after an update
+ if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+})();
+</script>
 </body>
 </html>
