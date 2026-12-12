@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0020">
+<meta name="lo-build" content="20261213-0040">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -849,10 +849,12 @@ async function docPdf(c) {
   if (!window.jspdf) { toast('Preparing PDF…'); await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'); }
   const { jsPDF } = window.jspdf, d = new jsPDF({ unit: 'mm', format: 'a4' }), W = 210, M = 12, G = !!c.gst;
   const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  d.setFillColor(247, 205, 71); d.rect(0, 0, W, 30, 'F'); d.setFillColor(223, 100, 56); d.rect(0, 0, 3, 31.5, 'F'); d.rect(0, 30, W, 1.5, 'F');
-  d.setTextColor(28, 25, 23); d.setFont('helvetica', 'bold'); d.setFontSize(16); d.text(shop.name || 'LO Connect', M, 12);
-  d.setFont('helvetica', 'normal'); d.setFontSize(9); d.setTextColor(138, 50, 18);
-  d.text([shop.address || shop.place, [shop.phone || shop.call ? phTxt(shop.phone, shop.call) : '', shop.gstin ? 'GSTIN: ' + shop.gstin : ''].filter(Boolean).join('   ')].filter(Boolean), M, 18);
+  let lx = M; const LG = shop.logo && await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = shop.logo; });
+  if (LG) { const h = 18, w = Math.min(55, LG.width * h / LG.height); d.addImage(shop.logo, /png/i.test(shop.logo.slice(0, 30)) ? 'PNG' : 'JPEG', M, 5, w, w * LG.height / LG.width); lx = M + w + 5; d.setFillColor(53, 76, 167); d.rect(0, 29, W, 1.2, 'F'); d.setFillColor(239, 44, 61); d.rect(0, 30.2, W, 0.6, 'F'); }
+  else { d.setFillColor(247, 205, 71); d.rect(0, 0, W, 30, 'F'); d.setFillColor(223, 100, 56); d.rect(0, 0, 3, 31.5, 'F'); d.rect(0, 30, W, 1.5, 'F'); }
+  d.setTextColor(28, 25, 23); d.setFont('helvetica', 'bold'); d.setFontSize(LG ? 12 : 16); d.text(shop.name || 'LO Connect', lx, LG ? 11 : 12);
+  d.setFont('helvetica', 'normal'); d.setFontSize(9); d.setTextColor(LG ? 51 : 138, LG ? 65 : 50, LG ? 85 : 18);
+  d.text([shop.address || shop.place, [shop.phone || shop.call ? phTxt(shop.phone, shop.call) : '', shop.gstin ? 'GSTIN: ' + shop.gstin : ''].filter(Boolean).join('   ')].filter(Boolean).map(t => d.splitTextToSize(t, LG ? 85 : 120)[0]), lx, LG ? 17 : 18);
   d.setTextColor(28, 25, 23); d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(c.title, W - M, 12, { align: 'right' });
   d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text([c.no, c.date].filter(Boolean), W - M, 18, { align: 'right' });
   let y = 40; d.setTextColor(15, 23, 42); d.setFontSize(10);
@@ -1781,7 +1783,7 @@ window.addEventListener('hashchange', shortFromHash);
 /* --- short quotation link back to ListOut: #q=ID --- */
 function lcqPayload(e) {
   const c = calc(e);
-  return { sh: shop.name, sp: ph10(shop.phone), q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) };
+  return { sh: shop.name, sp: ph10(shop.phone), lg: shop.logo || '', ad: String(shop.address || shop.place || '').slice(0, 160), gs: shop.gstin || '', q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) };
 }
 const _lcqLink7 = lcqLink;
 lcqLink = function (e) {
@@ -3550,6 +3552,81 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     // 5. label rule matches
     e.items.forEach((it, i) => { if (it.how !== 'rule') return; const inp = $('r' + i), card = inp && inp.closest('.card'); const bd = card && [...card.querySelectorAll('.badge.b-c')].find(b => /saved match/i.test(b.textContent)); if (bd) { bd.textContent = 'Shop rule'; bd.className = 'badge b-q'; } });
   }
+  // 📲 Send to ListOut: the quotation goes straight into the electrician's ListOut app (rates, line amounts, discount, net total). Check cost and discount first.
+  function sendTotals(e) { const c = calc(e), fac = c.sub ? c.total / c.sub : 1; let cost = 0; e.items.forEach(it => { if (it.avail && it.price !== '' && it.sc) cost += num(it.cost) * num(it.qty); }); return { c, cost: r2(cost), pr: r2(c.total - cost), unp: e.items.filter(it => it.avail && it.price === '').length }; }
+  const sendOpt = { app: true, wa: true, to: 'from' };
+  function sendSheet() {
+    const e = getEnq(openId); if (!e) return; const old = $('lc-send'); if (old) old.remove();
+    sendOpt.app = !!e.lxBy; sendOpt.wa = true; sendOpt.to = e.fromPhone || e.fromCall ? 'from' : 'cust';
+    const draw = () => {
+      const t = sendTotals(e), w = $('lc-send'); if (!w) return;
+      w.querySelector('.in').innerHTML = `<div class="h" style="font-size:17px">📲 Send quotation</div>
+        <div class="mu" style="margin:2px 0 10px">To ${esc(e.from || 'the electrician')}${e.customer ? ' · ' + esc(e.customer) : ''}. Check the cost and discount, then send. In ListOut they see each rate, line amount and total, and can make a PDF with your logo for the customer.</div>
+        ${t.unp ? `<div style="color:var(--rd);font-weight:800;margin-bottom:8px">${t.unp} item(s) have no rate: they go as "rate to confirm".</div>` : ''}
+        <div class="g2"><div><label style="margin-top:0" for="lcs-dp">Discount %</label><input id="lcs-dp" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(num(e.discAmt) > 0 ? '' : (e.disc || ''))}" placeholder="0"></div>
+        <div><label style="margin-top:0" for="lcs-da">or Discount Rs.</label><input id="lcs-da" type="number" inputmode="decimal" min="0" step="1" value="${esc(num(e.discAmt) > 0 ? e.discAmt : '')}" placeholder="0"></div></div>
+        <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
+         <div class="tl"><span>Total</span><span>${esc(rs(t.c.sub))}</span></div>${t.c.disc ? `<div class="tl"><span>${esc(discLabel(e))}</span><span>− ${esc(rs(t.c.disc))}</span></div>` : ''}
+         <div class="tl big"><span>Net Total</span><span class="amt">${esc(rs(t.c.total))}</span></div>
+         ${canCost() ? `<div class="tl" style="margin-top:4px"><span class="mu">Your buying cost ${esc(rs(t.cost))}</span><span style="font-weight:800;color:${t.pr < 0 ? 'var(--rd)' : '#15803d'}">${t.pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(t.pr)))}${t.cost ? ' (' + (t.pr / t.cost * 100).toFixed(1) + '%)' : ''}</span></div><div class="mu" style="font-size:11.5px">Cost and profit are only for you; ListOut never sees them.</div>` : ''}
+        </div>
+        <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px"><div class="h" style="font-size:14px;margin-bottom:4px">Send to</div>
+         <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-app" ${e.lxBy ? (sendOpt.app ? 'checked' : '') : 'disabled'}> ListOut app${e.lxBy ? (e.from ? ' – ' + esc(e.from) : '') : ' (this list did not come from ListOut)'}</label>
+         <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-wa" ${sendOpt.wa ? 'checked' : ''}> WhatsApp to
+          <select id="lcs-to" style="width:auto;display:inline-block;margin-left:6px;padding:3px 6px">${[['from', 'Electrician' + (e.fromPhone ? ' ' + e.fromPhone : '')], ['cust', 'Customer' + (e.phone ? ' ' + e.phone : '')]].map(([v, t]) => `<option value="${v}" ${sendOpt.to === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
+        <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcs-x">Cancel</button><button class="btn bg" id="lcs-go">📲 Send</button></div>`;
+    };
+    const w = document.createElement('div'); w.id = 'lc-send';
+    w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+    w.innerHTML = '<div class="in card" style="width:min(520px,100%);max-height:90vh;overflow:auto;margin:0;border-radius:18px 18px 0 0;padding:16px"></div>';
+    document.body.appendChild(w); draw();
+    w.addEventListener('change', ev => { const id = ev.target.id; if (id === 'lcs-app') sendOpt.app = ev.target.checked; if (id === 'lcs-wa') sendOpt.wa = ev.target.checked; if (id === 'lcs-to') sendOpt.to = ev.target.value; });
+    w.addEventListener('input', ev => { const id = ev.target.id; if (id === 'lcs-dp') { e.disc = num(ev.target.value); e.discAmt = ''; } else if (id === 'lcs-da') { e.discAmt = ev.target.value === '' ? '' : num(ev.target.value); } else return; save('e', e); const f = document.activeElement && document.activeElement.id, pos = document.activeElement && document.activeElement.selectionStart; draw(); const el = f && $(f); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (er) { } } });
+    w.addEventListener('click', ev => {
+      if (ev.target === w || ev.target.id === 'lcs-x') { w.remove(); renderEnq(); return; }
+      if (ev.target.id !== 'lcs-go') return;
+      if (!sendOpt.app && !sendOpt.wa) { toast('Tick ListOut app or WhatsApp'); return; }
+      try {
+        ensureQNo(e); lcqLink(e);
+        if (sendOpt.app && e.lxBy) { e.qw = false; e.rq = ''; writeQuoteLink(e); e.lxSent = Date.now(); }
+        if (sendOpt.wa) { writeQuoteLink(e); const ph = sendOpt.to === 'cust' ? (e.custCall || e.phone) : (e.fromCall || e.fromPhone); window.open(wa(ph, quoteText(e)), '_blank', 'noopener'); }
+        markQuoted(e); save('e', e);
+      } catch (er) { toast('Could not send. Check the internet.'); return; }
+      w.remove(); renderEnq(); renderEnqs(); toast('Quotation sent' + (sendOpt.app && e.lxBy ? ' to ListOut' : '') + (sendOpt.wa ? (sendOpt.app && e.lxBy ? ' and' : '') + ' on WhatsApp' : ''));
+    });
+  }
+  const _rsum = renderSum; renderSum = function () {
+    const r = _rsum.apply(this, arguments);
+    try {
+      const e = getEnq(openId), box = $('ev-sum') && $('ev-sum').querySelector('.in'); if (!e || !box) return r;
+      box.insertAdjacentHTML('beforeend', `<button class="btn bp bb" id="lc-send-btn" style="margin-top:8px">📲 Send quotation${e.lxBy ? ' – ListOut + WhatsApp' : ' – WhatsApp'}${e.lxSent ? ' <span style="font-weight:600;font-size:12px">(sent to app ' + esc(new Date(e.lxSent).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })) + ')</span>' : ''}</button>`);
+    } catch (er) { }
+    return r;
+  };
+  document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#lc-send-btn')) sendSheet(); });
+
+  // 🖼 Shop logo (My shop): on quotation PDFs here and on the quotation / PDF the electrician gets in ListOut
+  async function logoFrom(src) {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    const sc = Math.min(1, 600 / im.width, 240 / im.height), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); let u = c.toDataURL('image/png');
+    if (u.length > 150000) { const g = c.getContext('2d'); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); u = c.toDataURL('image/jpeg', 0.85); }
+    return u;
+  }
+  function logoCard() {
+    const tab = $('tab-shop'); if (!tab) return; let c = $('logo-card');
+    if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'logo-card'; const f = tab.querySelector('.card'); if (f) f.after(c); else tab.appendChild(c); }
+    const chak = /chakk?ingal/i.test(shop.name || '') || (ACC && ACC.code === 'V4Q3U4') || shop.code === 'V4Q3U4';
+    c.innerHTML = `<div class="h">🖼 Shop logo</div><div class="mu" style="margin:2px 0 8px">Shown on your quotation PDFs, and on the quotation and PDF the electrician gets in ListOut to share with the customer.</div>
+      ${shop.logo ? `<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;text-align:center"><img src="${shop.logo.replace(/"/g, '')}" alt="Shop logo" style="max-height:80px;max-width:100%"></div>` : ''}
+      <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">${shop.logo ? 'Change logo' : '⬆️ Upload logo'}<input type="file" id="logo-in" accept="image/*" hidden></label>${shop.logo ? '<button class="btn bo" id="logo-del" style="color:var(--rd)">Remove</button>' : chak ? '<button class="btn bo" id="logo-chak">Use Chakkingal Traders logo</button>' : '<span></span>'}</div>`;
+  }
+  async function logoSet(src) { try { shop.logo = await logoFrom(src); putShop(); logoCard(); toast('Logo saved'); } catch (er) { toast('Could not read that image'); } }
+  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'logo-in' && ev.target.files[0]) { const r = new FileReader(); r.onload = () => logoSet(r.result); r.readAsDataURL(ev.target.files[0]); ev.target.value = ''; } });
+  document.addEventListener('click', ev => { const id = ev.target && ev.target.id; if (id === 'logo-chak') logoSet('../brand/chakkingal-logo.png'); if (id === 'logo-del') { delete shop.logo; putShop(); logoCard(); } });
+  { const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); try { if (!$('logo-card')) logoCard(); } catch (er) { } return r; }; }
+  try { logoCard(); } catch (er) { }
+
   // once sent (WhatsApp / PDF / Copy) the list shows QUOTED: in the inbox card and beside the name at the top, with the time
   const seenSt = {};
   function quotedMark() {
