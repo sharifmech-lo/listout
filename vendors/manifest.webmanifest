@@ -1,0 +1,23 @@
+{
+  "name": "ListOut Vendors",
+  "short_name": "LO Vendors",
+  "description": "Products, rates, stock, orders, delivery notes and shop accounts for distributors.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1E44B0",
+  "theme_color": "#1E44B0",
+  "lang": "en-IN",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Paste order", "url": "./#orders", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

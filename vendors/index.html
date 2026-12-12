@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ListOut Vendors</title>
+<meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. Normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, owner and staff logins. Installs on Android and iPhone as a phone app with its own icon and works offline.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
+<meta name="theme-color" content="#1E44B0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LO Vendors">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--b:#1E44B0;--b2:#15318a;--o:#DF6438;--y:#F7CD47;--k:#131a2e;--bg:light-dark(#F3F5FA,#0b0f1c);--card:light-dark(#fff,#151b2f);--ink:light-dark(#131a2e,#e8ecf6);--mu:light-dark(#5d6880,#9aa5bd);--line:light-dark(#e1e6f1,#27304b);--in:light-dark(#fff,#10162a);--inl:light-dark(#c9d1e3,#36405e);--soft:light-dark(#EAF0FF,#1b2547);--ys:light-dark(#FFF5D6,#2d2711);--gr:light-dark(#15803d,#4ade80);--rd:light-dark(#c62828,#f87171);--amt:light-dark(#b8441c,#F7CD47)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,.ttl{font-family:Outfit,Inter,sans-serif;font-weight:800;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1.5px solid var(--inl);border-radius:10px;background:var(--in)}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0 4px}
+:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:12px;border:1.5px solid transparent;font-weight:700;font-size:14.5px;cursor:pointer;text-decoration:none;text-align:center;background:var(--soft);color:var(--b);flex:1 1 auto}
+:root .btn{color:light-dark(var(--b),#c7d4ff)}
+.bp{background:var(--o);color:#fff!important}.bb{background:var(--b);color:#fff!important}.bg{background:#1f9d55;color:#fff!important}.bo{background:transparent;border-color:var(--inl);color:var(--ink)!important}.bx{color:var(--rd)!important;background:transparent;border-color:var(--inl)}
+.btn:disabled{opacity:.45}
+.mu{color:var(--mu);font-size:13.5px}.amt{color:var(--amt);font-weight:700}.red{color:var(--rd)}.grn{color:var(--gr)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:5px;transform:skewX(-10deg);background:var(--ys);color:light-dark(#7a5200,#F7CD47);margin:2px 4px 0 0}
+.tag.b{background:var(--soft);color:light-dark(var(--b),#c7d4ff)}.tag.r{background:light-dark(#fde8e8,#3a1717);color:var(--rd)}.tag.g{background:light-dark(#e3f6ea,#12301d);color:var(--gr)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN / SETUP ================= -->
+<style>
+#gate{min-height:100vh;background:var(--b);color:#fff;display:flex;flex-direction:column;align-items:center;padding:calc(28px + env(safe-area-inset-top)) 16px 40px;position:relative;overflow:hidden}
+#gate::before{content:"";position:absolute;right:-70px;top:-170px;width:230px;height:calc(270px + env(safe-area-inset-top));background:var(--o);transform:skewX(-14deg);border-radius:0 0 0 36px}
+#gate::after{content:"";position:absolute;right:-50px;top:calc(26px + env(safe-area-inset-top));width:120px;height:74px;background:var(--y);transform:skewX(-14deg);border-radius:12px}
+#gate h1,#gate p{text-shadow:0 1px 2px rgba(0,0,0,.18)}#gate .inst{color:var(--ink)}#gate h1{margin-top:26px}
+#gate .in{position:relative;z-index:1;width:100%;max-width:420px}
+#gate h1{font-size:40px;margin:18px 0 6px}#gate p{margin:0 0 18px;color:#d8e1ff;max-width:30ch}
+#gate .card{color:var(--ink);box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.gl{width:74px;height:74px;background:#fff;border-radius:20px;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.err{color:var(--rd);font-size:13.5px;min-height:18px;margin-top:6px}
+</style>
+<div id="gate">
+ <div class="in">
+  <div class="gl"><svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true"><path d="M13 12 25 7v40c0 3 2 4 5 3l21-6v9L23 61c-6 2-10-1-10-6z" fill="#DF6438"/><path d="M29 13l9-3 5 22 6-24 9-3-10 34-9 3z" fill="#F7CD47"/></svg></div>
+  <h1>ListOut Vendors</h1>
+  <p>Products, rates, stock, orders, delivery notes and shop accounts for distributors, in one app.</p>
+  <div class="card" id="g-inst" hidden></div>
+  <div class="card" id="g-login" hidden>
+   <h2 style="font-size:22px">Sign in</h2>
+   <div class="mu" id="g-biz"></div>
+   <form id="f-login">
+    <label for="l-u">Username</label><input id="l-u" autocomplete="username" autocapitalize="none" required>
+    <label for="l-p">Password</label><input id="l-p" type="password" autocomplete="current-password" required>
+    <label class="tick" style="border:0;color:var(--ink);font-weight:500"><input type="checkbox" id="l-keep" checked> Keep me signed in on this phone</label>
+    <div class="err" id="l-err"></div>
+    <button class="btn bp" style="width:100%;margin-top:4px">Sign in</button>
+   </form>
+   <div class="mu" style="margin-top:10px">Staff: forgot the password? Ask the owner to set a new one in Logins &amp; roles.</div>
+   <button class="btn bo" style="width:100%;margin-top:8px" id="b-forgot" type="button">Owner: forgot password</button>
+   <form id="f-reset" hidden style="margin-top:6px">
+    <div class="mu">Type the business WhatsApp number saved in the app, then a new owner password.</div>
+    <label for="r-ph">Business WhatsApp number</label><input id="r-ph" type="tel" inputmode="numeric" maxlength="10" required>
+    <label for="r-p">New owner password</label><input id="r-p" type="password" minlength="4" required autocomplete="new-password">
+    <div class="err" id="r-err"></div>
+    <button class="btn bb" style="width:100%">Set new password</button>
+    <div class="mu" style="margin-top:12px">No business number saved, or you only tried the app? Start again: this deletes everything saved in this app and you make a new owner login.</div>
+    <button class="btn bx" style="width:100%;margin-top:6px" type="button" id="b-fresh">Start again with a new login</button>
+   </form>
+  </div>
+  <div class="card" id="g-setup" hidden>
+   <h2 style="font-size:22px">Set up your business</h2>
+   <div class="mu">You become the owner. Add staff logins later.</div>
+   <form id="f-setup">
+    <label for="s-biz">Business name</label><input id="s-biz" required placeholder="e.g. Malabar Electrical Agencies">
+    <label for="s-ph">WhatsApp number</label><input id="s-ph" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits">
+    <label for="s-name">Your name</label><input id="s-name" required>
+    <div class="g2"><div><label for="s-u">Username</label><input id="s-u" required autocapitalize="none" autocomplete="username"></div><div><label for="s-p">Password</label><input id="s-p" type="password" required minlength="4" autocomplete="new-password"></div></div>
+    <div class="err" id="s-err"></div>
+    <button class="btn bp" style="width:100%;margin-top:4px">Create owner login</button>
+   </form>
+   <button class="btn bo" style="width:100%;margin-top:8px" id="b-demo">Try with sample data</button>
+   <div class="mu" style="margin-top:6px">Sample data signs you in as owner <b>demo</b> / <b>1234</b> and staff <b>anu</b> / <b>1234</b>.</div>
+  </div>
+ </div>
+</div>
+
+<!-- ================= APP ================= -->
+<style>
+#app{max-width:760px;margin:0 auto;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+@media(min-width:1000px){#app{max-width:1040px}nav .w{max-width:1040px}.fab{right:max(16px,calc(50% - 504px))}main{padding:4px 20px}#tab-prod,#tab-shops,#tab-sales,#tab-money{display:none}#tab-prod.on,#tab-shops.on,#tab-sales.on,#tab-money.on{display:block}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.qa{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.inst{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:14px;padding:12px;margin:10px 0}.inst .m{flex:1}
+header{position:sticky;top:0;z-index:20;background:var(--b);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;gap:10px;align-items:center;box-shadow:inset 0 -4px 0 var(--o)}
+header .lg{width:38px;height:38px;border-radius:11px;background:#fff;display:grid;place-items:center;flex:none}
+header h1{font-size:19px}header .s{font-size:12.5px;color:#cfdaff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .t{flex:1 1 auto}
+@media(max-width:430px){#h-user{display:none}}
+.hb{white-space:nowrap;flex:none;font-size:14px}header .t{min-width:0}header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb{min-height:40px;min-width:40px;border-radius:11px;border:0;background:rgba(255,255,255,.14);color:#fff;font-weight:700;cursor:pointer;padding:0 10px;display:inline-flex;align-items:center;gap:6px}
+main{padding:4px 12px}
+.tab{display:none}.tab.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--k);display:flex;justify-content:center;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav .w{display:flex;width:100%;max-width:760px}
+nav button{flex:1;border:0;background:none;color:#aab3cc;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;cursor:pointer;position:relative}
+nav svg{width:48px;height:28px;padding:4px 13px;border-radius:99px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:#fff}nav button.on svg{background:var(--o)}
+nav .dot{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:var(--y);color:var(--k);font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.seg button{flex:none;min-height:38px;padding:6px 14px;border-radius:99px;border:1.5px solid var(--inl);background:var(--card);font-weight:600;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--b);border-color:var(--b);color:#fff}
+.sh{display:flex;align-items:center;gap:8px;margin:14px 0 4px}.sh h2{font-size:20px;flex:1}
+.li{display:flex;gap:12px;align-items:center;cursor:pointer;padding:12px}
+.li .m{flex:1 1 auto}.li .m b{display:block;font-weight:650}.li .r{text-align:right;flex:none}.li .r b{display:block}
+.li.ord{border-left:5px solid var(--o)}
+.th{width:52px;height:52px;border-radius:10px;flex:none;background:var(--soft);display:grid;place-items:center;font-family:Outfit;font-weight:800;color:light-dark(var(--b),#c7d4ff);overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.empty{text-align:center;padding:26px 10px;color:var(--mu)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;text-align:left}
+.stat span{font-size:12.5px;color:var(--mu);display:block}.stat b{font-family:Outfit;font-size:24px;display:block;margin-top:2px}
+.hero{background:var(--b);color:#fff;border-radius:18px;padding:16px;margin:12px 0;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-30px;top:-20px;width:120px;height:150px;background:var(--o);transform:skewX(-14deg);opacity:.95}
+.hero>*{position:relative;z-index:1}.hero h2{font-size:26px}.hero .mu{color:#d5defc}
+.day{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.12);border-radius:12px;padding:10px;margin-top:8px}
+.day .m{flex:1}.day .btn{flex:none;background:var(--y);color:var(--k)!important}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.qa button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 4px;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px}
+.qa svg{width:26px;height:26px;fill:none;stroke:var(--o);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chips button{flex:none;border:1.5px solid var(--inl);background:var(--card);border-radius:8px;padding:6px 12px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:36px}
+.chips button.on{background:var(--y);border-color:var(--y);color:var(--k)}
+.fab{position:fixed;right:max(16px,calc(50% - 364px));bottom:calc(84px + env(safe-area-inset-bottom));z-index:15;width:56px;height:56px;border-radius:18px;border:0;background:var(--o);color:#fff;font-size:30px;font-weight:400;box-shadow:0 8px 20px rgba(223,100,56,.45);cursor:pointer}
+</style>
+<div id="app" hidden>
+ <header>
+  <div class="lg"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path d="M13 12 25 7v40c0 3 2 4 5 3l21-6v9L23 61c-6 2-10-1-10-6z" fill="#DF6438"/><path d="M29 13l9-3 5 22 6-24 9-3-10 34-9 3z" fill="#F7CD47"/></svg></div>
+  <div class="t"><h1>ListOut Vendors</h1><div class="s" id="h-sub"></div></div>
+  <button class="hb" data-a="askLogout" aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/></svg><span class="lo-t">Log out</span></button>
+  <button class="hb" data-a="menu" aria-label="Menu"><span id="h-user"></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+ </header>
+ <main>
+  <section class="tab" id="tab-home"></section>
+  <section class="tab" id="tab-sales"></section>
+  <section class="tab" id="tab-prod"></section>
+  <section class="tab" id="tab-shops"></section>
+  <section class="tab" id="tab-money"></section>
+ </main>
+ <button class="fab" id="fab" data-a="fab" aria-label="Add" hidden>+</button>
+ <nav><div class="w">
+  <button data-a="tab" data-i="home" id="nv-home"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Home</button>
+  <button data-a="tab" data-i="sales" id="nv-sales"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>Sales<span class="dot" id="nv-dot" hidden></span></button>
+  <button data-a="tab" data-i="prod" id="nv-prod"><svg viewBox="0 0 24 24"><path d="M12 3 3 7.5v9L12 21l9-4.5v-9z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>Products</button>
+  <button data-a="tab" data-i="shops" id="nv-shops"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1-5H5z"/><path d="M5 9v11h14V9M10 20v-5h4v5"/></svg>Shops</button>
+  <button data-a="tab" data-i="money" id="nv-money"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Money</button>
+ </div></nav>
+</div>
+
+<!-- ================= SHEETS ================= -->
+<style>
+.modal{position:fixed;inset:0;z-index:40;background:rgba(8,12,26,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:760px;max-height:94vh;overflow-y:auto;border-radius:22px 22px 0 0;border-top:5px solid var(--o);padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
+.sheet .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;position:sticky;top:-14px;background:var(--bg);padding:6px 0;z-index:2}.sheet .hd h3{font-size:21px;flex:1}
+.x{width:40px;height:40px;border-radius:12px;border:1.5px solid var(--inl);background:var(--card);font-size:20px;cursor:pointer}
+.ln{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;margin:8px 0}
+.ln .top{display:flex;gap:8px;align-items:flex-start}.ln .top b{flex:1}
+.ln .f{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.ln .f input{padding:7px 8px}.ln .f span{font-size:11.5px;color:var(--mu);display:block}
+.tot{border-top:2px dashed var(--inl);margin-top:10px;padding-top:8px}.tot div{display:flex;justify-content:space-between;padding:2px 0}.tot .big{font-family:Outfit;font-size:22px;font-weight:800}
+.res{border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:6px;max-height:300px;overflow-y:auto}
+.res button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 10px;cursor:pointer;min-height:48px}
+.res .th{width:38px;height:38px}
+.tick{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px;cursor:pointer}.tick input{width:22px;height:22px;flex:none;accent-color:var(--o)}
+.days{display:flex;gap:5px;flex-wrap:wrap}.days label{margin:0;display:flex}.days input{display:none}.days span{min-width:44px;min-height:38px;display:grid;place-items:center;border:1.5px solid var(--inl);border-radius:9px;font-weight:600;color:var(--ink);font-size:13.5px;cursor:pointer}.days input:checked+span{background:var(--b);border-color:var(--b);color:#fff}
+.code{font:12px/1.4 ui-monospace,monospace;word-break:break-all;background:var(--card);border:1px dashed var(--inl);border-radius:10px;padding:8px;max-height:120px;overflow:auto;white-space:pre-wrap}
+.pic{width:100%;aspect-ratio:4/3;border-radius:14px;background:var(--soft);display:grid;place-items:center;overflow:hidden;color:var(--mu);font-size:14px;cursor:pointer;border:1.5px dashed var(--inl)}
+.pic img{width:100%;height:100%;object-fit:cover}
+.stm{width:100%;border-collapse:collapse;font-size:13.5px}.stm td,.stm th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.stm .n{text-align:right;white-space:nowrap}
+#print{display:none}
+@media print{body.printing>*{display:none!important}body.printing>#print{display:block!important;color:#000;background:#fff;font:12px/1.4 Inter,Arial,sans-serif;padding:10mm}#print .ph{display:flex;justify-content:space-between;border-bottom:3px solid #1E44B0;padding-bottom:8px}#print h1{font-size:20px}#print h2{font-size:16px}#print table{width:100%;border-collapse:collapse;margin-top:8px}#print th,#print td{border-bottom:1px solid #ccc;padding:5px 4px;text-align:left}#print .n{text-align:right}#print .tt{width:50%;margin-left:50%}#print .tm{white-space:pre-wrap;color:#444}}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--k);color:var(--y);padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;max-width:90vw;display:none}
+</style>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.\-]/g, '')); return isFinite(n) ? n : 0; };
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+const rs = n => '₹' + (+n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const today = () => iso(new Date());
+const pd = s => { const [y, m, d] = String(s || '').split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const fmtD = s => s ? pd(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const daysSince = s => Math.floor((pd(today()) - pd(s)) / 864e5);
+const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+const wa = (p, t) => { p = ph10(p); return 'https://wa.me/' + (p.length === 10 ? '91' + p : '') + '?text=' + encodeURIComponent(t || ''); };
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const UNITS = ['Nos', 'Mtr', 'Coil', 'Roll', 'Box', 'Pkt', 'Set', 'Length', 'Kg', 'Ltr', 'Pair', 'Bundle'];
+function b64(o) { const bytes = new TextEncoder().encode(JSON.stringify(o)); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin); }
+function unb64(c) { c = c.replace(/-/g, '+').replace(/_/g, '/'); while (c.length % 4) c += '='; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c), ch => ch.charCodeAt(0)))); }
+function ld(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function sv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('Phone storage is full – take a backup'); } }
+let tT; function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(tT); tT = setTimeout(() => { e.style.display = 'none'; }, 2600); }
+const pName = p => [p.name, p.size].filter(Boolean).join(' ');
+const ini = s => String(s || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+
+/* ================= data ================= */
+const BIZ0 = { name: '', phone: '', place: '', address: '', gstin: '', upi: '', gstOn: true, levels: [{ id: 'sp', name: 'Special' }, { id: 'dl', name: 'Dealer' }], terms: 'Goods once sold will not be taken back.\nPayment within the agreed credit days.', pre: { quote: 'QT', invoice: 'INV', order: 'OR', dn: 'DN', in: 'RC', out: 'PV' }, next: { quote: 1, invoice: 1, order: 1, dn: 1, in: 1, out: 1 } };
+const KINDS = ['users', 'brands', 'products', 'shops', 'routes', 'docs', 'money', 'stock', 'notes'];
+const S = {}; KINDS.forEach(k => { S[k] = ld('lv_' + k, []); });
+let biz = Object.assign({}, BIZ0, ld('lv_biz', {}));
+let COL = null, DL = null, ME = null;
+const IMG = {};
+function put(k, rec) { const a = S[k], i = a.findIndex(x => x.id === rec.id); if (i < 0) a.push(rec); else a[i] = rec; sv('lv_' + k, a); rPut(k + '_' + rec.id, Object.assign({ _k: k }, rec)); }
+function del(k, id) { S[k] = S[k].filter(x => x.id !== id); sv('lv_' + k, S[k]); rDel(k + '_' + id); }
+function putBiz() { sv('lv_biz', biz); rPut('biz_main', Object.assign({ _k: 'biz' }, biz)); }
+function rPut(key, o) { if (COL) COL(key).set(JSON.parse(JSON.stringify(o))).catch(() => { }); }
+function rDel(key) { if (COL) COL(key).delete().catch(() => { }); }
+function nextNo(kind) { const n = biz.next[kind] || 1; biz.next[kind] = n + 1; putBiz(); return (biz.pre[kind] || kind.toUpperCase()) + '-' + n; }
+const get = (k, id) => S[k].find(x => x.id === id);
+
+/* images: IndexedDB on this phone + a copy in the synced store */
+const IDB = (() => {
+  let p; const open = () => p || (p = new Promise((res, rej) => { const r = indexedDB.open('lo_vendors', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (m, f) => { const db = await open(); return new Promise((res, rej) => { const q = f(db.transaction('img', m).objectStore('img')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
+  return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)), keys: () => tx('readonly', s => s.getAllKeys()) };
+})();
+async function loadImgs() { try { const ks = await IDB.keys(); for (const k of ks) IMG[k] = await IDB.get(k); render(); } catch (e) { } }
+function setImg(key, data) { if (data) { IMG[key] = data; IDB.set(key, data).catch(() => { }); rPut('img_' + key, { _k: 'img', d: data }); } else { delete IMG[key]; IDB.del(key).catch(() => { }); rDel('img_' + key); } }
+function shrink(file, max) {
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .72)); }; im.onerror = rej; im.src = fr.result; }; fr.onerror = rej; fr.readAsDataURL(file); });
+}
+const thumb = (key, label) => IMG[key] ? `<div class="th"><img src="${esc(IMG[key])}" alt=""></div>` : `<div class="th">${esc(ini(label))}</div>`;
+
+/* ================= users, roles, permissions ================= */
+const PERMS = [['orders', 'Receive orders'], ['quotes', 'Quotations'], ['dn', 'Delivery notes'], ['invoices', 'Invoices'], ['products', 'Add / edit products, brands, rates, schemes'], ['stock', 'Stock in / out'], ['cost', 'See buying cost & margin'], ['shops', 'Add / edit shops & routes'], ['collect', 'Take collections'], ['payments', 'Payments (money out)'], ['accounts', 'Dues & account statements'], ['notify', 'Send offers & reminders'], ['settings', 'Business details & backup'], ['users', 'Logins & roles']];
+const ROLES = { manager: ['Manager', PERMS.map(p => p[0]).filter(p => p !== 'users')], sales: ['Salesman', ['orders', 'quotes', 'dn', 'invoices', 'shops', 'collect', 'accounts', 'notify']], delivery: ['Delivery', ['orders', 'dn', 'collect']], accounts: ['Accountant', ['invoices', 'collect', 'payments', 'accounts', 'cost']], store: ['Store keeper', ['orders', 'dn', 'stock', 'products']], custom: ['Custom', []] };
+const can = p => !!ME && (ME.role === 'owner' || (ME.perms || []).includes(p));
+const roleName = u => u.role === 'owner' ? 'Owner' : (ROLES[u.role] ? ROLES[u.role][0] : 'Staff');
+async function hashPw(pw, salt) {
+  const e = new TextEncoder(), k = await crypto.subtle.importKey('raw', e.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: e.encode(salt), iterations: 120000, hash: 'SHA-256' }, k, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(b)));
+}
+async function setPw(u, pw) { u.salt = uid() + uid(); u.hash = await hashPw(pw, u.salt); }
+function startSession(u, keep) { ME = u; try { sessionStorage.setItem('lv_me', u.id); } catch (e) { } sv('lv_last', u.id); if (keep !== false) sv('lv_keep', { id: u.id, until: Date.now() + 30 * 864e5 }); else sv('lv_keep', null); u.seen = Date.now(); put('users', u); showApp(); }
+function logout() { ME = null; try { sessionStorage.removeItem('lv_me'); } catch (e) { } sv('lv_keep', null); closeAll(); showGate(); }
+
+/* ================= pricing, schemes ================= */
+function offerOn(p, d) { const o = p.offer; return o && num(o.rate) > 0 && (!o.from || o.from <= d) && (!o.to || o.to >= d); }
+const levels = () => biz.levels || [];
+function baseRate(p, shop) {
+  if (typeof shop === 'string') shop = get('shops', shop);
+  if (shop) { const sr = shop.rates && shop.rates[p.id]; if (num(sr) > 0) return { r: num(sr), src: 'Shop rate' }; const lv = shop.level && levels().find(l => l.id === shop.level); if (lv && p.lv && num(p.lv[lv.id]) > 0) return { r: num(p.lv[lv.id]), src: lv.name + ' rate' }; }
+  return { r: num(p.rate), src: 'Normal rate' };
+}
+function priceFor(p, qty, d, shop) {
+  d = d || today(); let r = baseRate(p, shop).r;
+  (p.slabs || []).filter(s => num(s.min) > 0 && num(s.rate) > 0 && num(qty) >= num(s.min)).forEach(s => { r = Math.min(r || Infinity, num(s.rate)); });
+  if (offerOn(p, d)) r = Math.min(r || Infinity, num(p.offer.rate));
+  return r === Infinity ? 0 : r;
+}
+function freeFor(p, qty) { const f = p.free; return f && num(f.buy) > 0 ? Math.floor(num(qty) / num(f.buy)) * num(f.get) : 0; }
+function schemeText(p, shop) {
+  const t = [], base = shop ? baseRate(p, shop).r : Infinity;
+  (p.slabs || []).filter(s => num(s.min) > 0 && num(s.rate) > 0 && num(s.rate) < base).sort((a, b) => num(a.min) - num(b.min)).forEach(s => t.push(num(s.min) + '+ ' + (p.unit || 'Nos') + ' @ ' + rs(s.rate)));
+  if (p.free && num(p.free.buy) > 0) t.push('Buy ' + num(p.free.buy) + ' get ' + num(p.free.get) + ' free');
+  if (offerOn(p, today()) && num(p.offer.rate) < base) t.push((p.offer.label || 'Offer') + ' ' + rs(p.offer.rate) + (p.offer.to ? ' till ' + fmtD(p.offer.to) : ''));
+  return t;
+}
+const isNew = p => p.added && daysSince(p.added) <= 15;
+const low = p => num(p.min) > 0 && num(p.stock) <= num(p.min);
+
+/* ================= documents (orders, quotes, invoices) ================= */
+const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: 'Invoice' };
+const lineAmt = it => r2(num(it.qty) * num(it.rate) * (1 - num(it.disc) / 100));
+function inter(d) { const s = get('shops', d.shopId) || {}, a = String(biz.gstin || '').slice(0, 2), b = String(s.gstin || '').slice(0, 2); return !!(a && b && a !== b); }
+function totals(d) {
+  let sub = 0, tax = 0; d.items.forEach(it => { const a = lineAmt(it); sub += a; if (biz.gstOn) tax += a * num(it.gst) / 100; });
+  sub = r2(sub); tax = r2(tax); const raw = sub + tax, tot = Math.round(raw);
+  return { sub, tax, round: r2(tot - raw), tot, inter: inter(d) };
+}
+function adjStock(pid, q, why, ref) { const p = get('products', pid); if (!p || !q) return; p.stock = r2(num(p.stock) + q); put('products', p); put('stock', { id: uid(), pid, date: today(), q, why, ref: ref || '', by: ME ? ME.name : '' }); }
+function postInvoice(d) {
+  (d.posted || []).forEach(([pid, q]) => adjStock(pid, q, (d.status === 'cancelled' ? 'Cancel of ' : d.status === 'invoiced' ? 'Billed from ' : 'Edit of ') + d.no, d.id));
+  d.posted = [];
+  if (d.status !== 'cancelled' && d.status !== 'invoiced') d.items.forEach(it => { if (!it.pid) return; const q = num(it.qty) + num(it.free); if (q) { adjStock(it.pid, -q, KN[d.kind] + ' ' + d.no, d.id); d.posted.push([it.pid, q]); } });
+}
+function shopBal(sid) {
+  const s = get('shops', sid) || {}; let b = num(s.open);
+  S.docs.forEach(d => { if (d.kind === 'invoice' && d.shopId === sid && d.status !== 'cancelled') b += num(d.tot); });
+  S.money.forEach(m => { if (m.k === 'in' && m.shopId === sid) b -= num(m.amt); });
+  return r2(b);
+}
+function oldestDue(sid) {
+  // money received pays the oldest invoices first
+  const s = get('shops', sid) || {}; let paid = S.money.filter(m => m.k === 'in' && m.shopId === sid).reduce((a, m) => a + num(m.amt), 0) - num(s.open);
+  if (paid < 0) return { date: s.openDate || '', bal: shopBal(sid) };
+  const inv = S.docs.filter(d => d.kind === 'invoice' && d.shopId === sid && d.status !== 'cancelled').sort((a, b) => (a.date + a.no).localeCompare(b.date + b.no));
+  for (const d of inv) { if (paid >= num(d.tot)) { paid -= num(d.tot); continue; } return { date: d.date, bal: shopBal(sid) }; }
+  return null;
+}
+function shopBought(sid, n) {
+  const m = {}; S.docs.filter(d => d.kind === 'invoice' && d.shopId === sid && d.status !== 'cancelled').forEach(d => d.items.forEach(it => { if (it.pid) m[it.pid] = (m[it.pid] || 0) + 1; }));
+  return Object.keys(m).sort((a, b) => m[b] - m[a]).map(id => get('products', id)).filter(p => p && p.active !== false).slice(0, n || 12);
+}
+
+/* LO Connect codes: LP1 = purchase order from a shop, LV1 = our quote / invoice back, LF1 = offer list */
+const norm = s => String(s || '').toLowerCase().replace(/["'”]/g, ' inch ').replace(/[^a-z0-9.]+/g, ' ').trim();
+function matchProduct(name, size, brand) {
+  const nt = norm(name).split(' ').filter(Boolean), sz = norm(size), br = norm(brand); let best = null, bs = 0;
+  S.products.forEach(p => {
+    if (p.active === false) return;
+    const pt = new Set(norm(p.name + ' ' + (p.cat || '')).split(' ')); let s = nt.filter(t => pt.has(t)).length / Math.max(1, nt.length);
+    if (sz) s += norm(p.size) === sz ? .6 : (p.size ? -.4 : 0);
+    if (br) s += norm(p.brand) === br ? .4 : -.2;
+    if (s > bs) { bs = s; best = p; }
+  });
+  return bs >= .75 ? best : null;
+}
+function lineFrom(p, qty, d, sid) { return { pid: p.id, name: p.name, size: p.size || '', brand: p.brand || '', unit: p.unit || 'Nos', hsn: p.hsn || '', gst: num(p.gst), qty: num(qty) || 1, free: freeFor(p, qty || 1), rate: priceFor(p, qty || 1, d, sid), disc: 0, auto: 1 }; }
+function readLP(t) {
+  const m = String(t || '').match(/LP1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
+  const d = unb64(m[1]), sd = d.s || {};
+  let s = (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+  if (!s) { s = { id: uid(), name: sd.n || 'New shop', phone: ph10(sd.p), gstin: sd.g || '', address: sd.a || '', place: '', added: today() }; put('shops', s); }
+  const dup = S.docs.find(x => x.kind === 'order' && x.shopId === s.id && d.no && x.poNo === d.no);
+  if (dup) return { o: dup, dup: true };
+  const o = { id: uid(), kind: 'order', no: nextNo('order'), poNo: d.no || '', date: today(), need: d.x || '', shopId: s.id, note: d.n || '', status: 'new', src: 'LO Connect', items: [], by: ME.name };
+  (d.i || []).forEach(r => { const p = (r[5] && get('products', r[5])) || matchProduct(r[0], r[1], r[2]); const it = p ? lineFrom(p, num(r[3]), o.date, s.id) : { pid: '', name: r[0], size: r[1] || '', brand: r[2] || '', unit: r[4] || 'Nos', qty: num(r[3]), free: 0, rate: 0, disc: 0, gst: 18 }; it.asked = [r[0], r[1], r[2]].filter(Boolean).join(' '); o.items.push(it); });
+  o.tot = totals(o).tot; put('docs', o); return { o };
+}
+const bizCard = () => ({ n: biz.name, p: ph10(biz.phone), g: biz.gstin || '' });
+function lv1(d) { const o = d.kind === 'order' ? null : get('docs', d.fromOrder), dn = d.dnId && get('docs', d.dnId), inv = d.kind === 'invoice', del = d.kind === 'dn', x = totals(d);
+  return 'LV1:' + b64({ v: 1, k: inv ? 'invoice' : del ? 'delivery' : 'quote', po: d.poNo || (o && o.poNo) || '', n: d.no, dn: del ? d.no : dn ? dn.no : '', d: d.date, s: bizCard(), t: inv ? { sub: x.sub, tax: x.tax, round: x.round, tot: x.tot, igst: x.inter ? 1 : 0 } : undefined, i: d.items.map(it => [it.name, it.size || '', it.brand || '', num(it.qty) + ((inv || del) ? num(it.free) : 0), it.unit || 'Nos', (inv || del) && num(it.free) ? r2(lineAmt(it) / (num(it.qty) + num(it.free))) : num(it.rate), it.pid || '', num(it.gst), it.hsn || '']) }); }
+// LG1: goods-received note from LO Connect for one of our delivery notes
+function readLG(t) {
+  const m = String(t || '').match(/LG1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
+  const g = unb64(m[1]), sd = g.s || {};
+  const sh = (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+  const dn = S.docs.find(x => x.kind === 'dn' && x.no === g.dn && (!sh || x.shopId === sh.id));
+  if (!dn) throw new Error('nodn');
+  dn.items.forEach(it => { const r = (g.i || []).find(r => (r[5] && r[5] === it.pid) || (norm(r[0]) === norm(it.name) && norm(r[1]) === norm(it.size))); it.rcv = r ? num(r[3]) : 0; });
+  if (dn.status === 'open') dn.status = 'received'; dn.rcvDate = g.d || today(); dn.rcvNote = g.n || ''; put('docs', dn); return dn;
+}
+function lf1(type, items, shop) { return 'LF1:' + b64({ v: 1, k: 'offer', t: type, d: today(), s: bizCard(), i: items.map(p => [p.name, p.size || '', p.brand || '', p.unit || 'Nos', priceFor(p, 1, today(), shop), schemeText(p, shop).join('; '), p.id]) }); }
+// LR1: the whole price list for one shop, at that shop's rates. LO Connect keeps it and orders from it.
+function lr1(shop, items) { return 'LR1:' + b64({ v: 1, k: 'prices', d: today(), s: bizCard(), to: { n: shop.name, p: ph10(shop.phone) }, i: items.map(p => { const br = baseRate(p, shop).r, sl = (p.slabs || []).filter(x => num(x.min) > 0 && num(x.rate) < br).map(x => [num(x.min), num(x.rate)]); return [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', priceFor(p, 1, today(), shop), num(p.mrp) || 0, num(p.gst), schemeText(p, shop).join('; '), p.cat || '', sl, p.free && num(p.free.buy) ? [num(p.free.buy), num(p.free.get)] : 0]; }) }); }
+function docText(d) {
+  const s = get('shops', d.shopId) || {}, t = totals(d), L = [];
+  L.push('*' + KN[d.kind].toUpperCase() + ' ' + d.no + '* – ' + biz.name);
+  L.push('To: ' + (s.name || '') + (s.place ? ', ' + s.place : '')); L.push('Date: ' + fmtD(d.date) + (d.poNo ? ' · Your order ' + d.poNo : '')); L.push('');
+  if (d.kind === 'dn') { d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + (num(it.qty) + num(it.free)) + ' ' + (it.unit || '') + (num(it.free) ? ' (incl. ' + num(it.free) + ' free)' : ''))); L.push(''); L.push('Please check the goods and tick what you received in LO Connect. The invoice follows for the received quantities.'); L.push(''); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : '')); L.push(''); L.push('LO Connect code (shops: paste this message in LO Connect):'); L.push(lv1(d)); return L.join('\n'); }
+  d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + num(it.qty) + ' ' + (it.unit || '') + ' × ' + rs(it.rate) + (num(it.disc) ? ' less ' + num(it.disc) + '%' : '') + ' = ' + rs(lineAmt(it)) + (num(it.free) ? ' (+' + num(it.free) + ' free)' : '')));
+  L.push(''); if (t.tax) { L.push('Amount: ' + rs(t.sub)); L.push('GST: ' + rs(t.tax)); }
+  L.push('*Total: ' + rs(t.tot) + '*');
+  if (d.kind === 'invoice' && d.shopId) L.push('Your balance now: ' + rs(shopBal(d.shopId)));
+  if (biz.upi && d.kind === 'invoice') L.push('UPI: ' + biz.upi);
+  if (d.note) { L.push(''); L.push('Note: ' + d.note); }
+  L.push(''); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : ''));
+  L.push(''); L.push('LO Connect code (shops: paste this message in LO Connect):'); L.push(lv1(d));
+  return L.join('\n');
+}
+
+/* ================= remote sync (when opened in Claude) ================= */
+async function initDb() {
+  if (!(window.claude && claude.use)) return;
+  try { claude.use('downloads').then(d => { DL = d; render(); }).catch(() => { }); } catch (e) { }
+  try {
+    const db = await claude.use('db'), user = await claude.use('user'); if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const base = 'data/users/' + id;
+    const snap = await Promise.race([db.collection(base).get(), new Promise((_, r) => setTimeout(() => r(new Error('slow')), 10000))]);
+    const cached = !!(snap.metadata && snap.metadata.fromCache);
+    COL = key => db.doc(base + '/' + key);
+    if (snap.docs.length) {
+      const R = {}; KINDS.forEach(k => { R[k] = []; }); let B = null;
+      snap.docs.forEach(x => { const v = Object.assign({}, x.data()); if (!v) return; const k = v._k; delete v._k; if (k === 'biz') B = v; else if (k === 'img') { const key = x.id.slice(4); if (!IMG[key]) { IMG[key] = v.d; IDB.set(key, v.d).catch(() => { }); } } else if (R[k]) R[k].push(v); });
+      KINDS.forEach(k => { const ids = new Set(R[k].map(x => x.id)), mine = S[k].filter(x => !ids.has(x.id)); S[k] = R[k].concat(mine); mine.forEach(x => rPut(k + '_' + x.id, Object.assign({ _k: k }, x))); sv('lv_' + k, S[k]); });
+      if (B) { biz = Object.assign({}, BIZ0, B); sv('lv_biz', biz); }
+    } else if (!cached) {
+      if (biz.name) putBiz(); KINDS.forEach(k => S[k].forEach(x => rPut(k + '_' + x.id, Object.assign({ _k: k }, x))));
+      Object.keys(IMG).forEach(k => rPut('img_' + k, { _k: 'img', d: IMG[k] }));
+    }
+    if (ME) { ME = get('users', ME.id) || ME; render(); } else showGate();
+  } catch (e) { }
+}
+
+/* ================= sheets ================= */
+const stack = [];
+function sheet(title, html, opts) {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="hd"><h3>${esc(title)}</h3>${opts && opts.head || ''}<button class="x" data-a="close" aria-label="Close">×</button></div><div class="bd">${html}</div></div>`;
+  m.addEventListener('click', ev => { if (ev.target === m) closeSheet(); });
+  document.body.appendChild(m); stack.push(m); return m.querySelector('.bd');
+}
+function closeSheet() { const m = stack.pop(); if (m) m.remove(); }
+function closeAll() { while (stack.length) closeSheet(); }
+const top = () => stack[stack.length - 1];
+const q = sel => top().querySelector(sel);
+const val = id => { const e = top() && top().querySelector('#' + id); return e ? e.value.trim() : ''; };
+
+/* ================= gate ================= */
+function showGate() {
+  $('app').hidden = true; $('gate').hidden = false;
+  const has = S.users.length > 0;
+  $('g-login').hidden = !has; $('g-setup').hidden = has; $('g-biz').textContent = biz.name || '';
+  const last = get('users', ld('lv_last', '')); if (last && has) $('l-u').value = last.login;
+}
+$('f-login').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('l-err').textContent = '';
+  const u = S.users.find(x => x.login === $('l-u').value.trim().toLowerCase());
+  if (!u || u.active === false) { $('l-err').textContent = u ? 'This login is switched off. Ask the owner.' : 'No login with this username.'; return; }
+  try { if (await hashPw($('l-p').value, u.salt) !== u.hash) { $('l-err').textContent = 'Wrong password.'; return; } } catch (e) { $('l-err').textContent = 'Sign-in is not available in this browser.'; return; }
+  $('l-p').value = ''; startSession(u, $('l-keep').checked);
+});
+$('f-setup').addEventListener('submit', async ev => {
+  ev.preventDefault(); const login = $('s-u').value.trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,20}$/.test(login)) { $('s-err').textContent = 'Username: 3–20 letters or numbers, no spaces.'; return; }
+  biz.name = $('s-biz').value.trim(); biz.phone = ph10($('s-ph').value); putBiz();
+  const u = { id: uid(), name: $('s-name').value.trim(), login, role: 'owner', perms: [], active: true, added: today() };
+  await setPw(u, $('s-p').value); put('users', u); startSession(u);
+});
+$('b-forgot').addEventListener('click', () => { $('f-reset').hidden = !$('f-reset').hidden; if (!$('f-reset').hidden) $('r-ph').focus(); });
+$('f-reset').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('r-err').textContent = '';
+  const own = S.users.find(u => u.role === 'owner');
+  if (!own) { $('r-err').textContent = 'No owner login on this phone.'; return; }
+  if (!biz.phone) { $('r-err').textContent = 'No business number was saved, so the password cannot be reset. Use Start again below.'; return; }
+  if (ph10($('r-ph').value) !== ph10(biz.phone)) { $('r-err').textContent = 'This is not the business number saved in the app.'; return; }
+  await setPw(own, $('r-p').value); own.active = true; put('users', own); $('l-keep').checked = true;
+  $('f-reset').hidden = true; $('r-p').value = ''; $('l-u').value = own.login; $('l-p').focus(); $('l-err').textContent = ''; toast('Password changed. Your username is ' + own.login);
+});
+$('b-fresh').addEventListener('click', () => A.wipe());
+$('b-demo').addEventListener('click', async () => { await loadDemo(); startSession(S.users[0]); toast('Sample data loaded – change it or start fresh in Backup'); });
+
+/* ================= app shell ================= */
+let TAB = 'home', SEG = { sales: 'orders', shops: 'shops', money: 'in' }, PF = { q: '', brand: '', low: false, cat: '' }, SF = { q: '', route: '' }, DF = '';
+function showApp() {
+  $('gate').hidden = true; $('app').hidden = false;
+  $('h-user').textContent = ME.name.split(' ')[0];
+  $('nv-sales').hidden = !(can('orders') || can('quotes') || can('invoices'));
+  $('nv-money').hidden = !(can('collect') || can('payments') || can('accounts'));
+  tab(TAB === 'sales' && $('nv-sales').hidden ? 'home' : TAB);
+}
+function tab(n) {
+  TAB = n; ['home', 'sales', 'prod', 'shops', 'money'].forEach(x => { $('tab-' + x).classList.toggle('on', x === n); $('nv-' + x).classList.toggle('on', x === n); });
+  render(); window.scrollTo(0, 0);
+}
+function render() {
+  if (!ME || $('app').hidden) return;
+  $('h-sub').textContent = (biz.name || 'Your business') + ' · ' + roleName(ME);
+  const nn = S.docs.filter(d => d.kind === 'order' && d.status === 'new').length; $('nv-dot').hidden = !nn; $('nv-dot').textContent = nn;
+  ({ home: rHome, sales: rSales, prod: rProd, shops: rShops, money: rMoney })[TAB]();
+  const fab = { sales: can({ orders: 'orders', quotes: 'quotes', invoices: 'invoices', dns: 'dn' }[SEG.sales]), prod: can('products'), shops: can('shops'), money: SEG.money === 'in' ? can('collect') : SEG.money === 'out' ? can('payments') : false }[TAB];
+  $('fab').hidden = !fab;
+}
+const ic = { order: '<path d="M4 4h16v6H4zM6 10v10h12V10"/><path d="M10 14h4"/>', inv: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/>', quote: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>', cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>', box: '<path d="M12 3 3 7.5v9L12 21l9-4.5v-9z"/><path d="M3 7.5 12 12l9-4.5"/>', shop: '<path d="M4 9h16l-1-5H5z"/><path d="M5 9v11h14V9"/>', route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>' };
+const svg = k => `<svg viewBox="0 0 24 24">${ic[k]}</svg>`;
+
+/* ---------- HOME ---------- */
+function rHome() {
+  const t = today(), dw = new Date().getDay(), H = [];
+  const ordR = S.routes.filter(r => (r.orderDays || []).includes(dw)), delR = S.routes.filter(r => (r.delivDays || []).includes(dw));
+  H.push(`<div class="hero"><div class="mu">${esc(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h2>Hello, ${esc(ME.name.split(' ')[0])}</h2>`);
+  ordR.forEach(r => { const n = S.shops.filter(s => s.routeId === r.id).length; H.push(`<div class="day"><div class="m"><b>Order day · ${esc(r.name)}</b><div class="mu">${n} shops to ask for orders</div></div>${can('notify') ? `<button class="btn" data-a="notify" data-i="order:${r.id}">Send reminders</button>` : `<button class="btn" data-a="routeOpen" data-i="${r.id}">Open</button>`}</div>`); });
+  delR.forEach(r => { const ids = new Set(S.shops.filter(s => s.routeId === r.id).map(s => s.id)); const n = S.docs.filter(d => ids.has(d.shopId) && ((d.kind === 'invoice' && !d.delivered && !d.dnId && d.status !== 'cancelled') || (d.kind === 'dn' && d.status === 'open') || (d.kind === 'order' && d.status === 'accepted'))).length; H.push(`<div class="day"><div class="m"><b>Delivery day · ${esc(r.name)}</b><div class="mu">${n} bills / orders to deliver</div></div><button class="btn" data-a="routeOpen" data-i="${r.id}">Route</button></div>`); });
+  if (!ordR.length && !delR.length) H.push(`<div class="mu" style="margin-top:6px">${S.routes.length ? 'No route has an order or delivery day today.' : 'Add routes with order and delivery days in Shops → Routes.'}</div>`);
+  H.push('</div>');
+  if (PWA_BTN()) H.push(`<div class="inst">${PWA_BTN()}</div>`);
+  const qa = [];
+  if (can('orders')) qa.push(['pasteOrder', 'order', 'Paste order']); if (can('invoices')) qa.push(['newDoc', 'inv', 'New invoice', 'invoice']); if (can('quotes')) qa.push(['newDoc', 'quote', 'Quotation', 'quote']); if (can('collect')) qa.push(['newMoney', 'cash', 'Collect', 'in']);
+  if (can('notify')) qa.push(['notify', 'bell', 'Notify shops', 'new']); if (can('products')) qa.push(['prodNew', 'box', 'Add product']); if (can('shops')) qa.push(['shopNew', 'shop', 'Add shop']); qa.push(['tab', 'route', 'Routes', 'shops', 'routes']);
+  H.push(`<div class="qa">${qa.slice(0, 8).map(a => `<button data-a="${a[0]}" data-i="${a[3] || ''}"${a[4] ? ` data-s="${a[4]}"` : ''}>${svg(a[1])}${esc(a[2])}</button>`).join('')}</div>`);
+  const sale = S.docs.filter(d => d.kind === 'invoice' && d.date === t && d.status !== 'cancelled').reduce((a, d) => a + num(d.tot), 0);
+  const col = S.money.filter(m => m.k === 'in' && m.date === t).reduce((a, m) => a + num(m.amt), 0);
+  const out = S.shops.reduce((a, s) => a + Math.max(0, shopBal(s.id)), 0), lw = S.products.filter(p => p.active !== false && low(p)).length;
+  const st = [];
+  if (can('invoices')) st.push(['Sales today', rs(sale), 'sales', 'invoices']); if (can('collect') || can('accounts')) st.push(['Collected today', rs(col), 'money', 'in']);
+  if (can('accounts')) st.push(['Due from shops', rs(out), 'money', 'dues']); st.push(['Low stock', lw + (lw === 1 ? ' item' : ' items'), 'prod', 'low']);
+  H.push(`<div class="stats">${st.map(s => `<button class="stat" data-a="tab" data-i="${s[2]}" data-s="${s[3]}"><span>${s[0]}</span><b>${s[1]}</b></button>`).join('')}</div>`);
+  const newO = S.docs.filter(d => d.kind === 'order' && d.status === 'new');
+  if (can('orders')) { H.push(`<div class="sh"><h2>New orders</h2>${newO.length ? `<span class="tag">${newO.length}</span>` : ''}</div>`); H.push(newO.length ? newO.map(docRow).join('') : '<div class="card empty">No new orders. Orders from LO Connect arrive as a WhatsApp message: tap Paste order.</div>'); }
+  const fresh = S.products.filter(p => p.active !== false && isNew(p));
+  if (fresh.length) H.push(`<div class="sh"><h2>New arrivals</h2>${can('notify') ? '<button class="btn bo" style="flex:none" data-a="notify" data-i="new">Tell shops</button>' : ''}</div>` + fresh.slice(0, 4).map(prodRow).join(''));
+  $('tab-home').innerHTML = H.join('');
+}
+
+/* ---------- SALES ---------- */
+const ST = { new: ['New', 'b'], accepted: ['Accepted', 'g'], done: ['Billed', ''], draft: ['Draft', ''], sent: ['Sent', 'b'], won: ['Ordered', 'g'], lost: ['Lost', 'r'], cancelled: ['Cancelled', 'r'], open: ['Unpaid', 'r'], paid: ['Paid', 'g'], dnopen: ['On the way', 'b'], received: ['Received', 'g'], invoiced: ['Billed', ''] };
+function invPaid(d) { const od = oldestDue(d.shopId); return !od || od.date > d.date || (od.date === d.date && false); }
+function docRow(d) {
+  const s = get('shops', d.shopId) || {}; let st = d.status;
+  if (d.kind === 'invoice' && st !== 'cancelled') st = invPaid(d) ? 'paid' : 'open'; if (d.kind === 'dn' && st === 'open') st = 'dnopen';
+  const sv_ = ST[st] || [st, ''];
+  return `<div class="card li${d.kind === 'order' && d.status === 'new' ? ' ord' : ''}" data-a="docOpen" data-i="${d.id}"><div class="m"><b>${esc(s.name || 'No shop')}</b><span class="mu">${esc(d.no)} · ${esc(fmtD(d.date))} · ${d.items.length} items${d.src ? ' · ' + esc(d.src) : ''}</span></div><div class="r"><b class="amt">${num(d.tot) ? rs(d.tot) : ''}</b><span class="tag ${sv_[1]}">${esc(sv_[0])}</span></div></div>`;
+}
+function rSales() {
+  const segs = [['orders', 'Orders', 'orders'], ['dns', 'Delivery notes', 'dn'], ['invoices', 'Invoices', 'invoices'], ['quotes', 'Quotations', 'quotes']].filter(s => can(s[2]));
+  if (!segs.find(s => s[0] === SEG.sales)) SEG.sales = segs[0][0];
+  const kind = { orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn' }[SEG.sales];
+  let L = S.docs.filter(d => d.kind === kind).sort((a, b) => (b.date + b.no).localeCompare(a.date + a.no));
+  if (DF) { const f = DF.toLowerCase(); L = L.filter(d => (d.no + ' ' + ((get('shops', d.shopId) || {}).name || '')).toLowerCase().includes(f)); }
+  $('tab-sales').innerHTML = `<div class="seg" style="margin-top:10px">${segs.map(s => `<button class="${s[0] === SEG.sales ? 'on' : ''}" data-a="seg" data-i="sales" data-s="${s[0]}">${s[1]}</button>`).join('')}</div>
+   <div class="row">${kind === 'order' || kind === 'dn' ? `<button class="btn bb" data-a="pasteOrder">${kind === 'dn' ? 'Paste goods-received from LO Connect' : 'Paste order from LO Connect'}</button>` : ''}<input type="search" id="d-q" placeholder="Search number or shop" value="${esc(DF)}" aria-label="Search"></div>
+   ${L.length ? L.slice(0, 200).map(docRow).join('') : `<div class="card empty">No ${KN[kind].toLowerCase()}s yet.</div>`}`;
+}
+
+/* ---------- PRODUCTS ---------- */
+function prodRow(p) {
+  const sc = schemeText(p), r = priceFor(p, 1);
+  return `<div class="card li" data-a="prodOpen" data-i="${p.id}">${thumb(p.id, p.name)}<div class="m"><b>${esc(pName(p))}</b><span class="mu">${esc([p.brand, p.unit].filter(Boolean).join(' · '))}</span><div>${isNew(p) ? '<span class="tag">New</span>' : ''}${sc.length ? '<span class="tag b">Scheme</span>' : ''}${p.active === false ? '<span class="tag r">Hidden</span>' : ''}</div></div><div class="r"><b class="amt">${rs(r)}</b>${levels().filter(l => p.lv && num(p.lv[l.id])).map(l => `<span class="mu" style="display:block">${esc(l.name)} ${rs(p.lv[l.id])}</span>`).join('')}<span class="mu ${low(p) ? 'red' : ''}">Stock ${num(p.stock)}</span></div></div>`;
+}
+function brandList() { const m = new Map(); S.brands.forEach(b => m.set(b.name.toLowerCase(), b.name)); S.products.forEach(p => { if (p.brand && !m.has(p.brand.toLowerCase())) m.set(p.brand.toLowerCase(), p.brand); }); return [...m.values()].sort(); }
+function rProd() {
+  let L = S.products.slice();
+  if (PF.brand) L = L.filter(p => (p.brand || '').toLowerCase() === PF.brand.toLowerCase());
+  if (PF.low) L = L.filter(low);
+  if (PF.q) { const w = norm(PF.q).split(' '); L = L.filter(p => { const h = norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')); return w.every(x => h.includes(x)); }); }
+  L.sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name));
+  const bl = brandList();
+  $('tab-prod').innerHTML = `<div class="row" style="margin-top:10px"><input type="search" id="p-q" placeholder="Search name, size, brand" value="${esc(PF.q)}" aria-label="Search products"><button class="btn bo" style="flex:none" data-a="brands">Brands</button>${can('stock') ? '<button class="btn bo" style="flex:none" data-a="stockSheet">Stock</button>' : ''}</div>
+   <div class="chips" style="margin-top:8px"><button class="${!PF.brand && !PF.low ? 'on' : ''}" data-a="pf" data-i="">All ${S.products.length}</button><button class="${PF.low ? 'on' : ''}" data-a="pf" data-i="!low">Low stock</button>${bl.map(b => `<button class="${PF.brand === b ? 'on' : ''}" data-a="pf" data-i="${esc(b)}">${esc(b)}</button>`).join('')}</div>
+   ${L.length ? L.slice(0, 300).map(prodRow).join('') : `<div class="card empty">${S.products.length ? 'Nothing matches.' : 'No products yet. Tap + to add your first product.'}</div>`}`;
+}
+
+/* ---------- SHOPS & ROUTES ---------- */
+function shopRow(s) {
+  const r = get('routes', s.routeId), b = can('accounts') ? shopBal(s.id) : null;
+  return `<div class="card li" data-a="shopOpen" data-i="${s.id}">${thumb('shop_' + s.id, s.name)}<div class="m"><b>${esc(s.name)}</b><span class="mu">${esc([s.place, r && r.name].filter(Boolean).join(' · '))}</span></div><div class="r">${b != null ? `<b class="${b > 0 ? 'amt' : 'grn'}">${rs(b)}</b><span class="mu">${b > 0 ? 'due' : 'clear'}</span>` : ''}</div></div>`;
+}
+function routeRow(r) {
+  const n = S.shops.filter(s => s.routeId === r.id).length;
+  return `<div class="card li" data-a="routeOpen" data-i="${r.id}"><div class="th">${svg('route').replace('<svg', '<svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"')}</div><div class="m"><b>${esc(r.name)}</b><span class="mu">${n} shops · ${esc(r.area || '')}</span><div>${(r.orderDays || []).map(d => `<span class="tag b">Order ${DAYS[d]}</span>`).join('')}${(r.delivDays || []).map(d => `<span class="tag">Deliver ${DAYS[d]}</span>`).join('')}</div></div></div>`;
+}
+function rShops() {
+  const seg = SEG.shops;
+  let body;
+  if (seg === 'routes') body = (S.routes.length ? S.routes.map(routeRow).join('') : '<div class="card empty">No routes yet. A route groups shops you visit on the same day.</div>');
+  else {
+    let L = S.shops.slice();
+    if (SF.route) L = L.filter(s => SF.route === '-' ? !s.routeId : s.routeId === SF.route);
+    if (SF.q) { const f = SF.q.toLowerCase(); L = L.filter(s => [s.name, s.place, s.person, s.phone].join(' ').toLowerCase().includes(f)); }
+    L.sort((a, b) => a.name.localeCompare(b.name));
+    body = `<div class="chips"><button class="${!SF.route ? 'on' : ''}" data-a="sf" data-i="">All ${S.shops.length}</button>${S.routes.map(r => `<button class="${SF.route === r.id ? 'on' : ''}" data-a="sf" data-i="${r.id}">${esc(r.name)}</button>`).join('')}<button class="${SF.route === '-' ? 'on' : ''}" data-a="sf" data-i="-">No route</button></div>` + (L.length ? L.map(shopRow).join('') : `<div class="card empty">${S.shops.length ? 'Nothing matches.' : 'No shops yet. Tap + to add a shop.'}</div>`);
+  }
+  $('tab-shops').innerHTML = `<div class="seg" style="margin-top:10px"><button class="${seg === 'shops' ? 'on' : ''}" data-a="seg" data-i="shops" data-s="shops">Shops</button><button class="${seg === 'routes' ? 'on' : ''}" data-a="seg" data-i="shops" data-s="routes">Routes</button></div>
+   ${seg === 'shops' ? `<input type="search" id="s-q" placeholder="Search shop, place, phone" value="${esc(SF.q)}" aria-label="Search shops">` : ''}<div style="margin-top:8px">${body}</div>`;
+}
+
+/* ---------- MONEY ---------- */
+const MODES = ['Cash', 'UPI', 'Bank', 'Cheque'], HEADS = ['Supplier / company', 'Fuel & vehicle', 'Salary', 'Rent', 'Loading & transport', 'Other expense'];
+function moneyRow(m) {
+  const s = get('shops', m.shopId);
+  return `<div class="card li" data-a="moneyOpen" data-i="${m.id}"><div class="m"><b>${esc(m.k === 'in' ? (s ? s.name : 'Shop') : (m.party || m.head))}</b><span class="mu">${esc(m.no)} · ${esc(fmtD(m.date))} · ${esc(m.mode)}${m.ref ? ' · ' + esc(m.ref) : ''}${m.k === 'out' ? ' · ' + esc(m.head) : ''}</span></div><div class="r"><b class="${m.k === 'in' ? 'grn' : 'red'}">${m.k === 'in' ? '+' : '−'}${rs(m.amt)}</b><span class="mu">${esc(m.by || '')}</span></div></div>`;
+}
+function rMoney() {
+  const segs = [['in', 'Collections', can('collect') || can('accounts')], ['out', 'Payments', can('payments')], ['dues', 'Dues', can('accounts')], ['book', 'Cash book', can('accounts') || can('payments')]].filter(s => s[2]);
+  if (!segs.find(s => s[0] === SEG.money)) SEG.money = segs[0][0];
+  const seg = SEG.money; let body = '';
+  if (seg === 'in' || seg === 'out') { const L = S.money.filter(m => m.k === seg).sort((a, b) => (b.date + b.no).localeCompare(a.date + a.no)); body = L.length ? L.slice(0, 200).map(moneyRow).join('') : `<div class="card empty">No ${seg === 'in' ? 'collections' : 'payments'} yet.</div>`; }
+  if (seg === 'dues') {
+    const L = S.shops.map(s => ({ s, b: shopBal(s.id), od: oldestDue(s.id) })).filter(x => x.b > 0).sort((a, b) => b.b - a.b);
+    const tot = L.reduce((a, x) => a + x.b, 0);
+    body = `<div class="card"><div class="mu">Total due from ${L.length} shops</div><div class="ttl amt" style="font-size:30px">${rs(tot)}</div></div>` + (L.length ? L.map(x => { const age = x.od && x.od.date ? daysSince(x.od.date) : 0, over = age > num(x.s.days || 30); return `<div class="card li" data-a="stmt" data-i="${x.s.id}"><div class="m"><b>${esc(x.s.name)}</b><span class="mu">${esc(x.s.place || '')}${age ? ' · oldest bill ' + age + ' days' : ''}</span>${over ? '<span class="tag r">Overdue</span>' : ''}</div><div class="r"><b class="amt">${rs(x.b)}</b><a class="btn bg" style="min-height:34px;padding:4px 10px;font-size:13px" href="${esc(wa(x.s.phone, dueText(x.s)))}" target="_blank" rel="noopener" data-stop="1">Remind</a></div></div>`; }).join('') : '<div class="card empty">No dues. Every shop is clear.</div>');
+  }
+  if (seg === 'book') {
+    const t = today(), m0 = t.slice(0, 8) + '01';
+    const sum = (from, k, f) => S.money.filter(m => m.k === k && m.date >= from && m.date <= t && (!f || f(m))).reduce((a, m) => a + num(m.amt), 0);
+    const sales = from => S.docs.filter(d => d.kind === 'invoice' && d.status !== 'cancelled' && d.date >= from && d.date <= t).reduce((a, d) => a + num(d.tot), 0);
+    const col = (from) => MODES.map(md => [md, sum(from, 'in', m => m.mode === md), sum(from, 'out', m => m.mode === md)]);
+    const blk = (lbl, from) => `<div class="card"><h3 style="font-size:18px">${lbl}</h3><table class="stm"><tr><th>Mode</th><th class="n">In</th><th class="n">Out</th></tr>${col(from).map(r => `<tr><td>${r[0]}</td><td class="n grn">${rs(r[1])}</td><td class="n red">${rs(r[2])}</td></tr>`).join('')}<tr><th>Total</th><th class="n">${rs(sum(from, 'in'))}</th><th class="n">${rs(sum(from, 'out'))}</th></tr></table><div class="row" style="margin-top:8px;justify-content:space-between"><span class="mu">Billed (invoices)</span><b class="amt">${rs(sales(from))}</b></div><div class="row" style="justify-content:space-between"><span class="mu">Net cash in hand change</span><b>${rs(sum(from, 'in', m => m.mode === 'Cash') - sum(from, 'out', m => m.mode === 'Cash'))}</b></div></div>`;
+    body = blk('Today', t) + blk('This month', m0);
+  }
+  $('tab-money').innerHTML = `<div class="seg" style="margin-top:10px">${segs.map(s => `<button class="${s[0] === seg ? 'on' : ''}" data-a="seg" data-i="money" data-s="${s[0]}">${s[1]}</button>`).join('')}</div>${body}`;
+}
+function dueText(s) { const b = shopBal(s.id); return `Dear ${s.person || s.name},\nYour balance with ${biz.name} is *${rs(b)}* as on ${fmtD(today())}.${biz.upi ? '\nUPI: ' + biz.upi : ''}\nPlease arrange the payment. Thank you.`; }
+
+/* ================= PRODUCT EDITOR ================= */
+let P = null;
+function prodSheet(p) {
+  P = JSON.parse(JSON.stringify(p)); P.slabs = P.slabs || []; P.free = P.free || { buy: '', get: '' }; P.offer = P.offer || { rate: '', from: '', to: '', label: '' };
+  const ro = !can('products'), bl = brandList();
+  const b = sheet(p.name ? pName(p) : 'New product');
+  b.innerHTML = `<label class="pic" id="pe-pic" for="pe-file">${IMG[P.id] ? `<img src="${esc(IMG[P.id])}" alt="">` : 'Tap to add a picture'}</label>${ro ? '' : '<input type="file" id="pe-file" accept="image/*" hidden>'}
+   ${!ro && IMG[P.id] ? '<button class="btn bo" style="width:100%;margin-top:6px" data-a="picDel">Remove picture</button>' : ''}
+   <label for="pe-name">Product name</label><input id="pe-name" value="${esc(P.name)}" placeholder="e.g. FR wire 90 m coil">
+   <div class="g2"><div><label for="pe-size">Size / model</label><input id="pe-size" value="${esc(P.size)}" placeholder="e.g. 1.5 sqmm"></div><div><label for="pe-brand">Brand</label><input id="pe-brand" list="pe-bl" value="${esc(P.brand)}"><datalist id="pe-bl">${bl.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div></div>
+   <div class="g2"><div><label for="pe-cat">Category</label><input id="pe-cat" value="${esc(P.cat)}" placeholder="e.g. Wires"></div><div><label for="pe-unit">Unit</label><select id="pe-unit">${UNITS.map(u => `<option${u === (P.unit || 'Nos') ? ' selected' : ''}>${u}</option>`).join('')}</select></div></div>
+   <div class="g3"><div><label for="pe-rate">Rate ₹</label><input id="pe-rate" inputmode="decimal" value="${esc(P.rate)}"></div><div><label for="pe-mrp">MRP ₹</label><input id="pe-mrp" inputmode="decimal" value="${esc(P.mrp)}"></div><div><label for="pe-gst">GST %</label><select id="pe-gst">${[0, 5, 12, 18, 28].map(g => `<option${num(P.gst ?? 18) === g ? ' selected' : ''}>${g}</option>`).join('')}</select></div></div>
+   ${levels().length ? `<div class="g${Math.min(3, levels().length)}">${levels().map(l => `<div><label for="pe-lv-${l.id}">${esc(l.name)} rate ₹</label><input id="pe-lv-${l.id}" data-lvr="${l.id}" inputmode="decimal" value="${esc((P.lv || {})[l.id] || '')}" placeholder="same as rate"></div>`).join('')}</div>` : ''}
+   <div class="g3">${can('cost') ? `<div><label for="pe-cost">Buying cost ₹</label><input id="pe-cost" inputmode="decimal" value="${esc(P.cost)}"></div>` : ''}<div><label for="pe-hsn">HSN</label><input id="pe-hsn" inputmode="numeric" value="${esc(P.hsn)}"></div><div><label for="pe-code">Item code</label><input id="pe-code" value="${esc(P.code)}"></div></div>
+   ${can('cost') ? '<div class="mu" id="pe-mg" style="margin-top:4px"></div>' : ''}
+   <div class="g2"><div><label for="pe-stock">Stock now</label><input id="pe-stock" inputmode="decimal" value="${esc(P.stock ?? '')}" ${p.name && !can('stock') ? 'disabled' : ''}></div><div><label for="pe-min">Alert below</label><input id="pe-min" inputmode="decimal" value="${esc(P.min)}"></div></div>
+   <div class="card" style="margin-top:14px"><h3 style="font-size:18px">Schemes</h3>
+    <div class="mu">Quantity rates: buying this many or more gets the lower rate.</div><div id="pe-slabs"></div>
+    <button class="btn bo" style="width:100%;margin-top:6px" data-a="slabAdd">Add quantity rate</button>
+    <label>Free goods</label><div class="row"><span class="mu">Buy</span><input id="pe-fb" inputmode="numeric" style="flex:1" value="${esc(P.free.buy)}"><span class="mu">get</span><input id="pe-fg" inputmode="numeric" style="flex:1" value="${esc(P.free.get)}"><span class="mu">free</span></div>
+    <label for="pe-ol">Offer rate for a period</label><div class="g2"><input id="pe-ol" placeholder="Name, e.g. Onam offer" value="${esc(P.offer.label)}"><input id="pe-or" inputmode="decimal" placeholder="Offer rate ₹" value="${esc(P.offer.rate)}"></div>
+    <div class="g2" style="margin-top:6px"><div><label for="pe-of">From</label><input id="pe-of" type="date" value="${esc(P.offer.from)}"></div><div><label for="pe-ot">Till</label><input id="pe-ot" type="date" value="${esc(P.offer.to)}"></div></div>
+   </div>
+   <label class="tick"><input type="checkbox" id="pe-act" ${P.active !== false ? 'checked' : ''}> Show to shops and in bills</label>
+   ${ro ? '' : `<div class="g2" style="margin-top:12px">${p.name ? '<button class="btn bx" data-a="prodDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="prodSave">Save</button></div>`}
+   ${p.name ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="stockLog" data-i="${P.id}">Stock history</button>` : ''}`;
+  if (ro) b.querySelectorAll('input,select').forEach(e => { e.disabled = true; });
+  slabsR(); mg();
+  const f = b.querySelector('#pe-file'); if (f) f.addEventListener('change', async () => { if (!f.files[0]) return; try { P._img = await shrink(f.files[0], 640); b.querySelector('#pe-pic').innerHTML = `<img src="${esc(P._img)}" alt="">`; } catch (e) { toast('Could not read this picture'); } });
+  b.addEventListener('input', ev => { const t = ev.target; if (t.dataset.sl) { P.slabs[+t.dataset.sl][t.dataset.f] = t.value; } mg(); });
+}
+function slabsR() { const e = q('#pe-slabs'); if (e) e.innerHTML = P.slabs.map((s, i) => `<div class="row" style="margin-top:6px"><input data-sl="${i}" data-f="min" inputmode="decimal" placeholder="Min qty" value="${esc(s.min)}" style="flex:1" aria-label="Minimum quantity"><input data-sl="${i}" data-f="rate" inputmode="decimal" placeholder="Rate ₹" value="${esc(s.rate)}" style="flex:1" aria-label="Rate"><button class="x" data-a="slabDel" data-i="${i}" aria-label="Remove">×</button></div>`).join(''); }
+function mg() { const e = q('#pe-mg'); if (!e) return; const c = num(val('pe-cost')), r = num(val('pe-rate')); e.textContent = c && r ? 'Margin ' + rs(r - c) + ' (' + r2((r - c) / c * 100) + '% on cost)' : ''; }
+
+/* ================= DOC EDITOR ================= */
+let D = null;
+function docSheet(d) {
+  D = JSON.parse(JSON.stringify(d));
+  const b = sheet((D.no || 'New ' + KN[D.kind].toLowerCase()));
+  const shops = S.shops.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const locked = D.status === 'cancelled';
+  b.innerHTML = `<div class="g2"><div><label for="de-shop">Shop</label><select id="de-shop" ${locked ? 'disabled' : ''}><option value="">Choose shop</option>${shops.map(s => `<option value="${s.id}"${s.id === D.shopId ? ' selected' : ''}>${esc(s.name)}${s.place ? ' – ' + esc(s.place) : ''}</option>`).join('')}</select></div><div><label for="de-date">Date</label><input id="de-date" type="date" value="${esc(D.date)}"></div></div>
+   <div id="de-info" class="mu" style="margin-top:4px"></div>
+   ${D.kind === 'order' && D.poNo ? `<div class="mu">Shop's order no. ${esc(D.poNo)}${D.need ? ' · needed by ' + esc(fmtD(D.need)) : ''}</div>` : ''}
+   <div id="de-lines"></div>
+   ${locked ? '' : `<label for="de-q">Add item</label><input type="search" id="de-q" placeholder="Type name, size or brand" autocomplete="off"><div id="de-res"></div>`}
+   <label for="de-note">Note</label><input id="de-note" value="${esc(D.note)}">
+   <div id="de-tot"></div><div id="de-act"></div>`;
+  linesR(); totR(); actR(); infoR();
+  b.addEventListener('input', ev => {
+    const t = ev.target;
+    if (t.dataset.l != null) { const it = D.items[+t.dataset.l], f = t.dataset.f; it[f] = t.value; if (f === 'rate') it.auto = 0; if (f === 'qty') { const p = get('products', it.pid); if (p) { if (it.auto) { it.rate = priceFor(p, num(it.qty), D.date, D.shopId); const r = q(`[data-l="${t.dataset.l}"][data-f="rate"]`); if (r) r.value = it.rate; } it.free = freeFor(p, num(it.qty)); const fr = q(`[data-l="${t.dataset.l}"][data-f="free"]`); if (fr) fr.value = it.free || ''; } } const a = q('#la-' + t.dataset.l); if (a) a.textContent = rs(lineAmt(it)); totR(); return; }
+    if (t.id === 'de-q') resR(t.value);
+    if (t.id === 'de-note') D.note = t.value;
+  });
+  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'de-shop') { D.shopId = t.value; D.items.forEach(it => { const p = get('products', it.pid); if (p && it.auto) it.rate = priceFor(p, num(it.qty), D.date, D.shopId); }); linesR(); infoR(); totR(); } if (t.id === 'de-date') D.date = t.value; });
+}
+function infoR() { const e = q('#de-info'); if (!e) return; const s = get('shops', D.shopId); e.textContent = s ? [s.phone, s.gstin ? 'GSTIN ' + s.gstin : '', can('accounts') ? 'Balance ' + rs(shopBal(s.id)) : ''].filter(Boolean).join(' · ') : ''; }
+function linesR() {
+  const ro = D.status === 'cancelled';
+  q('#de-lines').innerHTML = D.items.length ? D.items.map((it, i) => { const p = get('products', it.pid), short = ((D.kind === 'invoice' && !D.dnId) || D.kind === 'dn') && !get('docs', D.id) && p && num(p.stock) < num(it.qty) + num(it.free); return `<div class="ln"><div class="top"><b>${esc([it.name, it.size].filter(Boolean).join(' '))}<span class="mu" style="display:block;font-weight:400">${esc([it.brand, it.unit].filter(Boolean).join(' · '))}${p ? ' · stock ' + num(p.stock) + (it.auto ? ' · ' + baseRate(p, D.shopId).src : '') : ' · not in your products'}${it.asked && !it.pid ? '' : ''}</span>${short ? '<span class="tag r">Short of stock</span>' : ''}${!it.pid && D.kind === 'order' ? `<button class="btn bo" style="min-height:32px;font-size:12.5px;padding:2px 8px;margin-top:4px" data-a="lineMatch" data-i="${i}">Pick product</button>` : ''}</b>${ro ? '' : `<button class="x" data-a="lineDel" data-i="${i}" aria-label="Remove">×</button>`}</div>
+   <div class="f">${D.kind === 'dn' ? `<div><span>Qty</span><input data-l="${i}" data-f="qty" inputmode="decimal" value="${esc(it.qty)}" ${ro ? 'disabled' : ''}></div><div><span>Free</span><input data-l="${i}" data-f="free" inputmode="decimal" value="${esc(it.free || '')}" ${ro ? 'disabled' : ''}></div><div><span>Received</span><input data-l="${i}" data-f="rcv" inputmode="decimal" placeholder="–" value="${esc(it.rcv ?? '')}" ${ro ? 'disabled' : ''}></div><div><span>Rate ₹</span><input data-l="${i}" data-f="rate" inputmode="decimal" value="${esc(it.rate)}" ${ro ? 'disabled' : ''}></div></div>` : `<div><span>Qty</span><input data-l="${i}" data-f="qty" inputmode="decimal" value="${esc(it.qty)}" ${ro ? 'disabled' : ''}></div><div><span>Rate ₹</span><input data-l="${i}" data-f="rate" inputmode="decimal" value="${esc(it.rate)}" ${ro ? 'disabled' : ''}></div><div><span>Disc %</span><input data-l="${i}" data-f="disc" inputmode="decimal" value="${esc(it.disc || '')}" ${ro ? 'disabled' : ''}></div><div><span>Free</span><input data-l="${i}" data-f="free" inputmode="decimal" value="${esc(it.free || '')}" ${ro ? 'disabled' : ''}></div></div>`}
+   <div class="row" style="justify-content:space-between;margin-top:4px"><span class="mu">${biz.gstOn ? 'GST ' + num(it.gst) + '%' : ''}</span><b class="amt" id="la-${i}">${rs(lineAmt(it))}</b></div></div>`; }).join('') : '<div class="card empty">No items yet. Search below to add.</div>';
+}
+function totR() { const t = totals(D); q('#de-tot').innerHTML = `<div class="tot">${t.tax ? `<div><span>Amount</span><span>${rs(t.sub)}</span></div><div><span>${t.inter ? 'IGST' : 'CGST + SGST'}</span><span>${rs(t.tax)}</span></div>` : ''}${t.round ? `<div><span>Round off</span><span>${t.round > 0 ? '+' : ''}${t.round}</span></div>` : ''}<div class="big"><span>Total</span><span class="amt">${rs(t.tot)}</span></div></div>`; }
+function resR(s) {
+  const e = q('#de-res'); if (!s.trim()) { e.innerHTML = ''; return; }
+  const w = norm(s).split(' '), L = S.products.filter(p => p.active !== false && w.every(x => norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')).includes(x))).slice(0, 25);
+  e.innerHTML = `<div class="res">${L.map(p => `<button data-a="lineAdd" data-i="${p.id}">${thumb(p.id, p.name)}<span style="flex:1"><b>${esc(pName(p))}</b><span class="mu" style="display:block">${esc(p.brand || '')} · stock ${num(p.stock)}</span></span><b class="amt">${rs(priceFor(p, 1, D.date, D.shopId))}</b></button>`).join('') || '<div class="empty">No product found</div>'}</div>`;
+}
+function actR() {
+  const id = D.id, saved = !!get('docs', id), A_ = [], s = get('shops', D.shopId);
+  if (D.status === 'cancelled') { q('#de-act').innerHTML = `<div class="card"><b class="red">This ${KN[D.kind].toLowerCase()} is cancelled.</b> Stock was put back.</div>`; return; }
+  if (D.kind === 'dn' && D.status === 'invoiced') { const inv = S.docs.find(x => x.dnId === D.id && x.status !== 'cancelled'); q('#de-act').innerHTML = `<div class="card">Billed in <b>${esc(inv ? inv.no : '')}</b>.</div>${inv ? `<button class="btn bb" style="width:100%" data-a="docOpen" data-i="${inv.id}">Open invoice</button>` : ''}`; return; }
+  A_.push(`<button class="btn bp" data-a="docSave">${D.kind === 'invoice' && !D.dnId ? (saved ? 'Save invoice' : 'Save invoice & take stock out') : D.kind === 'dn' && !saved ? 'Save & take stock out' : 'Save'}</button>`);
+  if (saved && D.shopId) {
+    A_.push(`<a class="btn bg" href="${esc(wa(s && s.phone, docText(get('docs', id))))}" target="_blank" rel="noopener" data-a="docSent">WhatsApp</a>`);
+    A_.push(`<button class="btn bo" data-a="docCopy">Copy</button>`);
+    if (DL) A_.push(`<button class="btn bo" data-a="docPdf">PDF</button>`);
+    if (DESK && DESK.window) A_.push(`<button class="btn bo" data-a="docPrint">Print</button>`);
+  }
+  if (saved && D.kind === 'order') { if (D.status === 'new') A_.push('<button class="btn bb" data-a="orderAccept">Accept order</button>'); if (can('quotes')) A_.push('<button class="btn bo" data-a="convert" data-i="quote">Make quotation</button>'); if (can('dn') && D.status !== 'done') A_.push('<button class="btn bb" data-a="convert" data-i="dn">Make delivery note</button>'); if (can('invoices') && D.status !== 'done') A_.push('<button class="btn bo" data-a="convert" data-i="invoice">Invoice without delivery note</button>'); }
+  if (saved && D.kind === 'dn') { if (D.status === 'open') A_.push('<button class="btn bo" data-a="dnRecv">Shop received all</button>'); if (can('invoices')) A_.push('<button class="btn bb" data-a="convert" data-i="invoice">Make invoice</button>'); A_.push('<button class="btn bx" data-a="docCancel">Cancel delivery note</button>'); }
+  if (saved && D.kind === 'quote') { A_.push(`<select id="de-st" aria-label="Quotation status">${['draft', 'sent', 'won', 'lost'].map(x => `<option value="${x}"${D.status === x ? ' selected' : ''}>${ST[x][0]}</option>`).join('')}</select>`); if (can('invoices')) A_.push('<button class="btn bb" data-a="convert" data-i="invoice">Make invoice</button>'); }
+  if (saved && D.kind === 'invoice') { if (D.dnId) { const dn = get('docs', D.dnId); if (dn) A_.push(`<button class="btn bo" data-a="docOpen" data-i="${dn.id}">From ${esc(dn.no)}</button>`); } if (can('collect')) A_.push('<button class="btn bb" data-a="newMoney" data-i="in">Collect payment</button>'); if (!D.dnId) A_.push(`<button class="btn bo" data-a="delivered">${D.delivered ? 'Delivered ✓' : 'Mark delivered'}</button>`); A_.push('<button class="btn bx" data-a="docCancel">Cancel invoice</button>'); }
+  else if (saved && D.kind !== 'dn') A_.push('<button class="btn bx" data-a="docDel">Delete</button>');
+  q('#de-act').innerHTML = `<div class="g2" style="margin-top:12px">${A_.join('')}</div>${saved && D.shopId ? `<div class="mu" style="margin-top:8px">${D.kind === 'dn' ? 'The shop opens this in LO Connect, ticks what arrived and sends back a goods-received code. Paste it in Sales → Delivery notes; the invoice is then made at the received quantities.' : D.kind === 'invoice' ? 'In LO Connect this invoice becomes the shop\'s purchase invoice.' : 'The WhatsApp message carries an LV1 code that the shop pastes in LO Connect.'}</div>` : ''}`;
+  const st = q('#de-st'); if (st) st.addEventListener('change', () => { D.status = st.value; const o = get('docs', D.id); o.status = st.value; put('docs', o); render(); toast('Status: ' + ST[st.value][0]); });
+}
+function saveDoc() {
+  if (!D.shopId) { toast('Choose the shop first'); return false; }
+  if (!D.items.length) { toast('Add at least one item'); return false; }
+  const old = get('docs', D.id); D.items.forEach(it => { it.qty = num(it.qty); it.rate = num(it.rate); it.disc = num(it.disc); it.free = num(it.free); });
+  if (!D.no) D.no = nextNo(D.kind);
+  D.tot = totals(D).tot; D.by = D.by || ME.name; D.at = Date.now();
+  if (D.kind === 'dn') { D.posted = old ? old.posted : []; postInvoice(D); }
+  if (D.kind === 'invoice') {
+    if (D.dnId && !old) { const dn = get('docs', D.dnId); if (dn && dn.status !== 'invoiced') { dn.status = 'invoiced'; postInvoice(dn); put('docs', dn); } const o = get('docs', dn && dn.fromOrder); if (o) { o.status = 'done'; put('docs', o); } }
+    D.posted = old ? old.posted : []; postInvoice(D);
+  }
+  put('docs', D); return true;
+}
+
+/* ================= SHOP EDITOR / VIEW ================= */
+function parseLoc(t) { t = String(t || ''); const m = t.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/) || t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/); return m ? { lat: +m[1], lng: +m[2] } : null; }
+const mapUrl = s => s.lat ? `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}` : (s.maplink && /^https:\/\//.test(s.maplink) ? s.maplink : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.name, s.address || s.place].join(' '))}`);
+function shopSheet(s) {
+  const b = sheet(s.name || 'New shop'), x = s;
+  b.innerHTML = `<label class="pic" for="se-file" style="aspect-ratio:16/7" id="se-pic">${IMG['shop_' + x.id] ? `<img src="${esc(IMG['shop_' + x.id])}" alt="">` : 'Shop photo (optional)'}</label><input type="file" id="se-file" accept="image/*" hidden>
+   <label for="se-name">Shop name</label><input id="se-name" value="${esc(x.name)}">
+   <div class="g2"><div><label for="se-person">Owner / contact</label><input id="se-person" value="${esc(x.person)}"></div><div><label for="se-phone">WhatsApp number</label><input id="se-phone" type="tel" inputmode="numeric" maxlength="10" value="${esc(x.phone)}"></div></div>
+   <div class="g2"><div><label for="se-place">Place</label><input id="se-place" value="${esc(x.place)}"></div><div><label for="se-route">Route</label><select id="se-route"><option value="">No route</option>${S.routes.map(r => `<option value="${r.id}"${r.id === x.routeId ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>
+   <label for="se-level">Rates for this shop</label><select id="se-level"><option value="">Normal rate</option>${levels().map(l => `<option value="${l.id}"${l.id === x.level ? ' selected' : ''}>${esc(l.name)} rate</option>`).join('')}</select>
+   <div class="mu">Rates set only for this shop (Shop → Special rates) come first.</div>
+   <label for="se-addr">Address</label><input id="se-addr" value="${esc(x.address)}">
+   <label for="se-gst">GSTIN</label><input id="se-gst" value="${esc(x.gstin)}" maxlength="15" autocapitalize="characters">
+   <label for="se-loc">Location</label><div class="row"><input id="se-loc" style="flex:1" placeholder="Paste Google Maps link or 11.30, 75.98" value="${esc(x.lat ? x.lat + ', ' + x.lng : (x.maplink || ''))}"><button class="btn bo" style="flex:none" data-a="myLoc">Here</button></div>
+   <div class="mu" id="se-locm">Standing in the shop? Tap Here. Or open Maps, share the shop's pin and paste the link.</div>
+   <div class="g3"><div><label for="se-lim">Credit limit ₹</label><input id="se-lim" inputmode="decimal" value="${esc(x.limit)}"></div><div><label for="se-days">Credit days</label><input id="se-days" inputmode="numeric" value="${esc(x.days ?? 30)}"></div><div><label for="se-open">Opening due ₹</label><input id="se-open" inputmode="decimal" value="${esc(x.open)}"></div></div>
+   <label for="se-note">Note</label><input id="se-note" value="${esc(x.note)}">
+   <div class="g2" style="margin-top:12px">${x.name ? '<button class="btn bx" data-a="shopDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="shopSave" data-i="${x.id}">Save</button></div>`;
+  const f = b.querySelector('#se-file'); f.addEventListener('change', async () => { if (!f.files[0]) return; try { x._img = await shrink(f.files[0], 800); b.querySelector('#se-pic').innerHTML = `<img src="${esc(x._img)}" alt="">`; } catch (e) { toast('Could not read this picture'); } });
+  SH = x;
+}
+let SH = null;
+function shopView(s) {
+  const r = get('routes', s.routeId), bal = shopBal(s.id), L = S.docs.filter(d => d.shopId === s.id).sort((a, b) => (b.date + b.no).localeCompare(a.date + a.no)).slice(0, 8);
+  const b = sheet(s.name);
+  b.innerHTML = `${IMG['shop_' + s.id] ? `<div class="pic" style="aspect-ratio:16/7;cursor:default;border:0"><img src="${esc(IMG['shop_' + s.id])}" alt=""></div>` : ''}
+   <div class="card"><div class="mu">${esc([s.person, s.place, r && r.name ? 'Route ' + r.name : ''].filter(Boolean).join(' · '))}</div><div>${esc(s.address || '')}</div><div class="mu">${esc(s.phone || 'No phone')}${s.gstin ? ' · GSTIN ' + esc(s.gstin) : ''}</div><div class="mu">Gets: ${esc(s.level && levels().find(l => l.id === s.level) ? levels().find(l => l.id === s.level).name + ' rate' : 'Normal rate')}${s.rates && Object.keys(s.rates).length ? ' + ' + Object.keys(s.rates).length + ' special rates' : ''}</div>
+   ${can('accounts') ? `<div class="row" style="justify-content:space-between;margin-top:8px"><span>Balance</span><b class="ttl ${bal > 0 ? 'amt' : 'grn'}" style="font-size:24px">${rs(bal)}</b></div>${num(s.limit) && bal > num(s.limit) ? '<span class="tag r">Over credit limit</span>' : ''}` : ''}</div>
+   <div class="g3"><a class="btn bg" href="${esc(wa(s.phone, ''))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn bo" href="tel:${esc(ph10(s.phone))}">Call</a><a class="btn bo" href="${esc(mapUrl(s))}" target="_blank" rel="noopener">Map</a></div>
+   <div class="g2" style="margin-top:8px">${can('invoices') ? `<button class="btn bp" data-a="newDoc" data-i="invoice" data-s="${s.id}">New invoice</button>` : ''}${can('quotes') ? `<button class="btn bb" data-a="newDoc" data-i="quote" data-s="${s.id}">Quotation</button>` : ''}${can('collect') ? `<button class="btn bb" data-a="newMoney" data-i="in" data-s="${s.id}">Collect</button>` : ''}${can('accounts') ? `<button class="btn bo" data-a="stmt" data-i="${s.id}">Statement</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="order:" data-s="${s.id}">Ask for order</button>` : ''}${can('products') ? `<button class="btn bo" data-a="shopRates" data-i="${s.id}">Special rates${s.rates && Object.keys(s.rates).length ? ' (' + Object.keys(s.rates).length + ')' : ''}</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="prices:" data-s="${s.id}">Send price list</button>` : ''}${can('shops') ? `<button class="btn bo" data-a="shopEdit" data-i="${s.id}">Edit shop</button>` : ''}</div>
+   <div class="sh"><h2 style="font-size:18px">Recent</h2></div>${L.length ? L.map(docRow).join('') : '<div class="mu">No orders or bills yet.</div>'}`;
+}
+
+/* ================= SHOP SPECIAL RATES ================= */
+function shopRatesSheet(sid) {
+  const s = get('shops', sid); if (!s) return; s.rates = s.rates || {};
+  const b = sheet('Rates · ' + s.name), lvl = s.level && levels().find(l => l.id === s.level);
+  b.innerHTML = `<div class="mu">This shop gets ${esc(lvl ? lvl.name + ' rates' : 'normal rates')}. Type a rate to give it a special rate for one item; clear it to go back. Quantity schemes and offers still apply when they are lower.</div>
+   <div class="row" style="margin-top:8px"><input type="search" id="sr-q" placeholder="Search product" style="flex:1"><label class="tick" style="border:0;flex:none"><input type="checkbox" id="sr-only"> Only special</label></div><div id="sr-l"></div>`;
+  const draw = () => { const f = norm(val('sr-q')).split(' ').filter(Boolean), only = q('#sr-only').checked; const L = S.products.filter(p => p.active !== false && (!only || num(s.rates[p.id]) > 0) && f.every(x => norm([p.name, p.size, p.brand, p.cat].join(' ')).includes(x))).sort((a, c) => (a.brand || '').localeCompare(c.brand || '') || a.name.localeCompare(c.name)).slice(0, 80);
+    b.querySelector('#sr-l').innerHTML = L.map(p => { const lr = lvl && p.lv && num(p.lv[lvl.id]); return `<div class="ln row"><b style="flex:1">${esc(pName(p))}<span class="mu" style="display:block;font-weight:400">${esc(p.brand || '')} · normal ${rs(p.rate)}${lr ? ' · ' + esc(lvl.name) + ' ' + rs(lr) : ''}${can('cost') && num(p.cost) ? ' · cost ' + rs(p.cost) : ''}</span></b><input data-sr="${p.id}" inputmode="decimal" style="width:96px;flex:none" placeholder="${esc(String(lr || num(p.rate)))}" value="${esc(s.rates[p.id] || '')}" aria-label="Special rate for ${esc(pName(p))}"></div>`; }).join('') || '<div class="empty">No products</div>'; };
+  draw();
+  b.addEventListener('input', ev => { const t = ev.target; if (t.dataset.sr) { if (num(t.value) > 0) s.rates[t.dataset.sr] = num(t.value); else delete s.rates[t.dataset.sr]; clearTimeout(b._s); b._s = setTimeout(() => put('shops', s), 500); } else if (t.id === 'sr-q') { clearTimeout(b._t); b._t = setTimeout(draw, 250); } });
+  b.addEventListener('change', ev => { if (ev.target.id === 'sr-only') draw(); });
+}
+
+/* ================= STATEMENT ================= */
+function stmtRows(sid, from, to) {
+  const s = get('shops', sid) || {}, E = [];
+  S.docs.forEach(d => { if (d.kind === 'invoice' && d.shopId === sid && d.status !== 'cancelled') E.push({ date: d.date, t: 'Invoice ' + d.no, dr: num(d.tot), cr: 0 }); });
+  S.money.forEach(m => { if (m.k === 'in' && m.shopId === sid) E.push({ date: m.date, t: 'Received ' + m.mode + (m.ref ? ' ' + m.ref : ''), dr: 0, cr: num(m.amt) }); });
+  E.sort((a, b) => a.date.localeCompare(b.date));
+  let open = num(s.open); const rows = [];
+  E.forEach(e => { if (e.date < from) open += e.dr - e.cr; });
+  let bal = open; E.filter(e => e.date >= from && e.date <= to).forEach(e => { bal = r2(bal + e.dr - e.cr); rows.push(Object.assign({ bal }, e)); });
+  return { open: r2(open), rows, close: bal };
+}
+function stmtSheet(sid) {
+  const s = get('shops', sid); if (!s) return; const t = today(), d0 = new Date(); d0.setMonth(d0.getMonth() - 2); d0.setDate(1);
+  const b = sheet('Statement · ' + s.name);
+  b.innerHTML = `<div class="g2"><div><label for="st-f">From</label><input type="date" id="st-f" value="${iso(d0)}"></div><div><label for="st-t">To</label><input type="date" id="st-t" value="${t}"></div></div><div id="st-b"></div>`;
+  const draw = () => {
+    const f = val('st-f') || '2000-01-01', to = val('st-t') || t, R = stmtRows(sid, f, to);
+    const txt = [`*Account statement – ${s.name}*`, `${biz.name} · ${fmtD(f)} to ${fmtD(to)}`, '', `Opening balance: ${rs(R.open)}`].concat(R.rows.map(r => `${fmtD(r.date)} ${r.t}  ${r.dr ? rs(r.dr) + ' Dr' : rs(r.cr) + ' Cr'}  → ${rs(r.bal)}`)).concat(['', `*Balance due: ${rs(R.close)}*`, biz.upi ? 'UPI: ' + biz.upi : '']).filter(x => x !== null).join('\n');
+    STMT = { s, f, to, R, txt };
+    b.querySelector('#st-b').innerHTML = `<div class="card"><table class="stm"><tr><th>Date</th><th>Details</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th></tr><tr><td></td><td>Opening</td><td></td><td></td><td class="n">${rs(R.open)}</td></tr>${R.rows.map(r => `<tr><td>${esc(fmtD(r.date))}</td><td>${esc(r.t)}</td><td class="n">${r.dr ? rs(r.dr) : ''}</td><td class="n grn">${r.cr ? rs(r.cr) : ''}</td><td class="n">${rs(r.bal)}</td></tr>`).join('')}<tr><th></th><th>Balance due</th><th></th><th></th><th class="n amt">${rs(R.close)}</th></tr></table></div>
+     <div class="g3"><a class="btn bg" href="${esc(wa(s.phone, txt))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn bo" data-a="copyTxt">Copy</button>${DL ? '<button class="btn bo" data-a="stmtPdf">PDF</button>' : ''}</div>`;
+  };
+  b.addEventListener('change', draw); draw();
+}
+let STMT = null;
+
+/* ================= MONEY ENTRY ================= */
+function moneySheet(m) {
+  const isIn = m.k === 'in', b = sheet(m.no || (isIn ? 'Collection' : 'Payment'));
+  const shops = S.shops.slice().sort((a, b) => a.name.localeCompare(b.name));
+  b.innerHTML = `${isIn ? `<label for="me-shop">From shop</label><select id="me-shop"><option value="">Choose shop</option>${shops.map(s => `<option value="${s.id}"${s.id === m.shopId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select><div class="mu" id="me-bal"></div>` : `<label for="me-head">For</label><select id="me-head">${HEADS.map(h => `<option${h === m.head ? ' selected' : ''}>${h}</option>`).join('')}</select><label for="me-party">Paid to</label><input id="me-party" value="${esc(m.party)}" placeholder="Company, person or shop">`}
+   <div class="g2"><div><label for="me-amt">Amount ₹</label><input id="me-amt" inputmode="decimal" value="${esc(m.amt)}"></div><div><label for="me-date">Date</label><input id="me-date" type="date" value="${esc(m.date)}"></div></div>
+   <label>Mode</label><div class="days">${MODES.map(md => `<label><input type="radio" name="me-mode" value="${md}"${md === (m.mode || 'Cash') ? ' checked' : ''}><span style="padding:0 12px">${md}</span></label>`).join('')}</div>
+   <label for="me-ref">UPI / cheque / bank reference</label><input id="me-ref" value="${esc(m.ref)}">
+   <label for="me-note">Note</label><input id="me-note" value="${esc(m.note)}">
+   <div class="g2" style="margin-top:12px">${get('money', m.id) ? '<button class="btn bx" data-a="moneyDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="moneySave">Save</button></div>
+   ${get('money', m.id) && isIn ? `<a class="btn bg" style="width:100%;margin-top:8px" target="_blank" rel="noopener" href="${esc(wa((get('shops', m.shopId) || {}).phone, rcptText(m)))}">Send receipt on WhatsApp</a>` : ''}`;
+  MN = m; const bal = () => { const e = b.querySelector('#me-bal'); if (e) { const s = val('me-shop'); e.textContent = s && can('accounts') ? 'Balance now ' + rs(shopBal(s)) : ''; } }; bal();
+  b.addEventListener('change', bal);
+}
+let MN = null;
+const rcptText = m => { const s = get('shops', m.shopId) || {}; return `*Receipt ${m.no}* – ${biz.name}\nReceived ${rs(m.amt)} from ${s.name} by ${m.mode}${m.ref ? ' (' + m.ref + ')' : ''} on ${fmtD(m.date)}.\nBalance now: ${rs(shopBal(m.shopId))}\nThank you.`; };
+
+/* ================= ROUTES ================= */
+let RT = null;
+function routeSheet(r) {
+  RT = JSON.parse(JSON.stringify(r)); RT.order = RT.order || S.shops.filter(s => s.routeId === r.id).map(s => s.id);
+  const edit = can('shops'), b = sheet(r.name || 'New route');
+  const dd = (id, arr) => `<div class="days">${DAYS.map((d, i) => `<label><input type="checkbox" data-dd="${id}" value="${i}"${(arr || []).includes(i) ? ' checked' : ''} ${edit ? '' : 'disabled'}><span>${d}</span></label>`).join('')}</div>`;
+  b.innerHTML = `<label for="re-name">Route name</label><input id="re-name" value="${esc(RT.name)}" placeholder="e.g. Mukkam – Areekode" ${edit ? '' : 'disabled'}>
+   <label for="re-area">Areas</label><input id="re-area" value="${esc(RT.area)}" ${edit ? '' : 'disabled'}>
+   <label>Order days (ask shops for orders)</label>${dd('orderDays', RT.orderDays)}
+   <label>Delivery days</label>${dd('delivDays', RT.delivDays)}
+   <label for="re-staff">Salesman / driver</label><input id="re-staff" value="${esc(RT.staff)}" ${edit ? '' : 'disabled'}>
+   <div class="sh"><h2 style="font-size:18px">Shops in visiting order</h2></div><div id="re-shops"></div>
+   ${edit ? '<label for="re-add">Add shop to route</label><select id="re-add"><option value="">Choose shop</option></select>' : ''}
+   <div id="re-map" style="margin-top:10px"></div>
+   ${edit ? `<div class="g2" style="margin-top:12px">${r.name ? '<button class="btn bx" data-a="routeDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="routeSave">Save</button></div>` : ''}
+   ${r.name && can('notify') ? `<button class="btn bb" style="width:100%;margin-top:8px" data-a="notify" data-i="order:${r.id}">Send order reminders to this route</button>` : ''}`;
+  rsR();
+  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 're-add' && t.value) { RT.order.push(t.value); rsR(); } if (t.dataset.dd) { const k = t.dataset.dd; RT[k] = [...b.querySelectorAll(`[data-dd="${k}"]:checked`)].map(x => +x.value); } });
+}
+function rsR() {
+  const L = RT.order.map(id => get('shops', id)).filter(Boolean), edit = can('shops');
+  q('#re-shops').innerHTML = L.length ? L.map((s, i) => `<div class="ln row"><b style="flex:1">${i + 1}. ${esc(s.name)}<span class="mu" style="display:block;font-weight:400">${esc(s.place || '')}${s.lat ? '' : ' · no location'}</span></b><a class="btn bo" style="flex:none;min-height:36px" href="${esc(mapUrl(s))}" target="_blank" rel="noopener">Map</a>${edit ? `<button class="x" data-a="rMove" data-i="${i}" aria-label="Move up">↑</button><button class="x" data-a="rRem" data-i="${i}" aria-label="Remove">×</button>` : ''}</div>`).join('') : '<div class="mu">No shops on this route yet.</div>';
+  const add = q('#re-add'); if (add) add.innerHTML = '<option value="">Choose shop</option>' + S.shops.filter(s => !RT.order.includes(s.id)).sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${s.id}">${esc(s.name)}${s.routeId ? ' (on another route)' : ''}</option>`).join('');
+  const pts = L.filter(s => s.lat).map(s => s.lat + ',' + s.lng);
+  q('#re-map').innerHTML = pts.length ? `<a class="btn bb" style="width:100%" target="_blank" rel="noopener" href="${esc('https://www.google.com/maps/dir/?api=1&destination=' + pts[pts.length - 1] + (pts.length > 1 ? '&waypoints=' + encodeURIComponent(pts.slice(0, -1).slice(0, 9).join('|')) : ''))}">Open the whole route in Google Maps</a>` : '';
+}
+
+/* ================= NOTIFY SHOPS ================= */
+let NT = null;
+function notifySheet(kind, shopId) {
+  // kind: new | offer | order:<routeId> | text
+  let type = kind.split(':')[0], rid = kind.split(':')[1] || '';
+  NT = { type, rid, shopIds: shopId ? [shopId] : null, pids: null, text: '', sent: {} };
+  const b = sheet('Notify shops');
+  b.innerHTML = `<div class="seg">${[['prices', 'Price list'], ['new', 'New products'], ['offer', 'Offers & schemes'], ['order', 'Order reminder'], ['text', 'Message']].map(t => `<button data-nt="${t[0]}" class="${t[0] === type ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+   <label for="nt-to">Send to</label><select id="nt-to"><option value="">All shops (${S.shops.length})</option>${S.routes.map(r => `<option value="${r.id}">${esc(r.name)} (${S.shops.filter(s => s.routeId === r.id).length})</option>`).join('')}${shopId ? `<option value="shop" selected>${esc((get('shops', shopId) || {}).name)}</option>` : ''}</select>
+   <div id="nt-body"></div><div id="nt-send"></div>
+   <div class="mu" style="margin-top:10px">Each message opens WhatsApp for one shop: send it, come back, tap the next. Messages carry an LF1 code so LO Connect can list the items for the shop.</div>`;
+  if (rid && !shopId) b.querySelector('#nt-to').value = rid;
+  ntBody();
+  b.addEventListener('click', ev => { const t = ev.target.closest('[data-nt]'); if (t) { NT.type = t.dataset.nt; NT.pids = null; b.querySelectorAll('[data-nt]').forEach(x => x.classList.toggle('on', x === t)); ntBody(); } const s = ev.target.closest('[data-sent]'); if (s) { NT.sent[s.dataset.sent] = 1; setTimeout(ntSend, 300); } });
+  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'nt-to') ntSend(); if (t.id === 'nt-br') { NT.brand = t.value; ntSend(); } if (t.dataset.np) { NT.pids = [...b.querySelectorAll('[data-np]:checked')].map(x => x.dataset.np); ntSend(); } });
+  b.addEventListener('input', ev => { if (ev.target.id === 'nt-txt') { NT.text = ev.target.value; ntSendLater(); } });
+}
+let ntT; function ntSendLater() { clearTimeout(ntT); ntT = setTimeout(ntSend, 400); }
+function ntProducts() {
+  const A = S.products.filter(p => p.active !== false);
+  if (NT.type === 'new') return A.filter(isNew);
+  if (NT.type === 'offer') return A.filter(p => schemeText(p).length);
+  return [];
+}
+function ntBody() {
+  const e = q('#nt-body'); const t = NT.type;
+  if (t === 'new' || t === 'offer') { const L = ntProducts(); if (!NT.pids) NT.pids = L.map(p => p.id); const all = t === 'new' ? S.products.filter(p => p.active !== false).sort((a, b) => (b.added || '').localeCompare(a.added || '')) : L;
+    e.innerHTML = `<label>Products in the message</label><div class="card" style="padding:4px 12px;max-height:260px;overflow:auto">${all.length ? all.slice(0, 60).map(p => `<label class="tick"><input type="checkbox" data-np="${p.id}"${NT.pids.includes(p.id) ? ' checked' : ''}>${esc(pName(p))} <span class="mu">${esc(p.brand || '')} · ${rs(priceFor(p, 1))}</span>${isNew(p) ? '<span class="tag">New</span>' : ''}</label>`).join('') : `<div class="empty">${t === 'new' ? 'No products added in the last 15 days.' : 'No products have a scheme yet.'}</div>`}</div>`; }
+  else if (t === 'prices') e.innerHTML = `<label for="nt-br">Brands</label><select id="nt-br"><option value="">All brands (${S.products.filter(p => p.active !== false).length} items)</option>${brandList().map(b => `<option${NT.brand === b ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select><div class="card mu" style="margin-top:8px">Each shop gets the list with its own rates: shop special rates, then its price level, then normal rates, with schemes. In LO Connect the shop opens the list and orders from it; the order comes back to you as a normal LO Connect order.</div>`;
+  else if (t === 'order') e.innerHTML = `<div class="card mu">Each shop gets its own list: the items it bought from you before, with today's rates and schemes, and asks whether it needs any. Shops with no bills yet get your scheme items.</div>`;
+  else e.innerHTML = `<label for="nt-txt">Message</label><textarea id="nt-txt" placeholder="e.g. Our godown is closed on Sunday 15th for stock taking.">${esc(NT.text)}</textarea>`;
+  ntSend();
+}
+function ntTargets() { const to = val('nt-to'); if (to === 'shop' && NT.shopIds) return NT.shopIds.map(id => get('shops', id)).filter(Boolean); let L = S.shops.slice(); if (to) { const r = get('routes', to); L = (r && r.order ? r.order.map(id => get('shops', id)).filter(s => s && s.routeId === to) : []).concat(L.filter(s => s.routeId === to && !(r && r.order || []).includes(s.id))); } return L; }
+function itemLine(p, s) { const sc = schemeText(p, s); return '• ' + pName(p) + (p.brand ? ' – ' + p.brand : '') + ': ' + rs(priceFor(p, 1, today(), s)) + '/' + (p.unit || 'Nos') + (sc.length ? ' (' + sc.join(', ') + ')' : ''); }
+function ntMsg(s) {
+  const t = NT.type, hi = 'Dear ' + (s.person || s.name) + ',';
+  if (t === 'text') return NT.text ? hi + '\n' + NT.text + '\n\n– ' + biz.name : '';
+  if (t === 'prices') { const L = S.products.filter(p => p.active !== false && (!NT.brand || (p.brand || '').toLowerCase() === NT.brand.toLowerCase())).sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name)); if (!L.length) return ''; const sh = L.slice(0, 25); return ['*Price list – ' + biz.name + '*' + (NT.brand ? ' · ' + NT.brand : ''), 'For ' + s.name + ' · ' + fmtD(today()), '', ...sh.map(p => itemLine(p, s)), ...(L.length > sh.length ? ['…and ' + (L.length - sh.length) + ' more items.'] : []), '', 'Open this message in LO Connect to see all rates and order in a few taps.', '', 'LO Connect code:', lr1(s, L)].join('\n'); }
+  let items = t === 'order' ? shopBought(s.id, 12) : (NT.pids || []).map(id => get('products', id)).filter(Boolean);
+  if (t === 'order' && !items.length) items = S.products.filter(p => p.active !== false && schemeText(p).length).slice(0, 10);
+  if (!items.length) return '';
+  const head = { new: '*New arrivals at ' + biz.name + '*', offer: '*Offers this week – ' + biz.name + '*', order: '*Order day – ' + biz.name + '*' }[t];
+  const ask = t === 'order' ? 'Do you need any of these? Reply with the item and quantity' + (get('routes', s.routeId) && (get('routes', s.routeId).delivDays || []).length ? '. Delivery on ' + get('routes', s.routeId).delivDays.map(d => DAYS[d]).join(', ') + '.' : '.') : 'Reply with quantities to order.';
+  return [head, hi, '', ...items.map(p => itemLine(p, s)), '', ask, '', 'LO Connect code:', lf1(t, items, s)].join('\n');
+}
+function ntSend() {
+  const L = ntTargets(), e = q('#nt-send'); if (!e) return;
+  const rows = L.map(s => { const m = ntMsg(s); return { s, m }; });
+  const ok = rows.filter(r => r.m && ph10(r.s.phone).length === 10), done = ok.filter(r => NT.sent[r.s.id]).length;
+  const sample = rows.find(r => r.m);
+  e.innerHTML = `${sample ? `<label>Message preview (${esc(sample.s.name)})</label><div class="code">${esc(sample.m)}</div>` : '<div class="card empty">Nothing to send. Choose products or write a message.</div>'}
+   ${sample && sample.m.length > 60000 ? '<div class="card red">This message is too long for WhatsApp. Choose one brand at a time.</div>' : ''}
+   <div class="sh"><h2 style="font-size:18px">Send · ${done} of ${ok.length} sent</h2></div>
+   ${rows.map(r => { const okk = r.m && ph10(r.s.phone).length === 10; return `<div class="ln row"><b style="flex:1">${esc(r.s.name)}<span class="mu" style="display:block;font-weight:400">${esc(r.s.place || '')}${ph10(r.s.phone).length !== 10 ? ' · no WhatsApp number' : ''}</span></b>${okk ? `<a class="btn ${NT.sent[r.s.id] ? 'bo' : 'bg'}" style="flex:none;min-height:38px" target="_blank" rel="noopener" href="${esc(wa(r.s.phone, r.m))}" data-sent="${r.s.id}">${NT.sent[r.s.id] ? 'Sent ✓' : 'Send'}</a>` : ''}</div>`; }).join('')}`;
+  if (done && !NT.logged) { NT.logged = 1; put('notes', { id: uid(), date: today(), type: NT.type, to: val('nt-to') || 'all', by: ME.name }); }
+}
+
+/* ================= STOCK SHEET ================= */
+function stockSheet() {
+  const b = sheet('Stock in / out');
+  b.innerHTML = `<label for="sk-q">Product</label><input type="search" id="sk-q" placeholder="Search product"><div id="sk-res"></div><div id="sk-f"></div>
+   <div class="sh"><h2 style="font-size:18px">Low stock</h2></div>${S.products.filter(low).map(p => `<div class="ln row" data-a="skPick" data-i="${p.id}" style="cursor:pointer"><b style="flex:1">${esc(pName(p))} <span class="mu">${esc(p.brand || '')}</span></b><span class="red">${num(p.stock)} / ${num(p.min)}</span></div>`).join('') || '<div class="mu">Nothing below its alert level.</div>'}`;
+  b.addEventListener('input', ev => { if (ev.target.id !== 'sk-q') return; const w = norm(ev.target.value).split(' '); const L = ev.target.value.trim() ? S.products.filter(p => w.every(x => norm([p.name, p.size, p.brand].join(' ')).includes(x))).slice(0, 20) : []; b.querySelector('#sk-res').innerHTML = L.length ? `<div class="res">${L.map(p => `<button data-a="skPick" data-i="${p.id}">${thumb(p.id, p.name)}<span style="flex:1"><b>${esc(pName(p))}</b><span class="mu" style="display:block">${esc(p.brand || '')}</span></span><b>${num(p.stock)}</b></button>`).join('')}</div>` : ''; });
+}
+
+/* ================= PRINT (desktop app) ================= */
+function printDoc(x) {
+  const s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax, dn = x.kind === 'dn';
+  let el = $('print'); if (!el) { el = document.createElement('div'); el.id = 'print'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="ph"><div><h1>${esc(biz.name)}</h1><div>${esc([biz.address || biz.place, biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join(' · '))}</div></div><div style="text-align:right"><h2>${esc(KN[x.kind].toUpperCase())}</h2><div>${esc(x.no)} · ${esc(fmtD(x.date))}</div>${x.poNo ? `<div>Your order ${esc(x.poNo)}</div>` : ''}</div></div>
+   <p><b>To: ${esc(s.name || '')}</b><br>${esc([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join(' · '))}</p>
+   <table><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th>${dn ? '' : `<th class="n">Rate</th><th class="n">${G ? 'GST' : 'Disc'}</th><th class="n">Amount</th>`}</tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}${num(it.free) ? ` (+${num(it.free)} free)` : ''}</td><td>${esc(it.hsn || '')}</td><td class="n">${dn ? num(it.qty) + num(it.free) : num(it.qty)} ${esc(it.unit || '')}</td>${dn ? '' : `<td class="n">${money(it.rate)}</td><td class="n">${G ? num(it.gst) + '%' : num(it.disc) ? num(it.disc) + '%' : ''}</td><td class="n">${money(lineAmt(it))}</td>`}</tr>`).join('')}</table>
+   ${dn ? '<p style="margin-top:30px">Received the above goods in good condition.<br><br>Signature: ____________________</p>' : `<table class="tt">${G ? `<tr><td>Amount</td><td class="n">${money(t.sub)}</td></tr>${t.inter ? `<tr><td>IGST</td><td class="n">${money(t.tax)}</td></tr>` : `<tr><td>CGST</td><td class="n">${money(t.tax / 2)}</td></tr><tr><td>SGST</td><td class="n">${money(t.tax / 2)}</td></tr>`}` : ''}${t.round ? `<tr><td>Round off</td><td class="n">${money(t.round)}</td></tr>` : ''}<tr><th>Total ₹</th><th class="n">${money(t.tot)}</th></tr></table>`}
+   ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`;
+  document.body.classList.add('printing');
+  DESK.window.print().catch(() => toast('Printing is busy – click in the window and try again')).finally(() => document.body.classList.remove('printing'));
+}
+
+/* ================= PDF ================= */
+let jsp = null;
+async function pdfLib() { if (jsp) return jsp; await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); jsp = window.jspdf.jsPDF; return jsp; }
+const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function pdfHead(d, title, right) {
+  const W = 210; d.setFillColor(30, 68, 176); d.rect(0, 0, W, 28, 'F'); d.setFillColor(223, 100, 56); d.rect(0, 28, W, 1.6, 'F');
+  d.setTextColor(255, 255, 255); d.setFont('helvetica', 'bold'); d.setFontSize(16); d.text(biz.name || '', 12, 12);
+  d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text([biz.address || biz.place, [biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join('  ·  ')].filter(Boolean), 12, 18);
+  d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(title, W - 12, 12, { align: 'right' }); d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text(right, W - 12, 18, { align: 'right' });
+  d.setTextColor(20, 26, 46);
+}
+async function savePdf(d, name) { try { await DL.save({ filename: name, data: d.output('blob') }); } catch (e) { toast('The PDF was not saved'); } }
+async function docPdf(x) {
+  const J = await pdfLib(), d = new J({ unit: 'mm', format: 'a4' }), s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax;
+  pdfHead(d, KN[x.kind].toUpperCase(), x.no + '  ·  ' + fmtD(x.date));
+  let y = 38; d.setFont('helvetica', 'bold'); d.setFontSize(10); d.text('To: ' + (s.name || ''), 12, y); d.setFont('helvetica', 'normal'); d.setFontSize(9);
+  y += 5; d.text([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join('  ·  '), 12, y);
+  y += 8; const cols = [[12, '#'], [20, 'Item'], [108, 'HSN'], [126, 'Qty'], [146, 'Rate'], [166, G ? 'GST' : 'Disc'], [198, 'Amount']];
+  const hdr = () => { d.setFillColor(234, 240, 255); d.rect(10, y - 4.5, 190, 7, 'F'); d.setFont('helvetica', 'bold'); cols.forEach((c, i) => d.text(c[1], c[0], y, i >= 3 ? { align: i === 6 ? 'right' : 'left' } : undefined)); d.setFont('helvetica', 'normal'); y += 7; };
+  hdr();
+  x.items.forEach((it, i) => { const nm = d.splitTextToSize([it.name, it.size, it.brand].filter(Boolean).join(' ') + (num(it.free) ? '  (+' + num(it.free) + ' free)' : ''), 84); if (y + nm.length * 4.2 > 270) { d.addPage(); y = 20; hdr(); } d.text(String(i + 1), 12, y); d.text(nm, 20, y); d.text(String(it.hsn || ''), 108, y); d.text(num(it.qty) + ' ' + (it.unit || ''), 126, y); d.text(money(it.rate), 146, y); d.text(G ? num(it.gst) + '%' : (num(it.disc) ? num(it.disc) + '%' : ''), 166, y); d.text(money(lineAmt(it)), 198, y, { align: 'right' }); y += nm.length * 4.2 + 2; });
+  y += 2; d.line(120, y, 200, y); y += 5;
+  const tl = (a, b, bold) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.text(a, 140, y); d.text(b, 198, y, { align: 'right' }); y += 5.5; };
+  if (G) { tl('Amount', money(t.sub)); if (t.inter) tl('IGST', money(t.tax)); else { tl('CGST', money(t.tax / 2)); tl('SGST', money(t.tax / 2)); } }
+  if (t.round) tl('Round off', money(t.round)); d.setFontSize(11); tl('Total ₹', money(t.tot), 1); d.setFontSize(9); d.setFont('helvetica', 'normal');
+  y += 4; if (x.note) { d.text('Note: ' + x.note, 12, y); y += 6; } if (biz.upi && x.kind === 'invoice') { d.text('UPI: ' + biz.upi, 12, y); y += 6; }
+  if (biz.terms) d.text(d.splitTextToSize(biz.terms, 120), 12, y);
+  d.text('For ' + biz.name, 198, 282, { align: 'right' });
+  await savePdf(d, x.no + ' ' + (s.name || '') + '.pdf');
+}
+async function stmtPdf() {
+  const { s, f, to, R } = STMT, J = await pdfLib(), d = new J({ unit: 'mm', format: 'a4' });
+  pdfHead(d, 'STATEMENT', fmtD(f) + ' to ' + fmtD(to)); let y = 38;
+  d.setFont('helvetica', 'bold'); d.setFontSize(10); d.text(s.name, 12, y); d.setFont('helvetica', 'normal'); d.setFontSize(9); y += 8;
+  const row = (a, b, c, e, g, bold) => { if (y > 275) { d.addPage(); y = 20; } d.setFont('helvetica', bold ? 'bold' : 'normal'); d.text(a, 12, y); d.text(b, 40, y); d.text(c, 140, y, { align: 'right' }); d.text(e, 168, y, { align: 'right' }); d.text(g, 198, y, { align: 'right' }); y += 6; };
+  row('Date', 'Details', 'Debit', 'Credit', 'Balance', 1); row('', 'Opening balance', '', '', money(R.open));
+  R.rows.forEach(r => row(fmtD(r.date), r.t, r.dr ? money(r.dr) : '', r.cr ? money(r.cr) : '', money(r.bal)));
+  y += 2; row('', 'Balance due', '', '', money(R.close), 1);
+  await savePdf(d, 'Statement ' + s.name + '.pdf');
+}
+
+/* ================= MENU, SETTINGS, USERS, BACKUP ================= */
+function menuSheet() {
+  const b = sheet(ME.name + ' · ' + roleName(ME)), items = [];
+  if (can('notify')) items.push(['notify', 'Notify shops: new products, offers, order day', 'new']);
+  items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
+  if (can('users')) items.push(['users', 'Logins & roles']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
+  items.push(['myPw', 'Change my password']);
+  b.innerHTML = (PWA_BTN() ? `<div class="inst">${PWA_BTN()}</div>` : '') + (DESK && DESK.notification ? '<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="deskNotif">Windows reminders: order days, new orders, low stock</button>' : '') + items.map(i => `<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="${i[0]}" data-i="${i[2] || ''}"${i[3] ? ` data-s="${i[3]}"` : ''}>${esc(i[1])}</button>`).join('') + '<button class="btn bp" style="width:100%;margin-top:16px" data-a="logout">Log out</button><div class="mu" style="margin-top:10px">Data is kept on this phone' + (COL ? ' and synced to your Claude account' : '') + '. Take a backup now and then.</div>';
+}
+function bizSheet() {
+  const b = sheet('Business details');
+  b.innerHTML = `<label for="bz-name">Business name</label><input id="bz-name" value="${esc(biz.name)}">
+   <div class="g2"><div><label for="bz-ph">WhatsApp number</label><input id="bz-ph" type="tel" inputmode="numeric" maxlength="10" value="${esc(biz.phone)}"></div><div><label for="bz-place">Place</label><input id="bz-place" value="${esc(biz.place)}"></div></div>
+   <label for="bz-addr">Address</label><input id="bz-addr" value="${esc(biz.address)}">
+   <div class="g2"><div><label for="bz-gst">GSTIN</label><input id="bz-gst" maxlength="15" value="${esc(biz.gstin)}"></div><div><label for="bz-upi">UPI ID</label><input id="bz-upi" value="${esc(biz.upi)}"></div></div>
+   <label class="tick"><input type="checkbox" id="bz-gon" ${biz.gstOn ? 'checked' : ''}> Add GST on quotations and invoices (rates are without GST)</label>
+   <label>Price levels (rate groups for shops)</label><div id="bz-lv">${levels().map(l => `<div class="row" style="margin-top:6px"><input data-lvn="${l.id}" value="${esc(l.name)}" style="flex:1" aria-label="Price level name"></div>`).join('')}</div><button class="btn bo" style="width:100%;margin-top:6px" data-a="lvAdd">Add price level</button><div class="mu">Clear a name to remove that level.</div>
+   <label>Number prefixes and next numbers</label>${['invoice', 'quote', 'order', 'in', 'out'].map(k => `<div class="row" style="margin-top:6px"><span class="mu" style="width:96px">${{ invoice: 'Invoice', quote: 'Quotation', order: 'Order', in: 'Receipt', out: 'Payment' }[k]}</span><input data-pre="${k}" value="${esc(biz.pre[k])}" style="flex:1" aria-label="Prefix"><input data-nx="${k}" inputmode="numeric" value="${esc(biz.next[k])}" style="flex:1" aria-label="Next number"></div>`).join('')}
+   <label for="bz-terms">Terms on bills</label><textarea id="bz-terms">${esc(biz.terms)}</textarea>
+   <button class="btn bp" style="width:100%;margin-top:12px" data-a="bizSave">Save</button>`;
+}
+function usersSheet() {
+  const b = sheet('Logins & roles');
+  b.innerHTML = S.users.map(u => `<div class="card li" data-a="userOpen" data-i="${u.id}"><div class="th">${esc(ini(u.name))}</div><div class="m"><b>${esc(u.name)}</b><span class="mu">@${esc(u.login)} · ${esc(roleName(u))}${u.seen ? ' · last in ' + esc(new Date(u.seen).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })) : ''}</span>${u.active === false ? '<span class="tag r">Switched off</span>' : ''}</div></div>`).join('') + '<button class="btn bp" style="width:100%;margin-top:8px" data-a="userOpen" data-i="">Add staff login</button><div class="mu" style="margin-top:8px">Staff sign in on this phone with their own username and password and see only what is ticked for them.</div>';
+}
+let UE = null;
+function userSheet(u) {
+  UE = u ? JSON.parse(JSON.stringify(u)) : { id: uid(), name: '', login: '', role: 'sales', perms: ROLES.sales[1].slice(), active: true, added: today() };
+  const own = UE.role === 'owner', b = sheet(u ? u.name : 'New staff login');
+  b.innerHTML = `<label for="ue-name">Name</label><input id="ue-name" value="${esc(UE.name)}">
+   <div class="g2"><div><label for="ue-login">Username</label><input id="ue-login" autocapitalize="none" value="${esc(UE.login)}" ${u ? 'disabled' : ''}></div><div><label for="ue-pw">${u ? 'New password' : 'Password'}</label><input id="ue-pw" type="password" autocomplete="new-password" placeholder="${u ? 'Leave empty to keep' : ''}"></div></div>
+   ${own ? '<div class="card mu">The owner can open everything.</div>' : `<label for="ue-role">Role</label><select id="ue-role">${Object.keys(ROLES).map(k => `<option value="${k}"${k === UE.role ? ' selected' : ''}>${ROLES[k][0]}</option>`).join('')}</select>
+   <div class="card" style="padding:4px 12px" id="ue-perms">${PERMS.map(p => `<label class="tick"><input type="checkbox" data-pm="${p[0]}"${UE.perms.includes(p[0]) ? ' checked' : ''}>${esc(p[1])}</label>`).join('')}</div>
+   <label class="tick"><input type="checkbox" id="ue-act" ${UE.active !== false ? 'checked' : ''}> Login is on</label>`}
+   <div class="g2" style="margin-top:12px">${u && !own ? '<button class="btn bx" data-a="userDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="userSave">Save</button></div>`;
+  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'ue-role') { UE.role = t.value; if (t.value !== 'custom') { UE.perms = ROLES[t.value][1].slice(); b.querySelectorAll('[data-pm]').forEach(x => { x.checked = UE.perms.includes(x.dataset.pm); }); } } if (t.dataset.pm) { UE.perms = [...b.querySelectorAll('[data-pm]:checked')].map(x => x.dataset.pm); UE.role = 'custom'; b.querySelector('#ue-role').value = 'custom'; } });
+}
+function backupJson() { return JSON.stringify({ app: 'lo-vendors', v: 1, at: new Date().toISOString(), biz, data: S, img: IMG }); }
+function backupSheet() {
+  const b = sheet('Backup & restore');
+  b.innerHTML = `<div class="card"><b>Backup</b><div class="mu">Keeps products, pictures, shops, bills, money and logins in one file.</div><div class="g2" style="margin-top:8px">${DL ? '<button class="btn bp" data-a="bkSave">Save backup file</button>' : ''}<button class="btn bo" data-a="bkCopy">Copy backup text</button></div></div>
+   <div class="card"><b>Restore</b><div class="mu">Replaces everything on this phone with the backup.</div><label class="btn bo" style="width:100%;margin-top:8px" for="bk-file">Choose backup file</label><input type="file" id="bk-file" accept=".json,application/json,text/plain" hidden><textarea id="bk-txt" placeholder="…or paste backup text here" style="margin-top:8px"></textarea><button class="btn bb" style="width:100%;margin-top:8px" data-a="bkLoad">Restore from pasted text</button></div>
+   <div class="card"><b>Start fresh</b><div class="mu">Deletes all data on this phone, including logins.</div><button class="btn bx" style="width:100%;margin-top:8px" data-a="wipe">Delete everything</button></div>`;
+  b.querySelector('#bk-file').addEventListener('change', ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => restore(r.result); r.readAsText(f); });
+}
+function restore(t) {
+  try { const o = JSON.parse(t); if (o.app !== 'lo-vendors') throw 0; confirmBox('Replace all data on this phone with this backup from ' + (o.at || '').slice(0, 10) + '?', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = (o.data && o.data[k]) || []; S[k].forEach(x => put(k, x)); }); biz = Object.assign({}, BIZ0, o.biz); putBiz(); Object.keys(o.img || {}).forEach(k => setImg(k, o.img[k])); closeAll(); logout(); toast('Backup restored – sign in again'); }); } catch (e) { toast('This is not a ListOut Vendors backup'); }
+}
+function confirmBox(msg, yes, label) { const b = sheet('Please confirm'); b.innerHTML = `<p>${esc(msg)}</p><div class="g2"><button class="btn bo" data-a="close">No</button><button class="btn bp" id="cf-y">${esc(label || 'Yes')}</button></div>`; b.querySelector('#cf-y').addEventListener('click', () => { closeSheet(); yes(); }); }
+function brandsSheet() {
+  const b = sheet('Brands'), bl = brandList();
+  b.innerHTML = bl.map(n => { const c = S.products.filter(p => (p.brand || '').toLowerCase() === n.toLowerCase()).length; const bo = S.brands.find(x => x.name.toLowerCase() === n.toLowerCase()); return `<div class="card li" data-a="brandPick" data-i="${esc(n)}">${thumb('brand_' + (bo ? bo.id : n), n)}<div class="m"><b>${esc(n)}</b><span class="mu">${c} products</span></div>${can('products') && bo ? `<label class="btn bo" style="flex:none;min-height:36px" for="bf-${bo.id}" data-stop="1">Logo</label><input type="file" accept="image/*" id="bf-${bo.id}" data-bimg="${bo.id}" hidden>` : ''}</div>`; }).join('') + (can('products') ? '<div class="row" style="margin-top:8px"><input id="br-new" placeholder="New brand name" style="flex:1"><button class="btn bp" style="flex:none" data-a="brandAdd">Add</button></div>' : '');
+  b.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset.bimg || !t.files[0]) return; try { setImg('brand_' + t.dataset.bimg, await shrink(t.files[0], 300)); closeSheet(); brandsSheet(); } catch (e) { toast('Could not read this picture'); } });
+}
+function pwSheet() { const b = sheet('Change my password'); b.innerHTML = '<label for="pw-o">Current password</label><input id="pw-o" type="password" autocomplete="current-password"><label for="pw-n">New password</label><input id="pw-n" type="password" autocomplete="new-password"><button class="btn bp" style="width:100%;margin-top:12px" data-a="pwSave">Save</button>'; }
+function orderPasteSheet() {
+  const b = sheet('Paste from LO Connect');
+  b.innerHTML = `<div class="mu">Paste a purchase order (LP1) or a goods-received note (LG1) that a shop sent from LO Connect. Long-press the WhatsApp message, copy, paste here.</div><textarea id="op-t" style="min-height:140px;margin-top:8px" placeholder="LP1:... or LG1:..."></textarea><button class="btn bp" style="width:100%;margin-top:8px" data-a="opRead">Read</button><button class="btn bo" style="width:100%;margin-top:8px" data-a="newDoc" data-i="order">Type an order by hand</button>`;
+}
+
+/* ================= CONNECT YOUR SOFTWARE (import / export / developer formats) ================= */
+const xq = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const toCsv = rows => rows.map(r => r.map(csvCell).join(',')).join('\n');
+function parseCsv(t) {
+  t = String(t || '').replace(/^﻿/, ''); const first = t.split('\n')[0] || '';
+  const sep = (first.match(/\t/g) || []).length > (first.match(/,/g) || []).length ? '\t' : (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cell = '', qt = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i]; if (qt) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else qt = false; } else cell += c; } else if (c === '"') qt = true; else if (c === sep) { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c; }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim()));
+}
+// column names used by Tally, Busy, Marg, Vyapar, Zoho and Excel lists
+const COLS = { name: ['name', 'item', 'item name', 'product', 'product name', 'stock item', 'particulars', 'description'], size: ['size', 'model', 'variant', 'spec'], brand: ['brand', 'make', 'company', 'manufacturer', 'mfr'], cat: ['category', 'group', 'stock group', 'item group', 'cat'], unit: ['unit', 'uom', 'units', 'base unit'], rate: ['rate', 'sale rate', 'selling price', 'sales price', 'price', 'dealer price', 'wholesale', 'standard selling price'], mrp: ['mrp'], cost: ['cost', 'purchase rate', 'purchase price', 'buying price', 'standard cost', 'landing'], gst: ['gst', 'gst %', 'gst rate', 'tax', 'tax %', 'igst rate'], hsn: ['hsn', 'hsn code', 'hsn/sac', 'sac'], stock: ['stock', 'qty', 'quantity', 'closing stock', 'closing qty', 'balance', 'current stock'], min: ['min', 'min stock', 'reorder level', 'minimum'], code: ['code', 'item code', 'sku', 'part no', 'alias', 'barcode'] };
+function mapCols(head) { const m = {}; head.forEach((h, i) => { const k = String(h).toLowerCase().replace(/[^a-z %/]/g, ' ').replace(/\s+/g, ' ').trim(); Object.keys(COLS).forEach(f => { if (m[f] == null && COLS[f].includes(k)) m[f] = i; }); }); return m; }
+let IMP = null;
+function impPreview(t) {
+  const e = q('#ix-pv'); const R = parseCsv(t); if (R.length < 2) { e.innerHTML = '<div class="mu">Need a heading row and at least one item.</div>'; IMP = null; return; }
+  const m = mapCols(R[0]); if (m.name == null) { e.innerHTML = '<div class="mu red">No item name column found. Name the column "Item name" or "Name".</div>'; IMP = null; return; }
+  IMP = { m, rows: R.slice(1) };
+  let up = 0, nw = 0; IMP.rows.forEach(r => { findImp(r, m) ? up++ : nw++; });
+  e.innerHTML = `<div class="card"><b>${IMP.rows.length} items found</b><div class="mu">${nw} new · ${up} will be updated (same code, or same name + size + brand)</div><div class="mu" style="margin-top:6px">Columns read: ${Object.keys(m).map(k => esc(k + ' ← "' + R[0][m[k]] + '"')).join(', ')}</div></div>`;
+}
+function findImp(r, m) { const g = f => m[f] != null ? String(r[m[f]] || '').trim() : ''; const code = g('code'); if (code) { const p = S.products.find(x => x.code && x.code === code); if (p) return p; } return S.products.find(x => norm(x.name) === norm(g('name')) && norm(x.size) === norm(g('size')) && norm(x.brand) === norm(g('brand'))); }
+function impRun() {
+  if (!IMP) return; const { m, rows } = IMP, setStock = q('#ix-st').checked; let n = 0;
+  rows.forEach(r => {
+    const g = f => m[f] != null ? String(r[m[f]] ?? '').trim() : ''; const name = g('name'); if (!name) return;
+    const old = findImp(r, m), p = old ? Object.assign({}, old) : { id: uid(), name, unit: 'Nos', gst: 18, stock: 0, active: true, added: today() };
+    ['name', 'size', 'brand', 'cat', 'hsn', 'code'].forEach(f => { if (g(f)) p[f] = g(f); });
+    if (g('unit')) p.unit = (UNITS.find(u => u.toLowerCase() === g('unit').toLowerCase().replace(/s$/, '')) || g('unit'));
+    ['rate', 'mrp', 'gst', 'min'].forEach(f => { if (g(f) !== '') p[f] = num(g(f)); }); if (g('cost') !== '' && can('cost')) p.cost = num(g('cost'));
+    if (p.brand && !S.brands.find(b => b.name.toLowerCase() === p.brand.toLowerCase())) put('brands', { id: uid(), name: p.brand });
+    const was = old ? num(old.stock) : 0; p.stock = was; put('products', p);
+    if (setStock && g('stock') !== '' && num(g('stock')) !== was) adjStock(p.id, r2(num(g('stock')) - was), old ? 'Stock from other software' : 'Opening stock (import)');
+    n++;
+  });
+  IMP = null; closeAll(); render(); toast(n + ' products imported');
+}
+function inRange(d, f, t) { return d >= f && d <= t; }
+function tallyXml(f, t) {
+  const L = biz.tally || {}, ln = k => L[k] || TL0[k], ymd = d => d.replace(/-/g, '');
+  const inv = S.docs.filter(d => d.kind === 'invoice' && d.status !== 'cancelled' && inRange(d.date, f, t)), rc = S.money.filter(m => m.k === 'in' && inRange(m.date, f, t));
+  const shops = [...new Set(inv.map(d => d.shopId).concat(rc.map(m => m.shopId)))].map(id => get('shops', id)).filter(Boolean);
+  const le = (name, pos, amt) => `<LEDGERENTRIES.LIST><LEDGERNAME>${xq(name)}</LEDGERNAME><ISDEEMEDPOSITIVE>${pos ? 'Yes' : 'No'}</ISDEEMEDPOSITIVE><AMOUNT>${r2(amt).toFixed(2)}</AMOUNT></LEDGERENTRIES.LIST>`;
+  const M = [];
+  shops.forEach(s => M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><LEDGER NAME="${xq(s.name)}" ACTION="Create"><NAME>${xq(s.name)}</NAME><PARENT>Sundry Debtors</PARENT><ISBILLWISEON>Yes</ISBILLWISEON>${s.gstin ? `<PARTYGSTIN>${xq(s.gstin)}</PARTYGSTIN><GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>` : '<GSTREGISTRATIONTYPE>Unregistered</GSTREGISTRATIONTYPE>'}<LEDGERMOBILE>${xq(s.phone || '')}</LEDGERMOBILE></LEDGER></TALLYMESSAGE>`));
+  inv.forEach(d => { const s = get('shops', d.shopId) || { name: 'Cash sale' }, x = totals(d), E = [le(s.name, 1, -x.tot), le(ln('sales'), 0, x.sub)];
+    if (x.tax) { if (x.inter) E.push(le(ln('igst'), 0, x.tax)); else { const h = r2(x.tax / 2); E.push(le(ln('cgst'), 0, h), le(ln('sgst'), 0, r2(x.tax - h))); } }
+    if (x.round) E.push(le(ln('round'), 0, x.round));
+    M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="Sales" ACTION="Create" OBJVIEW="Accounting Voucher View"><DATE>${ymd(d.date)}</DATE><VOUCHERTYPENAME>Sales</VOUCHERTYPENAME><VOUCHERNUMBER>${xq(d.no)}</VOUCHERNUMBER><REFERENCE>${xq(d.poNo || '')}</REFERENCE><PARTYLEDGERNAME>${xq(s.name)}</PARTYLEDGERNAME><NARRATION>${xq(d.items.map(it => [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' x ' + num(it.qty)).join('; '))}</NARRATION><PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>${E.join('')}</VOUCHER></TALLYMESSAGE>`); });
+  rc.forEach(m => { const s = get('shops', m.shopId) || { name: 'Shop' }; M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="Receipt" ACTION="Create"><DATE>${ymd(m.date)}</DATE><VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME><VOUCHERNUMBER>${xq(m.no)}</VOUCHERNUMBER><PARTYLEDGERNAME>${xq(s.name)}</PARTYLEDGERNAME><NARRATION>${xq(m.mode + (m.ref ? ' ' + m.ref : '') + (m.note ? ' – ' + m.note : ''))}</NARRATION>${le(s.name, 0, m.amt)}${le(m.mode === 'Cash' ? ln('cash') : ln('bank'), 1, -m.amt)}</VOUCHER></TALLYMESSAGE>`); });
+  return { xml: `<?xml version="1.0" encoding="UTF-8"?>\n<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>All Masters</REPORTNAME></REQUESTDESC><REQUESTDATA>\n${M.join('\n')}\n</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`, n: inv.length + rc.length };
+}
+const TL0 = { sales: 'Sales', cgst: 'Output CGST', sgst: 'Output SGST', igst: 'Output IGST', round: 'Round Off', cash: 'Cash', bank: 'Bank' };
+function exportData(kind, f, t) {
+  if (kind === 'tally') { const r = tallyXml(f, t); return { name: 'Tally import ' + f + ' to ' + t + '.xml', type: 'application/xml', text: r.xml, n: r.n }; }
+  if (kind === 'inv') { const R = [['Invoice no', 'Date', 'Shop', 'Shop GSTIN', 'Item', 'Size', 'Brand', 'HSN', 'Qty', 'Free', 'Unit', 'Rate', 'Disc %', 'Amount', 'GST %', 'GST amount', 'Invoice total', 'Status']]; S.docs.filter(d => d.kind === 'invoice' && inRange(d.date, f, t)).forEach(d => { const s = get('shops', d.shopId) || {}; d.items.forEach(it => { const a = lineAmt(it); R.push([d.no, d.date, s.name, s.gstin || '', it.name, it.size, it.brand, it.hsn || '', num(it.qty), num(it.free), it.unit, num(it.rate), num(it.disc), a, biz.gstOn ? num(it.gst) : 0, biz.gstOn ? r2(a * num(it.gst) / 100) : 0, num(d.tot), d.status]); }); }); return { name: 'Invoices ' + f + ' to ' + t + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
+  if (kind === 'money') { const R = [['No', 'Date', 'In / out', 'Shop or party', 'Head', 'Mode', 'Reference', 'Amount', 'Note', 'By']]; S.money.filter(m => inRange(m.date, f, t)).forEach(m => R.push([m.no, m.date, m.k === 'in' ? 'Collection' : 'Payment', m.k === 'in' ? (get('shops', m.shopId) || {}).name : m.party, m.head || '', m.mode, m.ref || '', num(m.amt), m.note || '', m.by || ''])); return { name: 'Collections and payments ' + f + ' to ' + t + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
+  if (kind === 'prod') { const c = can('cost'), R = [['Item code', 'Item name', 'Size', 'Brand', 'Category', 'Unit', 'Rate', 'MRP'].concat(c ? ['Cost'] : []).concat(['GST %', 'HSN', 'Stock', 'Min stock', 'Schemes'])]; R[0].splice(7, 0, ...levels().map(l => l.name + ' rate')); S.products.forEach(p => R.push([p.code || '', p.name, p.size || '', p.brand || '', p.cat || '', p.unit, num(p.rate), ...levels().map(l => num((p.lv || {})[l.id]) || ''), num(p.mrp)].concat(c ? [num(p.cost)] : []).concat([num(p.gst), p.hsn || '', num(p.stock), num(p.min), schemeText(p).join('; ')]))); return { name: 'Products and stock ' + today() + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
+  if (kind === 'shops') { const R = [['Shop', 'Contact', 'WhatsApp', 'Place', 'Address', 'GSTIN', 'Route', 'Latitude', 'Longitude', 'Credit limit', 'Credit days', 'Balance']]; S.shops.forEach(s => R.push([s.name, s.person || '', s.phone || '', s.place || '', s.address || '', s.gstin || '', (get('routes', s.routeId) || {}).name || '', s.lat || '', s.lng || '', num(s.limit), num(s.days), shopBal(s.id)])); return { name: 'Shops ' + today() + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
+  if (kind === 'json') { const strip = p => { const x = Object.assign({}, p); if (!can('cost')) delete x.cost; return x; }; const o = { format: 'listout-vendors/1', at: new Date().toISOString(), business: { name: biz.name, gstin: biz.gstin, phone: biz.phone }, products: S.products.map(strip), shops: S.shops, routes: S.routes, invoices: S.docs.filter(d => d.kind === 'invoice' && inRange(d.date, f, t)), orders: S.docs.filter(d => d.kind === 'order' && inRange(d.date, f, t)), quotations: S.docs.filter(d => d.kind === 'quote' && inRange(d.date, f, t)), delivery_notes: S.docs.filter(d => d.kind === 'dn' && inRange(d.date, f, t)), money: S.money.filter(m => inRange(m.date, f, t)) }; return { name: 'ListOut Vendors data ' + f + ' to ' + t + '.json', type: 'application/json', text: JSON.stringify(o, null, 1), n: o.invoices.length + o.money.length }; }
+}
+function connectSheet() {
+  const b = sheet('Connect your software'), t = today(), m0 = t.slice(0, 8) + '01', TL = Object.assign({}, TL0, biz.tally || {});
+  b.innerHTML = `<div class="mu">Use ListOut Vendors beside Tally, Busy, Marg, Vyapar, Zoho or your own billing software: bring your item list and stock in, and send bills and collections back to your accounts.</div>
+   <div class="card"><h3 style="font-size:18px">1 · Bring products in</h3><div class="mu">Export the item list from your software as CSV (Excel → Save as CSV). Columns are found by their names: Item name, Size, Brand, Group, Unit, Rate, MRP, Cost, GST %, HSN, Stock, Item code.</div>
+    <label class="btn bo" style="width:100%;margin-top:8px" for="ix-file">Choose CSV file</label><input type="file" id="ix-file" accept=".csv,.txt,text/csv,text/plain" hidden>
+    <textarea id="ix-txt" placeholder="…or paste rows copied from Excel" style="margin-top:8px"></textarea><div id="ix-pv"></div>
+    <label class="tick"><input type="checkbox" id="ix-st" checked> Set stock to the quantity in the file</label>
+    <button class="btn bp" style="width:100%;margin-top:6px" data-a="impRun">Import products</button></div>
+   <div class="card"><h3 style="font-size:18px">2 · Send to your accounts</h3>
+    <div class="g2"><div><label for="ex-f">From</label><input type="date" id="ex-f" value="${m0}"></div><div><label for="ex-t">To</label><input type="date" id="ex-t" value="${t}"></div></div>
+    ${[['tally', 'Tally: sales + receipts (XML)'], ['inv', 'Invoices with items (CSV)'], ['money', 'Collections & payments (CSV)'], ['prod', 'Products, rates & stock (CSV)'], ['shops', 'Shops & balances (CSV)'], ['json', 'Everything for developers (JSON)']].map(x => `<div class="row" style="margin-top:8px"><span style="flex:1;font-weight:600">${x[1]}</span>${DL ? `<button class="btn bb" style="flex:none" data-a="exSave" data-i="${x[0]}">Save</button>` : ''}<button class="btn bo" style="flex:none" data-a="exCopy" data-i="${x[0]}">Copy</button></div>`).join('')}
+    <details style="margin-top:10px"><summary class="mu" style="cursor:pointer">Tally ledger names</summary>${Object.keys(TL0).map(k => `<div class="row" style="margin-top:6px"><span class="mu" style="width:110px">${{ sales: 'Sales', cgst: 'CGST', sgst: 'SGST', igst: 'IGST', round: 'Round off', cash: 'Cash', bank: 'Bank / UPI' }[k]}</span><input data-tl="${k}" value="${esc(TL[k])}" style="flex:1"></div>`).join('')}<button class="btn bo" style="width:100%;margin-top:8px" data-a="tlSave">Save ledger names</button></details>
+    <div class="mu" style="margin-top:8px">In Tally: Gateway of Tally → Import → Transactions → choose the XML file. Shops are created as ledgers under Sundry Debtors.</div></div>
+   <div class="card"><h3 style="font-size:18px">3 · For developers</h3><div class="mu">Orders, quotations, invoices and offers travel between ListOut apps as short codes inside WhatsApp messages: base64 of JSON, after a prefix. Your software can read and write the same codes.</div>
+    <div class="code" style="max-height:none">LP1: order from a shop (LO Connect → you)
+{"v":1,"k":"po","no":"PO-17","d":"2026-12-12","x":"need by","n":"note",
+ "s":{"n":"shop","p":"phone","g":"GSTIN","a":"address"},
+ "i":[["name","size","brand",qty,"unit"]]}
+
+LV1: your quotation / delivery note / invoice (you → LO Connect)
+{"v":1,"k":"quote|delivery|invoice","po":"PO-17","n":"INV-5","dn":"DN-3",
+ "d":"date","s":{"n":"vendor","p":"phone","g":"GSTIN"},
+ "t":{"sub","tax","round","tot","igst"},
+ "i":[["name","size","brand",qty,"unit",rate,id,gst,"hsn"]]}
+
+LG1: goods received, ticked by the shop (LO Connect → you)
+{"v":1,"k":"grn","po":"PO-17","dn":"DN-3","d":"date","n":"note",
+ "s":{"n":"shop","p":"phone"},"i":[["name","size","brand",qtyReceived,"unit",id]]}
+
+LR1: price list for one shop, at its own rates (you → LO Connect)
+{"v":1,"k":"prices","d":"date","s":{...},"to":{"n":"shop","p":"phone"},
+ "i":[[id,"name","size","brand","unit",rate,mrp,gst,"scheme","category",
+      [[minQty,rate]],[buy,free]]]}
+ Orders made from it come back as LP1 with your item id as the 6th field.
+
+LF1: offer / new products / order-day list (you → shops)
+{"v":1,"k":"offer","t":"new|offer|order","d":"date","s":{...},
+ "i":[["name","size","brand","unit",rate,"scheme"]]}</div>
+    <div class="mu" style="margin-top:8px">A live web API (API keys, webhooks for new orders, two-way stock and price sync) needs the ListOut cloud server. Its plan is in the ListOut project: LO_Open_API_spec.</div></div>`;
+  b.querySelector('#ix-file').addEventListener('change', ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { b.querySelector('#ix-txt').value = r.result; impPreview(r.result); }; r.readAsText(f); });
+  b.addEventListener('input', ev => { if (ev.target.id === 'ix-txt') { clearTimeout(b._t); b._t = setTimeout(() => impPreview(ev.target.value), 300); } });
+}
+
+/* ================= actions ================= */
+const A = {
+  close: closeSheet, menu: menuSheet, logout: () => { closeAll(); logout(); },
+  askLogout() { closeAll(); confirmBox('Log out ' + ME.name + '? You need the username and password to sign in again.', () => { logout(); toast('Logged out'); }, 'Log out'); },
+  tab(i, el) { closeAll(); if (el && el.dataset.s) { if (i === 'prod') { PF = { q: '', brand: '', low: el.dataset.s === 'low' }; } else SEG[i] = el.dataset.s; } tab(i); },
+  seg(i, el) { SEG[i] = el.dataset.s; render(); },
+  pf(i) { if (i === '!low') { PF.low = !PF.low; PF.brand = ''; } else { PF.brand = i; PF.low = false; } render(); },
+  sf(i) { SF.route = i; render(); },
+  fab() { ({ sales: () => A.newDoc({ orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn' }[SEG.sales]), prod: A.prodNew, shops: () => SEG.shops === 'routes' ? routeSheet({ id: uid(), name: '', orderDays: [], delivDays: [] }) : A.shopNew(), money: () => A.newMoney(SEG.money) })[TAB](); },
+  /* products */
+  prodNew() { prodSheet({ id: uid(), name: '', unit: 'Nos', gst: 18, stock: '', active: true }); },
+  prodOpen(id) { const p = get('products', id); if (p) prodSheet(p); },
+  slabAdd() { P.slabs.push({ min: '', rate: '' }); slabsR(); },
+  slabDel(i) { P.slabs.splice(+i, 1); slabsR(); },
+  picDel() { P._img = null; P._del = 1; q('#pe-pic').innerHTML = 'Tap to add a picture'; },
+  prodSave() {
+    const name = val('pe-name'); if (!name) { toast('Type the product name'); return; }
+    const old = get('products', P.id), stockNow = num(val('pe-stock'));
+    Object.assign(P, { name, size: val('pe-size'), brand: val('pe-brand'), cat: val('pe-cat'), unit: val('pe-unit'), rate: num(val('pe-rate')), mrp: num(val('pe-mrp')) || '', gst: num(val('pe-gst')), hsn: val('pe-hsn'), code: val('pe-code'), min: num(val('pe-min')) || '', active: q('#pe-act').checked });
+    if (can('cost')) P.cost = num(val('pe-cost')) || ''; else if (old) P.cost = old.cost;
+    P.lv = {}; top().querySelectorAll('[data-lvr]').forEach(e => { if (num(e.value) > 0) P.lv[e.dataset.lvr] = num(e.value); });
+    P.slabs = P.slabs.filter(s => num(s.min) > 0 && num(s.rate) > 0).map(s => ({ min: num(s.min), rate: num(s.rate) }));
+    P.free = { buy: num(val('pe-fb')) || '', get: num(val('pe-fg')) || '' }; P.offer = { label: val('pe-ol'), rate: num(val('pe-or')) || '', from: val('pe-of'), to: val('pe-ot') };
+    if (P._img) setImg(P.id, P._img); else if (P._del) setImg(P.id, null); delete P._img; delete P._del;
+    if (P.brand && !S.brands.find(b => b.name.toLowerCase() === P.brand.toLowerCase())) put('brands', { id: uid(), name: P.brand });
+    const was = old ? num(old.stock) : 0; P.stock = was; if (!old) P.added = today();
+    put('products', P); if (stockNow !== was && (can('stock') || !old)) adjStock(P.id, r2(stockNow - was), old ? 'Stock correction' : 'Opening stock');
+    closeSheet(); render(); toast(old ? 'Product saved' : 'Product added' + (can('notify') ? ' – tell shops from Home' : ''));
+  },
+  prodDel() { confirmBox('Delete ' + P.name + '? Old bills keep their lines.', () => { del('products', P.id); setImg(P.id, null); closeSheet(); render(); }, 'Delete'); },
+  brands: brandsSheet,
+  brandPick(n) { closeAll(); PF = { q: '', brand: n, low: false }; tab('prod'); },
+  brandAdd() { const n = val('br-new'); if (!n) return; if (!brandList().some(x => x.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); closeSheet(); brandsSheet(); },
+  stockSheet,
+  skPick(id) { const p = get('products', id); const e = q('#sk-f'); e.innerHTML = `<div class="card"><b>${esc(pName(p))}</b> <span class="mu">${esc(p.brand || '')} · now ${num(p.stock)} ${esc(p.unit || '')}</span><div class="g2"><div><label for="sk-n">Quantity</label><input id="sk-n" inputmode="decimal"></div><div><label for="sk-w">Reason</label><select id="sk-w"><option>Stock in (purchase)</option><option>Stock out (damage)</option><option>Return from shop</option><option>Count correction (set to)</option></select></div></div><button class="btn bp" style="width:100%;margin-top:8px" data-a="skSave" data-i="${p.id}">Save</button></div>`; e.scrollIntoView({ block: 'nearest' }); },
+  skSave(id) { const p = get('products', id), n = num(val('sk-n')), w = val('sk-w'); if (!n && !w.startsWith('Count')) return; const qd = w.startsWith('Count') ? r2(n - num(p.stock)) : w.startsWith('Stock out') ? -n : n; adjStock(id, qd, w); closeSheet(); stockSheet(); render(); toast('Stock now ' + num(get('products', id).stock)); },
+  stockLog(id) { const L = S.stock.filter(x => x.pid === id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60); const b = sheet('Stock history'); b.innerHTML = L.length ? `<table class="stm"><tr><th>Date</th><th>What</th><th class="n">Qty</th></tr>${L.map(x => `<tr><td>${esc(fmtD(x.date))}</td><td>${esc(x.why)}<span class="mu" style="display:block">${esc(x.by)}</span></td><td class="n ${x.q < 0 ? 'red' : 'grn'}">${x.q > 0 ? '+' : ''}${x.q}</td></tr>`).join('')}</table>` : '<div class="empty">No stock moves yet.</div>'; },
+  /* docs */
+  newDoc(kind, el) { closeAll(); docSheet({ id: uid(), kind, no: '', date: today(), shopId: (el && el.dataset.s) || '', items: [], note: '', status: kind === 'order' ? 'new' : kind === 'quote' ? 'draft' : 'open' }); },
+  docOpen(id) { const d = get('docs', id); if (d) docSheet(d); },
+  lineAdd(id) { const p = get('products', id); D.items.push(lineFrom(p, 1, D.date, D.shopId)); q('#de-q').value = ''; q('#de-res').innerHTML = ''; linesR(); totR(); q('#de-q').focus(); },
+  lineDel(i) { D.items.splice(+i, 1); linesR(); totR(); },
+  lineMatch(i) { const it = D.items[+i]; const t = q('#de-q'); t.value = [it.name, it.size].join(' '); resR(t.value); t.scrollIntoView({ block: 'center' }); D._replace = +i; toast('Pick the product for "' + it.name + '"'); },
+  docSave() { if (D._replace != null) delete D._replace; if (!saveDoc()) return; const d = get('docs', D.id); closeSheet(); docSheet(d); render(); toast(KN[d.kind] + ' ' + d.no + ' saved'); },
+  docSent() { const d = get('docs', D.id); if (d.kind === 'quote' && d.status === 'draft') { d.status = 'sent'; put('docs', d); D.status = 'sent'; render(); } },
+  docCopy() { const d = get('docs', D.id); navigator.clipboard.writeText(docText(d)).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  docPdf() { docPdf(get('docs', D.id)).catch(() => toast('PDF needs internet the first time')); },
+  orderAccept() { const d = get('docs', D.id); d.status = 'accepted'; put('docs', d); closeSheet(); docSheet(d); render(); toast('Order accepted'); },
+  convert(kind) {
+    if (!saveDoc()) return; const src = get('docs', D.id);
+    const n = { id: uid(), kind, no: '', date: today(), shopId: src.shopId, poNo: src.poNo || '', fromOrder: src.kind === 'order' ? src.id : src.fromOrder || '', from: src.id, items: src.items.filter(it => it.pid || num(it.rate)).map(it => { const x = Object.assign({}, it); delete x.rcv; return x; }), note: src.note || '', status: kind === 'quote' ? 'draft' : 'open' };
+    if (src.kind === 'dn') { n.dnId = src.id; n.items = []; src.items.forEach(it => { if (!(it.pid || num(it.rate))) return; const x = Object.assign({}, it); delete x.rcv; if (it.rcv !== '' && it.rcv != null) { const got = num(it.rcv), all = num(it.qty) + num(it.free); if (got < all) { if (got <= num(it.free)) { x.free = got; x.qty = 0; } else { x.qty = r2(got - num(it.free)); } } } if (num(x.qty) || num(x.free)) n.items.push(x); }); }
+    if (src.kind === 'order') { src.status = kind === 'invoice' || kind === 'dn' ? 'done' : 'accepted'; put('docs', src); }
+    if (src.kind === 'quote' && kind === 'invoice') { src.status = 'won'; put('docs', src); }
+    closeSheet(); docSheet(n); toast('Check the ' + KN[kind].toLowerCase() + ', then Save'); render();
+  },
+  delivered() { const d = get('docs', D.id); d.delivered = !d.delivered; put('docs', d); D.delivered = d.delivered; actR(); render(); },
+  docCancel() { const k = KN[D.kind].toLowerCase(); confirmBox('Cancel ' + k + ' ' + D.no + '? Its stock goes back' + (D.kind === 'invoice' ? ' and it drops out of the shop balance.' : '.'), () => { const d = get('docs', D.id); d.status = 'cancelled'; postInvoice(d); put('docs', d); if (d.kind === 'invoice' && d.dnId) { const dn = get('docs', d.dnId); if (dn) { dn.status = 'received'; postInvoice(dn); put('docs', dn); } } closeSheet(); render(); toast(KN[d.kind] + ' cancelled'); }, 'Cancel ' + k); },
+  dnRecv() { const d = get('docs', D.id); d.items.forEach(it => { it.rcv = num(it.qty) + num(it.free); }); d.status = 'received'; d.rcvDate = today(); put('docs', d); closeSheet(); docSheet(d); render(); toast('Marked received – make the invoice'); },
+  docDel() { confirmBox('Delete ' + D.no + '?', () => { del('docs', D.id); closeSheet(); render(); }, 'Delete'); },
+  pasteOrder() { closeAll(); orderPasteSheet(); },
+  opRead() { try { const tx = val('op-t'); if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + ' short items' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { toast('No LO Connect order code (LP1) in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
+  /* shops */
+  shopNew() { shopSheet({ id: uid(), name: '', days: 30 }); },
+  shopOpen(id) { const s = get('shops', id); if (s) shopView(s); },
+  shopEdit(id) { shopSheet(JSON.parse(JSON.stringify(get('shops', id)))); },
+  myLoc() { const m = q('#se-locm'); if (!navigator.geolocation) { m.textContent = 'Location is not available here. Paste a Maps link instead.'; return; } m.textContent = 'Finding location…'; navigator.geolocation.getCurrentPosition(p => { q('#se-loc').value = p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6); m.textContent = 'Location set (±' + Math.round(p.coords.accuracy) + ' m).'; }, () => { m.textContent = 'Location is blocked in this view. Open Maps, drop a pin at the shop, share it and paste the link here.'; }, { timeout: 12000, enableHighAccuracy: true }); },
+  shopSave(id) {
+    const name = val('se-name'); if (!name) { toast('Type the shop name'); return; }
+    const old = get('shops', id) || { added: today() }, x = Object.assign({}, old, { id, name, person: val('se-person'), phone: ph10(val('se-phone')), place: val('se-place'), routeId: val('se-route'), address: val('se-addr'), level: val('se-level'), gstin: val('se-gst').toUpperCase(), limit: num(val('se-lim')) || '', days: num(val('se-days')) || 30, open: num(val('se-open')) || '', note: val('se-note') });
+    const lt = val('se-loc'), ll = parseLoc(lt); if (ll) { x.lat = ll.lat; x.lng = ll.lng; x.maplink = ''; } else { delete x.lat; delete x.lng; x.maplink = lt; }
+    if (SH && SH._img) setImg('shop_' + id, SH._img);
+    if (x.routeId && x.routeId !== old.routeId) { const r = get('routes', x.routeId); if (r) { r.order = (r.order || []).filter(i => i !== id).concat(id); put('routes', r); } }
+    put('shops', x); closeAll(); render(); shopView(x); toast('Shop saved');
+  },
+  shopDel() { const has = S.docs.some(d => d.shopId === SH.id) || S.money.some(m => m.shopId === SH.id); if (has) { toast('This shop has bills or payments; it cannot be deleted'); return; } confirmBox('Delete ' + SH.name + '?', () => { del('shops', SH.id); closeAll(); render(); }, 'Delete'); },
+  stmt(id) { stmtSheet(id); },
+  shopRates(id) { shopRatesSheet(id); },
+  lvAdd() { const e = q('#bz-lv'); e.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:6px"><input data-lvn="${uid()}" placeholder="e.g. Contractor" style="flex:1" aria-label="Price level name"></div>`); e.lastElementChild.querySelector('input').focus(); },
+  copyTxt() { navigator.clipboard.writeText(STMT.txt).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  stmtPdf() { stmtPdf().catch(() => toast('PDF needs internet the first time')); },
+  /* routes */
+  routeOpen(id) { closeAll(); const r = get('routes', id); if (r) routeSheet(r); },
+  rMove(i) { i = +i; if (!i) return; const o = RT.order; [o[i - 1], o[i]] = [o[i], o[i - 1]]; rsR(); },
+  rRem(i) { RT.order.splice(+i, 1); rsR(); },
+  routeSave() {
+    const name = val('re-name'); if (!name) { toast('Type the route name'); return; }
+    Object.assign(RT, { name, area: val('re-area'), staff: val('re-staff') });
+    S.shops.forEach(s => { const on = RT.order.includes(s.id); if (on && s.routeId !== RT.id) { const r0 = get('routes', s.routeId); if (r0) { r0.order = (r0.order || []).filter(i => i !== s.id); put('routes', r0); } s.routeId = RT.id; put('shops', s); } else if (!on && s.routeId === RT.id) { s.routeId = ''; put('shops', s); } });
+    put('routes', RT); closeSheet(); render(); toast('Route saved');
+  },
+  routeDel() { confirmBox('Delete route ' + RT.name + '? Shops stay.', () => { S.shops.filter(s => s.routeId === RT.id).forEach(s => { s.routeId = ''; put('shops', s); }); del('routes', RT.id); closeSheet(); render(); }, 'Delete'); },
+  /* money */
+  newMoney(k, el) { const sid = (el && el.dataset.s) || (k === 'in' && D && stack.length && D.shopId) || ''; const inv = k === 'in' && D && stack.length && D.kind === 'invoice' ? D : null; moneySheet({ id: uid(), k: k || 'in', date: today(), mode: 'Cash', shopId: sid, amt: inv ? Math.max(0, shopBal(sid)) || '' : '', head: HEADS[0], note: inv ? 'Against ' + inv.no : '' }); },
+  moneyOpen(id) { const m = get('money', id); if (m) moneySheet(m); },
+  moneySave() {
+    const m = MN, amt = num(val('me-amt')); if (!amt) { toast('Type the amount'); return; }
+    if (m.k === 'in') { m.shopId = val('me-shop'); if (!m.shopId) { toast('Choose the shop'); return; } } else { m.head = val('me-head'); m.party = val('me-party'); }
+    Object.assign(m, { amt, date: val('me-date') || today(), mode: (q('[name="me-mode"]:checked') || {}).value || 'Cash', ref: val('me-ref'), note: val('me-note') });
+    if (!m.no) { m.no = nextNo(m.k); m.by = ME.name; }
+    put('money', m); closeSheet(); render(); if (m.k === 'in') moneySheet(m); toast(m.k === 'in' ? 'Collection saved – send the receipt' : 'Payment saved');
+  },
+  moneyDel() { confirmBox('Delete ' + MN.no + '?', () => { del('money', MN.id); closeAll(); render(); }, 'Delete'); },
+  /* notify */
+  notify(i, el) { closeAll(); notifySheet(i || 'new', el && el.dataset.s); },
+  /* settings, users */
+  connect: connectSheet, impRun,
+  async pwaInstall() { if (!BIP) return; BIP.prompt(); try { await BIP.userChoice; } catch (e) { } BIP = null; render(); },
+  async deskInstall() { try { const r = await DESK.install.request(); if (r === 'installed') { toast('Installing ListOut Vendors as an app…'); INST = instHTML(await DESK.install.state()); render(); } } catch (e) { toast('Install is not available here'); } },
+  async deskOpen() { try { await DESK.install.open(); } catch (e) { } },
+  async deskNotif() { try { const r = await DESK.permissions.request(['notifications']); if (r.notifications === 'granted') { closeAll(); deskRemind(true); toast('Reminders are on'); } else if (r.notifications === 'denied') await DESK.permissions.manage(); else toast('Reminders are not available'); } catch (e) { toast('Reminders are not available'); } },
+  docPrint() { printDoc(get('docs', D.id)); },
+  exSave(k) { const r = exportData(k, val('ex-f'), val('ex-t')); if (!r.n) { toast('Nothing in these dates'); return; } DL.save({ filename: r.name, data: new Blob([r.text], { type: r.type }) }).then(() => toast(r.n + ' records saved'), () => toast('The file was not saved')); },
+  exCopy(k) { const r = exportData(k, val('ex-f'), val('ex-t')); if (!r.n) { toast('Nothing in these dates'); return; } navigator.clipboard.writeText(r.text).then(() => toast(r.n + ' records copied'), () => toast('Copy is blocked here')); },
+  tlSave() { biz.tally = {}; top().querySelectorAll('[data-tl]').forEach(e => { if (e.value.trim()) biz.tally[e.dataset.tl] = e.value.trim(); }); putBiz(); toast('Ledger names saved'); },
+  bizSheet, users: usersSheet, backup: backupSheet, myPw: pwSheet,
+  bizSave() { Object.assign(biz, { name: val('bz-name'), phone: ph10(val('bz-ph')), place: val('bz-place'), address: val('bz-addr'), gstin: val('bz-gst').toUpperCase(), upi: val('bz-upi'), gstOn: q('#bz-gon').checked, terms: q('#bz-terms').value.trim() }); biz.levels = [...top().querySelectorAll('[data-lvn]')].filter(e => e.value.trim()).map(e => ({ id: e.dataset.lvn, name: e.value.trim() })); top().querySelectorAll('[data-pre]').forEach(e => { biz.pre[e.dataset.pre] = e.value.trim() || biz.pre[e.dataset.pre]; }); top().querySelectorAll('[data-nx]').forEach(e => { biz.next[e.dataset.nx] = Math.max(1, num(e.value)); }); putBiz(); closeAll(); render(); toast('Saved'); },
+  userOpen(id) { userSheet(id ? get('users', id) : null); },
+  async userSave() {
+    const name = val('ue-name'), login = (val('ue-login') || UE.login).toLowerCase(), pw = q('#ue-pw').value, isNewU = !get('users', UE.id);
+    if (!name) { toast('Type the name'); return; }
+    if (isNewU) { if (!/^[a-z0-9._-]{3,20}$/.test(login)) { toast('Username: 3–20 letters or numbers'); return; } if (S.users.some(u => u.login === login)) { toast('This username is taken'); return; } if (pw.length < 4) { toast('Password: at least 4 characters'); return; } }
+    UE.name = name; UE.login = login; if (UE.role !== 'owner') { UE.active = q('#ue-act').checked; }
+    if (pw) { if (pw.length < 4) { toast('Password: at least 4 characters'); return; } await setPw(UE, pw); }
+    put('users', UE); if (UE.id === ME.id) { ME = UE; showApp(); } closeSheet(); closeSheet(); usersSheet(); toast('Login saved');
+  },
+  userDel() { if (UE.id === ME.id) { toast('You cannot delete your own login'); return; } confirmBox('Delete login ' + UE.login + '?', () => { del('users', UE.id); closeSheet(); closeSheet(); usersSheet(); }, 'Delete'); },
+  async pwSave() { if (await hashPw(q('#pw-o').value, ME.salt) !== ME.hash) { toast('Current password is wrong'); return; } const n = q('#pw-n').value; if (n.length < 4) { toast('At least 4 characters'); return; } await setPw(ME, n); put('users', ME); closeAll(); toast('Password changed'); },
+  bkSave() { DL.save({ filename: 'ListOut Vendors backup ' + today() + '.json', data: new Blob([backupJson()], { type: 'application/json' }) }).then(() => toast('Backup saved'), () => toast('The backup was not saved')); },
+  bkCopy() { navigator.clipboard.writeText(backupJson()).then(() => toast('Backup copied – paste it in a safe place'), () => toast('Copy is blocked here')); },
+  bkLoad() { restore(val('bk-txt')); },
+  wipe() { confirmBox('Delete ALL data on this phone? This cannot be undone.', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = []; sv('lv_' + k, []); }); Object.keys(IMG).forEach(k => setImg(k, null)); biz = JSON.parse(JSON.stringify(BIZ0)); putBiz(); closeAll(); logout(); }, 'Delete everything'); }
+};
+document.addEventListener('click', ev => {
+  const st = ev.target.closest('[data-stop]'); if (st) { ev.stopPropagation(); return; }
+  const el = ev.target.closest('[data-a]'); if (!el) return;
+  const f = A[el.dataset.a]; if (!f) return;
+  if (el.tagName !== 'A') ev.preventDefault();
+  if (el.dataset.a === 'lineAdd' && D && D._replace != null) { const p = get('products', el.dataset.i), i = D._replace, old = D.items[i]; D.items[i] = lineFrom(p, num(old.qty), D.date, D.shopId); delete D._replace; q('#de-q').value = ''; q('#de-res').innerHTML = ''; linesR(); totR(); return; }
+  f(el.dataset.i, el);
+});
+document.addEventListener('input', ev => { const t = ev.target; if (t.id === 'p-q') { PF.q = t.value; clearTimeout(t._t); t._t = setTimeout(() => { rProd(); const n = $('p-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); } if (t.id === 's-q') { SF.q = t.value; clearTimeout(t._t); t._t = setTimeout(() => { rShops(); const n = $('s-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); } if (t.id === 'd-q') { DF = t.value; clearTimeout(t._t); t._t = setTimeout(() => { rSales(); const n = $('d-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); } });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && stack.length) closeSheet(); });
+
+/* ================= sample data ================= */
+async function loadDemo() {
+  const t = today(), ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+  biz = Object.assign(JSON.parse(JSON.stringify(BIZ0)), { name: 'Malabar Electro Distributors', phone: '9447000000', place: 'Kozhikode', address: 'Mavoor Road, Kozhikode', gstin: '32AAAAA0000A1Z5', upi: 'malabarelectro@upi' }); putBiz();
+  const owner = { id: uid(), name: 'Demo Owner', login: 'demo', role: 'owner', perms: [], active: true, added: t }; await setPw(owner, '1234'); put('users', owner);
+  const staff = { id: uid(), name: 'Anu (salesman)', login: 'anu', role: 'sales', perms: ROLES.sales[1].slice(), active: true, added: t }; await setPw(staff, '1234'); put('users', staff);
+  ['Polycab', 'Finolex', 'Havells', 'Anchor', 'Astral'].forEach(n => put('brands', { id: uid(), name: n }));
+  const P_ = [['FR wire 90 m', '1.5 sqmm', 'Polycab', 'Wires', 'Coil', 1390, 1180, 40, 10, [{ min: 10, rate: 1350 }], null, null, 30], ['FR wire 90 m', '2.5 sqmm', 'Polycab', 'Wires', 'Coil', 2210, 1890, 25, 8, [{ min: 10, rate: 2150 }], null, null, 30], ['FR wire 90 m', '1.5 sqmm', 'Finolex', 'Wires', 'Coil', 1420, 1210, 6, 10, [], null, null, 40], ['MCB SP 16A C curve', '', 'Havells', 'Switchgear', 'Nos', 182, 150, 120, 30, [{ min: 24, rate: 172 }], { buy: 12, get: 1 }, null, 3], ['Ceiling fan 1200 mm', 'Efficiencia', 'Havells', 'Fans', 'Nos', 2350, 2010, 14, 5, [], null, { label: 'Season offer', rate: 2250, from: ago(5), to: iso(new Date(Date.now() + 10 * 864e5)) }, 2], ['Modular switch 6A', 'Roma', 'Anchor', 'Switches', 'Nos', 38, 29, 600, 100, [{ min: 100, rate: 35 }], null, null, 40], ['CPVC pipe 3 m', '3/4"', 'Astral', 'Pipes', 'Length', 310, 262, 80, 20, [], null, null, 40], ['CPVC elbow 90°', '3/4"', 'Astral', 'Fittings', 'Nos', 22, 16, 900, 200, [{ min: 200, rate: 20 }], { buy: 100, get: 5 }, null, 40]];
+  P_.forEach(r => put('products', { id: uid(), name: r[0], size: r[1], brand: r[2], cat: r[3], unit: r[4], rate: r[5], cost: r[6], stock: r[7], min: r[8], slabs: r[9], free: r[10] || { buy: '', get: '' }, offer: r[11] || { rate: '' }, gst: 18, hsn: r[3] === 'Wires' ? '8544' : r[3] === 'Pipes' || r[3] === 'Fittings' ? '3917' : '8536', active: true, added: ago(r[12]) }));
+  S.products.forEach((p, i) => { p.lv = { sp: Math.round(num(p.rate) * .96), dl: Math.round(num(p.rate) * .93) }; put('products', p); });
+  const r1 = { id: uid(), name: 'Mukkam – Areekode', area: 'Mukkam, Kodiyathur, Areekode', orderDays: [new Date().getDay()], delivDays: [(new Date().getDay() + 1) % 7], staff: 'Anu', order: [] };
+  const r2_ = { id: uid(), name: 'Kunnamangalam', area: 'Kunnamangalam, Koduvally', orderDays: [(new Date().getDay() + 3) % 7], delivDays: [(new Date().getDay() + 4) % 7], staff: 'Anu', order: [] };
+  const sh = [['Al Ameen Electricals', 'Ashraf', '9400000001', 'Mukkam', r1, 11.3215, 75.9965], ['Chakkingal Traders', 'Basheer', '9400000002', 'Karuthaparamba', r1, 11.3188, 75.9981], ['Green Line Sanitary', 'Rajesh', '9400000003', 'Areekode', r1, 11.2367, 76.0518], ['City Electricals', 'Sunil', '9400000004', 'Kunnamangalam', r2_, 11.3046, 75.8789]].map(s => { const o = { id: uid(), name: s[0], person: s[1], phone: s[2], place: s[3], routeId: s[4].id, lat: s[5], lng: s[6], days: 30, limit: 50000, added: ago(60), level: s[0] === 'Al Ameen Electricals' ? 'dl' : s[0] === 'Chakkingal Traders' ? 'sp' : '', rates: s[0] === 'Chakkingal Traders' ? { [S.products[6].id]: 295 } : {} }; s[4].order.push(o.id); put('shops', o); return o; });
+  put('routes', r1); put('routes', r2_);
+  const pr = S.products;
+  const mk = (kind, s, lines, date, extra) => { const d = Object.assign({ id: uid(), kind, no: nextNo(kind), date, shopId: s.id, items: lines.map(([i, qn]) => lineFrom(pr[i], qn, date, s.id)), note: '', status: kind === 'invoice' ? 'open' : 'draft', by: owner.name, posted: [] }, extra || {}); d.tot = totals(d).tot; if (kind === 'invoice' || kind === 'dn') postInvoice(d); put('docs', d); return d; };
+  mk('invoice', sh[0], [[0, 10], [3, 24], [5, 100]], ago(34)); mk('invoice', sh[0], [[1, 4], [4, 2]], ago(6)); mk('invoice', sh[1], [[6, 20], [7, 200]], ago(12)); mk('invoice', sh[3], [[2, 5], [5, 60]], ago(2));
+  mk('quote', sh[2], [[6, 30], [7, 300]], ago(1), { status: 'sent' });
+  mk('dn', sh[3], [[0, 4], [5, 50]], ago(0), { status: 'open', poNo: 'PO-9' });
+  put('money', { id: uid(), k: 'in', no: nextNo('in'), date: ago(20), shopId: sh[0].id, amt: 20000, mode: 'UPI', ref: 'UTR 4123', by: owner.name });
+  put('money', { id: uid(), k: 'in', no: nextNo('in'), date: t, shopId: sh[1].id, amt: 5000, mode: 'Cash', by: owner.name });
+  put('money', { id: uid(), k: 'out', no: nextNo('out'), date: t, head: 'Fuel & vehicle', party: 'HP pump', amt: 1800, mode: 'Cash', by: owner.name });
+  const lp = 'LP1:' + b64({ v: 1, k: 'po', no: 'PO-17', d: t, x: '', n: 'Send with Thursday delivery', s: { n: 'Green Line Sanitary', p: '9400000003', g: '', a: 'Areekode' }, i: [['CPVC elbow 90', '3/4"', 'Astral', 150, 'Nos'], ['FR wire', '1.5 sqmm', 'Polycab', 5, 'Coil'], ['Gate valve', '1"', 'Zoloto', 4, 'Nos']] });
+  ME = owner; readLP(lp);
+}
+
+/* ================= Windows / Mac app (installed from the Claude desktop app) ================= */
+let DESK = null;
+function appIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  const r = 56; x.fillStyle = '#1E44B0'; x.beginPath(); x.moveTo(r, 0); x.arcTo(256, 0, 256, 256, r); x.arcTo(256, 256, 0, 256, r); x.arcTo(0, 256, 0, 0, r); x.arcTo(0, 0, 256, 0, r); x.fill();
+  x.save(); x.translate(24, 22); x.scale(3.3, 3.3);
+  x.fillStyle = '#DF6438'; x.fill(new Path2D('M13 12 25 7v40c0 3 2 4 5 3l21-6v9L23 61c-6 2-10-1-10-6z'));
+  x.fillStyle = '#F7CD47'; x.fill(new Path2D('M29 13l9-3 5 22 6-24 9-3-10 34-9 3z')); x.restore();
+  return c.toDataURL('image/png');
+}
+function instHTML(st) {
+  if (st === 'available') return '<div class="m"><b>Use it as a Windows app</b><div class="mu">Its own window and icon on your computer, with bill printing and order-day reminders.</div></div><button class="btn bb" style="flex:none" data-a="deskInstall">Install app</button>';
+  if (st === 'installed' && DESK.install.open) return '<div class="m"><b>ListOut Vendors is installed</b><div class="mu">Open it from your apps or here.</div></div><button class="btn bb" style="flex:none" data-a="deskOpen">Open app</button>';
+  return '';
+}
+async function initDesk() {
+  if (!(window.claude && claude.use)) return;
+  try { DESK = await claude.use('desktop'); } catch (e) { DESK = null; }
+  if (!DESK) return;
+  if (DESK.window) {
+    DESK.app.dock.setIcon(appIcon()).catch(() => { });
+    DESK.window.setOptions({ width: 1180, height: 820, minWidth: 380, minHeight: 600, backgroundColor: '#1E44B0' }).catch(() => { });
+    deskRemind();
+  } else {
+    let st = 'unavailable'; try { st = await DESK.install.state(); } catch (e) { }
+    INST = '';
+  }
+}
+let INST = '';
+async function deskRemind(force) {
+  if (!DESK || !DESK.notification || !ME) return;
+  try {
+    const st = await DESK.permissions.state('notifications'); if (st !== 'granted') return;
+    const key = 'lv_rem_' + today() + '_' + ME.id; if (!force && ld(key, 0)) return; sv(key, 1);
+    const dw = new Date().getDay(), L = [];
+    S.routes.filter(r => (r.orderDays || []).includes(dw)).forEach(r => L.push('Order day: ' + r.name + ' (' + S.shops.filter(s => s.routeId === r.id).length + ' shops)'));
+    S.routes.filter(r => (r.delivDays || []).includes(dw)).forEach(r => L.push('Delivery day: ' + r.name));
+    const n = S.docs.filter(d => d.kind === 'order' && d.status === 'new').length; if (n) L.push(n + ' new order' + (n > 1 ? 's' : ''));
+    const lw = S.products.filter(p => p.active !== false && low(p)).length; if (lw) L.push(lw + ' items low on stock');
+    if (L.length) await DESK.notification.show({ body: L.join(' · ').slice(0, 300) });
+  } catch (e) { }
+}
+
+/* ================= phone app (PWA: Android "Install app", iPhone "Add to Home Screen") ================= */
+let BIP = null;
+const standalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const onWeb = () => /^https?:$/.test(location.protocol) && !/claude\.(ai|site)|claudeusercontent|anthropic/i.test(location.hostname);
+function PWA_BTN() {
+  if (standalone() || !onWeb()) return '';
+  if (BIP) return '<div class="m"><b>Install the phone app</b><div class="mu">ListOut Vendors on your home screen, full screen, works offline.</div></div><button class="btn bb" style="flex:none" data-a="pwaInstall">Install</button>';
+  if (isIOS()) return '<div class="m"><b>Add to Home Screen</b><div class="mu">In Safari tap Share, then “Add to Home Screen”.</div></div>';
+  return '';
+}
+function pwaInit() {
+  if (!onWeb()) return;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); BIP = e; const g = $('g-inst'); g.innerHTML = PWA_BTN(); g.hidden = false; g.className = 'inst'; render(); });
+  window.addEventListener('appinstalled', () => { BIP = null; $('g-inst').hidden = true; toast('ListOut Vendors is on your home screen'); render(); });
+  if (isIOS() && !standalone()) { const g = $('g-inst'); g.innerHTML = PWA_BTN(); g.hidden = false; g.className = 'inst'; }
+}
+
+/* ================= start ================= */
+(() => { let id = (() => { try { return sessionStorage.getItem('lv_me'); } catch (e) { return null; } })(); const k = ld('lv_keep', null); if (!id && k && k.until > Date.now()) id = k.id; const u = id && get('users', id); if (u && u.active !== false) startSession(u, !!(k && k.id === id)); else showGate(); })();
+loadImgs(); initDb(); initDesk(); pwaInit();
+}
+</script>
+</body>
+</html>
