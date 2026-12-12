@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0400">
+<meta name="lo-build" content="20261213-0410">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -625,7 +625,7 @@ function calc(e) {
   e.items.forEach(it => { if (!it.avail || it.price === '') return; const a = num(it.price) * num(it.qty); sub += a; if (shop.gstMode === 'add') tax += a * (1 - d) * gstOf(it) / 100; });
   const disc = sub * d; return { sub, disc, tax, total: sub - disc + tax };
 }
-const ST = { new: ['NEW', 'b-new'], quoted: ['QUOTED', 'b-q'], confirmed: ['ORDER', 'b-c'], lost: ['CLOSED', 'b-l'] };
+const ST = { new: ['NEW', 'b-new'], quoted: ['QUOTED', 'b-q'], confirmed: ['CONFIRMED', 'b-c'], lost: ['CLOSED', 'b-l'] };
 function ago(t) { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' hr ago'; return new Date(t).toLocaleDateString('en-IN'); }
 
 function renderToday() {
