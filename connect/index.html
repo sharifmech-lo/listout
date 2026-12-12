@@ -1805,7 +1805,7 @@ function notifyNew(n, who) {
   const body = n === 1 ? 'New list' + (who ? ' from ' + who : '') : n + ' new lists from ListOut';
   toast('📨 ' + body); beep(); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
   if (window.Notification && Notification.permission === 'granted' && document.hidden) {
-    const opt = { body, icon: '../icons/icon-192.png', tag: 'lo-inbox' };
+    const opt = { body, icon: 'icons/icon-192.png', tag: 'lo-inbox' };
     if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('LO Connect', opt) : new Notification('LO Connect', opt)).catch(() => { });
     else try { new Notification('LO Connect', opt); } catch (e) { }
   }
