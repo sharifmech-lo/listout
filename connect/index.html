@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0400">
+<meta name="lo-build" content="20261213-0405">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3440,13 +3440,13 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       pick: it => find(new RegExp('^EARTH ROD\\s*' + reN(szNum(it.size)) + '\\s*F(?:EE)?T', 'i')) },
     { test: it => /earth\s*compound/i.test(it.name),                // 5 kg unless the list says 8 kg
       pick: it => { if (!szNum(it.size)) it.size = '5 kg'; return find(new RegExp('EARTH COMPOUND\\s*' + reN(szNum(it.size)) + '\\s*KG', 'i'), it.brand && it.brand !== '-' ? new RegExp(it.brand.split(' ')[0], 'i') : null); } },
-    { test: it => /short\s*bend/i.test(it.name) && /^[a-z]/i.test(String(it.brand || '').trim()),   // short bend in the list's brand; Astral has no small sizes → Deo Star → Sharon → Supreme
+    { test: it => /short\s*bend/i.test(it.name),   // short bend in the list's brand; Astral has no small sizes → Deo Star → Sharon → Supreme
       pick: it => { let v = String(it.size || '').replace(/["\s]*(inch|in)?$/i, '').trim(); v = ({ '1 1/4': '1.25', '1 1/2': '1.5', '2 1/2': '2.5', '1-1/4': '1.25', '1-1/2': '1.5', '2-1/2': '2.5' })[v] || v.replace(/"/g, '');
         if (!/^[\d./]+$/.test(v)) return null; const sz = new RegExp('(?:^|\\s)' + v.replace(/\./g, '\\.').replace('/', '\\/') + '(?![\\d./])', 'i');
         const rows = SC.filter(r => /short\s*bend/i.test(r.name) && sz.test(String(r.name).replace(/^.*?short\s*bend(\s*bend)?/i, ' ')));
-        const b0 = String(it.brand).trim().split(/\s+/)[0], own = new RegExp('^' + b0.replace(/[^\w]/g, ''), 'i'), best = f => { const m = rows.filter(f); return m.find(x => num(x.stk) > 0) || m[0]; };
-        const mine = best(x => own.test(String(x.brand || '')) && own.test(x.name) && !/^deo\s*star/i.test(x.name)); if (mine) return mine;
-        if (!/^astral$/i.test(b0)) return null;
+        const b0 = (/^[a-z]/i.test(String(it.brand || '').trim()) && !/non ?brand/i.test(it.brand)) ? String(it.brand).trim().split(/\s+/)[0] : '', own = new RegExp('^' + b0.replace(/[^\w]/g, ''), 'i'), best = f => { const m = rows.filter(f); return m.find(x => num(x.stk) > 0) || m[0]; };
+        const mine = b0 && best(x => own.test(String(x.brand || '')) && own.test(x.name) && !/^deo\s*star/i.test(x.name)); if (mine) return mine;
+        if (b0 && !/^astral$/i.test(b0)) return null;   // no brand → Deo Star → Sharon → Supreme, same as Astral
         for (const re of [/^deo\s*star\b/i, /^sharon\b/i, /^supreme\b/i]) { const r = best(x => re.test(x.name)); if (r) return r; }
         return null; } },
   ];
