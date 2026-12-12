@@ -47,7 +47,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
 #gate{min-height:100vh;background:var(--b);color:#fff;display:flex;flex-direction:column;align-items:center;padding:calc(28px + env(safe-area-inset-top)) 16px 40px;position:relative;overflow:hidden}
 #gate::before{content:"";position:absolute;right:-70px;top:-170px;width:230px;height:calc(270px + env(safe-area-inset-top));background:var(--o);transform:skewX(-14deg);border-radius:0 0 0 36px}
 #gate::after{content:"";position:absolute;right:-50px;top:calc(26px + env(safe-area-inset-top));width:120px;height:74px;background:var(--y);transform:skewX(-14deg);border-radius:12px}
-#gate h1,#gate p{text-shadow:0 1px 2px rgba(0,0,0,.18)}#gate .inst{color:var(--ink)}#gate h1{margin-top:26px}
+#gate h1,#gate p{text-shadow:0 1px 2px rgba(0,0,0,.18)}#gate .inst{color:var(--ink)}.gtabs{display:flex;gap:6px;background:rgba(255,255,255,.14);padding:5px;border-radius:14px;margin-top:6px}.gtabs button{flex:1;min-height:42px;border:0;border-radius:10px;background:transparent;color:#fff;font-weight:700;font-size:15px;cursor:pointer}.gtabs button.on{background:#fff;color:var(--b)}#gate h1{margin-top:26px}
 #gate .in{position:relative;z-index:1;width:100%;max-width:420px}
 #gate h1{font-size:40px;margin:18px 0 6px}#gate p{margin:0 0 18px;color:#d8e1ff;max-width:30ch}
 #gate .card{color:var(--ink);box-shadow:0 18px 40px rgba(0,0,0,.25)}
@@ -60,6 +60,16 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
   <h1>ListOut Vendors</h1>
   <p>Products, rates, stock, orders, delivery notes and shop accounts for distributors, in one app.</p>
   <div class="card" id="g-inst" hidden></div>
+  <div class="gtabs" role="tablist"><button type="button" id="gt-in" role="tab">Sign in</button><button type="button" id="gt-new" role="tab">New business</button></div>
+  <div class="card" id="g-none" hidden>
+   <h2 style="font-size:22px">Sign in</h2>
+   <p class="mu" style="color:var(--mu);margin:6px 0 0;text-shadow:none">There is no account in this app on this phone yet. Accounts are kept where they were made: the Claude link, Safari and the home-screen app each keep their own.</p>
+   <div class="mu" style="margin-top:10px"><b style="color:var(--ink)">Made your account somewhere else?</b> Open it there, go to Menu → Backup &amp; restore → Save backup file (or Copy backup text), then bring it here:</div>
+   <label class="btn bb" style="width:100%;margin-top:10px" for="gn-file">Restore from backup file</label><input type="file" id="gn-file" accept=".json,application/json,text/plain" hidden>
+   <textarea id="gn-txt" placeholder="…or paste the backup text" style="margin-top:8px;min-height:70px"></textarea>
+   <button class="btn bo" style="width:100%;margin-top:8px" type="button" id="gn-paste">Restore from pasted text</button>
+   <button class="btn bo" style="width:100%;margin-top:8px" type="button" id="gn-new">No – set up a new business here</button>
+  </div>
   <div class="card" id="g-login" hidden>
    <h2 style="font-size:22px">Sign in</h2>
    <div class="mu" id="g-biz"></div>
@@ -93,8 +103,9 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
     <div class="err" id="s-err"></div>
     <button class="btn bp" style="width:100%;margin-top:4px">Create owner login</button>
    </form>
+   <button class="btn bx" style="width:100%;margin-top:8px" type="button" id="b-fresh2" hidden>Start again with a new business</button>
    <button class="btn bo" style="width:100%;margin-top:8px" id="b-demo">Try with sample data</button>
-   <div class="mu" style="margin-top:6px">Sample data signs you in as owner <b>demo</b> / <b>1234</b> and staff <b>anu</b> / <b>1234</b>.</div>
+   <div class="mu" style="margin-top:6px" id="g-demo-note">Sample data signs you in as owner <b>demo</b> / <b>1234</b> and staff <b>anu</b> / <b>1234</b>.</div>
   </div>
  </div>
 </div>
@@ -436,10 +447,14 @@ const q = sel => top().querySelector(sel);
 const val = id => { const e = top() && top().querySelector('#' + id); return e ? e.value.trim() : ''; };
 
 /* ================= gate ================= */
-function showGate() {
+let GT = null;
+function showGate(t) {
   $('app').hidden = true; $('gate').hidden = false;
-  const has = S.users.length > 0;
-  $('g-login').hidden = !has; $('g-setup').hidden = has; $('g-biz').textContent = biz.name || '';
+  const has = S.users.length > 0; GT = t || GT || (has ? 'in' : 'new');
+  $('gt-in').classList.toggle('on', GT === 'in'); $('gt-new').classList.toggle('on', GT === 'new');
+  $('g-login').hidden = !(GT === 'in' && has); $('g-none').hidden = !(GT === 'in' && !has); $('g-setup').hidden = GT !== 'new';
+  $('f-setup').hidden = has; $('g-setup').querySelector('h2').textContent = has ? 'This phone already has a business' : 'Set up your business'; $('g-setup').querySelector('.mu').textContent = has ? (biz.name || 'A business') + ' is set up here. Sign in, or start again (this deletes it from this app).' : 'You become the owner. Add staff logins later.';
+  $('b-demo').hidden = has; $('g-demo-note').hidden = has; $('b-fresh2').hidden = !has; $('g-biz').textContent = biz.name || '';
   const last = get('users', ld('lv_last', '')); if (last && has) $('l-u').value = last.login;
 }
 $('f-login').addEventListener('submit', async ev => {
@@ -467,6 +482,12 @@ $('f-reset').addEventListener('submit', async ev => {
   $('f-reset').hidden = true; $('r-p').value = ''; $('l-u').value = own.login; $('l-p').focus(); $('l-err').textContent = ''; toast('Password changed. Your username is ' + own.login);
 });
 $('b-fresh').addEventListener('click', () => A.wipe());
+$('b-fresh2').addEventListener('click', () => A.wipe());
+$('gt-in').addEventListener('click', () => showGate('in'));
+$('gt-new').addEventListener('click', () => showGate('new'));
+$('gn-new').addEventListener('click', () => showGate('new'));
+$('gn-paste').addEventListener('click', () => restore($('gn-txt').value.trim()));
+$('gn-file').addEventListener('change', ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => restore(r.result); r.readAsText(f); });
 $('b-demo').addEventListener('click', async () => { await loadDemo(); startSession(S.users[0]); toast('Sample data loaded – change it or start fresh in Backup'); });
 
 /* ================= app shell ================= */
@@ -1003,7 +1024,7 @@ function backupSheet() {
   b.querySelector('#bk-file').addEventListener('change', ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => restore(r.result); r.readAsText(f); });
 }
 function restore(t) {
-  try { const o = JSON.parse(t); if (o.app !== 'lo-vendors') throw 0; confirmBox('Replace all data on this phone with this backup from ' + (o.at || '').slice(0, 10) + '?', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = (o.data && o.data[k]) || []; S[k].forEach(x => put(k, x)); }); biz = Object.assign({}, BIZ0, o.biz); putBiz(); Object.keys(o.img || {}).forEach(k => setImg(k, o.img[k])); closeAll(); logout(); toast('Backup restored – sign in again'); }); } catch (e) { toast('This is not a ListOut Vendors backup'); }
+  try { const o = JSON.parse(t); if (o.app !== 'lo-vendors') throw 0; confirmBox('Replace all data on this phone with this backup from ' + (o.at || '').slice(0, 10) + '?', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = (o.data && o.data[k]) || []; S[k].forEach(x => put(k, x)); }); biz = Object.assign({}, BIZ0, o.biz); putBiz(); Object.keys(o.img || {}).forEach(k => setImg(k, o.img[k])); closeAll(); GT = 'in'; logout(); toast('Backup restored – sign in with your username and password'); }); } catch (e) { toast('This is not a ListOut Vendors backup'); }
 }
 function confirmBox(msg, yes, label) { const b = sheet('Please confirm'); b.innerHTML = `<p>${esc(msg)}</p><div class="g2"><button class="btn bo" data-a="close">No</button><button class="btn bp" id="cf-y">${esc(label || 'Yes')}</button></div>`; b.querySelector('#cf-y').addEventListener('click', () => { closeSheet(); yes(); }); }
 function brandsSheet() {
@@ -1504,7 +1525,7 @@ const A = {
   bkSave() { saveBlob('ListOut Vendors backup ' + today() + '.json', new Blob([backupJson()], { type: 'application/json' })).then(() => toast('Backup saved'), () => toast('The backup was not saved')); },
   bkCopy() { navigator.clipboard.writeText(backupJson()).then(() => toast('Backup copied – paste it in a safe place'), () => toast('Copy is blocked here')); },
   bkLoad() { restore(val('bk-txt')); },
-  wipe() { confirmBox('Delete ALL data on this phone? This cannot be undone.', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = []; sv('lv_' + k, []); }); Object.keys(IMG).forEach(k => setImg(k, null)); biz = JSON.parse(JSON.stringify(BIZ0)); putBiz(); closeAll(); logout(); }, 'Delete everything'); }
+  wipe() { confirmBox('Delete ALL data on this phone? This cannot be undone.', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = []; sv('lv_' + k, []); }); Object.keys(IMG).forEach(k => setImg(k, null)); biz = JSON.parse(JSON.stringify(BIZ0)); putBiz(); closeAll(); GT = 'new'; logout(); }, 'Delete everything'); }
 };
 document.addEventListener('click', ev => {
   const st = ev.target.closest('[data-stop]'); if (st) { ev.stopPropagation(); return; }
