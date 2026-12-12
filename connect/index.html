@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0140">
+<meta name="lo-build" content="20261213-0150">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3392,7 +3392,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   }
   // each rule: which list lines it is for, and which SincA item gives the rate
   const RULES = [
-    { test: it => /concrete\s*nail/i.test(it.name + ' ' + it.brand) && !/standard|local|zebra|alzebra/i.test(it.brand || ''),      // Cobra CN series: 2" → CN2, 2.5" → CN2.5
+    { test: it => /\bnails?\b/i.test(it.name + ' ' + it.brand) && !/\b(ms|gi)\s*nail|nail\s*(washer|plate)|tax|thadi|nerma|chair|drawing|standard|local|zebra|alzebra/i.test(it.name + ' ' + (it.brand || '')),      // electricians / plumbers: a nail is a concrete nail – Cobra CN by size (no size = CN2; 1.5" → CN1.5, 2.5" → CN2.5)
       pick: it => { nailToKg(it); return find(new RegExp('^CN\\s*' + reN(szNum(it.size) || '2') + '(?![\\d.])', 'i'), /cobra/i); } },
     { test: it => /wall\s*plug|rawl\s*plug/i.test(it.name) && szNum(it.size),      // wall plug by mm; SincA rate per packet of 100 → per piece
       pick: it => { const n = reN(szNum(it.size)); return find(new RegExp('^WALL PLUG\\s*' + n + '\\s*MM', 'i'), /rose/i) || find(new RegExp('WALL PLUG.*\\bWP' + n + '(?![\\d])', 'i')); } },
