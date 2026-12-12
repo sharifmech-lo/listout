@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1715">
+<meta name="lo-build" content="20261212-1830">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1512,10 +1512,10 @@ async function scImport(file) {
   try {
     const X = await xlsxLib(), wb = X.read(await file.arrayBuffer(), { type: 'array' });
     let rows = null, h = -1;
-    for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); const k = a.findIndex(r => r.some(c => /item\s*description/i.test(String(c)))); if (k >= 0) { rows = a; h = k; break; } }
+    for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); const k = a.findIndex(r => r.some(c => /item\s*description/i.test(String(c))) || (r.some(c => /^\s*name\s*$/i.test(String(c))) && r.some(c => /item\s*id/i.test(String(c))))); if (k >= 0) { rows = a; h = k; break; } }
     if (!rows) { pr.textContent = 'Could not find the "ITEM DESCRIPTION" column. Export the item list from SincA and try again.'; return; }
     const H = rows[h].map(c => String(c).toUpperCase().trim()), col = re => H.findIndex(c => re.test(c));
-    const ci = { id: col(/ITEMS? LIST|ITEM ?ID|^ID$|ITEM ?CODE/), name: col(/ITEM ?DESCRIPTION/), code: col(/PRODUCT ?CODE/), hsn: col(/HSN/), dept: col(/DEPARTMENT/), brand: col(/BRAND/), unit: col(/^UNIT/), tax: col(/^TAX|GST/), pur: col(/PURCHASE/), avg: col(/AVERAGE/), sell: col(/SELLING/), mrp: col(/^MRP/) };
+    const ci = { id: col(/ITEMS? LIST|ITEM ?ID|^ID$|ITEM ?CODE/), name: col(/ITEM ?DESCRIPTION|^NAME$|^ITEM ?NAME$/), code: col(/PRODUCT ?CODE|^CODE$/), hsn: col(/HSN/), dept: col(/DEPARTMENT|CATEGORY/), brand: col(/BRAND/), unit: col(/^UNIT/), tax: col(/^TAX|GST/), pur: col(/PURCHASE|BUYING|^COST$/), avg: col(/AVERAGE|AVG|^COST$/), sell: col(/SELLING/), mrp: col(/^MRP/) };
     if (ci.id < 0) ci.id = 0;
     const out = [];
     rows.slice(h + 1).forEach(r => { const name = String(r[ci.name] || '').trim(); if (!name) return; const g = k => ci[k] >= 0 ? r[ci[k]] : ''; out.push({ id: String(g('id')).trim(), name, code: String(g('code') || '').trim(), hsn: String(g('hsn') || '').trim(), dept: String(g('dept') || '').trim(), brand: String(g('brand') || '').trim(), unit: String(g('unit') || 'NOS').trim(), tax: num(g('tax')), pur: num(g('pur')), avg: num(g('avg')), sell: num(g('sell')), mrp: num(g('mrp')) }); });
