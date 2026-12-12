@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0220">
+<meta name="lo-build" content="20261213-0230">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1449,7 +1449,7 @@ renderEnq = function () {
   const e = getEnq(openId); if (!e) return;
   const body = $('ev-body'), first = body.querySelector('.card'), rfq = enqKind(e) === 'rfq';
   const k = document.createElement('div'); k.className = 'card';
-  k.innerHTML = `<div class="row"><div><span class="badge ${rfq ? 'b-q' : 'b-c'}">${rfq ? 'QUOTATION REQUEST' : 'ORDER'}</span>${e.docNo ? ` <span class="mu">${esc(e.docNo)}</span>` : ''}</div>
+  k.innerHTML = `<div class="row"><div><span class="badge ${rfq ? 'b-q' : 'b-c'}">${rfq ? 'QUOTATION REQUEST' : 'SALES ORDER'}</span>${e.docNo ? ` <span class="mu">${esc(e.docNo)}</span>` : ''}</div>
    <select style="flex:0 0 auto;width:auto" id="e-kind" aria-label="Send as"><option value="rfq" ${rfq ? 'selected' : ''}>Quotation</option><option value="order" ${rfq ? '' : 'selected'}>Order</option></select></div>
    <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-dpct">Discount %</label><input id="e-dpct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(num(e.discAmt) > 0 ? '' : (e.disc || ''))}" placeholder="0"></div>
    <div><label style="margin-top:0" for="e-damt">or Discount Rs.</label><input id="e-damt" type="number" inputmode="decimal" min="0" step="1" value="${esc(num(e.discAmt) > 0 ? e.discAmt : '')}" placeholder="0"></div></div>
@@ -1574,7 +1574,7 @@ document.addEventListener('change', ev => {
 });
 /* enquiry list: kind badge */
 const _enqCard = enqCard;
-enqCard = function (e) { return _enqCard(e).replace('<span class="badge', `<span class="badge ${enqKind(e) === 'order' ? 'b-c' : 'b-l'}" style="margin-right:4px">${enqKind(e) === 'order' ? 'ORDER' : 'RFQ'}</span><span class="badge`); };
+enqCard = function (e) { return _enqCard(e).replace('<span class="badge', `<span class="badge ${enqKind(e) === 'order' ? 'b-c' : 'b-l'}" style="margin-right:4px">${enqKind(e) === 'order' ? 'SALES ORDER' : 'RFQ'}</span><span class="badge`); };
 /* shop tab: no tax settings */
 const _renderShop = renderShop;
 renderShop = function () {
@@ -3500,7 +3500,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     if (ehd && krow && stCell) {
       const cell = document.createElement('div'); cell.className = 'ehd-doc';
       const no = [e.docNo, e.quoteNo && e.quoteNo !== e.docNo ? e.quoteNo : ''].filter(Boolean).join(' · ') || '—';
-      cell.innerHTML = `<label style="margin-top:0" for="e-kind">${enqKind(e) === 'order' ? 'Order' : 'Quotation request'} no.</label><div class="row"><b class="ehd-no" title="${esc(no)}">${esc(no)}</b></div>`;
+      cell.innerHTML = `<label style="margin-top:0" for="e-kind">${enqKind(e) === 'order' ? 'Sales order' : 'Quotation request'} no.</label><div class="row"><b class="ehd-no" title="${esc(no)}">${esc(no)}</b></div>`;
       ks.style.flex = '0 0 auto'; cell.querySelector('.row').prepend(ks); krow.remove();
       stCell.after(cell);
     }
@@ -3661,15 +3661,16 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const wrapT = (t, max, font) => { g.font = font; const out = []; let ln = ''; String(t).split(' ').forEach(w => { const tr = ln ? ln + ' ' + w : w; if (g.measureText(tr).width > max && ln) { out.push(ln); ln = w; } else ln = tr; }); if (ln) out.push(ln); return out; };
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, cv.height);
-    let y = 40, tx = 50; const lg = await ldImg(shop.logo);
+    const SO = enqKind(e) === 'order';   // a sales order is in the electrician's and the customer's name, not the shop's
+    let y = 40, tx = 50; const lg = SO ? null : await ldImg(shop.logo);
     if (lg) { const h = 120, w = Math.min(360, lg.width * h / lg.height); g.drawImage(lg, 50, y, w, w * lg.height / lg.width); tx = 50 + w + 30; }
-    g.fillStyle = '#0f172a'; g.font = '900 34px sans-serif'; g.fillText(shop.name || 'Quotation', tx, y + 38);
+    g.fillStyle = '#0f172a'; g.font = '900 34px sans-serif'; g.fillText(SO ? (e.from || e.customer || 'Sales Order') : (shop.name || 'Quotation'), tx, y + 38);
     g.font = '500 22px sans-serif'; g.fillStyle = '#334155';
-    [shop.address || shop.place, shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin ? 'GSTIN: ' + shop.gstin : ''].filter(Boolean).forEach((t, k) => g.fillText(String(t).slice(0, 48), tx, y + 74 + k * 28));
-    g.textAlign = 'right'; g.font = '900 34px sans-serif'; g.fillStyle = '#0f172a'; g.fillText(enqKind(e) === 'order' ? 'ORDER' : 'QUOTATION', W - 50, y + 38);
+    (SO ? [e.fromPhone ? 'Ph: ' + e.fromPhone : ''] : [shop.address || shop.place, shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin ? 'GSTIN: ' + shop.gstin : '']).filter(Boolean).forEach((t, k) => g.fillText(String(t).slice(0, 48), tx, y + 74 + k * 28));
+    g.textAlign = 'right'; g.font = '900 34px sans-serif'; g.fillStyle = '#0f172a'; g.fillText(SO ? 'SALES ORDER' : 'QUOTATION', W - 50, y + 38);
     g.font = '600 22px sans-serif'; g.fillStyle = '#334155'; [e.quoteNo, today()].filter(Boolean).forEach((t, k) => g.fillText(t, W - 50, y + 74 + k * 28)); g.textAlign = 'left';
     y += 170; g.fillStyle = '#354CA7'; g.fillRect(50, y, W - 100, 4); g.fillStyle = '#EF2C3D'; g.fillRect(50, y + 4, W - 100, 2); y += 46;
-    g.fillStyle = '#0f172a'; g.font = '700 24px sans-serif'; const to = [e.customer && 'To: ' + e.customer, e.site && 'Site: ' + e.site].filter(Boolean).join('   '); if (to) { g.fillText(to, 50, y); y += 42; }
+    g.fillStyle = '#0f172a'; g.font = '700 24px sans-serif'; const to = [e.customer && (SO ? 'Customer: ' : 'To: ') + e.customer, e.site && 'Site: ' + e.site].filter(Boolean).join('   '); if (to) { g.fillText(to, 50, y); y += 42; }
     g.fillStyle = '#eef2ff'; g.fillRect(50, y - 30, W - 100, 44); g.fillStyle = '#0f172a'; g.font = '800 21px sans-serif';
     g.fillText('#', 60, y); g.fillText('Item', 100, y); g.textAlign = 'right'; g.fillText('Qty', 700, y); g.fillText('Rate', 860, y); g.fillText('Amount', W - 60, y); g.textAlign = 'left'; y += 44;
     e.items.forEach((it, k) => {
@@ -3683,7 +3684,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     y += 16; const tl = (a, b, big) => { g.fillStyle = '#0f172a'; g.font = (big ? '900 30px' : '600 23px') + ' sans-serif'; g.textAlign = 'right'; g.fillText(a, 800, y); g.fillText(b, W - 60, y); g.textAlign = 'left'; y += big ? 48 : 36; };
     if (c.disc) { tl('Total', 'Rs. ' + money(c.sub)); tl(discLabel(e), '− Rs. ' + money(c.disc)); }
     tl('Net Total', 'Rs. ' + money(c.total), true);
-    if (shop.note) { y += 6; g.fillStyle = '#475569'; g.font = '500 18px sans-serif'; String(shop.note).split('\n').slice(0, 8).forEach(l => wrapT(l, W - 100, '500 18px sans-serif').forEach(x => { g.fillText(x, 50, y); y += 24; })); }
+    if (shop.note && !SO) { y += 6; g.fillStyle = '#475569'; g.font = '500 18px sans-serif'; String(shop.note).split('\n').slice(0, 8).forEach(l => wrapT(l, W - 100, '500 18px sans-serif').forEach(x => { g.fillText(x, 50, y); y += 24; })); }
     y += 24; g.fillStyle = '#94a3b8'; g.font = '500 16px sans-serif'; g.textAlign = 'center'; g.fillText('Made with LO Connect · ListOut', W / 2, y); g.textAlign = 'left'; y += 24;
     const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y); const o = out.getContext('2d'); o.drawImage(cv, 0, 0); return out;
   }
