@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0430">
+<meta name="lo-build" content="20261213-0445">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1482,11 +1482,11 @@ renderEnq = function () {
 };
 renderSum = function () {
   const e = getEnq(openId); if (!e) return; const c = calc(e), fac = c.sub ? c.total / c.sub : 1;
-  let cost = 0, sale = 0; e.items.forEach(it => { if (!it.avail || it.price === '' || !it.sc) return; cost += num(it.cost) * num(it.qty); sale += num(it.price) * num(it.qty) * fac; });
+  let cost = 0, sale = 0; e.items.forEach(it => { if (!it.avail || it.price === '' || !it.sc || !(num(it.cost) > 0)) return; cost += num(it.cost) * num(it.qty); sale += num(it.price) * num(it.qty) * fac; });
   const pr = sale - cost;
   $('ev-sum').innerHTML = `<div class="in">
    ${c.disc ? `<div class="tl"><span>Total</span><span>${esc(rs(c.sub))}</span></div><div class="tl"><span>${esc(discLabel(e))}</span><span>− ${esc(rs(c.disc))}</span></div>` : ''}
-   ${cost && showCost() ? `<div class="tl"><span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu" style="${pr < 0 ? 'color:var(--rd);font-weight:900' : ''}">${pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(pr)))} (${(c.total > 0 ? pr / c.total * 100 : 0).toFixed(1)}%)</span></div>` : ''}
+   ${cost && showCost() ? `<div class="tl"><span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu" style="${pr < 0 ? 'color:var(--rd);font-weight:900' : ''}">${pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(pr)))} (${(sale > 0 ? pr / sale * 100 : 0).toFixed(1)}%)</span></div>` : ''}
    <div class="tl big"><span>Net Total</span><span class="amt">${esc(rs(c.total))}</span></div>
    <div class="g3"><a class="btn bg" href="${esc(wa(e.fromPhone || e.phone, quoteText(e)))}" target="_blank" rel="noopener" data-a="sent">WhatsApp</a><button class="btn bd" data-a="pdf">PDF</button><button class="btn bo" data-a="copyQ">Copy</button></div></div>`;
 };
@@ -2735,7 +2735,7 @@ A.bill = k => {
     const can = typeof accCan !== 'function' || accCan('bills');
     if (!can) return;
     box.insertAdjacentHTML('beforeend', `<div class="bills" style="margin-top:8px"><div class="mu" style="margin-bottom:4px">Make a bill</div>
-      <div class="g3"><button class="btn bd" data-a="bill" data-i="inv">GST invoice</button><button class="btn bo" data-a="bill" data-i="cash">Cash bill</button><button class="btn bo" data-a="bill" data-i="est">Estimate</button></div>
+      <div class="g3"><button class="btn bd" data-a="bill" data-i="est">Estimate</button><button class="btn bo" data-a="bill" data-i="cash">Cash bill</button><button class="btn bo" data-a="bill" data-i="inv">GST invoice</button></div>
       ${(e.bills || []).length ? '<div class="mu" style="margin-top:6px">Made: ' + e.bills.map(b => esc(b.no) + ' (' + esc(rs(b.total)) + ')').join(', ') + '</div>' : ''}</div>`);
   };
 }
@@ -3673,9 +3673,9 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   // 💰 cost on top of the Discount card · 👁 Save & preview (only when every item is priced and every match is confirmed) → preview → 📲 Send (who and how)
   function costBox(e, net0) {
     if (!canCost()) return '';
-    const c = calc(e); let cost = 0, miss = 0;
-    e.items.forEach(it => { if (!it.avail || it.price === '') return; if (it.sc && num(it.cost) > 0) cost += num(it.cost) * num(it.qty); else miss++; });
-    const net = net0 != null ? net0 : c.total, pr = net - cost, mg = net > 0 ? pr / net * 100 : 0, maxD = c.sub > 0 && cost > 0 ? Math.max(0, (1 - cost / c.sub) * 100) : 0;
+    const c = calc(e); let cost = 0, miss = 0, cs = 0;
+    e.items.forEach(it => { if (!it.avail || it.price === '') return; if (it.sc && num(it.cost) > 0) { cost += num(it.cost) * num(it.qty); cs += num(it.price) * num(it.qty); } else miss++; });
+    const net = net0 != null ? net0 : c.total, sale = c.sub > 0 ? cs * net / c.sub : 0, pr = sale - cost, mg = sale > 0 ? pr / sale * 100 : 0, maxD = cs > 0 && cost > 0 ? Math.max(0, (1 - cost / cs) * 100) : 0;
     const cell = (t, v, st) => `<div><div class="mu" style="font-size:11.5px">${t}</div><b style="font-size:16px;${st || ''}">${v}</b></div>`;
     return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-variant-numeric:tabular-nums">
       ${cell('💰 Buying cost <span style="font-weight:400">(only you)</span>', esc(rs(r2(cost))))}${cell(net0 != null ? 'Quotation after this discount' : 'Quotation now', esc(rs(r2(net))))}
@@ -3684,10 +3684,66 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   }
   function costBoxPut() {
     const e = getEnq(openId), dp = $('e-dpct'), card = dp && dp.closest('.card'); if (!e || !card || !canCost()) return;
-    let b = $('lc-costbox'); if (!b) { b = document.createElement('div'); b.id = 'lc-costbox'; b.style.cssText = 'background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:10px 12px;margin-bottom:10px'; const h = card.querySelector('.h'); if (h) h.after(b); else card.prepend(b); }
-    b.innerHTML = costBox(e);
+    document.querySelectorAll('#ev-body .lc-costp, #lc-cost-show').forEach(n => n.remove());   // one place for cost: the Discount card
     [...card.querySelectorAll('.mu')].forEach(m => { if (/discount up to/i.test(m.textContent) && m.parentElement === card) m.remove(); });
+    let w = $('lc-costwrap'); if (!w) { w = document.createElement('div'); w.id = 'lc-costwrap'; w.style.marginBottom = '10px'; const h = card.querySelector('.h'); if (h) h.after(w); else card.prepend(w); }
+    if (!costOpen) { w.innerHTML = `<button type="button" id="lc-monkey" style="all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;border:1.5px dashed #bbf7d0;background:#f7fef9;border-radius:12px;padding:9px 12px"><span style="font-size:30px;line-height:1">🙈</span><span style="flex:1"><b>Cost &amp; profit hidden</b><br><span class="mu" style="font-size:12px">Tap to see (only you)</span></span><span style="font-weight:800;color:#15803d">Show ›</span></button>`; return; }
+    w.innerHTML = `<div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:10px 12px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:26px;line-height:1">🐵</span><b style="flex:1">Cost &amp; profit <span class="mu" style="font-weight:400">(only you)</span></b><button type="button" class="btn bo bs" id="lc-monkey-hide" style="flex:0 0 auto">🙈 Hide</button></div>
+      <div id="lc-costbox">${costBox(e)}</div>
+      <button type="button" class="btn bd bs bb" id="lc-costsheet" style="margin-top:8px">📊 Cost sheet – each item (view / Excel)</button></div>`;
   }
+  function costRows(e) {
+    const c = calc(e), fac = c.sub ? c.total / c.sub : 1;
+    return e.items.filter(it => it.avail && it.price !== '').map((it, i) => {
+      const q = num(it.qty), uc = it.sc && num(it.cost) > 0 ? num(it.cost) : null, tc = uc != null ? r2(uc * q) : null, rate = num(it.price), ts = r2(rate * q * fac), pr = tc != null ? r2(ts - tc) : null;
+      return { n: i + 1, item: [it.name, it.size, bOf(it)].filter(v => v && v !== '-').join(' · '), q, u: it.unit || '', uc, tc, rate, ts, pr, pp: pr != null && ts > 0 ? r2(pr / ts * 100) : null };
+    });
+  }
+  function costSheet() {
+    const e = getEnq(openId); if (!e) return; const old = $('lc-cs'); if (old) old.remove();
+    const R = costRows(e), c = calc(e), T = R.reduce((a, r) => { a.tc += r.tc || 0; a.ts += r.ts; if (r.tc != null) a.tsc += r.ts; return a; }, { tc: 0, ts: 0, tsc: 0 }), TP = r2(T.tsc - T.tc);
+    const m = v => v == null ? '—' : (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const w = document.createElement('div'); w.id = 'lc-cs'; w.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#fffaf0;display:flex;flex-direction:column';
+    w.innerHTML = `<div style="background:#f6cb45;border-bottom:4px solid #e0643a;padding:10px 12px;display:flex;gap:10px;align-items:center;flex:0 0 auto">
+        <button class="btn bo bs" id="lcs2-x" style="flex:0 0 auto;background:#fff">✕ Close</button><div style="min-width:0"><div style="font-weight:900;font-size:17px">🐵 Cost sheet <span style="font-weight:600;font-size:12px">(only you)</span></div><div style="font-size:12.5px;color:#b9461d;font-weight:800">${esc([e.from, e.quoteNo || e.docNo].filter(Boolean).join(' · '))}</div></div></div>
+      <div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px">
+       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px;font-variant-numeric:tabular-nums">
+        <div class="card" style="margin:0;padding:8px 10px"><div class="mu" style="font-size:11px">Total cost</div><b>${m(r2(T.tc))}</b></div>
+        <div class="card" style="margin:0;padding:8px 10px"><div class="mu" style="font-size:11px">Total selling</div><b>${m(r2(T.ts))}</b></div>
+        <div class="card" style="margin:0;padding:8px 10px"><div class="mu" style="font-size:11px">${TP < 0 ? 'LOSS' : 'Profit'}</div><b style="color:${TP < 0 ? 'var(--rd)' : '#15803d'}">${m(Math.abs(TP))}${T.tsc ? ' · ' + (TP / T.tsc * 100).toFixed(1) + '%' : ''}</b></div></div>
+       ${c.disc ? `<div class="mu" style="font-size:12px;margin-bottom:6px">Selling totals are after the discount (${esc(discLabel(e))}).</div>` : ''}
+       <div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff">
+       <table style="border-collapse:collapse;width:100%;min-width:720px;font-size:12.5px;font-variant-numeric:tabular-nums">
+        <thead><tr style="background:#1c1917;color:#f6cb45;text-align:right">${['#', 'Item', 'Qty', 'Unit cost', 'Total cost', 'Selling rate', 'Total selling', 'Profit %', 'Profit Rs.'].map((h, k) => `<th style="padding:7px 6px;${k === 1 ? 'text-align:left;' : ''}white-space:nowrap">${h}</th>`).join('')}</tr></thead>
+        <tbody>${R.map(r => `<tr style="border-top:1px solid var(--line);text-align:right;${r.pr != null && r.pr < 0 ? 'background:#fee2e2' : ''}"><td style="padding:6px">${r.n}</td><td style="padding:6px;text-align:left;min-width:180px">${esc(r.item)}</td><td style="padding:6px;white-space:nowrap">${esc(String(r.q))} ${esc(r.u)}</td><td style="padding:6px">${m(r.uc)}</td><td style="padding:6px">${m(r.tc)}</td><td style="padding:6px">${m(r.rate)}</td><td style="padding:6px">${m(r.ts)}</td><td style="padding:6px;font-weight:800;color:${r.pp == null ? 'inherit' : r.pp < 0 ? 'var(--rd)' : r.pp < 10 ? '#b45309' : '#15803d'}">${r.pp == null ? '—' : r.pp.toFixed(1) + '%'}</td><td style="padding:6px">${m(r.pr)}</td></tr>`).join('')}
+        <tr style="border-top:2px solid #1c1917;text-align:right;font-weight:900"><td></td><td style="padding:7px 6px;text-align:left">Total</td><td></td><td></td><td style="padding:7px 6px">${m(r2(T.tc))}</td><td></td><td style="padding:7px 6px">${m(r2(T.ts))}</td><td style="padding:7px 6px">${T.tsc ? (TP / T.tsc * 100).toFixed(1) + '%' : '—'}</td><td style="padding:7px 6px">${m(TP)}</td></tr></tbody></table></div>
+       ${R.some(r => r.tc == null) ? '<div class="mu" style="font-size:12px;margin-top:6px">— = no buying cost (not matched with SincA, or no cost in SincA). Profit total leaves these out.</div>' : ''}
+      </div>
+      <div style="background:#fff;padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex:0 0 auto;box-shadow:0 -6px 20px #0002;display:flex;gap:8px">
+        <button class="btn bo" id="lcs2-xl" style="flex:1">⬇️ Excel</button><button class="btn bp" id="lcs2-ok" style="flex:2">✓ OK – preview &amp; send</button></div>`;
+    document.body.appendChild(w);
+    w.addEventListener('click', async ev => { const id = ev.target && ev.target.id;
+      if (id === 'lcs2-x') w.remove();
+      if (id === 'lcs2-ok') { w.remove(); previewQ(); }
+      if (id === 'lcs2-xl') { try { const X = await xlsxLib();
+          const aoa = [['Cost sheet', e.from || '', e.quoteNo || e.docNo || '', today()], [], ['#', 'Item', 'Qty', 'Unit', 'Unit cost', 'Total cost', 'Selling rate', 'Total selling', 'Profit %', 'Profit Rs.']]
+            .concat(R.map(r => [r.n, r.item, r.q, r.u, r.uc, r.tc, r.rate, r.ts, r.pp, r.pr])).concat([[], ['', 'Total', '', '', '', r2(T.tc), '', r2(T.ts), T.tsc ? r2(TP / T.tsc * 100) : '', TP]]);
+          const ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 4 }, { wch: 42 }, { wch: 7 }, { wch: 7 }, { wch: 11 }, { wch: 12 }, { wch: 12 }, { wch: 13 }, { wch: 9 }, { wch: 12 }];
+          const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Cost sheet');
+          const buf = X.write(wb, { bookType: 'xlsx', type: 'array' });
+          await saveFile(('Cost sheet ' + (e.quoteNo || e.docNo || '') + ' ' + (e.from || '')).replace(/[^\w .-]+/g, '').trim() + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        } catch (er) { toast('Could not make the Excel file – check the internet once'); } }
+    });
+  }
+  // cost is hidden by default; it hides again when the Discount card is scrolled away
+  try { costOpen = false; } catch (er) { }
+  let _cScr = null;
+  document.addEventListener('scroll', () => { if (!costOpen || $('lc-cs')) return; clearTimeout(_cScr); _cScr = setTimeout(() => { const w = $('lc-costwrap'); if (!w || !costOpen || $('lc-cs')) return; const b = w.getBoundingClientRect(); if (b.bottom < 60 || b.top > innerHeight - 40) costToggle(false); }, 250); }, true);
+  document.addEventListener('click', ev => { const t = ev.target && ev.target.closest && ev.target.closest('#lc-monkey, #lc-monkey-hide, #lc-costsheet'); if (!t) return;
+    if (t.id === 'lc-monkey') { const y = $('enq-view') ? $('enq-view').scrollTop : 0; costToggle(true); if ($('enq-view')) $('enq-view').scrollTop = y; const w = $('lc-costwrap'); if (w) w.scrollIntoView({ block: 'nearest' }); }
+    if (t.id === 'lc-monkey-hide') { const y = $('enq-view') ? $('enq-view').scrollTop : 0; costToggle(false); if ($('enq-view')) $('enq-view').scrollTop = y; }
+    if (t.id === 'lc-costsheet') costSheet(); });
   document.addEventListener('input', ev => {   // the profit follows what is typed, before it is saved
     const id = ev.target && ev.target.id; if (!/^(e-dpct|e-damt|lc-final)$/.test(id || '')) return; const e = getEnq(openId), b = $('lc-costbox'); if (!e || !b) return;
     const sub = calc(e).sub, v = num(ev.target.value); if (ev.target.value === '') { b.innerHTML = costBox(e); return; }
