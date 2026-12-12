@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0420">
+<meta name="lo-build" content="20261213-0430">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -685,7 +685,7 @@ function renderEnq() {
    <div class="mu" style="margin-top:8px">${unp ? `<b style="color:var(--rd)">${unp} item(s) need a rate.</b>` : 'All rates filled.'} Rates come from your price list; change any of them.</div></div>` +
   e.items.map((it, i) => `
   <div class="card" style="${it.avail ? '' : 'opacity:.6'}">
-   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div><div class="mu">${esc([it.size, bOf(it)].filter(Boolean).join(' · ') || '—')}${it.note ? ' · <b style="color:var(--rd)">' + esc(it.note) + '</b>' : ''}</div></div>
+   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div>${[it.size, bOf(it)].filter(v => v && v !== '-').length ? `<div class="h" style="margin-top:2px">${esc([it.size, bOf(it)].filter(v => v && v !== '-').join(' · '))}</div>` : ''}${it.note ? '<div class="mu"><b style="color:var(--rd)">' + esc(it.note) + '</b></div>' : ''}</div>
     <button class="btn bo bs" data-a="itemEdit" data-i="${i}">Edit</button></div>
    <div class="g3" style="margin-top:8px">
     <div><label style="margin-top:0" for="q${i}">Qty (${esc(it.unit)})</label><input id="q${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="e" data-f="qty" data-i="${i}"></div>
@@ -3256,7 +3256,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   // shop words: what ListOut calls an item = what SincA calls it (one per line). Used when matching lists to SincA.
   const SYN_DEF = 'ceramic fuse holder = fuse\nfuse holder = fuse';
   // built in for every shop: in SincA a tee / elbow with two sizes (TEE 1X3/4) is the reducing tee / elbow
-  const SYN_FIX = 'reducing tee = tee\nreducing elbow = elbow\nred tee = tee\nred elbow = elbow\nreducer tee = tee\nsch 80 = sch80\nsh80 = sch80\nsch 40 = sch40';
+  const SYN_FIX = 'reducing tee = tee\nreducing elbow = elbow\nred tee = tee\nred elbow = elbow\nreducer tee = tee\nsch 80 = sch80\nsh80 = sch80\nsch 40 = sch40\nsdr 11 = sdr11\nsdr 13.5 = sdr13.5\nsdr 9 = sdr9';
   const synTxt = () => { const v = ld('lc_syn', null); return SYN_FIX + '\n' + (v == null ? SYN_DEF : v); };
   let SYN = [];
   const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -3288,6 +3288,9 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       if (!new RegExp('\\b' + qk + '\\b', 'i').test(nm)) x.s -= rk && !same(rk) ? 0.45 : 0.3;
       if (qm && rm && rm !== qm) x.s -= 0.45; else if (qm && qm !== 'pvc' && !rm) x.s -= 0.1;
       if (qp !== /\bpoint\b/i.test(nm)) x.s -= 0.3; });
+    // a pipe is a pipe: not a bush / MTA / bend of the same size, and the material must agree
+    if (!qk && /\bpipe\b/i.test(q)) res.forEach(x => { const nm = String(x.r.name || ''), rm = MAT(nm + ' ' + String(x.r.brand || ''));
+      if (!/\bpipe\b/i.test(nm)) x.s -= 0.3; if (KIND.test(nm) || /\b(clamp|clip|saddle|step over)\b/i.test(nm)) x.s -= 0.45; if (qm && rm && rm !== qm) x.s -= 0.45; });
     // sanitary fittings and bath accessories with no brand: the shop's default is Livo
     const bb0 = String(brand || '').toLowerCase().trim();
     if (!bb0 || bb0 === '-' || /non ?brand/.test(bb0)) {
