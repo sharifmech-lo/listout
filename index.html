@@ -1542,9 +1542,6 @@
  <strong style="font-size:16px; color:var(--dark);">Send list</strong>
  </div>
  <div id="co-cust" style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:4px;"></div>
- <div class="lx-type" id="lx-type-c"><div class="lx-type-t">✍️ Add an item by typing</div>
- <div class="lx-type-r"><input id="lxt-n-c" placeholder="Item, e.g. MCB 32A Havells" autocomplete="off" list="lxt-dl" onkeydown="if(event.key==='Enter')lxTypeAdd('c')"><input id="lxt-s-c" placeholder="Size" autocomplete="off" onkeydown="if(event.key==='Enter')lxTypeAdd('c')"></div>
- <div class="lx-type-r"><input id="lxt-q-c" type="number" inputmode="decimal" min="0" placeholder="Qty" onkeydown="if(event.key==='Enter')lxTypeAdd('c')"><select id="lxt-u-c"><option>Nos</option><option>Mtr</option><option>Coil</option><option>Box</option><option>Pkt</option><option>Set</option><option>Kg</option><option>Ltr</option><option>Roll</option><option>Bundle</option></select><button type="button" class="btn btn-primary lx-type-add" onclick="lxTypeAdd('c')">＋ Add</button></div></div>
  <div class="co-sec-title">Send to</div>
  <div id="co-to"></div>
  <button type="button" class="co-big wa" onclick="lxSendSelected()"><span class="co-ic">📨</span><span>Send to ticked<small id="co-to-hint">Tick the customer and/or shops above</small></span></button>
@@ -14016,6 +14013,40 @@ function lxMbDom() {
 }
 new MutationObserver(() => { clearTimeout(window._lxMbT); window._lxMbT = setTimeout(lxMbDom, 120); }).observe(document.body, { childList: true, subtree: true });
 setTimeout(lxMbDom, 800);
+
+// ===== Send to ticked: one WhatsApp chat opens straight away (no second "tap to send" sheet); the home page starts clean after a send =====
+function lxClearAfterSend() {
+ try { autoSaveListSnapshot(); } catch (e) { }
+ try { const t = window._activeSavedListTitle, sv = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]'), k = sv.findIndex(s => s.title === t); if (k >= 0) { sv[k].sent = true; localStorage.setItem('lo_saved_lists', JSON.stringify(sv)); } } catch (e) { }
+ const t0 = window._activeSavedListTitle;
+ cart.length = 0; window._activeSavedListTitle = null;
+ try { updateCartUI(); } catch (e) { }
+ try { v48ResetEntries(); } catch (e) { }
+ try { renderElecReadyTemplates(); } catch (e) { }
+ try { renderInlineCardLists(); } catch (e) { }
+ return t0;
+}
+function lxSentDone() { const t = lxClearAfterSend(); try { showSent(); } catch (e) { } try { if (t) document.getElementById('sent-sub').textContent = `Saved as "${t}"`; } catch (e) { } }
+(function () {
+ if (typeof lxSentSheet !== 'function') return;
+ const _ls = lxSentSheet;
+ lxSentSheet = function (sent, q) {
+  try {
+   const names = sent.map(s => s.name).join(', ');
+   if (q.length === 1 && !q[0].err) {
+    if (sent.length) lxConnect(sent);
+    lxSentDone();
+    toast((sent.length ? '✅ Sent to LO Connect: ' + names + ' · ' : '') + 'Opening WhatsApp…');
+    const url = q[0].url; setTimeout(() => { location.href = url; }, 350);
+    return;
+   }
+   if (!q.length && sent.length) { lxConnect(sent); lxSentDone(); toast('✅ List sent to ' + names); return; }
+  } catch (e) { }
+  const r = _ls.apply(this, arguments);
+  try { lxClearAfterSend(); } catch (e) { }
+  return r;
+ };
+})();
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 <script>
