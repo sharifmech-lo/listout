@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0300">
+<meta name="lo-build" content="20261213-0320">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2685,7 +2685,7 @@ async function billPdf(e, k, opt) {
   const no = billNo(e, k), G = k === 'inv', items = e.items.filter(it => it.avail && it.price !== '');
   if (!items.length) { toast('Add rates first: no item has a rate'); return; }
   let sub = 0; items.forEach(it => { sub += num(it.price) * num(it.qty); });
-  const df = discFrac(e, sub), incl = shop.gstMode === 'incl', tot = [];
+  const df = discFrac(e, sub), incl = shop.gstMode !== 'add', tot = [];   // rates are final prices incl. GST (SincA selling price + GST), so the invoice takes GST out of them, never adds it on top
   let taxable = 0, tax = 0;
   const rows = items.map(it => {
     const g = G ? gstOf(it) : 0, line = num(it.price) * num(it.qty) * (1 - df);
@@ -2695,7 +2695,7 @@ async function billPdf(e, k, opt) {
     return { d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : '') + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
   });
   if (G) {
-    if (df) tot.push(['Discount', -r2((incl ? sub / (1 + num(shop.gst) / 100) : sub) - taxable)]);
+    if (df) tot.push(["Discount", -r2((incl ? sub / (1 + num(shop.gst) / 100) : sub) - taxable)]);
     tot.push(['Taxable value', r2(taxable)]);
     if (opt.igst) tot.push(['IGST', r2(tax)]); else { tot.push(['CGST', r2(tax / 2)]); tot.push(['SGST', r2(tax / 2)]); }
   } else if (df) { tot.push(['Total', r2(sub)]); tot.push([discLabel(e), -r2(sub * df)]); }
@@ -3795,6 +3795,37 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       try { if (e && d && d.kind === 'order' && (source === 'direct' || !before.has(e.id))) setTimeout(() => orderPop(e), 300); } catch (er) { }
       return e;
   }; }
+
+  // 🧾 bills (GST invoice / cash bill / estimate) can go to the electrician's ListOut app too – only when the shop taps "Send to ListOut"
+  let lastDoc = null;
+  { const _dp = docPdf; docPdf = async function (c) { lastDoc = c; return _dp.apply(this, arguments); }; }
+  { const _bp = billPdf; billPdf = async function (e, k, opt) {
+      lastDoc = null; const r = await _bp.apply(this, arguments);
+      try { if (lastDoc && e.bills && e.bills.length) { const b = e.bills.find(x => x.no === lastDoc.no) || e.bills[e.bills.length - 1];
+        b.doc = { bt: lastDoc.title, dt: lastDoc.date, to: lastDoc.to || [], rows: (lastDoc.rows || []).map(x => ({ d: x.d, qty: x.qty, rate: x.rate, gst: x.gst, amt: x.amt, label: x.label || '' })), tl: (lastDoc.totals || []).map(t => [t[0], t[1], t[2] ? 1 : 0]), note: lastDoc.note || '' };
+        save('e', e); renderSum(); } } catch (er) { }
+      return r;
+  }; }
+  async function sendBill(e, no) {
+    const b = (e.bills || []).find(x => x.no === no); if (!b || !b.doc) { toast('Make the bill again, then send'); return; }
+    if (!LCFB || !e.lxBy) { toast('This list did not come from the ListOut app'); return; }
+    const pay = Object.assign({ kd: 'bill', bk: b.k, sh: shop.name, sp: ph10(shop.phone), cd: (ACC && ACC.code) || shop.code || '', lg: shop.logo || '', ad: String(shop.address || shop.place || '').slice(0, 160), gs: shop.gstin || '', q: no, c: e.customer, d: e.docNo, t: b.total }, b.doc);
+    try {
+      const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code;
+      await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify(pay), by: uid, at: F.serverTimestamp() });
+      if (code) await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), kind: 'bill', at: F.serverTimestamp() });
+      b.sentApp = Date.now(); save('e', e); renderSum(); toast(b.doc.bt + ' ' + no + ' sent to ' + (e.from || 'ListOut'));
+    } catch (er) { toast('Could not send. Check the internet.'); }
+  }
+  { const _rs2 = renderSum; renderSum = function () {
+      const r = _rs2.apply(this, arguments);
+      try { const e = getEnq(openId), box = $('ev-sum') && $('ev-sum').querySelector('.bills'); if (!e || !box || !e.lxBy || box.querySelector('.lc-bsend')) return r;
+        const bs = (e.bills || []).filter(b => b.doc); if (!bs.length) return r;
+        box.insertAdjacentHTML('beforeend', `<div class="lc-bsend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${bs.map(b => `<button class="btn bo bs" data-bsend="${esc(b.no)}">📲 ${esc(b.no)} → ListOut${b.sentApp ? ' ✓' : ''}</button>`).join('')}</div>`);
+      } catch (er) { }
+      return r;
+  }; }
+  document.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-bsend]'); if (!b) return; const e = getEnq(openId); if (e) sendBill(e, b.dataset.bsend); });
 
   // once sent (WhatsApp / PDF / Copy) the list shows QUOTED: in the inbox card and beside the name at the top, with the time
   const seenSt = {};
