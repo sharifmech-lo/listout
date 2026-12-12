@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2300">
+<meta name="lo-build" content="20261212-2320">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1342,7 +1342,7 @@ function scRank(q, n, brand) {
   const out = [];
   cand.forEach((hits, r) => {
     let s = hits / Q.length;
-    sz.forEach(t => { if (!r.t.has(t)) s -= 0.35; });
+    const rSz = [...r.t].some(isSize); sz.forEach(t => { if (!r.t.has(t)) s -= rSz ? 0.35 : 0.1; });   // SincA item with no size at all (e.g. KANGAROO SHELLAC): small penalty only
     if (b) { const rb = String(r.brand || '').toLowerCase(); if (rb.includes(b.split(' ')[0]) || r.t.has(b.split(' ')[0])) s += 0.2; else if (rb && rb !== 'local') s -= 0.15; }
     s -= Math.max(0, r.t.size - Q.length) * 0.01;
     if (Q.includes('jb') && r.t.has('jb')) {   // shop rule: a JB with no colour / grade given means ISI black
@@ -3363,18 +3363,33 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const kgPerM = g => DIA[g] ? +(Math.PI / 4 * DIA[g] * DIA[g] * 8.96 / 1000).toFixed(4) : 0;
   const swgOf = s => { const m = String(s || '').match(/(\d+)\s*(?:swg|g\b|gauge)/i) || String(s || '').match(/^\s*(\d+)\s*$/); return m ? +m[1] : 0; };
   const isSS = it => /\bss\b|stainless/i.test([it.brand, it.name, it.size].join(' '));
+  const PC = { '1/2': 20, '3/4': 25, '1': 32, '1.25': 40, '1.5': 50, '2': 63, '2.5': 75, '3': 90, '4': 110, '5': 125, '6': 160 };
+  const MM2IN = { 20: '1/2', 25: '3/4', 32: '1', 40: '1.25', 50: '1.5', 63: '2', 75: '2.5', 90: '3', 110: '4', 125: '5', 160: '6' };
+  const inchOf = z => { const v = String(z || '').toLowerCase(); const mm = v.match(/(\d+)\s*mm/); if (mm && MM2IN[mm[1]]) return MM2IN[mm[1]]; const m = v.match(/(\d+(?:\.\d+)?(?:\/\d+)?)\s*(?:"|inch|in\b|$)/); return m ? m[1] : ''; };
+  // concrete nails are sold by kg: a list in Nos / g / packets is turned into kg first (same weights as ListOut)
+  const NAIL_G = { '1': 2, '1.5': 3, '2': 4.9, '2.5': 6.2, '3': 7.6, '4': 12 };
+  function nailToKg(it) {
+    const u = String(it.unit || '').toLowerCase(), q = num(it.qty);
+    if (/^(nos|no|pcs|pc)$/.test(u)) { const g = NAIL_G[szNum(it.size)] || 4.9; it.note = it.note || ('≈ ' + q + ' Nos'); it.qty = Math.max(0.05, Math.round(q * g / 10) / 100); it.unit = 'Kg'; }
+    else if (/^g(m|ms|rams?)?$/.test(u)) { it.qty = Math.round(q / 10) / 100; it.unit = 'Kg'; }
+    else if (/packet|pkt/.test(u)) { it.unit = 'Kg'; }
+  }
   // each rule: which list lines it is for, and which SincA item gives the rate
   const RULES = [
     { test: it => /concrete\s*nail/i.test(it.name + ' ' + it.brand) && !/standard|local|zebra|alzebra/i.test(it.brand || ''),      // Cobra CN series: 2" → CN2, 2.5" → CN2.5
-      pick: it => find(new RegExp('^CN\\s*' + reN(szNum(it.size) || '2') + '(?![\\d.])', 'i'), /cobra/i) },
+      pick: it => { nailToKg(it); return find(new RegExp('^CN\\s*' + reN(szNum(it.size) || '2') + '(?![\\d.])', 'i'), /cobra/i); } },
     { test: it => /wall\s*plug|rawl\s*plug/i.test(it.name) && szNum(it.size),      // wall plug by mm; SincA rate per packet of 100 → per piece
       pick: it => { const n = reN(szNum(it.size)); return find(new RegExp('^WALL PLUG\\s*' + n + '\\s*MM', 'i'), /rose/i) || find(new RegExp('WALL PLUG.*\\bWP' + n + '(?![\\d])', 'i')); } },
     { test: it => /cable\s*tie/i.test(it.name) && szNum(it.size),   // cable tie by length; packets of 100 → per piece when the list is in Nos
       pick: it => { const n = reN(szNum(it.size)), bl = /black/i.test(it.brand || ''); return (bl && find(new RegExp('^CABLE TIE BLACK\\s*' + n + '\\s*MM', 'i'))) || find(new RegExp('^CABLE TIE\\s*' + n + '\\s*MM', 'i')) || find(new RegExp('^CABLE TIE.*\\bCT' + n + '\\b', 'i')); } },
+    { test: it => /holder|batten/i.test(it.name + ' ' + it.size) && /pendant|pendent|angle/i.test(it.name + ' ' + it.size) && (!it.brand || /^(savic|-)$/i.test(String(it.brand).trim())),   // holders: Savic by default
+      pick: it => /pendant|pendent/i.test(it.name + ' ' + it.size) ? find(/SAVIC PENDENT HOLDER/i) : (find(/SAVIC ANGLE BATTEN NORMAL/i) || find(/SAVIC ANGLE BATTEN/i)) },
+    { test: it => /patta\s*clamp|ss\s*clamp/i.test(it.name) && !/pvc|astm|gi/i.test(it.brand || '') && PC[inchOf(it.size)],     // SS patta clamp: 1/2" = PC20, 3/4" = PC25, 1" = PC32 …
+      pick: it => find(new RegExp('PATTA PIPE CLAMB.*\\bPC' + PC[inchOf(it.size)] + '\\b', 'i')) },
     { test: it => /cycle\s*screw\s*nut/i.test(it.name),            // cycle screw is 3/16
-      pick: it => isSS(it) ? find(/SS NUT 3\/16/i) : find(/^CYCLE SCREW NUT 3\/16/i) },
+      pick: it => { if (!/3\/16/.test(it.size || '')) it.size = '3/16"'; return isSS(it) ? find(/SS NUT 3\/16/i) : find(/^CYCLE SCREW NUT 3\/16/i); } },
     { test: it => /cycle\s*screw\s*washer/i.test(it.name),
-      pick: it => isSS(it) ? find(/SS CYCLE SCREW WASHER 3\/16/i) : (find(/CYCLE SCREW WASHER 3\/16 SMALL/i) || find(/^CYCLE SCREW WASHER 3\/16/i)) },
+      pick: it => (!/3\/16/.test(it.size || '') && (it.size = '3/16"'), 0) || isSS(it) ? find(/SS CYCLE SCREW WASHER 3\/16/i) : (find(/CYCLE SCREW WASHER 3\/16 SMALL/i) || find(/^CYCLE SCREW WASHER 3\/16/i)) },
     { test: it => /copper/i.test(it.name) && /wire/i.test(it.name) && swgOf(it.size),      // copper earth wire by SWG; sold by kg
       pick: it => { const g = swgOf(it.size); return find(new RegExp('^COPPER\\s+(?:\\d+\\/)?' + g + '(?!\\d)(?:\\/\\d+)?\\s*(?:SWG|G)\\b', 'i')); },
       f: it => /kg/i.test(it.unit || '') ? 1 : kgPerM(swgOf(it.size)) || 1 },
@@ -3390,7 +3405,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const packN = r => {
     const nm = String(r.name || ''), small = /plug|tie|spacer/i.test(nm);
     let m = nm.match(/\b(\d{2,4})\s*[*x×]\s*\d+(?:\.\d+)?\b/i); if (m && small) return +m[1];
-    m = nm.match(/\b(\d{2,4})\s*(?:pcs|nos)\b/i) || nm.match(/\bpc\s*(\d{2,4})\b/i); if (m) return +m[1];
+    m = nm.match(/\b(\d{2,4})\s*(?:pcs|nos)\b/i) || (small && nm.match(/\bpc\s*(\d{2,4})\b/i)); if (m) return +m[1];
     if (small && (/^pa?c|pkt/i.test(String(r.unit || '')) || /\bpack(et)?\b/i.test(nm))) return 100;
     return 0;
   };
