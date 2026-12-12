@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0010">
+<meta name="lo-build" content="20261213-0020">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3550,7 +3550,19 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     // 5. label rule matches
     e.items.forEach((it, i) => { if (it.how !== 'rule') return; const inp = $('r' + i), card = inp && inp.closest('.card'); const bd = card && [...card.querySelectorAll('.badge.b-c')].find(b => /saved match/i.test(b.textContent)); if (bd) { bd.textContent = 'Shop rule'; bd.className = 'badge b-q'; } });
   }
-  const _reL = renderEnq; renderEnq = function () { const r = _reL.apply(this, arguments); try { layout(); } catch (er) { console.warn('layout', er); } return r; };
+  // once sent (WhatsApp / PDF / Copy) the list shows QUOTED: in the inbox card and beside the name at the top, with the time
+  const seenSt = {};
+  function quotedMark() {
+    const e = getEnq(openId); if (!e) return;
+    if (e.status === 'quoted' && !e.quotedAt) { e.quotedAt = Date.now(); save('e', e); }
+    if (seenSt[e.id] !== undefined && seenSt[e.id] !== e.status) { try { renderEnqs(); } catch (er) { } }
+    seenSt[e.id] = e.status;
+    const t = $('ev-title'); if (!t) return; const old = t.querySelector('.lc-stb'); if (old) old.remove();
+    const st = ST[e.status]; if (!st) return;
+    t.insertAdjacentHTML('beforeend', ` <span class="badge ${st[1]} lc-stb" style="vertical-align:middle;font-size:11px">${esc(st[0])}${e.status === 'quoted' && e.quotedAt ? ' · ' + esc(new Date(e.quotedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : ''}</span>`);
+  }
+  const _reL = renderEnq; renderEnq = function () { const r = _reL.apply(this, arguments); try { layout(); } catch (er) { console.warn('layout', er); } try { quotedMark(); } catch (er) { } return r; };
+  const _mq = markQuoted; markQuoted = function (e) { const r = _mq.apply(this, arguments); try { if (e && e.status === 'quoted' && !e.quotedAt) { e.quotedAt = Date.now(); save('e', e); } renderEnqs(); } catch (er) { } return r; };
   document.addEventListener('click', ev => {
     const t = ev.target; if (!t || !t.closest) return;
     const sp = t.closest('.lc-sup'); if (sp) { const e = getEnq(openId), it = e && e.items[+sp.dataset.i]; if (it) { it.avail = !it.avail; it.availSet = 1; save('e', e); renderEnq(); renderEnqs(); } return; }
