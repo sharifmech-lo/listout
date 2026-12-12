@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1500">
+<meta name="lo-build" content="20261212-1440">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3095,6 +3095,10 @@ body.desk-split #desk-empty{display:flex}
   b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:9999;background:#0f172a;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35);font:600 14px system-ui,sans-serif';
   b.innerHTML = '<span style="flex:1">🆕 A new version is ready</span><button style="border:0;border-radius:10px;background:#f97316;color:#fff;font-weight:900;padding:9px 14px">Update now</button>';
   b.querySelector('button').onclick = loUpdateNow; document.body.appendChild(b);
+  try { if (!document.getElementById('lo-upd-home')) { const host = document.getElementById('tab-inbox'); if (host) { const c = document.createElement('div'); c.id = 'lo-upd-home';
+   c.style.cssText = 'margin:10px 0 12px;background:linear-gradient(135deg,#fff7ed,#ffedd5);border:2px solid #f97316;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;font:600 14px system-ui,sans-serif;color:#7c2d12';
+   c.innerHTML = '<span style="font-size:28px">🆕</span><span style="flex:1"><b style="font-size:16px;display:block">A new version is ready</b><span style="font-size:12.5px;font-weight:600">Tap Update now to get the latest changes</span></span><button type="button" style="border:0;border-radius:12px;background:#f97316;color:#fff;font-weight:900;font-size:15px;padding:12px 16px">Update now</button>';
+   c.querySelector('button').onclick = () => window.loUpdateNow(); host.insertBefore(c, host.firstChild); } } } catch (e) { }
  }
  window.loUpdateNow = async function () {
   try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } catch (e) { }
@@ -3102,7 +3106,7 @@ body.desk-split #desk-empty{display:flex}
   location.replace(location.pathname + '?v=' + Date.now() + location.hash);
  };
  window.loCheckUpdate = () => check(true);
- setTimeout(() => check(false), 3000);
+ setTimeout(() => check(false), 3000); setInterval(() => { if (!document.hidden) check(false); }, 600000);
  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
  // a clean address after an update
  if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);

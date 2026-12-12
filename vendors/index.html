@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="lo-build" content="20261212-1440">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ListOut Vendors</title>
 <meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. An electrical, plumbing and hardware catalogue with brands for quick product setup, an Excel import template with every price, normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, online business accounts with owner and staff logins on any phone. Installs on Android and iPhone as a phone app with its own icon and works offline.">
@@ -1917,6 +1918,32 @@ loadImgs(); initDb(); initDesk(); pwaInit();
   return h;
 }; }
 }
+</script>
+<script>
+// ===== Update check: a newer version on the server shows "Update now" on the home page =====
+(function () {
+ const mine = (document.querySelector('meta[name=lo-build]') || {}).content || '';
+ async function check(manual) {
+  try { const t = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/<meta name="lo-build" content="([^"]+)"/), srv = m ? m[1] : '';
+   if (srv && srv !== mine) show(); else if (manual) alert('You have the latest version (' + mine + ').'); } catch (e) { if (manual) alert('Could not check – no internet?'); }
+ }
+ function show() {
+  if (document.getElementById('lo-upd-home')) return; const host = document.getElementById('tab-home'); if (!host) return;
+  const c = document.createElement('div'); c.id = 'lo-upd-home';
+  c.style.cssText = 'margin:10px 0 12px;background:linear-gradient(135deg,#fff7ed,#ffedd5);border:2px solid #f97316;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;font:600 14px system-ui,sans-serif;color:#7c2d12';
+  c.innerHTML = '<span style="font-size:28px">🆕</span><span style="flex:1"><b style="font-size:16px;display:block">A new version is ready</b><span style="font-size:12.5px;font-weight:600">Tap Update now to get the latest changes</span></span><button type="button" style="border:0;border-radius:12px;background:#f97316;color:#fff;font-weight:900;font-size:15px;padding:12px 16px">Update now</button>';
+  c.querySelector('button').onclick = () => window.loUpdateNow(); host.parentNode.insertBefore(c, host);
+ }
+ window.loUpdateNow = async function () {
+  try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } catch (e) { }
+  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
+  location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+ };
+ window.loCheckUpdate = () => check(true);
+ setTimeout(() => check(false), 3000); setInterval(() => { if (!document.hidden) check(false); }, 600000);
+ document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
+ if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+})();
 </script>
 </body>
 </html>
