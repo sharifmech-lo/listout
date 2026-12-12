@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2130">
+<meta name="lo-build" content="20261212-2150">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -667,13 +667,13 @@ function renderEnq() {
   $('ev-sub').textContent = [e.quoteNo, e.site, new Date(e.received).toLocaleDateString('en-IN')].filter(Boolean).join(' · ');
   const unp = e.items.filter(i => i.price === '' && i.avail).length, noStock = e.items.filter(i => !i.avail).length, showG = shop.gstMode === 'add';
   $('ev-body').innerHTML = `
-  <div class="card">
+  <div class="card ehd">
    <div class="g2"><div><label style="margin-top:0" for="e-customer">Customer</label><input id="e-customer" data-c="e" data-f="customer" value="${esc(e.customer)}"></div>
    <div><label style="margin-top:0" for="e-site">Site</label><input id="e-site" data-c="e" data-f="site" value="${esc(e.site)}"></div>
 </div>
-   ${phDyn('e', 'phone', 'custCall', e.phone, e.custCall, 'Customer contact number')}
-   <label for="e-from">Electrician / plumber</label><input id="e-from" list="cons" data-c="e" data-f="from" value="${esc(e.from)}">
-   ${phDyn('e', 'fromPhone', 'fromCall', e.fromPhone, e.fromCall, 'Electrician contact number')}
+   ${phDyn('e', 'phone', 'custCall', e.phone, e.custCall, 'Customer phone')}
+   <div class="ehd-el"><label for="e-from">Electrician / plumber</label><input id="e-from" list="cons" data-c="e" data-f="from" value="${esc(e.from)}"></div>
+   ${phDyn('e', 'fromPhone', 'fromCall', e.fromPhone, e.fromCall, 'Electrician phone')}
    <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-status">Status</label><select id="e-status" data-c="e" data-f="status">${Object.keys(ST).map(k => `<option value="${k}" ${e.status === k ? 'selected' : ''}>${{ new: 'To quote', quoted: 'Quoted', confirmed: 'Order confirmed', lost: 'Closed' }[k]}</option>`).join('')}</select></div>
    <div><label style="margin-top:0" for="e-disc">Discount %</label><input id="e-disc" data-c="e" data-f="disc" type="number" inputmode="decimal" min="0" max="100" value="${esc(e.disc || '')}"></div></div>
   </div>
@@ -3060,7 +3060,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const _re2 = renderEnq; renderEnq = function () {
     const r = _re2.apply(this, arguments);
     try {
-      const e = getEnq(openId); if (!e || enqKind(e) === 'return' || !dnItems(e).length) return r;
+      const e = getEnq(openId); if (!e || enqKind(e) !== 'order' || !dnItems(e).length) return r;   // delivery notes only for orders, never for quotations
       const g = e.grn, short = g ? g.i.filter(x => num(x[4]) < num(x[3])) : [];
       const c = document.createElement('div'); c.className = 'card'; c.id = 'dn-card';
       c.innerHTML = `<div class="h">🚚 Delivery note to site${e.dnNo ? ' · ' + esc(e.dnNo) : ''}</div>
@@ -3216,6 +3216,30 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   setTimeout(() => { useKey(); card(); }, 1500);
   const _tab = A.tab; A.tab = function (n) { const r = _tab.apply(this, arguments); if (n === 'shop') setTimeout(card, 50); return r; };
 })();
+
+/* ===== "✓ Saved" mark: shown when something the user changed has been saved ===== */
+(function () {
+  let lastUser = 0, t1 = null;
+  ['change', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, e => { if (e.isTrusted) lastUser = Date.now(); }, true));
+  const st = document.createElement('style');
+  st.textContent = '#lc-saved{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:9998;background:#166534;color:#fff;font:800 13px system-ui,sans-serif;padding:7px 12px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25);opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none}#lc-saved.on{opacity:1;transform:none}@media(min-width:900px){#lc-saved{bottom:20px}}';
+  document.head.appendChild(st);
+  function mark() {
+    let m = document.getElementById('lc-saved'); if (!m) { m = document.createElement('div'); m.id = 'lc-saved'; m.textContent = '✓ Saved'; document.body.appendChild(m); }
+    m.classList.add('on'); clearTimeout(t1); t1 = setTimeout(() => m.classList.remove('on'), 1400);
+  }
+  const _sv = save; save = function () { const r = _sv.apply(this, arguments); if (Date.now() - lastUser < 1500) mark(); return r; };
+  const _ps = putShop; putShop = function () { const r = _ps.apply(this, arguments); if (Date.now() - lastUser < 1500) mark(); return r; };
+})();
+
+/* compact customer / electrician card: one or two lines instead of seven */
+(function () { const st = document.createElement('style'); st.textContent = `
+.ehd{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 10px;align-items:start;padding:10px 12px}
+.ehd .tick{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ehd>.g2{display:contents}.ehd>.g2>div,.ehd>.ph,.ehd>.ehd-el{min-width:0}
+.ehd label{margin:0 0 2px;font-size:11.5px;line-height:1.2}.ehd input,.ehd select{padding:6px 9px!important;font-size:14px!important;min-height:0!important;height:34px}
+.ehd .tick{font-size:10.5px;margin:2px 0 0;gap:4px}.ehd .tick input{height:auto;width:14px}
+.ehd .g2[style]{margin-top:0!important}`; document.head.appendChild(st); })();
 
 /* ===== Item map: ListOut items ↔ SincA codes, imported from the mapping sheet in one go; shop words (synonyms) ===== */
 (function () {
