@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2230">
+<meta name="lo-build" content="20261212-2300">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2434,12 +2434,13 @@ function costBtn() {
   let b = $('cost-eye');
   if (!canCost()) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('button'); b.id = 'cost-eye'; b.type = 'button'; b.className = 'hbtn'; b.onclick = () => costToggle(); const h = document.querySelector('body>header .in') || document.querySelector('body>header'); const ref = h && h.querySelector('.hbtn'); if (ref) ref.before(b); else if (h) h.appendChild(b); }
-  b.textContent = costOpen ? '🙈' : '👁'; b.setAttribute('aria-label', costOpen ? 'Hide buying cost' : 'Show buying cost'); b.title = costOpen ? 'Hide buying cost' : 'Show buying cost for 30 seconds';
+  b.textContent = costOpen ? '🙈 Cost' : '👁 Cost'; b.setAttribute('aria-label', costOpen ? 'Hide buying cost' : 'Show buying cost'); b.title = costOpen ? 'Hide buying cost' : 'Show buying cost and profit';
   b.classList.toggle('on', costOpen);
 }
+const costMs = () => { const v = ld('lc_cost_ms', null); return v == null ? 120000 : num(v); };
 function costToggle(v) {
   costOpen = v === undefined ? !costOpen : v; clearTimeout(_costT);
-  if (costOpen) _costT = setTimeout(() => costToggle(false), 30000);
+  if (costOpen) { const ms = costMs(); if (ms > 0) _costT = setTimeout(() => costToggle(false), ms); }
   costBtn(); try { renderAll(); if (openId && $('enq-view').classList.contains('open')) renderEnq(); } catch (e) { }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && costOpen) costToggle(false); });
@@ -3348,6 +3349,156 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     if (id === 'map-ser-save') { svl('lc_series', $('map-ser').value); serParse(); toast('Brand series saved'); }
     if (id === 'map-syn-save') { svl('lc_syn', $('map-syn').value); synParse(); if (SC.length) scIndex(); toast('Shop words saved'); }
   });
+})();
+
+
+/* ===== Chakkingal shop rules for matching with SincA, Reload, and a tidier list screen ===== */
+(function () {
+  const low = x => String(x || '').toLowerCase();
+  const find = (re, pref) => { const rows = SC.filter(r => re.test(String(r.name || ''))); if (!rows.length) return null; if (pref) { const p = rows.find(r => pref.test(String(r.name || '') + ' ' + String(r.brand || ''))); if (p) return p; } return rows[0]; };
+  const szNum = s => { const m = String(s || '').match(/(\d+(?:\.\d+)?)/); return m ? m[1] : ''; };
+  const reN = n => String(n).replace('.', '\\.');
+  // copper wire: weight of 1 metre by SWG (kg)
+  const DIA = { 4: 5.893, 6: 4.877, 8: 4.064, 10: 3.251, 12: 2.642, 14: 2.032, 16: 1.626, 18: 1.219, 20: 0.914 };
+  const kgPerM = g => DIA[g] ? +(Math.PI / 4 * DIA[g] * DIA[g] * 8.96 / 1000).toFixed(4) : 0;
+  const swgOf = s => { const m = String(s || '').match(/(\d+)\s*(?:swg|g\b|gauge)/i) || String(s || '').match(/^\s*(\d+)\s*$/); return m ? +m[1] : 0; };
+  const isSS = it => /\bss\b|stainless/i.test([it.brand, it.name, it.size].join(' '));
+  // each rule: which list lines it is for, and which SincA item gives the rate
+  const RULES = [
+    { test: it => /concrete\s*nail/i.test(it.name + ' ' + it.brand) && !/standard|local|zebra|alzebra/i.test(it.brand || ''),      // Cobra CN series: 2" → CN2, 2.5" → CN2.5
+      pick: it => find(new RegExp('^CN\\s*' + reN(szNum(it.size) || '2') + '(?![\\d.])', 'i'), /cobra/i) },
+    { test: it => /wall\s*plug|rawl\s*plug/i.test(it.name) && szNum(it.size),      // wall plug by mm; SincA rate per packet of 100 → per piece
+      pick: it => { const n = reN(szNum(it.size)); return find(new RegExp('^WALL PLUG\\s*' + n + '\\s*MM', 'i'), /rose/i) || find(new RegExp('WALL PLUG.*\\bWP' + n + '(?![\\d])', 'i')); } },
+    { test: it => /cable\s*tie/i.test(it.name) && szNum(it.size),   // cable tie by length; packets of 100 → per piece when the list is in Nos
+      pick: it => { const n = reN(szNum(it.size)), bl = /black/i.test(it.brand || ''); return (bl && find(new RegExp('^CABLE TIE BLACK\\s*' + n + '\\s*MM', 'i'))) || find(new RegExp('^CABLE TIE\\s*' + n + '\\s*MM', 'i')) || find(new RegExp('^CABLE TIE.*\\bCT' + n + '\\b', 'i')); } },
+    { test: it => /cycle\s*screw\s*nut/i.test(it.name),            // cycle screw is 3/16
+      pick: it => isSS(it) ? find(/SS NUT 3\/16/i) : find(/^CYCLE SCREW NUT 3\/16/i) },
+    { test: it => /cycle\s*screw\s*washer/i.test(it.name),
+      pick: it => isSS(it) ? find(/SS CYCLE SCREW WASHER 3\/16/i) : (find(/CYCLE SCREW WASHER 3\/16 SMALL/i) || find(/^CYCLE SCREW WASHER 3\/16/i)) },
+    { test: it => /copper/i.test(it.name) && /wire/i.test(it.name) && swgOf(it.size),      // copper earth wire by SWG; sold by kg
+      pick: it => { const g = swgOf(it.size); return find(new RegExp('^COPPER\\s+(?:\\d+\\/)?' + g + '(?!\\d)(?:\\/\\d+)?\\s*(?:SWG|G)\\b', 'i')); },
+      f: it => /kg/i.test(it.unit || '') ? 1 : kgPerM(swgOf(it.size)) || 1 },
+    { test: it => /earth\s*rod/i.test(it.name) && szNum(it.size),   // bonded earth rod by feet
+      pick: it => find(new RegExp('^EARTH ROD\\s*' + reN(szNum(it.size)) + '\\s*F(?:EE)?T', 'i')) },
+    { test: it => /earth\s*compound/i.test(it.name),                // 5 kg unless the list says 8 kg
+      pick: it => { if (!szNum(it.size)) it.size = '5 kg'; return find(new RegExp('EARTH COMPOUND\\s*' + reN(szNum(it.size)) + '\\s*KG', 'i'), it.brand && it.brand !== '-' ? new RegExp(it.brand.split(' ')[0], 'i') : null); } },
+  ];
+  const ruleFor = it => RULES.find(r => { try { return r.test(it); } catch (er) { return false; } });
+  window.lcRuleFor = ruleFor;
+
+  // packets ↔ pieces: SincA sells wall plugs / cable ties by the packet of 100; a list in Nos gets the rate of one piece
+  const packN = r => {
+    const nm = String(r.name || ''), small = /plug|tie|spacer/i.test(nm);
+    let m = nm.match(/\b(\d{2,4})\s*[*x×]\s*\d+(?:\.\d+)?\b/i); if (m && small) return +m[1];
+    m = nm.match(/\b(\d{2,4})\s*(?:pcs|nos)\b/i) || nm.match(/\bpc\s*(\d{2,4})\b/i); if (m) return +m[1];
+    if (small && (/^pa?c|pkt/i.test(String(r.unit || '')) || /\bpack(et)?\b/i.test(nm))) return 100;
+    return 0;
+  };
+  const listPack = u => { const s = String(u || ''); if (!/pack|pkt|packet|box/i.test(s)) return 0; const m = s.match(/(\d+)\s*(?:nos|pcs)/i); return m ? +m[1] : -1; };
+  const _gf = guessF;
+  guessF = function (liUnit, r) {
+    if (r) { const rp = packN(r), lp = listPack(liUnit);
+      if (rp && !lp) return +(1 / rp).toFixed(4);          // list: pieces, SincA: packet
+      if (lp && !rp && /plug|tie|spacer/i.test(r.name || '')) return lp > 0 ? lp : 100;   // list: packet, SincA: one piece
+      if (rp && lp) return lp > 0 ? +(lp / rp).toFixed(4) : 1; }
+    return _gf.apply(this, arguments);
+  };
+  // a saved match with factor 1 from the mapping sheet still gets the packet/piece factor
+  const _sa = scApply;
+  scApply = function (e, it, id, f, how) { const r = SCX.get(String(id)); if (r && (!num(f) || num(f) === 1)) { const g = guessF(it.unit, r); if (g !== 1) f = g; } return _sa.call(this, e, it, id, f, how); };
+
+  // rules come before the imported mapping sheet; a match the shop picked by hand in the app (marked u) comes first
+  const _sf = scFill;
+  scFill = function (e, onlyEmpty) {
+    if (!SC.length) return 0; let n = 0; const rest = [];
+    (e.items || []).forEach(it => {
+      if (onlyEmpty && it.price !== '') return;
+      const mp = MAP[liKey(it)], rule = !(mp && mp.u) && ruleFor(it), r = rule && rule.pick(it);
+      if (r) { scApply(e, it, r.id, rule.f ? rule.f(it) : guessF(it.unit, r), 'rule'); n++; } else rest.push(it);
+    });
+    return n + _sf.call(this, Object.assign({}, e, { items: rest }), onlyEmpty);
+  };
+  // matches picked or confirmed by hand are remembered as the shop's own (u) and fill by themselves next time
+  let pickKey = null;
+  const _pick = A.scPick; A.scPick = function (i) { const e = getEnq(openId); pickKey = e && e.items[+i] ? liKey(e.items[+i]) : null; return _pick.apply(this, arguments); };
+  const _ok = A.scOk; A.scOk = function (i) { const e = getEnq(openId), k = e && e.items[+i] ? liKey(e.items[+i]) : null; const r = _ok.apply(this, arguments); if (k && MAP[k]) { MAP[k].u = 1; saveMap(); } return r; };
+  const _choose = A.scChoose; if (_choose) A.scChoose = function () { const r = _choose.apply(this, arguments); if (pickKey && MAP[pickKey]) { MAP[pickKey].u = 1; saveMap(); } pickKey = null; return r; };
+
+  // 🔄 Reload: after editing the item map, rules or prices, fill an RFQ / order again with the latest matches and rates (typed rates are kept)
+  A.reloadEnq = () => {
+    const e = getEnq(openId); if (!e) return; let kept = 0;
+    e.items.forEach(it => { if (it.manual) { kept++; return; } if (it.sc || it.matched) { it.sc = ''; it.how = ''; it.price = ''; it.matched = false; it.f = 1; } });
+    const n = autoFill(e, false); save('e', e); renderEnq(); renderEnqs();
+    toast(`Reloaded: ${n} rate(s) filled` + (kept ? ` · ${kept} typed rate(s) kept` : ''));
+  };
+
+  // ---- list screen layout ----
+  let toolsOpen = false;
+  const st = document.createElement('style'); st.textContent = `
+.lc-tools summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:700;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg,#fff)}
+.lc-tools summary::-webkit-details-marker{display:none}.lc-tools[open] summary{margin-bottom:8px}
+.lc-msum{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.lc-msum .badge{cursor:pointer}
+.ehd-doc .row{gap:8px;flex-wrap:nowrap;align-items:center}.ehd-doc select{width:auto!important;flex:0 0 auto}.ehd-no{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:14px}
+@media(max-width:560px){.lc-tools summary .mu{display:none}.ehd-doc{grid-column:1/-1}}`;
+  document.head.appendChild(st);
+  function layout() {
+    const e = getEnq(openId), body = $('ev-body'); if (!e || !body) return;
+    const ehd = body.querySelector('.ehd'), dup = body.querySelector('[data-a="dupEnq"]'), dupRow = dup && dup.parentElement;
+    // 1. type + RFQ / order number beside Status
+    const ks = $('e-kind'), krow = ks && ks.closest('.row'), stCell = $('e-status') && $('e-status').parentElement;
+    if (ehd && krow && stCell) {
+      const cell = document.createElement('div'); cell.className = 'ehd-doc';
+      const no = [e.docNo, e.quoteNo && e.quoteNo !== e.docNo ? e.quoteNo : ''].filter(Boolean).join(' · ') || '—';
+      cell.innerHTML = `<label style="margin-top:0" for="e-kind">${enqKind(e) === 'order' ? 'Order' : 'Quotation request'} no.</label><div class="row"><b class="ehd-no" title="${esc(no)}">${esc(no)}</b></div>`;
+      ks.style.flex = '0 0 auto'; cell.querySelector('.row').prepend(ks); krow.remove();
+      stCell.after(cell);
+    }
+    // 2. discount and change brand at the bottom
+    const dp = $('e-dpct'), dg = dp && dp.closest('.g2'), bs = $('bs-from'), bcard = bs && bs.closest('.card');
+    if (dupRow) {
+      if (bcard) dupRow.before(bcard);
+      if (dg) { const c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<div class="h" style="margin-bottom:6px">Discount</div>'; c.appendChild(dg); dg.style.marginTop = '0'; dupRow.before(c); }
+    }
+    // 3. tools in one collapsible; match summary always visible
+    const rf = body.querySelector('[data-a="refill"]'), grid = rf && rf.parentElement, tcard = grid && grid.closest('.card');
+    if (tcard) {
+      const items = e.items, sc = items.filter(it => it.sc && SCX.get(String(it.sc))).length, chk = items.filter(it => it.how === 'check').length;
+      const nomatch = items.filter(it => it.avail && !it.sc && !it.matched).length, norate = items.filter(it => it.avail && it.price === '').length;
+      const det = document.createElement('details'); det.className = 'lc-tools'; det.open = toolsOpen;
+      det.innerHTML = '<summary>🛠 Tools <span class="mu" style="font-weight:400">Auto-fill · AI match · Add item · SincA Excel</span><span style="margin-left:auto">▾</span></summary>';
+      det.addEventListener('toggle', () => { toolsOpen = det.open; });
+      grid.before(det); det.appendChild(grid);
+      const om = tcard.querySelector('[data-a="orderMissing"]'); if (om) det.appendChild(om);
+      det.insertAdjacentHTML('beforebegin', `<div class="lc-msum" style="margin-bottom:8px"><b>${items.length} items:</b>
+        <span class="badge b-c">${sc} matched</span>${chk ? `<span class="badge b-ai" data-jump="check">${chk} to check</span>` : ''}
+        ${nomatch ? `<span class="badge b-no" data-jump="nomatch">${nomatch} not matched</span>` : ''}${norate ? `<span class="badge b-no" data-jump="norate">${norate} no rate</span>` : ''}
+        <button class="btn bd bs" data-a="reloadEnq" style="margin-left:auto;flex:0 0 auto">🔄 Reload</button></div>`);
+      if (canCost()) {
+        const c = calc(e), fac = c.sub ? c.total / c.sub : 1; let cost = 0, sale = 0;
+        items.forEach(it => { if (!it.avail || it.price === '' || !it.sc) return; cost += num(it.cost) * num(it.qty); sale += num(it.price) * num(it.qty) * fac; });
+        const pr = sale - cost, ms = costMs();
+        tcard.insertAdjacentHTML('beforeend', costOpen
+          ? `<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><span class="mu">Buying cost <b>${esc(rs(r2(cost)))}</b> · ${pr < 0 ? '<b style="color:var(--rd)">LOSS</b>' : 'Profit'} <b>${esc(rs(r2(Math.abs(pr))))}</b>${cost ? ' (' + (pr / cost * 100).toFixed(1) + '%)' : ''}</span>
+             <select id="lc-cost-ms" style="width:auto;flex:0 0 auto;margin-left:auto" aria-label="Hide cost after">${[[30000, '30 sec'], [120000, '2 min'], [300000, '5 min'], [0, 'Until I hide']].map(([v, t]) => `<option value="${v}" ${v === ms ? 'selected' : ''}>Hide after ${t}</option>`).join('')}</select>
+             <button class="btn bo bs" style="flex:0 0 auto" id="lc-cost-hide">🙈 Hide</button></div>`
+          : `<button class="btn bo bs bb" style="margin-top:8px" id="lc-cost-show">👁 Show buying cost & profit (only you see it)</button>`);
+      }
+    }
+    // 4. label rule matches
+    e.items.forEach((it, i) => { if (it.how !== 'rule') return; const inp = $('r' + i), card = inp && inp.closest('.card'); const bd = card && [...card.querySelectorAll('.badge.b-c')].find(b => /saved match/i.test(b.textContent)); if (bd) { bd.textContent = 'Shop rule'; bd.className = 'badge b-q'; } });
+  }
+  const _reL = renderEnq; renderEnq = function () { const r = _reL.apply(this, arguments); try { layout(); } catch (er) { console.warn('layout', er); } return r; };
+  document.addEventListener('click', ev => {
+    const t = ev.target; if (!t || !t.closest) return;
+    if (t.closest('#lc-cost-show')) costToggle(true);
+    if (t.closest('#lc-cost-hide')) costToggle(false);
+    const j = t.closest('[data-jump]'); if (j) {
+      const e = getEnq(openId); if (!e) return; const k = j.dataset.jump;
+      const i = e.items.findIndex(it => k === 'check' ? it.how === 'check' : k === 'nomatch' ? it.avail && !it.sc && !it.matched : it.avail && it.price === '');
+      const inp = i >= 0 && $('r' + i), card = inp && inp.closest('.card'); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.style.outline = '2px solid var(--rd)'; setTimeout(() => { card.style.outline = ''; }, 1800); }
+    }
+  });
+  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'lc-cost-ms') { svl('lc_cost_ms', num(ev.target.value)); costToggle(true); toast('Saved'); } });
 })();
 
 }
