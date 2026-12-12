@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0420">
+<meta name="lo-build" content="20261213-0430">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3879,6 +3879,48 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       return r;
   }; }
   document.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-per]'); if (!b) return; svl('lc_stat_per', b.dataset.per); renderStats(); });
+
+  // 🕘 shop timings, weekly holiday, leave days and staff numbers – shown to ListOut users on the shop's card
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function infoCard() {
+    const tab = $('tab-shop'); if (!tab) return; let c = $('info-card');
+    if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'info-card'; const after = $('logo-card') || tab.querySelector('.card'); if (after) after.after(c); else tab.appendChild(c); }
+    const I = shop.info || {}, off = I.off || [];
+    c.innerHTML = `<div class="h">🕘 Timings & contacts <span class="mu" style="font-weight:400">(electricians see this in ListOut)</span></div>
+      <label for="si-hours">Working hours</label><input id="si-hours" value="${esc(I.hours || '')}" placeholder="e.g. 8:30 am – 8:00 pm (Lunch 1–2 pm)">
+      <label>Weekly holiday</label><div style="display:flex;flex-wrap:wrap;gap:6px">${DAYS.map(d => `<label class="tick" style="margin:0;border:1px solid var(--line);border-radius:99px;padding:3px 10px"><input type="checkbox" data-off="${d}" ${off.includes(d) ? 'checked' : ''}> ${d}</label>`).join('')}</div>
+      <label for="si-leave">Leave / closed days (one per line)</label><textarea id="si-leave" rows="2" placeholder="e.g. 25 Dec – Christmas&#10;14 Jan – Pongal (half day)">${esc(I.leave || '')}</textarea>
+      <label for="si-staff">Staff numbers (one per line: name – work – number)</label><textarea id="si-staff" rows="3" placeholder="e.g. Anas – Billing – 9074540858&#10;Rafi – Delivery – 9847000000">${esc(I.staff || '')}</textarea>
+      <label for="si-about">About the shop (optional)</label><input id="si-about" value="${esc(I.about || '')}" placeholder="e.g. Electrical & plumbing wholesale, free delivery in Mukkam">
+      <button class="btn bp bb" id="si-save" style="margin-top:10px">Save & show in ListOut</button>
+      <div class="mu" id="si-note" style="margin-top:6px;font-size:12px"></div>`;
+  }
+  function infoSave() {
+    const off = [...document.querySelectorAll('[data-off]')].filter(x => x.checked).map(x => x.dataset.off);
+    shop.info = { hours: $('si-hours').value.trim().slice(0, 120), off, leave: $('si-leave').value.trim().slice(0, 600), staff: $('si-staff').value.trim().slice(0, 800), about: $('si-about').value.trim().slice(0, 200) };
+    putShop(); publishCard(true); toast('Saved');
+  }
+  document.addEventListener('click', ev => { if (ev.target && ev.target.id === 'si-save') infoSave(); });
+  { const _ra3 = renderAll; renderAll = function () { const r = _ra3.apply(this, arguments); try { if (!$('info-card')) infoCard(); } catch (er) { } return r; }; }
+  // Chakkingal Traders (owner, 13 Dec 2026): open every day 6:30 am – 8 pm, no lunch break, staff in shifts; closed 2 days for each Eid
+  try { if (!shop.info && (/chakk?ingal/i.test(shop.name || '') || (ACC && ACC.code === 'V4Q3U4') || shop.code === 'V4Q3U4')) shop.info = { hours: '6:30 am – 8:00 pm, every day (no lunch break)', off: [], leave: 'Closed 2 days for Eid al-Fitr and 2 days for Eid al-Adha', staff: '', about: 'Staff work in shifts – available on phone and WhatsApp all day.' }; } catch (er) { }
+  window.lcInfoCard = infoCard;
+  try { infoCard(); } catch (er) { }
+  // the public card now carries the timings and staff numbers (needs the updated Firestore rules; without them the basic card still publishes)
+  publishCard = async function (force) {
+    if (!ACC || !shop.code) return;
+    try {
+      const { F, db } = await authMods(), r = F.doc(db, 'shops', ACC.code), d = await F.getDoc(r);
+      if (!d.exists() || d.data().owner !== ACC.uid) return;
+      const o = d.data(), I = shop.info || {};
+      const base = { name: shop.name || o.name, place: shop.place || '', phone: ph10(shop.phone || shop.call) || o.phone, owner: o.owner, at: o.at || F.serverTimestamp(), addr: String(shop.address || '').slice(0, 300), gst: String(shop.gstin || '').slice(0, 20) };
+      const full = Object.assign({}, base, { hours: I.hours || '', off: (I.off || []).join(','), leave: I.leave || '', staff: I.staff || '', about: I.about || '' });
+      const same = k => JSON.stringify(o[k] || '') === JSON.stringify(full[k] || '');
+      if (!force && Object.keys(full).every(same)) return;
+      try { await F.setDoc(r, full); if ($('si-note')) $('si-note').textContent = '✓ Shown in ListOut'; }
+      catch (er) { if (['name', 'place', 'phone', 'addr', 'gst'].some(k => (o[k] || '') !== base[k])) await F.setDoc(r, base); if ($('si-note')) $('si-note').innerHTML = '<span style="color:var(--rd)">Saved here. To show it in ListOut, the Firestore rules need one update (ask Claude for the steps).</span>'; }
+    } catch (e) { }
+  };
 
   // once sent (WhatsApp / PDF / Copy) the list shows QUOTED: in the inbox card and beside the name at the top, with the time
   const seenSt = {};
