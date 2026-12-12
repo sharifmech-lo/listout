@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0410">
+<meta name="lo-build" content="20261213-0420">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3850,6 +3850,35 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       return r;
   }; }
   document.addEventListener('click', async ev => { if (!ev.target || ev.target.id !== 'lc-msg-go') return; const e = getEnq(openId); if (!e) return; ev.target.disabled = true; const ok = await sendMsg(e, $('lc-msg-t').value); ev.target.disabled = false; if (ok && $('lc-msg-t')) $('lc-msg-t').value = ''; });
+
+  // 📊 inbox numbers for a period (Today / This week / Last 7 days / This month / All): how many and how much
+  const PER = [['today', 'Today'], ['week', 'This week'], ['7d', 'Last 7 days'], ['month', 'This month'], ['all', 'All']];
+  const perGet = () => { const v = ld('lc_stat_per', null); return PER.some(p => p[0] === v) ? v : 'week'; };
+  function perStart(k) {
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    if (k === 'today') return d.getTime();
+    if (k === 'week') { const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return d.getTime(); }   // week starts Monday
+    if (k === '7d') { d.setDate(d.getDate() - 6); return d.getTime(); }
+    if (k === 'month') { d.setDate(1); return d.getTime(); }
+    return 0;
+  }
+  const tOf = v => typeof v === 'number' ? v : v ? new Date(v).getTime() || 0 : 0;
+  { const _rst = renderStats; renderStats = function () {
+      const r = _rst.apply(this, arguments);
+      try {
+        const k = perGet(), from = perStart(k), inP = t => !from || t >= from, amt = e => calc(e).total;
+        const toq = S.e.filter(e => e.status === 'new' && enqKind(e) !== 'order' && inP(tOf(e.received)));
+        const q = S.e.filter(e => e.status === 'quoted' && inP(tOf(e.quotedAt) || tOf(e.received)));
+        const o = S.e.filter(e => (e.status === 'confirmed' || enqKind(e) === 'order') && e.status !== 'lost' && inP(tOf(e.orderAt) || tOf(e.convAt) || tOf(e.received)));
+        const sum = a => a.reduce((x, e) => x + amt(e), 0), R = v => esc(rs(Math.round(v)).replace('.00', ''));
+        const card = (n, v, label) => `<div class="stat"><b style="font-size:17px">${R(v)}</b><span>${label} · <b style="font-size:inherit;display:inline">${n}</b></span></div>`;
+        $('stats').innerHTML = `<div class="lc-per" style="grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">${PER.map(([v, t]) => `<button type="button" data-per="${v}" style="flex:0 0 auto;border:1.5px solid ${v === k ? 'var(--or)' : 'var(--line)'};background:${v === k ? 'var(--orl)' : 'var(--card)'};color:${v === k ? 'var(--or)' : 'var(--ink)'};border-radius:99px;padding:4px 11px;font-weight:700;font-size:12.5px;cursor:pointer">${t}</button>`).join('')}</div>`
+          + card(toq.length, sum(toq), 'To quote') + card(q.length, sum(q), 'Quoted') + card(o.length, sum(o), 'Orders');
+        $('stats').style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))'; $('stats').style.display = 'grid'; $('stats').style.gap = $('stats').style.gap || '8px';
+      } catch (er) { }
+      return r;
+  }; }
+  document.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-per]'); if (!b) return; svl('lc_stat_per', b.dataset.per); renderStats(); });
 
   // once sent (WhatsApp / PDF / Copy) the list shows QUOTED: in the inbox card and beside the name at the top, with the time
   const seenSt = {};
