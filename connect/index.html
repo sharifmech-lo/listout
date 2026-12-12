@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0440">
+<meta name="lo-build" content="20261213-0500">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3288,7 +3288,9 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       if (!new RegExp('\\b' + qk + '\\b', 'i').test(nm)) x.s -= rk && !same(rk) ? 0.45 : 0.3;
       if (qm && rm && rm !== qm) x.s -= 0.45; else if (qm && qm !== 'pvc' && !rm) x.s -= 0.1;
       if (qp !== /\bpoint\b/i.test(nm)) x.s -= 0.3; });
-    if (qk) res.sort((x, y) => y.s - x.s);
+    // a word that names a different thing (cycle screw, screw driver …) must not stand in for a plain item
+    ['cycle', 'driver', 'nut', 'washer', 'hook', 'wall plug', 'holder', 'clamp', 'hose', 'bolt', 'anchor', 'drain'].forEach(w => { const re = new RegExp('\\b' + w + '\\b', 'i'); if (!re.test(q)) res.forEach(x => { if (re.test(String(x.r.name || ''))) x.s -= 0.5; }); });
+    res.sort((x, y) => y.s - x.s);
     if (/\b(tee|elbow)\b/i.test(q) && !/\bpoint\b/i.test(q)) { const q2 = two(q); res.forEach(x => { const nm = String(x.r.name || ''); if (/\b(tee|elbow)\b/i.test(nm) && !/point/i.test(nm) && two(nm) !== q2) x.s -= 0.3; }); res.sort((x, y) => y.s - x.s); }
     const b = String(brand || '').toLowerCase().trim(), ser = SER[b];
     if (ser && !String(q || '').toLowerCase().includes(ser)) { res.forEach(x => { if (String(x.r.name + ' ' + (x.r.brand || '')).toLowerCase().includes(ser)) x.s += 0.2; }); res.sort((x, y) => y.s - x.s); }
@@ -3414,6 +3416,9 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         if (z.length < 2 || !z[0]) return null; const sz = reN(z[0]).replace('/', '\\/') + '"?\\s*X\\s*' + reN(z[1]).replace('/', '\\/');
         const rows = SC.filter(r => new RegExp(mat + '\\b.*MTA', 'i').test(r.name) && new RegExp(sz + '(?![\\d/])', 'i').test(r.name) && /brass/i.test(r.name));
         return rows.find(r => br && new RegExp('^' + br, 'i').test(r.name + ' ' + r.brand) && !/sdr\s*9/i.test(r.name)) || null; } },
+    { test: it => /^\s*screws?\s*$/i.test(it.name) && !/\b(ss|stainless|ms|gi)\b/i.test(it.brand || ''),   // a plain "screw" is a drywall screw (Patta), by size; the shop can switch it to SS
+      pick: it => { const n = reN(szNum(it.size) || '1.25').replace('/', '\\/'), sz = String(it.size || '').match(/\d+\/\d+/) ? reN(String(it.size).match(/\d+\/\d+/)[0]).replace('/', '\\/') : n;
+        const rows = SC.filter(r => new RegExp('^DRYWALL SCREW\\s*' + sz + '(?![\\d./])', 'i').test(r.name)); return rows.find(r => /patta/i.test(r.brand) && !/box/i.test(r.name)) || rows.find(r => !/box/i.test(r.name)) || rows[0] || null; } },
     { test: it => /cycle\s*screw\s*nut/i.test(it.name),            // cycle screw is 3/16
       pick: it => { if (!/3\/16/.test(it.size || '')) it.size = '3/16"'; return isSS(it) ? find(/SS NUT 3\/16/i) : find(/^CYCLE SCREW NUT 3\/16/i); } },
     { test: it => /cycle\s*screw\s*washer/i.test(it.name),
@@ -3569,6 +3574,10 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         ${have != null && have > 0 && have < need ? `<span style="font-size:11px;color:#b45309">short ${esc(String(r2(need - have)))}</span>` : have == null ? `<span class="mu" style="font-size:11px">${r ? 'not in SincA file' : 'no record'}</span>` : ''}</div>
         <button type="button" class="lc-sup" data-i="${i}" style="all:unset;cursor:pointer;font-size:11px;margin-top:3px;color:${it.avail ? 'var(--muted)' : 'var(--rd)'};text-decoration:underline">${it.avail ? 'Not supplying?' : '✕ Not supplying · undo'}</button>`);
     });
+    // 4b. a screw line can be switched between Drywall and SS
+    e.items.forEach((it, i) => { if (!/^\s*screws?\s*$/i.test(it.name)) return; const inp = $('r' + i), card = inp && inp.closest('.card'); if (!card || card.querySelector('.lc-scr')) return;
+      const ss = /\bss\b|stainless/i.test(it.brand || '');
+      card.insertAdjacentHTML('beforeend', `<div class="lc-scr" style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="mu" style="font-size:12px">Screw type:</span>${[['Drywall', !ss], ['SS', ss]].map(([t, on]) => `<button type="button" class="btn bs ${on ? 'bp' : 'bo'}" data-scr="${i}" data-t="${t}" style="flex:0 0 auto;padding:4px 12px">${t}</button>`).join('')}</div>`); });
     // 5. label rule matches
     e.items.forEach((it, i) => { if (it.how !== 'rule') return; const inp = $('r' + i), card = inp && inp.closest('.card'); const bd = card && [...card.querySelectorAll('.badge.b-c')].find(b => /saved match/i.test(b.textContent)); if (bd) { bd.textContent = 'Shop rule'; bd.className = 'badge b-q'; } });
   }
@@ -3949,6 +3958,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const sp = t.closest('.lc-sup'); if (sp) { const e = getEnq(openId), it = e && e.items[+sp.dataset.i]; if (it) { it.avail = !it.avail; it.availSet = 1; save('e', e); renderEnq(); renderEnqs(); } return; }
     if (t.closest('#lc-final-go')) { const e = getEnq(openId); if (e) finalSheet(e, num($('lc-final').value)); return; }
     if (t.closest('#lc-undo-rates')) { ev.preventDefault(); const e = getEnq(openId); if (e) undoRates(e); return; }
+    const sw = t.closest('[data-scr]'); if (sw) { const e = getEnq(openId), it = e && e.items[+sw.dataset.scr]; if (it && !it.manual) { it.brand = sw.dataset.t === 'SS' ? 'SS' : ''; it.sc = ''; it.how = ''; it.price = ''; it.matched = false; it.f = 1; autoFill(e, false); save('e', e); renderEnq(); renderEnqs(); toast(sw.dataset.t === 'SS' ? 'SS screw – give the rate if it is not in SincA' : 'Drywall screw'); } else if (it) toast('This line has a typed rate – clear it first'); return; }
     if (t.closest('#lc-cost-show')) costToggle(true);
     if (t.closest('#lc-cost-hide')) costToggle(false);
     const j = t.closest('[data-jump]'); if (j) {
