@@ -109,6 +109,8 @@ header .lg{width:38px;height:38px;border-radius:11px;background:#fff;display:gri
 header h1{font-size:19px}header .s{font-size:12.5px;color:#cfdaff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .t{flex:1 1 auto}
 @media(max-width:430px){#h-user{display:none}}
+@media(max-width:430px){#h-back:not([hidden])+.lg{display:none}header .bk-t{display:none}}
+.sheet .bk{font-size:26px;line-height:1;font-weight:600}
 .hb{white-space:nowrap;flex:none;font-size:14px}header .t{min-width:0}header h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hb{min-height:40px;min-width:40px;border-radius:11px;border:0;background:rgba(255,255,255,.14);color:#fff;font-weight:700;cursor:pointer;padding:0 10px;display:inline-flex;align-items:center;gap:6px}
 main{padding:4px 12px}
@@ -147,6 +149,7 @@ nav .dot{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:
 </style>
 <div id="app" hidden>
  <header>
+  <button class="hb" id="h-back" data-a="back" aria-label="Back" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="bk-t">Back</span></button>
   <div class="lg"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path d="M13 12 25 7v40c0 3 2 4 5 3l21-6v9L23 61c-6 2-10-1-10-6z" fill="#DF6438"/><path d="M29 13l9-3 5 22 6-24 9-3-10 34-9 3z" fill="#F7CD47"/></svg></div>
   <div class="t"><h1>ListOut Vendors</h1><div class="s" id="h-sub"></div></div>
   <button class="hb" data-a="askLogout" aria-label="Log out" title="Log out"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/></svg><span class="lo-t">Log out</span></button>
@@ -261,7 +264,7 @@ async function hashPw(pw, salt) {
 }
 async function setPw(u, pw) { u.salt = uid() + uid(); u.hash = await hashPw(pw, u.salt); }
 function startSession(u, keep) { ME = u; try { sessionStorage.setItem('lv_me', u.id); } catch (e) { } sv('lv_last', u.id); if (keep !== false) sv('lv_keep', { id: u.id, until: Date.now() + 30 * 864e5 }); else sv('lv_keep', null); u.seen = Date.now(); put('users', u); showApp(); }
-function logout() { ME = null; try { sessionStorage.removeItem('lv_me'); } catch (e) { } sv('lv_keep', null); closeAll(); showGate(); }
+function logout() { NAV = []; updBack(); ME = null; try { sessionStorage.removeItem('lv_me'); } catch (e) { } sv('lv_keep', null); closeAll(); showGate(); }
 
 /* ================= pricing, schemes ================= */
 function offerOn(p, d) { const o = p.offer; return o && num(o.rate) > 0 && (!o.from || o.from <= d) && (!o.to || o.to >= d); }
@@ -405,14 +408,27 @@ async function initDb() {
 
 /* ================= sheets ================= */
 const stack = [];
+/* back: sheets close first, then earlier tabs; the phone's back key and swipe do the same */
+// One spare history step is kept while there is something to go back to; the phone's back key uses it up and it is set again.
+let NAV = [], ARMED = false;
+function hpush() { if (ARMED) return; try { history.pushState({ lv: 1 }, ''); ARMED = true; } catch (e) { } }
+function hback() { }
+function goBack() {
+  if (stack.length) { const m = stack.pop(); m.remove(); }
+  else if (NAV.length) { const p = NAV.pop(); SEG = p.seg; showTab(p.t); }
+  updBack();
+}
+window.addEventListener('popstate', () => { ARMED = false; if (!ME || $('app').hidden) return; goBack(); if (stack.length || NAV.length) hpush(); });
+function updBack() { const b = $('h-back'); if (b) b.hidden = !NAV.length; }
+function navPush() { NAV.push({ t: TAB, seg: Object.assign({}, SEG) }); if (NAV.length > 40) NAV.shift(); hpush(); }
 function sheet(title, html, opts) {
   const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="hd"><h3>${esc(title)}</h3>${opts && opts.head || ''}<button class="x" data-a="close" aria-label="Close">×</button></div><div class="bd">${html}</div></div>`;
+  m.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="hd"><button class="x bk" data-a="back" aria-label="Back">‹</button><h3>${esc(title)}</h3>${opts && opts.head || ''}<button class="x" data-a="close" aria-label="Close">×</button></div><div class="bd">${html}</div></div>`;
   m.addEventListener('click', ev => { if (ev.target === m) closeSheet(); });
-  document.body.appendChild(m); stack.push(m); return m.querySelector('.bd');
+  document.body.appendChild(m); stack.push(m); hpush(); return m.querySelector('.bd');
 }
-function closeSheet() { const m = stack.pop(); if (m) m.remove(); }
-function closeAll() { while (stack.length) closeSheet(); }
+function closeSheet() { const m = stack.pop(); if (m) { m.remove(); hback(1); } }
+function closeAll() { const n = stack.length; while (stack.length) stack.pop().remove(); hback(n); }
 const top = () => stack[stack.length - 1];
 const q = sel => top().querySelector(sel);
 const val = id => { const e = top() && top().querySelector('#' + id); return e ? e.value.trim() : ''; };
@@ -458,11 +474,12 @@ function showApp() {
   $('h-user').textContent = ME.name.split(' ')[0];
   $('nv-sales').hidden = !(can('orders') || can('quotes') || can('invoices'));
   $('nv-money').hidden = !(can('collect') || can('payments') || can('accounts'));
-  tab(TAB === 'sales' && $('nv-sales').hidden ? 'home' : TAB);
+  showTab(TAB === 'sales' && $('nv-sales').hidden ? 'home' : TAB);
 }
-function tab(n) {
+function tab(n) { if (n !== TAB && ME) navPush(); showTab(n); }
+function showTab(n) {
   TAB = n; ['home', 'sales', 'prod', 'shops', 'money'].forEach(x => { $('tab-' + x).classList.toggle('on', x === n); $('nv-' + x).classList.toggle('on', x === n); });
-  render(); window.scrollTo(0, 0);
+  render(); updBack(); window.scrollTo(0, 0);
 }
 function render() {
   if (!ME || $('app').hidden) return;
@@ -1102,8 +1119,9 @@ LF1: offer / new products / order-day list (you → shops)
 const A = {
   close: closeSheet, menu: menuSheet, logout: () => { closeAll(); logout(); },
   askLogout() { closeAll(); confirmBox('Log out ' + ME.name + '? You need the username and password to sign in again.', () => { logout(); toast('Logged out'); }, 'Log out'); },
-  tab(i, el) { closeAll(); if (el && el.dataset.s) { if (i === 'prod') { PF = { q: '', brand: '', low: el.dataset.s === 'low' }; } else SEG[i] = el.dataset.s; } tab(i); },
-  seg(i, el) { SEG[i] = el.dataset.s; render(); },
+  tab(i, el) { closeAll(); if (el && el.dataset.s && i !== TAB) navPush(); else if (i !== TAB) navPush(); if (el && el.dataset.s) { if (i === 'prod') { PF = { q: '', brand: '', low: el.dataset.s === 'low' }; } else SEG[i] = el.dataset.s; } showTab(i); },
+  seg(i, el) { if (SEG[i] !== el.dataset.s) navPush(); SEG[i] = el.dataset.s; render(); updBack(); },
+  back() { goBack(); },
   pf(i) { if (i === '!low') { PF.low = !PF.low; PF.brand = ''; } else { PF.brand = i; PF.low = false; } render(); },
   sf(i) { SF.route = i; render(); },
   fab() { ({ sales: () => A.newDoc({ orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn' }[SEG.sales]), prod: A.prodNew, shops: () => SEG.shops === 'routes' ? routeSheet({ id: uid(), name: '', orderDays: [], delivDays: [] }) : A.shopNew(), money: () => A.newMoney(SEG.money) })[TAB](); },
