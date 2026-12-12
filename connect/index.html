@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2030">
+<meta name="lo-build" content="20261212-2145">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -420,7 +420,7 @@ function queue(fn) { chain = chain.then(fn).catch(() => setSync('err')); }
 function rPut(key, obj) { if (!COL) return; clearTimeout(pend[key]); pend[key] = setTimeout(() => { const v = JSON.parse(JSON.stringify(obj)); queue(() => COL.doc(key).set(v)); }, 500); }
 function rDel(key) { if (!COL) return; clearTimeout(pend[key]); queue(() => COL.doc(key).delete()); }
 function save(k, obj) { svl(K[k], S[k]); if (obj) rPut(k + '_' + obj.id, Object.assign({ _k: k }, obj)); }
-function remove(k, id) { S[k] = S[k].filter(x => x.id !== id); svl(K[k], S[k]); rDel(k + '_' + id); }
+function remove(k, id) { S[k] = S[k].filter(x => x.id !== id); svl(K[k], S[k]); rDel(k + '_' + id); if (COL && !(typeof ACC !== 'undefined' && ACC)) rPut('dead_' + k + '_' + id, { _k: 'dead', key: k + '_' + id, at: Date.now() }); }   // the mark stops another device's old copy coming back
 function putShop() { svl('so_shop', shop); rPut('shop', Object.assign({ _k: 's' }, shop)); }
 const strip = o => { const c = JSON.parse(JSON.stringify(o)); delete c._k; return c; };
 async function initDb() {
@@ -435,9 +435,10 @@ async function initDb() {
     COL = col;
     if (snap.docs.length) {
       const R = {}; Object.keys(K).forEach(k => { R[k] = []; }); let SS = null;
+      const DEAD = new Set(); snap.docs.forEach(d => { const v = d.data(); if (v && v._k === 'dead' && v.key) DEAD.add(v.key); });
       snap.docs.forEach(d => { const v = d.data(); if (!v) return; if (v._k === 's') SS = strip(v); else if (R[v._k]) R[v._k].push(strip(v)); });
       Object.keys(K).forEach(k => {
-        const ids = new Set(R[k].map(x => x.id)), localOnly = S[k].filter(x => !ids.has(x.id));
+        const ids = new Set(R[k].map(x => x.id)), localOnly = S[k].filter(x => !ids.has(x.id) && !DEAD.has(k + '_' + x.id));
         S[k] = R[k].concat(localOnly); localOnly.forEach(x => rPut(k + '_' + x.id, Object.assign({ _k: k }, x))); svl(K[k], S[k]);
       });
       S.e.forEach(fixEnq); S.o.forEach(fixPo); S.e.sort((a, b) => b.received - a.received);
@@ -3307,6 +3308,383 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     if (id === 'map-sug') suggest();
     if (id === 'map-syn-save') { svl('lc_syn', $('map-syn').value); synParse(); if (SC.length) scIndex(); toast('Shop words saved'); }
   });
+})();
+
+/* ===== Compact list screen: the items come first; customer, discount, rate tools, brand change and delivery note fold into one row of buttons ===== */
+(function () {
+  let OPEN = ld('lc_open_sec', '');            // the one section that is open (remembered on this device)
+  let BILLS_OPEN = !!ld('lc_bills_open', 0);
+  const st = document.createElement('style');
+  st.textContent = `
+  #enq-view main{max-width:1100px}
+  .lc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px}
+  .lc-bar select{width:auto;flex:0 0 auto;padding:6px 8px;font-size:14px;min-height:36px}
+  .lc-bar .lc-cnt{flex:1 1 auto;font-size:13px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .lc-bar .lc-cnt b.bad{color:var(--rd)}
+  .lc-bar #conv-order{width:auto;margin:0!important;min-height:36px;padding:6px 12px;font-size:13px}
+  .lc-bar .lc-note{flex-basis:100%;margin:0!important}
+  .lc-pills{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px;scrollbar-width:thin}
+  .lc-pills button{flex:0 0 auto;border:1.5px solid var(--inl);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 12px;font:700 13px inherit;min-height:34px;cursor:pointer;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+  .lc-pills button.on{background:var(--y);border-color:var(--y);color:var(--k)}
+  .lc-pills button.warn{border-color:var(--rd);color:var(--rd)}
+  .lc-panel>.card{margin-bottom:8px}
+  .lc-head,.li-main{display:grid;grid-template-columns:minmax(0,1fr) 84px 96px 96px 104px 54px;gap:8px;align-items:center}
+  .lc-head{font-size:11.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;padding:0 12px 4px}
+  .lc-head span:nth-child(n+2){text-align:right}.lc-head span:nth-child(4){text-align:left}
+  #ev-body>.card.li{padding:7px 10px;margin-bottom:5px}
+  .li-main input,.li-main select{padding:6px 7px;font-size:15px;min-height:36px}
+  .li-main .li-r input:placeholder-shown{border-color:var(--rd)}
+  .li-name .h{font-size:14px;line-height:1.25;overflow-wrap:anywhere}.li-name .mu{font-size:12px;line-height:1.25}
+  .li-q{display:flex;align-items:center;gap:3px}.li-q span{font-size:11px;color:var(--muted);flex:0 0 auto}
+  .li-amt{text-align:right;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .li-x .btn{min-height:34px;padding:5px 8px;width:100%}
+  .li-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:12px;color:var(--muted)}
+  .li-sub .sct{flex:1 1 200px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .li-sub .btn{min-height:28px;padding:3px 9px;font-size:12px;border-radius:8px}
+  .lc-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .lc-add{margin:4px 0 12px}
+  .sum .lc-sum{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .lc-sum .lc-tot{flex:1 1 200px;min-width:0}
+  .lc-sum .lc-tot .big{font-size:19px;font-weight:900;display:flex;gap:8px;align-items:baseline}
+  .lc-sum .lc-tot .mu{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lc-sum .lc-btns{display:flex;gap:6px;flex:0 0 auto}
+  .lc-sum .lc-btns .btn{min-height:40px;padding:8px 14px}
+  .sum .bills{margin-top:8px!important}
+  .card.eq{position:relative}
+  .eq-del{display:inline-block;margin-top:6px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:15px;line-height:1;padding:6px 8px;border-radius:8px;cursor:pointer;opacity:.6}
+  .eq-del:hover,.eq-del:focus-visible{opacity:1;color:var(--rd);background:light-dark(#fee2e2,#3a1414)}
+  @media (max-width:700px){
+   .lc-head{display:none}
+   .li-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px;grid-template-areas:"n n a a" "q r s x";row-gap:6px}
+   .li-name{grid-area:n}.li-amt{grid-area:a}.li-q{grid-area:q}.li-r{grid-area:r}.li-s{grid-area:s}.li-x{grid-area:x}
+   .lc-sum .lc-btns{flex:1 1 100%}.lc-sum .lc-btns .btn{flex:1;padding:8px 6px}
+  }`;
+  document.head.appendChild(st);
+
+  const discTxt = e => num(e.discAmt) > 0 ? 'Disc. ' + rs(e.discAmt).replace('.00', '') : num(e.disc) ? 'Disc. ' + num(e.disc) + '%' : 'Discount';
+  const SECS = [
+    { k: 'cust', is: c => c.querySelector('#e-customer'), pill: e => '👤 ' + ([e.customer, e.site].filter(Boolean).join(' · ') || 'Customer') + (e.from ? ' · via ' + e.from : '') },
+    { k: 'disc', is: c => c.querySelector('#e-dpct'), pill: e => '％ ' + discTxt(e) },
+    { k: 'tools', is: c => c.querySelector('[data-a="refill"]'), pill: e => { const n = e.items.filter(i => i.price === '' && i.avail).length; return n ? '🔧 ' + n + ' need a rate' : '🔧 Rates & AI'; }, warn: e => e.items.some(i => i.price === '' && i.avail) },
+    { k: 'brand', is: c => c.querySelector('#bs-from'), pill: () => '🔄 Change brand' },
+    { k: 'dn', is: c => c.id === 'dn-card', pill: e => { const g = e.grn; if (g) { const s = g.i.filter(x => num(x[4]) < num(x[3])).length; return s ? '🚚 ' + s + ' short at site' : '🚚 Received ✓'; } return e.dnAt ? '🚚 Note sent' : '🚚 Delivery note'; }, warn: e => !!(e.grn && e.grn.i.some(x => num(x[4]) < num(x[3]))) }
+  ];
+
+  function itemRow(card, e, i) {
+    const it = e.items[i], q = $('q' + i), r = $('r' + i), a = $('a' + i), ed = card.querySelector('[data-a="itemEdit"]');
+    const name = card.querySelector('.it > div'), amt = card.querySelector('.num.h'), toList = card.querySelector('[data-a="toList"]');
+    if (!q || !r || !a || !ed || !name) return;
+    [q, r, a].forEach(x => { const l = card.querySelector('label[for="' + x.id + '"]'); if (l) { x.setAttribute('aria-label', l.textContent); } });
+    r.placeholder = 'Rate';
+    const m = document.createElement('div'); m.className = 'li-main';
+    const cell = (cls, ...els) => { const d = document.createElement('div'); d.className = cls; els.forEach(x => x && d.append(x)); m.appendChild(d); return d; };
+    cell('li-name', name);
+    const qc = cell('li-q', q); qc.insertAdjacentHTML('beforeend', `<span>${esc(it.unit || '')}</span>`);
+    cell('li-r', r); cell('li-s', a);
+    const ac = cell('li-amt'); ac.textContent = amt ? amt.textContent : '—';
+    ed.textContent = '✎'; ed.title = 'Edit item'; ed.setAttribute('aria-label', 'Edit item ' + (i + 1)); cell('li-x', ed);
+    // one short line about the SincA match (the full detail is in Change)
+    const sub = document.createElement('div'); sub.className = 'li-sub';
+    const sc = it.sc ? SCX.get(String(it.sc)) : null;
+    let h = '';
+    if (sc) {
+      const f = num(it.f) || 1, conv = f !== 1 || U(sc.unit) !== U(it.unit) ? ' · 1 ' + it.unit + ' = ' + f + ' ' + U(sc.unit) : '';
+      const below = it.price !== '' && showCost() && num(it.price) * (1 - discFrac(e, calc(e).sub)) < num(it.cost);
+      h = `<span class="sct" title="${esc('SincA #' + sc.id + ' · ' + sc.name)}">SincA #${esc(sc.id)} · ${esc(sc.name)}${esc(conv)}${showCost() && it.cost ? ' · cost ' + esc(rs(it.cost)) : ''}</span>`
+        + (below ? '<span class="badge b-no">Below cost</span>' : it.manual ? '<span class="badge b-l">Rate typed</span>' : '')
+        + (it.how === 'check' ? `<button class="btn bg" data-a="scOk" data-i="${i}">✓ Correct</button>` : '<span class="badge b-c">Saved</span>')
+        + `<button class="btn bo" data-a="scPick" data-i="${i}">Change</button>`;
+    } else if (SC.length) h = `<span class="sct">Not matched with SincA</span><button class="btn bo" data-a="scPick" data-i="${i}">Find in SincA</button>`;
+    else if (it.matched) h = `<span class="sct">From your price list</span>`;
+    sub.innerHTML = h;
+    if (toList) { toList.className = 'btn bo'; sub.appendChild(toList); }
+    const op = card.style.opacity;
+    card.innerHTML = ''; card.className = 'card li'; if (op) card.style.opacity = op;
+    card.append(m); if (sub.childNodes.length) card.append(sub);
+  }
+
+  function compact() {
+    const e = getEnq(openId), body = $('ev-body'); if (!e || !body || body.querySelector('.lc-bar')) return;
+    const cards = Array.from(body.querySelectorAll(':scope > .card'));
+    const items = [], secs = [], keep = [];
+    cards.forEach(c => {
+      if (c.querySelector('[data-a="itemEdit"]')) { items.push(c); return; }
+      if (c.id === 'ret-card') { keep.push(c); return; }
+      const s = SECS.find(x => x.is(c));
+      secs.push({ c, s: s || { k: 'x' + secs.length, pill: () => '▸ ' + ((c.querySelector('.h') || {}).textContent || 'More').trim().slice(0, 30) } });
+    });
+    // bar: order type, status, item count, convert to order, the electrician's note
+    const bar = document.createElement('div'); bar.className = 'card lc-bar';
+    const kind = $('e-kind'), stat = $('e-status'), conv = $('conv-order');
+    if (kind) bar.append(kind); else { const kc = secs.find(x => x.s.k === 'disc'); const b = kc && kc.c.querySelector('.badge'); if (b) bar.append(b); }
+    if (stat) { const sl = body.querySelector('label[for="e-status"]'); if (sl) sl.remove(); stat.setAttribute('aria-label', 'Status'); bar.append(stat); }
+    const priced = e.items.filter(i => i.price !== '' && i.avail).length, need = e.items.filter(i => i.price === '' && i.avail).length;
+    bar.insertAdjacentHTML('beforeend', `<span class="lc-cnt">${e.items.length} items · ${priced} priced${need ? ` · <b class="bad">${need} need a rate</b>` : ''}${e.docNo ? ' · ' + esc(e.docNo) : ''}</span>`);
+    if (conv) bar.append(conv);
+    secs.forEach(x => x.c.querySelectorAll('.mu').forEach(m => { if (/^📝|not imported yet/.test(m.textContent.trim())) { m.classList.add('lc-note'); bar.append(m); } }));
+    // section buttons and the open section
+    const pills = document.createElement('div'); pills.className = 'lc-pills';
+    const panel = document.createElement('div'); panel.className = 'lc-panel';
+    secs.forEach(x => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.lcsec = x.s.k;
+      b.textContent = x.s.pill(e); b.title = b.textContent;
+      if (OPEN === x.s.k) b.classList.add('on'); else if (x.s.warn && x.s.warn(e)) b.classList.add('warn');
+      b.setAttribute('aria-expanded', OPEN === x.s.k); pills.append(b);
+      x.c.dataset.lcsec = x.s.k; x.c.hidden = OPEN !== x.s.k; panel.append(x.c);
+    });
+    // items with a column header and an add button
+    const head = document.createElement('div'); head.className = 'lc-head'; head.innerHTML = '<span>Item</span><span>Qty</span><span>Rate</span><span>Stock</span><span>Amount</span><span></span>';
+    items.forEach(c => { const r = c.querySelector('input[id^="r"][data-f="price"]'); if (r) itemRow(c, e, +r.dataset.i); });
+    const add = document.createElement('button'); add.className = 'btn bo bb lc-add'; add.dataset.a = 'itemNew'; add.textContent = '+ Add item';
+    const tail = Array.from(body.children).filter(x => !x.classList.contains('card'));
+    body.innerHTML = '';
+    body.append(bar, pills, panel, ...keep, head, ...items, add, ...tail);
+  }
+
+  function compactSum() {
+    const box = $('ev-sum') && $('ev-sum').querySelector('.in'); if (!box || box.querySelector('.lc-sum')) return;
+    const big = box.querySelector('.tl.big'), g = box.querySelector('.g3'), bills = box.querySelector('.bills'); if (!big || !g) return;
+    const extra = Array.from(box.querySelectorAll(':scope > .tl:not(.big)')).map(t => t.innerText.replace(/\s+/g, ' ').trim());
+    const wrap = document.createElement('div'); wrap.className = 'lc-sum';
+    const tot = document.createElement('div'); tot.className = 'lc-tot';
+    tot.innerHTML = `<div class="big"><span>Net Total</span>${big.querySelector('.amt').outerHTML}</div>${extra.length ? `<div class="mu" title="${esc(extra.join(' · '))}">${esc(extra.join(' · '))}</div>` : ''}`;
+    const btns = document.createElement('div'); btns.className = 'lc-btns';
+    Array.from(g.children).forEach(b => btns.append(b));
+    if (bills) {
+      const n = (getEnq(openId) || {}).bills; const t = document.createElement('button'); t.type = 'button'; t.className = 'btn bo'; t.id = 'lc-bill-tg';
+      t.textContent = '🧾 Bill' + (n && n.length ? ' (' + n.length + ')' : '') + (BILLS_OPEN ? ' ▴' : ' ▾'); t.setAttribute('aria-expanded', BILLS_OPEN); btns.append(t);
+      bills.hidden = !BILLS_OPEN;
+    }
+    wrap.append(tot, btns);
+    box.innerHTML = ''; box.append(wrap); if (bills) box.append(bills);
+    requestAnimationFrame(() => { const v = $('enq-view'), s = $('ev-sum'); if (v && s) v.style.paddingBottom = (s.offsetHeight + 24) + 'px'; });
+  }
+
+  const _re = renderEnq; renderEnq = function () { const r = _re.apply(this, arguments); try { compact(); compactSum(); } catch (er) { console.error(er); } return r; };
+  const _rs = renderSum; renderSum = function () { const r = _rs.apply(this, arguments); try { compactSum(); } catch (er) { console.error(er); } return r; };
+
+  document.addEventListener('click', ev => {
+    const p = ev.target.closest && ev.target.closest('.lc-pills [data-lcsec]');
+    if (p) {
+      const k = p.dataset.lcsec; OPEN = OPEN === k ? '' : k; svl('lc_open_sec', OPEN);
+      document.querySelectorAll('.lc-pills [data-lcsec]').forEach(b => { const on = b.dataset.lcsec === OPEN; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on); });
+      document.querySelectorAll('.lc-panel > [data-lcsec]').forEach(c => { c.hidden = c.dataset.lcsec !== OPEN; });
+      return;
+    }
+    if (ev.target.closest && ev.target.closest('#lc-bill-tg')) {
+      BILLS_OPEN = !BILLS_OPEN; svl('lc_bills_open', BILLS_OPEN ? 1 : 0);
+      const b = document.querySelector('#ev-sum .bills'); if (b) b.hidden = !BILLS_OPEN;
+      const t = $('lc-bill-tg'); t.textContent = t.textContent.replace(/[▴▾]$/, BILLS_OPEN ? '▴' : '▾'); t.setAttribute('aria-expanded', BILLS_OPEN);
+      const v = $('enq-view'), s = $('ev-sum'); if (v && s) v.style.paddingBottom = (s.offsetHeight + 24) + 'px';
+    }
+  });
+
+  /* ===== cost & profit shown clearly at the bottom (owner / partner only) ===== */
+  function costLine(e) {
+    if (!canCost()) return '';
+    if (!costOpen) return `<div class="lc-cost"><button type="button" class="btn bo bs" id="lc-cost-eye" title="Shown for 30 seconds, then hidden again">👁 Show cost & profit</button></div>`;
+    const c = calc(e), fac = c.sub ? c.total / c.sub : 1;
+    const sold = e.items.filter(it => it.avail && it.price !== '' && num(it.qty) > 0);
+    const known = sold.filter(it => it.sc && num(it.cost) > 0);
+    if (!sold.length) return '';
+    if (!known.length) return `<div class="lc-cost mu">Cost: not known – match the items with SincA to see cost and profit</div>`;
+    let cost = 0, sale = 0; known.forEach(it => { cost += num(it.cost) * num(it.qty); sale += num(it.price) * num(it.qty) * fac; });
+    const pr = sale - cost, pc = cost ? pr / cost * 100 : 0, part = known.length < sold.length;
+    return `<div class="lc-cost"><span>Cost <b>${esc(rs(Math.round(cost)))}</b></span><span class="${pr < 0 ? 'loss' : 'gain'}">${pr < 0 ? 'Loss' : 'Profit'} <b>${esc(rs(Math.round(Math.abs(pr))))}</b> (${pc.toFixed(1)}%)</span>${part ? `<span class="mu">for ${known.length} of ${sold.length} items – ${sold.length - known.length} not matched with SincA</span>` : ''}</div>`;
+  }
+  const st3 = document.createElement('style');
+  st3.textContent = `.lc-sum .lc-tot .lc-cost{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:2px;white-space:normal}.lc-cost .mu{white-space:normal!important}.lc-cost .gain b{color:#15803d}.lc-cost .loss,.lc-cost .loss b{color:var(--rd);font-weight:900}
+  .lc-billhelp{font-size:12px;color:var(--muted);margin:2px 0 6px;line-height:1.4}.lc-billhelp b{color:var(--ink)}
+  .lc-send-sum{background:var(--orl);border-radius:10px;padding:10px;margin:8px 0;font-size:14px;line-height:1.5}
+  .lc-send-sum pre{white-space:pre-wrap;font-family:inherit;font-size:12.5px;line-height:1.4;max-height:180px;overflow:auto;margin:6px 0 0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+  .lc-tpl{display:grid;grid-template-columns:1fr 1fr;gap:8px}`;
+  document.head.appendChild(st3);
+  { const _cs = compactSum; compactSum = function () {
+      _cs.apply(this, arguments);
+      const e = getEnq(openId), box = $('ev-sum') && $('ev-sum').querySelector('.lc-tot'); if (!e || !box) return;
+      const m = box.querySelector('.mu'); if (m) m.textContent = m.textContent.split(' · ').filter(t => !/^Your cost|Profit|LOSS/i.test(t)).join(' · ');   // the old one-line cost is replaced below
+      if (m && !m.textContent.trim()) m.remove();
+      box.insertAdjacentHTML('beforeend', costLine(e));
+      // one look for the buttons: green = send to someone, white = make a file on this device
+      const pdf = $('ev-sum').querySelector('[data-a="pdf"]'); if (pdf) { pdf.className = 'btn bo'; pdf.textContent = '📄 PDF'; pdf.title = 'Make the quotation PDF on this device (nothing is sent)'; }
+      const cp = $('ev-sum').querySelector('[data-a="copyQ"]'); if (cp) { cp.textContent = '📋 Copy'; cp.title = 'Copy the quotation text'; }
+      const wa = $('ev-sum').querySelector('[data-a="sent"]'); if (wa) { wa.textContent = '💬 WhatsApp'; wa.title = 'Send the quotation on WhatsApp – you are asked first'; }
+      const bills = $('ev-sum').querySelector('.bills');
+      if (bills && !bills.querySelector('.lc-billhelp')) {
+        bills.querySelectorAll('.btn').forEach(b => { b.className = 'btn bo'; });
+        const lab = bills.querySelector('.mu'); if (lab) lab.remove();
+        bills.insertAdjacentHTML('afterbegin', '<div class="lc-billhelp">Make a bill as a PDF on this device. <b>Nothing is sent to anyone.</b> <b>GST invoice</b>: tax bill with CGST/SGST, takes stock out. <b>Cash bill</b>: bill without GST, takes stock out. <b>Estimate</b>: price estimate only – not a bill, stock stays.</div>');
+      }
+      const v = $('enq-view'), s = $('ev-sum'); if (v && s) v.style.paddingBottom = (s.offsetHeight + 24) + 'px';
+    };
+  }
+
+  /* ===== nothing goes out without asking: WhatsApp quotation, delivery note, supplier order ===== */
+  document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#lc-cost-eye')) costToggle(true); });
+  let sendOk = null;
+  window.addEventListener('click', ev => {
+    const a = ev.target.closest && ev.target.closest('#ev-sum [data-a="sent"], #dn-send, #pv-sum [data-a="poSent"]'); if (!a) return;
+    if (sendOk === a) { sendOk = null; return; }        // confirmed: let it open WhatsApp
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    const isPo = a.dataset.a === 'poSent', isDn = a.id === 'dn-send';
+    let who = '', ph = '', what = '', body = '';
+    if (isPo) { const o = getPo(openPo), v = o && getSup(o.sid) || {}; who = v.name || 'supplier'; ph = ph10(v.phone || v.call); what = 'Purchase order ' + (o ? o.no : ''); try { body = poText(o).split('\nLO Connect code')[0]; } catch (e) { } }
+    else { const e = getEnq(openId); if (!e) return; ph = ph10(e.fromPhone || e.phone); who = (ph === ph10(e.fromPhone) ? e.from : e.customer) || e.customer || e.from || 'customer';
+      what = isDn ? 'Delivery note' : (enqKind(e) === 'order' ? 'Order confirmation' : 'Quotation') + ' · Net Total ' + rs(calc(e).total);
+      if (!isDn) try { body = quoteText(e).split('\n🔗')[0]; } catch (er) { } }
+    if (ph.length !== 10) { toast('No WhatsApp number for ' + who + '. Add it first.'); return; }
+    accForm('Send on WhatsApp?', `<div class="lc-send-sum"><b>${esc(what)}</b><br>To <b>${esc(who)}</b> · ${esc(ph)}${body ? `<pre>${esc(body)}</pre>` : ''}</div><div class="mu">WhatsApp opens with this message. It goes only when you press send in WhatsApp.</div>`, () => { sendOk = a; setTimeout(() => a.click(), 0); return true; }, 'Open WhatsApp');
+  }, true);
+
+  /* ===== bill templates: A4 or A5, Classic (colour) or Simple (black & white, for any printer) ===== */
+  const TPL0 = { inv: { size: 'A4', style: 'classic' }, cash: { size: 'A5', style: 'simple' }, est: { size: 'A4', style: 'classic' } };
+  const tplOf = k => Object.assign({}, TPL0[k] || TPL0.est, (shop.tpl || {})[k] || {});
+  let PDFOPT = null;
+  docPdf = async function (c) {
+    if (!window.jspdf) { toast('Preparing PDF…'); await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'); }
+    const o = Object.assign({ size: 'A4', style: 'classic' }, PDFOPT || {}), A5 = o.size === 'A5', CL = o.style !== 'simple';
+    const { jsPDF } = window.jspdf, d = new jsPDF({ unit: 'mm', format: A5 ? 'a5' : 'a4' });
+    const W = A5 ? 148 : 210, H = A5 ? 210 : 297, s = A5 ? 0.78 : 1, M = A5 ? 8 : 12, G = !!c.gst, f = n => n * (A5 ? 0.86 : 1);
+    const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const hh = 30 * s;
+    // header
+    if (CL) { d.setFillColor(247, 205, 71); d.rect(0, 0, W, hh, 'F'); d.setFillColor(223, 100, 56); d.rect(0, 0, 3, hh + 1.5, 'F'); d.rect(0, hh, W, 1.5, 'F'); }
+    let LX = M;
+    if (shop.logo) { const lh0 = hh - 8 * s, lw0 = Math.min(lh0 * (shop.logoW || 1) / (shop.logoH || 1), lh0 * 1.8); try { d.addImage(shop.logo, 'JPEG', M, 4 * s, lw0, lh0); LX = M + lw0 + 3; } catch (er) { } }
+    d.setTextColor(0, 0, 0); d.setFont('helvetica', 'bold'); d.setFontSize(f(16)); d.text(shop.name || 'LO Connect', LX, 12 * s + 2);
+    d.setFont('helvetica', 'normal'); d.setFontSize(f(9)); if (CL) d.setTextColor(138, 50, 18); else d.setTextColor(40, 40, 40);
+    const addr = d.splitTextToSize(shop.address || shop.place || '', W * 0.58 - (LX - M));
+    d.text(addr.concat([[shop.phone || shop.call ? 'Ph: ' + phTxt(shop.phone, shop.call) : '', shop.gstin ? 'GSTIN: ' + shop.gstin : ''].filter(Boolean).join('   ')]).filter(Boolean), LX, 18 * s + 2);
+    d.setTextColor(0, 0, 0); d.setFont('helvetica', 'bold'); d.setFontSize(f(13)); d.text(c.title, W - M, 12 * s + 2, { align: 'right' });
+    d.setFont('helvetica', 'normal'); d.setFontSize(f(9)); d.text([c.no && 'No: ' + c.no, c.date && 'Date: ' + c.date].filter(Boolean), W - M, 18 * s + 2, { align: 'right' });
+    let y = hh + 9 * s + Math.max(0, addr.length - 1) * 4;
+    if (!CL) { d.setDrawColor(0); d.setLineWidth(0.5); d.line(M, y - 6 * s, W - M, y - 6 * s); d.setLineWidth(0.2); }
+    d.setTextColor(15, 23, 42); d.setFontSize(f(10));
+    if (c.to.length) { d.text(c.to, M, y); y += c.to.length * 4.6 * (A5 ? 0.9 : 1) + 3; }
+    // table
+    const amtX = W - M, gstX = amtX - 25 * s, rateX = (G ? gstX - 14 * s : amtX - 27 * s), qtyX = rateX - 23 * s, itemX = M + 7 * s, itemW = qtyX - 17 * s - itemX;
+    const cols = G ? [[M, '#'], [itemX, 'Item'], [qtyX, 'Qty'], [rateX, 'Rate'], [gstX, 'GST'], [amtX, 'Amount']] : [[M, '#'], [itemX, 'Item'], [qtyX, 'Qty'], [rateX, 'Rate'], [amtX, 'Amount']];
+    const head = () => { if (CL) { d.setFillColor(255, 244, 210); d.rect(M - 2, y - 4.5, W - 2 * M + 4, 7, 'F'); } else { d.setDrawColor(0); d.line(M - 2, y - 4.5, W - M + 2, y - 4.5); d.line(M - 2, y + 2.5, W - M + 2, y + 2.5); }
+      d.setTextColor(0, 0, 0); d.setFont('helvetica', 'bold'); d.setFontSize(f(9)); cols.forEach((cl, k) => d.text(cl[1], cl[0], y, { align: k >= 2 ? 'right' : 'left' })); y += 6; d.setFont('helvetica', 'normal'); };
+    head();
+    const lh = 4.2 * (A5 ? 0.88 : 1), bottom = H - 16 * s;
+    d.setFontSize(f(9));
+    c.rows.forEach((r, i) => {
+      const nm = d.splitTextToSize(r.d, itemW), h = nm.length * lh + 2;
+      if (y + h > bottom) { d.addPage(); y = 14; head(); d.setFontSize(f(9)); }
+      d.setTextColor(r.mute ? 150 : 15, r.mute ? 150 : 23, r.mute ? 150 : 42);
+      d.text(String(i + 1), M, y); d.text(nm, itemX, y); d.text(r.qty, qtyX, y, { align: 'right' });
+      if (r.label) d.text(r.label, amtX, y, { align: 'right' });
+      else { if (r.rate !== '') d.text(money(r.rate), rateX, y, { align: 'right' }); if (G && r.gst !== '') d.text(r.gst + '%', gstX, y, { align: 'right' }); if (r.amt !== '') d.text(money(r.amt), amtX, y, { align: 'right' }); }
+      y += h; if (CL) d.setDrawColor(226, 232, 240); else d.setDrawColor(190); d.line(M - 2, y - 3.2, W - M + 2, y - 3.2);
+    });
+    // totals, note, signature
+    const need = c.totals.length * 6 + (c.note ? 18 : 0) + (c.sign ? 24 : 0);
+    if (y + Math.min(need, 60) > bottom) { d.addPage(); y = 16; }
+    d.setTextColor(0, 0, 0); y += 3;
+    c.totals.forEach(t => { d.setFont('helvetica', t[2] ? 'bold' : 'normal'); d.setFontSize(f(t[2] ? 12 : 10)); d.text(t[0], amtX - 34 * s, y, { align: 'right' }); d.text(money(t[1]), amtX, y, { align: 'right' }); if (t[2] && !CL) { d.line(amtX - 70 * s, y - 5, amtX, y - 5); } y += t[2] ? 7 : 5.5; });
+    if (c.note) { y += 3; d.setFont('helvetica', 'normal'); d.setFontSize(f(8.5)); d.setTextColor(60, 60, 60); const nl = d.splitTextToSize(c.note, W - 2 * M); if (y + nl.length * 3.8 > bottom) { d.addPage(); y = 16; } d.text(nl, M, y); y += nl.length * 3.8 + 2; }
+    if (c.sign) {
+      if (y + 22 > bottom) { d.addPage(); y = 16; }
+      y += 6; d.setTextColor(0, 0, 0); d.setFontSize(f(9)); d.setFont('helvetica', 'bold'); d.text('For ' + (shop.name || ''), amtX, y, { align: 'right' });
+      d.setFont('helvetica', 'normal'); d.text('Customer signature', M, y + 14); d.text('Authorised signatory', amtX, y + 14, { align: 'right' });
+    }
+    const pages = d.getNumberOfPages();
+    for (let p = 1; p <= pages; p++) { d.setPage(p); d.setFontSize(f(7.5)); d.setTextColor(150, 150, 150); d.text('Made with LO Connect' + (pages > 1 ? ' · page ' + p + ' of ' + pages : ''), W / 2, H - 5, { align: 'center' }); }
+    await saveFile(c.file.replace(/[^\w .-]+/g, '').trim() + (A5 ? ' A5' : '') + '.pdf', d.output('blob'));
+  };
+  { const _bp = billPdf; billPdf = async function (e, k, opt) {
+      PDFOPT = Object.assign(tplOf(k), { size: opt.size || tplOf(k).size, style: opt.style || tplOf(k).style });
+      const _dp = docPdf; docPdf = c => _dp(Object.assign({}, c, { sign: k !== 'est' }));
+      try { return await _bp.apply(this, arguments); } finally { docPdf = _dp; PDFOPT = null; }
+    };
+  }
+  { const _bill = A.bill; A.bill = function (k) {
+      _bill.apply(this, arguments);
+      const t = tplOf(k), m = $('ask-m'); if (!m) return;
+      m.insertAdjacentHTML('beforeend', `<div class="lc-tpl" style="margin-top:8px"><div><label for="bl-size">Paper</label><select id="bl-size"><option value="A4" ${t.size === 'A4' ? 'selected' : ''}>A4 (full page)</option><option value="A5" ${t.size === 'A5' ? 'selected' : ''}>A5 (half page)</option></select></div>
+        <div><label for="bl-style">Template</label><select id="bl-style"><option value="classic" ${t.style !== 'simple' ? 'selected' : ''}>Classic (colour)</option><option value="simple" ${t.style === 'simple' ? 'selected' : ''}>Simple (black & white)</option></select></div></div>
+        <div class="mu" style="margin-top:6px">The PDF is saved on this device only. Nothing is sent. Your choice is remembered for the next ${k === 'inv' ? 'GST invoice' : k === 'cash' ? 'cash bill' : 'estimate'}.</div>`);
+      const ok = accOk; if (!ok) return;
+      accOk = async () => {
+        const size = $('bl-size').value, style = $('bl-style').value;
+        shop.tpl = Object.assign({}, shop.tpl || {}, { [k]: { size, style } }); putShop();
+        return ok();
+      };
+    };
+  }
+  /* ===== shop logo on every PDF (quotation, GST invoice, cash bill, estimate, order) ===== */
+  function logoCard() {
+    const sc = $('shop-card'); if (!sc || $('logo-row')) return;
+    const save = sc.querySelector('[data-a="saveShop"]'); if (!save) return;
+    save.insertAdjacentHTML('beforebegin', `<div id="logo-row" style="margin-top:12px"><label>Shop logo (printed on quotations and bills)</label>
+      <div class="row" style="gap:10px"><div id="logo-prev" style="flex:0 0 72px;height:72px;border:1.5px dashed var(--inl);border-radius:10px;display:grid;place-items:center;background:#fff;overflow:hidden"></div>
+      <div style="flex:1"><label class="btn bo bs" style="margin:0;color:var(--ink)">Upload logo<input type="file" id="logo-in" accept="image/*" hidden></label> <button class="btn bo bs" id="logo-del" type="button">Remove</button><div class="mu" style="margin-top:4px">PNG or JPG. A square logo looks best.</div></div></div></div>`);
+    logoShow();
+  }
+  function logoShow() { const p = $('logo-prev'); if (!p) return; p.innerHTML = shop.logo ? `<img src="${esc(shop.logo)}" alt="Shop logo" style="max-width:100%;max-height:100%">` : '<span class="mu" style="font-size:11px">No logo</span>'; const d = $('logo-del'); if (d) d.style.display = shop.logo ? '' : 'none'; }
+  { const _rsh = renderShop; renderShop = function () { const r = _rsh.apply(this, arguments); try { logoCard(); logoShow(); } catch (e) { } return r; }; }
+  document.addEventListener('change', async ev => {
+    if (ev.target.id !== 'logo-in' || !ev.target.files[0]) return;
+    const f = ev.target.files[0]; ev.target.value = '';
+    try {
+      let src; try { src = await createImageBitmap(f); } catch (e) { src = await loadImg(f); }
+      const k = Math.min(1, 400 / Math.max(src.width, src.height)), c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+      shop.logo = c.toDataURL('image/jpeg', 0.9); shop.logoW = c.width; shop.logoH = c.height; putShop(); logoShow(); toast('Logo saved – it prints on your PDFs');
+    } catch (e) { toast('Could not read this picture'); }
+  });
+  document.addEventListener('click', ev => { if (ev.target.id === 'logo-del') { delete shop.logo; putShop(); logoShow(); toast('Logo removed'); } });
+  try { logoCard(); } catch (e) { }
+  /* delete a list straight from the list on the left (🗑 under the amount on each card) */
+  function addDelBtns() {
+    if (SELM) return;
+    document.querySelectorAll('#enq-list .card.eq[data-a="openEnq"]').forEach(c => {
+      if (c.querySelector('.eq-del')) return; const e = getEnq(c.dataset.i); if (!e) return;
+      const col = c.querySelector('.row > div:last-child') || c;
+      col.insertAdjacentHTML('beforeend', `<button type="button" class="eq-del" data-a="delEnqCard" data-i="${esc(e.id)}" title="Delete this list" aria-label="Delete ${esc(e.customer || e.from || 'this list')}">🗑</button>`);
+    });
+  }
+  /* select many lists and delete them together */
+  let SELM = false; const SEL = new Set();
+  const st2 = document.createElement('style');
+  st2.textContent = `.lc-selbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:5;background:var(--orl);border:1.5px solid var(--y);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+  .lc-selbar b{flex:1 1 auto}.lc-selbar .btn{min-height:34px;padding:5px 11px;font-size:13px}
+  .card.eq.pick{padding-left:44px}.card.eq.pick::before{content:'';position:absolute;left:12px;top:50%;width:20px;height:20px;margin-top:-10px;border:2px solid var(--inl);border-radius:6px;background:var(--card)}
+  .card.eq.pick.on{outline:2px solid var(--rr);outline-offset:-1px}.card.eq.pick.on::before{background:var(--rr);border-color:var(--rr);box-shadow:inset 0 0 0 3px var(--card)}
+  .card.eq.pick .eq-del{display:none}`;
+  document.head.appendChild(st2);
+  const _rq = renderEnqs;
+  renderEnqs = function () {
+    const r = _rq.apply(this, arguments);
+    try {
+      const f = $('filters'); if (f && S.e.length && !f.querySelector('[data-a="selMode"]')) f.insertAdjacentHTML('beforeend', `<button data-a="selMode" class="${SELM ? 'on' : ''}">☑ Select</button>`);
+      if (!SELM) { addDelBtns(); return r; }
+      [...SEL].forEach(id => { if (!getEnq(id)) SEL.delete(id); });
+      const cards = document.querySelectorAll('#enq-list .card.eq[data-a="openEnq"]');
+      cards.forEach(c => { c.dataset.a = 'selEnq'; c.classList.add('pick'); c.classList.toggle('on', SEL.has(c.dataset.i)); c.setAttribute('role', 'checkbox'); c.setAttribute('aria-checked', SEL.has(c.dataset.i)); });
+      $('enq-list').insertAdjacentHTML('afterbegin', `<div class="lc-selbar"><b>${SEL.size} selected</b><button class="btn bo" data-a="selAll">${cards.length && [...cards].every(c => SEL.has(c.dataset.i)) ? 'Clear' : 'Select all'}</button><button class="btn bp" data-a="selDel" ${SEL.size ? '' : 'disabled'}>🗑 Delete</button><button class="btn bo" data-a="selMode">Cancel</button></div>`);
+    } catch (er) { }
+    return r;
+  };
+  A.selMode = () => { SELM = !SELM; SEL.clear(); renderEnqs(); };
+  A.selEnq = id => { SEL.has(id) ? SEL.delete(id) : SEL.add(id); renderEnqs(); };
+  A.selAll = () => { const ids = [...document.querySelectorAll('#enq-list .card.eq[data-i]')].map(c => c.dataset.i); if (ids.every(i => SEL.has(i))) SEL.clear(); else ids.forEach(i => SEL.add(i)); renderEnqs(); };
+  A.selDel = () => {
+    if (!SEL.size) return; const n = SEL.size;
+    confirmBox('Delete ' + n + ' list' + (n > 1 ? 's' : '') + '?', 'They are removed from every device of this shop. This cannot be undone.', 'Delete ' + n, () => {
+      [...SEL].forEach(id => { remove('e', id); if (openId === id) A.closeEnq(); });
+      SEL.clear(); SELM = false; renderEnqs(); try { renderContacts(); } catch (er) { } toast(n + ' deleted');
+    });
+  };
+  A.delEnqCard = id => {
+    const e = getEnq(id); if (!e) return;
+    confirmBox('Delete ' + (e.customer || e.from || 'this list') + '?', e.items.length + ' items' + (e.quoteNo ? ' · ' + e.quoteNo : '') + '. The list and its rates are removed from every device of this shop.', 'Delete', () => {
+      remove('e', id);
+      if (openId === id) A.closeEnq(); else { renderEnqs(); try { renderContacts(); } catch (er) { } }
+      toast('Deleted');
+    });
+  };
 })();
 
 }
