@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="lo-build" content="20261212-1440">
+<meta name="lo-build" content="20261212-1900">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ListOut Vendors</title>
 <meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. An electrical, plumbing and hardware catalogue with brands for quick product setup, an Excel import template with every price, normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, online business accounts with owner and staff logins on any phone. Installs on Android and iPhone as a phone app with its own icon and works offline.">
@@ -336,7 +336,7 @@ const isNew = p => p.added && daysSince(p.added) <= 15;
 const low = p => num(p.min) > 0 && num(p.stock) <= num(p.min);
 
 /* ================= documents (orders, quotes, invoices) ================= */
-const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: 'Invoice' };
+const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: 'Invoice', ret: 'Return' };
 const lineAmt = it => r2(num(it.qty) * num(it.rate) * (1 - num(it.disc) / 100));
 function inter(d) { const s = get('shops', d.shopId) || {}, a = String(biz.gstin || '').slice(0, 2), b = String(s.gstin || '').slice(0, 2); return !!(a && b && a !== b); }
 function totals(d) {
@@ -624,13 +624,13 @@ function docRow(d) {
   return `<div class="card li${d.kind === 'order' && d.status === 'new' ? ' ord' : ''}" data-a="docOpen" data-i="${d.id}"><div class="m"><b>${esc(s.name || 'No shop')}</b><span class="mu">${esc(d.no)} · ${esc(fmtD(d.date))} · ${d.items.length} items${d.src ? ' · ' + esc(d.src) : ''}</span></div><div class="r"><b class="amt">${num(d.tot) ? rs(d.tot) : ''}</b><span class="tag ${sv_[1]}">${esc(sv_[0])}</span></div></div>`;
 }
 function rSales() {
-  const segs = [['orders', 'Orders', 'orders'], ['dns', 'Delivery notes', 'dn'], ['invoices', 'Invoices', 'invoices'], ['quotes', 'Quotations', 'quotes']].filter(s => can(s[2]));
+  const segs = [['orders', 'Orders', 'orders'], ['dns', 'Delivery notes', 'dn'], ['invoices', 'Invoices', 'invoices'], ['quotes', 'Quotations', 'quotes'], ['returns', 'Returns', 'orders']].filter(s => can(s[2]));
   if (!segs.find(s => s[0] === SEG.sales)) SEG.sales = segs[0][0];
-  const kind = { orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn' }[SEG.sales];
+  const kind = { orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn', returns: 'ret' }[SEG.sales];
   let L = S.docs.filter(d => d.kind === kind).sort((a, b) => (b.date + b.no).localeCompare(a.date + a.no));
   if (DF) { const f = DF.toLowerCase(); L = L.filter(d => (d.no + ' ' + ((get('shops', d.shopId) || {}).name || '')).toLowerCase().includes(f)); }
   $('tab-sales').innerHTML = `<div class="seg" style="margin-top:10px">${segs.map(s => `<button class="${s[0] === SEG.sales ? 'on' : ''}" data-a="seg" data-i="sales" data-s="${s[0]}">${s[1]}</button>`).join('')}</div>
-   <div class="row">${kind === 'order' || kind === 'dn' ? `<button class="btn bb" data-a="pasteOrder">${kind === 'dn' ? 'Paste goods-received from LO Connect' : 'Paste order from LO Connect'}</button>` : ''}<input type="search" id="d-q" placeholder="Search number or shop" value="${esc(DF)}" aria-label="Search"></div>
+   <div class="row">${kind === 'order' || kind === 'dn' || kind === 'ret' ? `<button class="btn bb" data-a="pasteOrder">${kind === 'dn' ? 'Paste goods-received from LO Connect' : kind === 'ret' ? 'Paste return from LO Connect' : 'Paste order from LO Connect'}</button>` : ''}<input type="search" id="d-q" placeholder="Search number or shop" value="${esc(DF)}" aria-label="Search"></div>
    ${L.length ? L.slice(0, 200).map(docRow).join('') : `<div class="card empty">No ${KN[kind].toLowerCase()}s yet.</div>`}`;
 }
 
@@ -1917,6 +1917,46 @@ loadImgs(); initDb(); initDesk(); pwaInit();
     h = h.replace(`<b>${esc(s.name)}</b>`, `<b>${esc(s.name)}${b}</b>`); } catch (e) { }
   return h;
 }; }
+/* ===== Returns from shops: LO Connect sends LP1 with k 'ret'; accept = stock back in + credit (balance goes down) ===== */
+ST.credited = ['Credited', 'g'];
+{ const _rl = readLP; readLP = function (t) {
+  const m = String(t || '').match(/LP1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
+  const d = unb64(m[1]); if (d.k !== 'ret') return _rl.apply(this, arguments);
+  const sd = d.s || {};
+  let s = (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+  if (!s) { s = { id: uid(), name: sd.n || 'New shop', phone: ph10(sd.p), gstin: sd.g || '', address: sd.a || '', place: '', added: today() }; put('shops', s); }
+  const dup = S.docs.find(x => x.kind === 'ret' && x.shopId === s.id && d.no && x.retNo === d.no);
+  if (dup) return { o: dup, dup: true };
+  const o = { id: uid(), kind: 'ret', no: nextNo('ret'), retNo: d.no || '', poNo: d.po || '', date: today(), shopId: s.id, note: d.n || '', status: 'new', src: 'LO Connect', items: [], by: (ME && ME.name) || '' };
+  (d.i || []).forEach(r => { const p = (r[5] && get('products', r[5])) || matchProduct(r[0], r[1], r[2]);
+    const it = p ? lineFrom(p, num(r[3]), o.date, s.id) : { pid: '', name: r[0], size: r[1] || '', brand: r[2] || '', unit: r[4] || 'Nos', qty: num(r[3]), free: 0, rate: 0, disc: 0, gst: 18 };
+    it.free = 0; if (r[6] !== '' && r[6] != null && num(r[6]) > 0) { it.rate = num(r[6]); it.auto = 0; } o.items.push(it); });
+  o.tot = totals(o).tot; put('docs', o); return { o };
+}; }
+{ const _sb = shopBal; shopBal = function (sid) { let b = _sb.apply(this, arguments); S.docs.forEach(d => { if (d.kind === 'ret' && d.shopId === sid && d.status === 'credited') b -= num(d.tot); }); return r2(b); }; }
+{ const _ar = actR; actR = function () {
+  _ar.apply(this, arguments);
+  try {
+    if (D.kind !== 'ret') return; const saved = get('docs', D.id), box = q('#de-act'); if (!box || !saved) return;
+    const g = box.querySelector('.g2');
+    if (D.status === 'credited') box.insertAdjacentHTML('afterbegin', '<div class="card"><b class="green">Credited.</b> Stock is back in and the shop\'s balance is lower by ' + rs(D.tot) + '.</div>');
+    else if (g && can('invoices')) g.insertAdjacentHTML('afterbegin', '<button class="btn bb" data-a="retAccept">Accept return &amp; credit</button>');
+  } catch (e) { }
+}; }
+{ const _dt = docText; docText = function (d) {
+  const t = _dt.apply(this, arguments); if (!d || d.kind !== 'ret') return t;
+  const L = t.split('\n'); const k = L.findIndex(x => /^LO Connect code/.test(x)); if (k > 0) L.splice(k - 1);
+  L[0] = L[0].replace('*RETURN ', '*CREDIT NOTE – RETURN ');
+  if (d.retNo) L.splice(2, 0, 'Your return ' + d.retNo);
+  if (d.status === 'credited' && d.shopId) L.push('Your balance now: ' + rs(shopBal(d.shopId)));
+  return L.join('\n');
+}; }
+A.retAccept = function () {
+  if (!saveDoc()) return; const d = get('docs', D.id); if (!d || d.status === 'credited') return;
+  d.items.forEach(it => { if (it.pid) adjStock(it.pid, num(it.qty) + num(it.free), 'Return ' + d.no, d.id); });
+  d.status = 'credited'; d.tot = totals(d).tot; put('docs', d); closeSheet(); docSheet(d); render(); toast('Return credited – stock back in');
+};
+
 }
 </script>
 <script>

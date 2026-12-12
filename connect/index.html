@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1830">
+<meta name="lo-build" content="20261212-1900">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1366,7 +1366,7 @@ function guessF(liUnit, r) {
   if (su === 'Mtr' && /roll|coil/i.test(liUnit)) return 90;
   return 1;
 }
-const enqKind = e => e.kind === 'order' ? 'order' : 'rfq';
+const enqKind = e => e.kind === 'order' ? 'order' : e.kind === 'return' ? 'return' : 'rfq';
 const taxOf = r => num(r.tax);
 const incl = (v, r) => v * (1 + taxOf(r) / 100);
 const rnd = v => v >= 10 ? Math.round(v) : r2(v);
@@ -1400,15 +1400,15 @@ autoFill = function (e, onlyEmpty) { const n = scFill(e, onlyEmpty); return n + 
 const _decodeCode = decodeCode;
 decodeCode = function (raw) {
   const o = _decodeCode(raw);
-  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : 'rfq', listNote: o.n || '', items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) };
+  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', listNote: o.n || '', items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) };
   return o;
 };
 const _openDraft = openDraft;
-openDraft = function (d, source) { _openDraft(d, source); draft.kind = d.kind || (/ORDER/.test(d.head || '') ? 'order' : 'rfq'); draft.listNote = d.listNote || ''; $('dv-sub').textContent += ' · ' + (draft.kind === 'order' ? 'ORDER' : 'QUOTATION REQUEST'); };
+openDraft = function (d, source) { _openDraft(d, source); draft.kind = d.kind || (/SALES RETURN/.test(d.head || '') ? 'return' : /ORDER/.test(d.head || '') ? 'order' : 'rfq'); draft.listNote = d.listNote || ''; $('dv-sub').textContent += ' · ' + (draft.kind === 'order' ? 'ORDER' : draft.kind === 'return' ? 'SALES RETURN' : 'QUOTATION REQUEST'); };
 const _addEnquiry = addEnquiry;
 addEnquiry = function (d, source) {
   const e = _addEnquiry(d, source);
-  if (!e.kind) { e.kind = d.kind === 'order' ? 'order' : 'rfq'; e.discAmt = ''; e.listNote = d.listNote || ''; autoFill(e, false); save('e', e); }
+  if (!e.kind) { e.kind = d.kind === 'order' ? 'order' : d.kind === 'return' ? 'return' : 'rfq'; e.discAmt = ''; e.listNote = d.listNote || ''; autoFill(e, false); save('e', e); }
   return e;
 };
 function lcqLink(e) {
@@ -1764,7 +1764,7 @@ function lcFb() {
   return _lcFbP;
 }
 function shortId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 8)); return Array.from(r, x => a[x % 32]).join(''); }
-function v2ToDraft(o) { return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : 'rfq', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) }; }
+function v2ToDraft(o) { return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) }; }
 
 /* --- short list links: #e=ID opens the list sent from ListOut --- */
 function shortFromHash() {
@@ -2738,13 +2738,13 @@ K.k = 'so_stock'; S.k = ld(K.k, []); KMOD.k = 'stock';
 if (!ALL_MODS.includes('stock')) ALL_MODS.splice(ALL_MODS.indexOf('purchase'), 0, 'stock');
 MOD_NAMES.stock = 'Stock & inventory';
 let SKL = ld('so_stock_min', {});            // low-stock levels, this device: { key: min }
-const MV = { open: ['Opening', 'b-l'], in: ['Stock in', 'b-c'], po: ['Purchase received', 'b-c'], out: ['Sold', 'b-new'], adj: ['Adjustment', 'b-ai'] };
+const MV = { open: ['Opening', 'b-l'], in: ['Stock in', 'b-c'], po: ['Purchase received', 'b-c'], out: ['Sold', 'b-new'], adj: ['Adjustment', 'b-ai'], ret: ['Sales return', 'b-c'], pret: ['Return to supplier', 'b-new'] };
 const skKey = it => it.sc ? String(it.sc) : 'n:' + snorm([it.name, it.size, it.brand].filter(Boolean).join(' ')).trim();
 const skName = k => { const r = SCX.get(k); return r ? r.name : (k.startsWith('n:') ? k.slice(2) : '#' + k); };
 const skUnit = k => { const r = SCX.get(k); return r ? U(r.unit) : 'Nos'; };
 function stockMap() {
   const m = new Map();
-  S.k.forEach(v => (v.lines || []).forEach(l => { const q = num(l.qty) * (v.type === 'out' ? -1 : 1); m.set(l.k, r2((m.get(l.k) || 0) + q)); }));
+  S.k.forEach(v => (v.lines || []).forEach(l => { const q = num(l.qty) * (v.type === 'out' || v.type === 'pret' ? -1 : 1); m.set(l.k, r2((m.get(l.k) || 0) + q)); }));
   return m;
 }
 function mvPut(mv) {   // add or replace one movement; an empty one is removed
@@ -2954,6 +2954,84 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   } catch (e) { }
   return r;
 }; }
+/* ===== Returns: sales returns from ListOut (shop checks, then accepts: stock in + credit) and returns to suppliers (stock out, LP1 code for LO Vendors) ===== */
+(function () {
+  const RT = e => enqKind(e) === 'return';
+  const _ec = enqCard; enqCard = function (e) { let h = _ec.apply(this, arguments); if (RT(e)) h = h.replace('>RFQ</span>', '>↩️ RETURN</span>').replace('b-l" style="margin-right:4px"', 'b-no" style="margin-right:4px"'); return h; };
+  const _re = renderEnq; renderEnq = function () {
+    const r = _re.apply(this, arguments);
+    try {
+      const e = getEnq(openId); if (!e || !RT(e)) return r;
+      const body = $('ev-body'), sel = $('e-kind'); if (sel) { const card = sel.closest('.card'); const b = card.querySelector('.badge'); if (b) { b.textContent = '↩️ SALES RETURN'; b.className = 'badge b-no'; } sel.remove(); }
+      const c = calc(e), done = !!e.retAt;
+      const k = document.createElement('div'); k.className = 'card'; k.id = 'ret-card';
+      k.innerHTML = done ? `<div class="h">✅ Return accepted ${esc(fmtD(e.retAt))}</div><div class="mu" style="margin-top:4px">Stock went back in. Credit to ${esc(e.from || e.customer || 'the customer')}: <b>${esc(rs(e.retTot))}</b></div>
+         <a class="btn bg bb" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(wa(e.fromPhone || e.phone, retText(e)))}">💬 Send credit note on WhatsApp</a>`
+        : `<div class="h">↩️ Sales return from ${esc(e.from || e.customer || 'ListOut')}</div><div class="mu" style="margin-top:4px">Check the material that came back: untick what did not come, correct quantities and rates. Then accept – stock goes back in and the Net Total is the credit.</div>
+         <button class="btn bp bb" style="margin-top:8px" id="ret-accept">✓ Accept return · credit ${esc(rs(c.total))}</button>`;
+      const first = body.querySelector('.card'); if (first) first.after(k); else body.prepend(k);
+    } catch (er) { }
+    return r;
+  };
+  function retText(e) {
+    const L = ['*CREDIT NOTE – SALES RETURN*' + (shop.name ? ' – ' + shop.name : '')];
+    if (e.from || e.customer) L.push('To: ' + (e.from || e.customer));
+    L.push('Date: ' + fmtD(e.retAt || todayISO())); L.push('');
+    e.items.filter(it => it.avail && num(it.qty) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, it.brand].filter(Boolean).join(' ')} – ${num(it.qty)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
+    L.push(''); L.push('Credit: ' + rs(e.retTot != null ? e.retTot : calc(e).total));
+    return L.join('\n');
+  }
+  document.addEventListener('click', ev => {
+    if (!ev.target.closest || !ev.target.closest('#ret-accept')) return;
+    const e = getEnq(openId); if (!e || e.retAt) return;
+    const lines = e.items.filter(it => it.avail && num(it.qty) > 0).map(it => ({ k: skKey(it), qty: r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name }));
+    if (!lines.length) { toast('Nothing ticked as returned'); return; }
+    mvPut({ id: 'r-' + e.id, type: 'ret', date: todayISO(), ref: 'Return · ' + (e.from || e.customer || ''), lines });
+    e.retAt = todayISO(); e.retTot = calc(e).total; e.status = 'closed'; save('e', e); renderEnq(); renderEnqs(); toast('Return accepted – stock back in');
+  });
+
+  // return to supplier, from a purchase order
+  const _rp = renderPo; renderPo = function () {
+    const r = _rp.apply(this, arguments);
+    try {
+      const o = getPo(openPo); if (!o || !o.items.length) return r;
+      const v = getSup(o.sid) || {}, rt = o.items.reduce((a, it) => a + num(it.ret) * num(it.price || 0), 0), any = o.items.some(it => num(it.ret) > 0);
+      const c = document.createElement('div'); c.className = 'card'; c.id = 'pret-card';
+      c.innerHTML = `<div class="h">↩️ Return to supplier</div><div class="mu" style="margin-top:4px">Damaged or extra material going back to ${esc(v.name || 'the supplier')}. Enter the quantity going back; stock goes out.</div>
+        ${o.items.map((it, i) => `<div class="row" style="margin-top:6px"><div class="mu" style="flex:1">${esc([it.name, it.size, it.brand].filter(Boolean).join(' · '))}</div><input style="flex:0 0 90px" type="number" inputmode="decimal" min="0" data-ret="${i}" value="${esc(it.ret || '')}" placeholder="0" aria-label="Return quantity"></div>`).join('')}
+        <label for="pret-note">Reason</label><input id="pret-note" value="${esc(o.retNote || '')}" placeholder="e.g. 2 elbows damaged">
+        ${any ? `<a class="btn bg bb" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(wa(v.phone, pretText(o)))}">💬 Send return to supplier${rt ? ' · ' + esc(rs(rt)) : ''}</a>` : ''}`;
+      const btn = $('pv-body').querySelector('[data-a="poReceived"]'), host = btn ? btn.closest('.card') : null;
+      if (host) host.after(c); else $('pv-body').appendChild(c);
+    } catch (er) { }
+    return r;
+  };
+  function pretCode(o) {
+    return 'LP1:' + b64({ v: 1, k: 'ret', no: (o.no || 'PO') + '-R', po: o.no || '', d: todayISO(), n: o.retNote || '', s: { n: shop.name, p: ph10(shop.phone), g: shop.gstin, a: shop.address || shop.place },
+      i: o.items.filter(it => num(it.ret) > 0).map(it => [it.name, it.size || '', it.brand || '', num(it.ret), it.unit || 'Nos', it.vid || '', it.price === '' ? '' : num(it.price)]) });
+  }
+  function pretText(o) {
+    const v = getSup(o.sid) || {}, L = ['*PURCHASE RETURN ' + (o.no || '') + '-R*' + (shop.name ? ' – ' + shop.name : '')];
+    if (v.name) L.push('To: ' + v.name);
+    L.push('Date: ' + fmtD(todayISO()) + (o.deliv && o.deliv.invoice ? ' · Your invoice: ' + o.deliv.invoice : '')); L.push('');
+    o.items.filter(it => num(it.ret) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, it.brand].filter(Boolean).join(' ')} – ${num(it.ret)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
+    if (o.retNote) { L.push(''); L.push('Reason: ' + o.retNote); }
+    L.push(''); L.push('Please send a credit note.'); L.push(''); L.push('LO Connect code (suppliers: paste this message in LO Vendors):'); L.push(pretCode(o));
+    return L.join('\n');
+  }
+  function pretStock(o) {
+    const v = getSup(o.sid);
+    const lines = o.items.filter(it => num(it.ret) > 0).map(it => ({ k: skKey(it), qty: r2(num(it.ret) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name }));
+    mvPut({ id: 'pr-' + o.id, type: 'pret', date: todayISO(), ref: 'Return · ' + (o.no || 'PO') + (v ? ' · ' + v.name : ''), lines });
+  }
+  document.addEventListener('change', ev => {
+    const t = ev.target; if (!t.closest || !t.closest('#pret-card')) return;
+    const o = getPo(openPo); if (!o) return;
+    if (t.dataset.ret != null) { const it = o.items[+t.dataset.ret]; it.ret = t.value === '' ? '' : Math.max(0, num(t.value)); save('o', o); pretStock(o); renderPo(); }
+    if (t.id === 'pret-note') { o.retNote = t.value.trim(); save('o', o); renderPo(); }
+  });
+})();
+
 /* ===== Item map: ListOut items ↔ SincA codes, imported from the mapping sheet in one go; shop words (synonyms) ===== */
 (function () {
   // shop words: what ListOut calls an item = what SincA calls it (one per line). Used when matching lists to SincA.
