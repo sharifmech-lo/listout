@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-0529">
+<meta name="lo-build" content="20261212-0745">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2376,8 +2376,8 @@ async function renderSuggest() {
   try {
     const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'suggest'));
     const rows = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => tms(b.at) - tms(a.at));
-    c.innerHTML = `<div class="h">💡 ListOut suggestions (${rows.length})</div><div class="mu" style="margin-bottom:6px">New items people added in ListOut. Approve the ones to put in everybody's list in the next version.</div>` +
-      (rows.map(x => `<div class="biz-row"><div class="t"><b>${esc(x.name)}${x.size ? ' · ' + esc(x.size) : ''}</b><small>${esc(x.unit || '')} · near ${esc(x.nearName || x.near || '')}${x.fn ? ' · by ' + esc(x.fn) : ''} · ${esc(ago(tms(x.at) || Date.now()))}${x.ok ? ' · <b style="color:#15803d">approved</b>' : ''}</small></div><div class="act">${x.ok ? '' : `<button class="btn bd bs" data-a="sugOk" data-i="${esc(x.id)}">Approve</button>`}<button class="btn bo bs" data-a="sugNo" data-i="${esc(x.id)}">${x.ok ? 'Remove' : 'Reject'}</button></div></div>`).join('') || '<div class="mu">No suggestions yet.</div>');
+    c.innerHTML = `<div class="h">💡 ListOut suggestions (${rows.length})</div><div class="mu" style="margin-bottom:6px">New items and brands people added in ListOut. Approve the ones to put in everybody's list in the next version.</div>` +
+      (rows.map(x => `<div class="biz-row"><div class="t"><b>${x.cat === 'Brand' ? '<span style="background:#ede9fe;color:#5b21b6;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:4px">Brand</span>' + esc(x.name) : esc(x.name) + (x.size ? ' · ' + esc(x.size) : '')}</b><small>${x.cat === 'Brand' ? 'for ' + esc(x.nearName || x.near || '') : esc(x.unit || '') + ' · near ' + esc(x.nearName || x.near || '')}${x.fn ? ' · by ' + esc(x.fn) : ''} · ${esc(ago(tms(x.at) || Date.now()))}${x.ok ? ' · <b style="color:#15803d">approved</b>' : ''}</small></div><div class="act">${x.ok ? '' : `<button class="btn bd bs" data-a="sugOk" data-i="${esc(x.id)}">Approve</button>`}<button class="btn bo bs" data-a="sugNo" data-i="${esc(x.id)}">${x.ok ? 'Remove' : 'Reject'}</button></div></div>`).join('') || '<div class="mu">No suggestions yet.</div>');
   } catch (e) { c.innerHTML = '<div class="h">💡 ListOut suggestions</div><div class="mu">Could not load (publish the new Firestore rules).</div>'; }
 }
 A.sugOk = async id => { const { F, db } = await authMods(), r = F.doc(db, 'suggest', id), d = await F.getDoc(r); if (d.exists()) await F.setDoc(r, Object.assign({}, d.data(), { ok: true })); renderSuggest(); };
