@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0500">
+<meta name="lo-build" content="20261213-0510">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3416,9 +3416,12 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         if (z.length < 2 || !z[0]) return null; const sz = reN(z[0]).replace('/', '\\/') + '"?\\s*X\\s*' + reN(z[1]).replace('/', '\\/');
         const rows = SC.filter(r => new RegExp(mat + '\\b.*MTA', 'i').test(r.name) && new RegExp(sz + '(?![\\d/])', 'i').test(r.name) && /brass/i.test(r.name));
         return rows.find(r => br && new RegExp('^' + br, 'i').test(r.name + ' ' + r.brand) && !/sdr\s*9/i.test(r.name)) || null; } },
-    { test: it => /^\s*screws?\s*$/i.test(it.name) && !/\b(ss|stainless|ms|gi)\b/i.test(it.brand || ''),   // a plain "screw" is a drywall screw (Patta), by size; the shop can switch it to SS
-      pick: it => { const n = reN(szNum(it.size) || '1.25').replace('/', '\\/'), sz = String(it.size || '').match(/\d+\/\d+/) ? reN(String(it.size).match(/\d+\/\d+/)[0]).replace('/', '\\/') : n;
-        const rows = SC.filter(r => new RegExp('^DRYWALL SCREW\\s*' + sz + '(?![\\d./])', 'i').test(r.name)); return rows.find(r => /patta/i.test(r.brand) && !/box/i.test(r.name)) || rows.find(r => !/box/i.test(r.name)) || rows[0] || null; } },
+    { test: it => /^\s*screws?\s*$/i.test(it.name) && !/\b(ms|gi)\b/i.test(it.brand || ''),   // a plain "screw" is a drywall screw, by its DW code (1.25" = DW32, 1.5" = DW38 …); SS → SSDW
+      pick: it => { const v = String(it.size || ''), mm = (v.match(/(\d+)\s*mm/i) || [])[1], inch = (v.match(/(\d+(?:\.\d+)?(?:\/\d+)?)/) || [])[1] || '1.25';
+        const DWC = { '5/8': 16, '3/4': 19, '1': 25, '1.25': 32, '1.5': 38, '2': 50, '2.5': 63, '3': 75 }, code = mm || DWC[inch]; if (!code) return null;
+        const ss = /\bss\b|stainless/i.test(it.brand || ''), re = new RegExp((ss ? '\\bSSDW' : '(?:^|[^S])DW') + code + '\\b', 'i');
+        const rows = SC.filter(r => /drywall/i.test(r.name) && re.test(r.name) && (ss ? /\bss\b/i.test(r.name) : !/\bss\b/i.test(r.name)));
+        return rows.find(r => /patta/i.test(r.brand) && !/box/i.test(r.name)) || rows.find(r => !/box/i.test(r.name)) || rows[0] || null; } },
     { test: it => /cycle\s*screw\s*nut/i.test(it.name),            // cycle screw is 3/16
       pick: it => { if (!/3\/16/.test(it.size || '')) it.size = '3/16"'; return isSS(it) ? find(/SS NUT 3\/16/i) : find(/^CYCLE SCREW NUT 3\/16/i); } },
     { test: it => /cycle\s*screw\s*washer/i.test(it.name),
