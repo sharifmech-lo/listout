@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1945">
+<meta name="lo-build" content="20261212-2000">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3129,6 +3129,39 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     } catch (er) { }
     return r;
   };
+})();
+
+/* ===== RFQ → order: a button on a quotation request, and an order from ListOut for the same list converts it ===== */
+(function () {
+  function toOrder(e, who) {
+    if (!e || enqKind(e) !== 'rfq') return;
+    e.kind = 'order'; e.status = 'confirmed'; e.convAt = todayISO(); if (who) e.convBy = who; save('e', e);
+  }
+  const _ae = addEnquiry; addEnquiry = function (d, source) {
+    const had = new Set(S.e.map(x => x.id)), e = _ae.apply(this, arguments);
+    try {
+      if (had.has(e.id) && d && d.kind === 'order' && enqKind(e) === 'rfq') {
+        toOrder(e, d.from || 'ListOut'); renderAll(); if (openId === e.id) renderEnq();
+        try { notifyNew(1, (d.from || 'ListOut') + ' turned the quotation into an order'); } catch (er) { }
+        toast((d.from || 'The electrician') + ' converted the quotation to an order');
+      }
+    } catch (er) { }
+    return e;
+  };
+  const _re4 = renderEnq; renderEnq = function () {
+    const r = _re4.apply(this, arguments);
+    try {
+      const e = getEnq(openId); if (!e) return r;
+      const sel = $('e-kind'), card = sel && sel.closest('.card'); if (!card) return r;
+      if (enqKind(e) === 'rfq') card.insertAdjacentHTML('beforeend', '<button class="btn bg bb" style="margin-top:8px" id="conv-order">🛒 Convert to order</button>');
+      else if (e.convAt) card.insertAdjacentHTML('beforeend', `<div class="mu" style="margin-top:6px">🛒 Converted from quotation ${esc(fmtD(e.convAt))}${e.convBy ? ' by ' + esc(e.convBy) : ''}</div>`);
+    } catch (er) { }
+    return r;
+  };
+  document.addEventListener('click', ev => {
+    if (!ev.target.closest || !ev.target.closest('#conv-order')) return;
+    const e = getEnq(openId); if (!e) return; toOrder(e, ''); renderEnq(); renderEnqs(); toast('Converted to order');
+  });
 })();
 
 /* ===== Item map: ListOut items ↔ SincA codes, imported from the mapping sheet in one go; shop words (synonyms) ===== */
