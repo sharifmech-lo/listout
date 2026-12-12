@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2210">
+<meta name="lo-build" content="20261212-2220">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -90,7 +90,7 @@ main{padding:12px;max-width:680px;margin:0 auto}
  <div id="today-card"></div>
  <div class="stats" id="stats"></div>
  <div class="card">
-  <input type="search" id="e-search" name="q-e-search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search customer, electrician, site" aria-label="Search enquiries">
+  <input type="search" id="e-search" name="q-e-search" readonly autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search customer, electrician, site" aria-label="Search enquiries">
   <div class="filters" style="margin-top:8px" id="filters"></div>
  </div>
  <div id="enq-list"></div>
@@ -174,7 +174,7 @@ main{padding:12px;max-width:680px;margin:0 auto}
 <section class="tab" id="tab-contacts">
  <div class="card">
   <div class="filters" id="ct-seg"></div>
-  <div class="row" style="margin-top:8px"><input type="search" id="c-search" name="q-c-search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search name, phone, place, brand" aria-label="Search contacts"><button class="btn bp" style="flex:0 0 auto" data-a="conNew">Add</button></div>
+  <div class="row" style="margin-top:8px"><input type="search" id="c-search" name="q-c-search" readonly autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search name, phone, place, brand" aria-label="Search contacts"><button class="btn bp" style="flex:0 0 auto" data-a="conNew">Add</button></div>
  </div>
  <div id="c-list"></div>
 </section>
@@ -183,7 +183,7 @@ main{padding:12px;max-width:680px;margin:0 auto}
 <style>.pr{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.pr .r{flex:0 0 auto;text-align:right}</style>
 <section class="tab" id="tab-prices">
  <div class="card">
-  <input type="search" id="p-search" name="q-p-search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search your price list" aria-label="Search prices">
+  <input type="search" id="p-search" name="q-p-search" readonly autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search your price list" aria-label="Search prices">
   <div class="g2" style="margin-top:8px"><button class="btn bp" data-a="priceNew">Add item</button><button class="btn bo" data-a="openImp">Import / Export</button></div>
   <div class="mu" style="margin-top:8px" id="p-count"></div>
  </div>
@@ -3519,12 +3519,16 @@ body.desk-split #desk-empty{display:flex}
 })();
 
 </script>
-<script>/* Stop the browser's saved login (e.g. "Server") from being autofilled into search boxes */
-(function(){const typed=new WeakSet();
-document.addEventListener('keydown',e=>{if(e.target&&e.target.type==='search')typed.add(e.target)},true);
-document.addEventListener('paste',e=>{if(e.target&&e.target.type==='search')typed.add(e.target)},true);
-function clean(){document.querySelectorAll('input[type=search]').forEach(el=>{if(el.value&&!typed.has(el)){el.value='';el.dispatchEvent(new Event('input',{bubbles:true}))}})}
-[200,800,2000,4000].forEach(t=>setTimeout(clean,t));window.addEventListener('pageshow',()=>setTimeout(clean,200));
-document.addEventListener('focusin',e=>{if(e.target&&e.target.type==='search'&&!typed.has(e.target))setTimeout(clean,50)},true);})();</script>
+<script>/* Stop the browser's saved login (e.g. "Server") from being autofilled into search boxes.
+   Boxes start read-only (browsers never autofill those) and unlock on tap; any text that arrives without typing is wiped. */
+(function(){const last=new WeakMap();const isS=t=>t&&t.type==='search';
+const unlock=e=>{if(isS(e.target))e.target.removeAttribute('readonly')};
+['pointerdown','touchstart','focusin','mousedown'].forEach(ev=>document.addEventListener(ev,unlock,true));
+['keydown','paste','beforeinput','compositionstart'].forEach(ev=>document.addEventListener(ev,e=>{if(isS(e.target))last.set(e.target,Date.now())},true));
+function wipe(el){if(el.value){el.value='';el.dispatchEvent(new Event('input',{bubbles:true}))}}
+document.addEventListener('input',e=>{const el=e.target;if(!isS(el)||!el.value)return;if(Date.now()-(last.get(el)||0)>1500){e.stopImmediatePropagation();wipe(el)}},true);
+function clean(){document.querySelectorAll('input[type=search]').forEach(el=>{let af=false;try{af=el.matches(':-webkit-autofill')||el.matches(':autofill')}catch(x){}if(af||(el.value&&!last.has(el)))wipe(el)})}
+[200,800,2000,4000,8000].forEach(t=>setTimeout(clean,t));window.addEventListener('pageshow',()=>setTimeout(clean,200));
+document.addEventListener('click',()=>setTimeout(clean,30),true);document.addEventListener('visibilitychange',()=>setTimeout(clean,100));})();</script>
 </body>
 </html>
