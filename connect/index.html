@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1900">
+<meta name="lo-build" content="20261212-1930">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3030,6 +3030,64 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     if (t.dataset.ret != null) { const it = o.items[+t.dataset.ret]; it.ret = t.value === '' ? '' : Math.max(0, num(t.value)); save('o', o); pretStock(o); renderPo(); }
     if (t.id === 'pret-note') { o.retNote = t.value.trim(); save('o', o); renderPo(); }
   });
+})();
+
+/* ===== Delivery note to site: the shop sends it to the electrician's ListOut; the electrician ticks what arrived and confirms (back as k 'grn') ===== */
+(function () {
+  const dnItems = e => e.items.filter(it => it.avail !== false && num(it.qty) > 0);
+  function dnPayload(e) {
+    if (!e.dnNo) { e.dnNo = 'DN-' + (e.quoteNo ? String(e.quoteNo).replace(/^\D+/, '') : shortId(4)); }
+    return { v: 1, sh: shop.name, sp: ph10(shop.phone), code: shop.code || '', eid: e.id, no: e.dnNo, c: e.customer || '', s: e.site || '', dt: todayISO(),
+      i: dnItems(e).map(it => [it.name, it.size || '', it.brand || '', num(it.qty), it.unit || 'Nos']) };
+  }
+  function dnLink(e) {
+    const p = dnPayload(e), sig = JSON.stringify(p);
+    if (LCFB) {
+      if (e.dnSig !== sig || !e.dnId) { e.dnId = shortId(10); e.dnSig = sig; }
+      const { F, db, uid } = LCFB; F.setDoc(F.doc(db, 'links', e.dnId), { t: 'dn', p: sig, by: uid, at: F.serverTimestamp() }).catch(() => { });
+      save('e', e); return LISTOUT_URL + '#dn=' + e.dnId;
+    }
+    save('e', e); return LISTOUT_URL + '#lcdn=' + b64u(p);
+  }
+  function dnText(e) {
+    const L = ['*DELIVERY NOTE ' + (e.dnNo || '') + '*' + (shop.name ? ' – ' + shop.name : '')];
+    if (e.customer || e.site) L.push('For: ' + [e.customer, e.site].filter(Boolean).join(' · '));
+    L.push('Date: ' + fmtD(todayISO())); L.push('');
+    dnItems(e).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, it.brand].filter(Boolean).join(' ')} – ${num(it.qty)} ${it.unit || ''}`));
+    L.push(''); L.push('Please check the material at site and confirm in ListOut:'); L.push(dnLink(e));
+    return L.join('\n');
+  }
+  const _re2 = renderEnq; renderEnq = function () {
+    const r = _re2.apply(this, arguments);
+    try {
+      const e = getEnq(openId); if (!e || enqKind(e) === 'return' || !dnItems(e).length) return r;
+      const g = e.grn, short = g ? g.i.filter(x => num(x[4]) < num(x[3])) : [];
+      const c = document.createElement('div'); c.className = 'card'; c.id = 'dn-card';
+      c.innerHTML = `<div class="h">🚚 Delivery note to site${e.dnNo ? ' · ' + esc(e.dnNo) : ''}</div>
+        ${g ? `<div class="mu" style="margin-top:4px;${short.length ? 'color:var(--rd)' : 'color:#166534'}"><b>${short.length ? '⚠️ ' + short.length + ' items short' : '✅ All received at site'}</b> – confirmed by ${esc(g.by || 'the electrician')} on ${esc(fmtD(g.dt))}</div>
+          ${short.map(x => `<div class="mu">• ${esc([x[0], x[1], x[2]].filter(Boolean).join(' '))}: sent ${esc(num(x[3]))}, received <b>${esc(num(x[4]))}</b></div>`).join('')}${g.n ? `<div class="mu">📝 ${esc(g.n)}</div>` : ''}`
+        : `<div class="mu" style="margin-top:4px">${e.dnAt ? 'Sent ' + esc(fmtD(e.dnAt)) + ' – waiting for the site to confirm.' : 'Send the delivery note with the goods. The electrician ticks what arrived in ListOut and it comes back here.'}</div>`}
+        <a class="btn bg bb" style="margin-top:8px" target="_blank" rel="noopener" id="dn-send" href="#">${e.dnAt ? '💬 Send delivery note again' : '💬 Send delivery note to ListOut'}</a>`;
+      const body = $('ev-body'), first = body.querySelector('.card'); if (first) first.after(c); else body.prepend(c);
+    } catch (er) { }
+    return r;
+  };
+  document.addEventListener('click', ev => {
+    const a = ev.target.closest && ev.target.closest('#dn-send'); if (!a) return;
+    const e = getEnq(openId); if (!e) return;
+    const ph = ph10(e.fromPhone || e.phone); a.href = wa(ph, dnText(e)); e.dnAt = todayISO(); save('e', e);
+    setTimeout(() => renderEnq(), 300);
+  }, true);
+  // the confirmation from ListOut arrives through the inbox
+  const _v2 = v2ToDraft;
+  v2ToDraft = function (o) {
+    if (o && o.k === 'grn') {
+      const e = getEnq(o.eid) || S.e.find(x => x.dnNo && x.dnNo === o.no);
+      if (e) { e.grn = { by: o.f || '', dt: o.dt || todayISO(), n: o.n || '', i: o.i || [] }; save('e', e); renderAll(); if (openId === e.id) renderEnq(); try { notifyNew(1, (o.f || 'Site') + ' confirmed ' + (o.no || 'a delivery')); } catch (er) { } toast((o.f || 'Site') + ' confirmed delivery ' + (o.no || '')); }
+      throw new Error('grn handled');
+    }
+    return _v2.apply(this, arguments);
+  };
 })();
 
 /* ===== Item map: ListOut items ↔ SincA codes, imported from the mapping sheet in one go; shop words (synonyms) ===== */
