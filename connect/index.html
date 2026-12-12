@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0040">
+<meta name="lo-build" content="20261213-0050">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2453,7 +2453,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && cos
 { const _wq = writeQuoteLink; writeQuoteLink = function (e) {
   const r = _wq.apply(this, arguments);
   try {
-    if (e && e.lxBy && e.qid && e.rq !== e.qid && LCFB) {
+    if (e && e._appSend && e.lxBy && e.qid && e.rq !== e.qid && LCFB) {   // only when the shop presses Send with 'ListOut app' ticked – never by itself
       const { F, db } = LCFB, code = (ACC && ACC.code) || shop.code;
       if (code) F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: e.qid, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() })
         .then(() => { e.rq = e.qid; save('e', e); }).catch(() => { });
@@ -3520,6 +3520,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       det.addEventListener('toggle', () => { toolsOpen = det.open; });
       grid.before(det); det.appendChild(grid);
       const om = tcard.querySelector('[data-a="orderMissing"]'); if (om) det.appendChild(om);
+      if (norate) det.insertAdjacentHTML('beforebegin', `<div data-jump="norate" style="cursor:pointer;background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:12px;padding:9px 11px;margin-bottom:8px;font-weight:800">⚠ ${norate} of ${items.length} items NOT PRICED – rates are not complete. Give a rate before checking cost or sending. <u>Show</u></div>`);
       det.insertAdjacentHTML('beforebegin', `<div class="lc-msum" style="margin-bottom:8px"><b>${items.length} items:</b>
         <span class="badge b-c">${sc} matched</span>${chk ? `<span class="badge b-ai" data-jump="check">${chk} to check</span>` : ''}
         ${nomatch ? `<span class="badge b-no" data-jump="nomatch">${nomatch} not matched</span>` : ''}${norate ? `<span class="badge b-no" data-jump="norate">${norate} no rate</span>` : ''}
@@ -3552,6 +3553,19 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     // 5. label rule matches
     e.items.forEach((it, i) => { if (it.how !== 'rule') return; const inp = $('r' + i), card = inp && inp.closest('.card'); const bd = card && [...card.querySelectorAll('.badge.b-c')].find(b => /saved match/i.test(b.textContent)); if (bd) { bd.textContent = 'Shop rule'; bd.className = 'badge b-q'; } });
   }
+  // ⚠ NOT PRICED: shown in the inbox card and at the top of the list; no quotation (Send / WhatsApp / PDF / Copy) goes out while an item has no rate
+  const unpricedN = e => (e && e.items || []).filter(it => it.avail && it.price === '').length;
+  window.lcUnpriced = unpricedN;
+  { const _ec = enqCard; enqCard = function (e) { let h = _ec.apply(this, arguments); const n = unpricedN(e); if (n) { h = h.replace(/(\d+) priced/, `$1 priced · <b style="color:var(--rd)">⚠ ${n} not priced</b>`).replace('<div class="amt" style="margin-top:6px">', `<div style="margin-top:4px"><span class="badge b-no">${n} NOT PRICED</span></div><div class="amt" style="margin-top:4px;opacity:.55">`); } return h; }; }
+  function blockIfUnpriced(ev) {
+    const e = getEnq(openId), n = unpricedN(e); if (!n) return false;
+    if (ev) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+    toast(`⚠ ${n} item(s) not priced. Give a rate (or mark Not supplying) before sending.`);
+    const i = e.items.findIndex(it => it.avail && it.price === ''), inp = $('r' + i); if (inp) { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus(); inp.style.outline = '2px solid var(--rd)'; setTimeout(() => { inp.style.outline = ''; }, 2000); }
+    return true;
+  }
+  document.addEventListener('click', ev => { const t = ev.target && ev.target.closest && ev.target.closest('#ev-sum [data-a="sent"], #ev-sum [data-a="pdf"], #ev-sum [data-a="copyQ"], #lc-send-btn'); if (t) blockIfUnpriced(ev); }, true);
+
   // 📲 Send to ListOut: the quotation goes straight into the electrician's ListOut app (rates, line amounts, discount, net total). Check cost and discount first.
   function sendTotals(e) { const c = calc(e), fac = c.sub ? c.total / c.sub : 1; let cost = 0; e.items.forEach(it => { if (it.avail && it.price !== '' && it.sc) cost += num(it.cost) * num(it.qty); }); return { c, cost: r2(cost), pr: r2(c.total - cost), unp: e.items.filter(it => it.avail && it.price === '').length }; }
   const sendOpt = { app: true, wa: true, to: 'from' };
@@ -3562,7 +3576,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       const t = sendTotals(e), w = $('lc-send'); if (!w) return;
       w.querySelector('.in').innerHTML = `<div class="h" style="font-size:17px">📲 Send quotation</div>
         <div class="mu" style="margin:2px 0 10px">To ${esc(e.from || 'the electrician')}${e.customer ? ' · ' + esc(e.customer) : ''}. Check the cost and discount, then send. In ListOut they see each rate, line amount and total, and can make a PDF with your logo for the customer.</div>
-        ${t.unp ? `<div style="color:var(--rd);font-weight:800;margin-bottom:8px">${t.unp} item(s) have no rate: they go as "rate to confirm".</div>` : ''}
+        ${t.unp ? `<div style="background:#fee2e2;color:#991b1b;font-weight:800;border-radius:10px;padding:8px 10px;margin-bottom:8px">⚠ ${t.unp} item(s) NOT PRICED – the quotation cannot be sent. Give each a rate, or tap “Not supplying?”.</div>` : ''}
         <div class="g2"><div><label style="margin-top:0" for="lcs-dp">Discount %</label><input id="lcs-dp" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(num(e.discAmt) > 0 ? '' : (e.disc || ''))}" placeholder="0"></div>
         <div><label style="margin-top:0" for="lcs-da">or Discount Rs.</label><input id="lcs-da" type="number" inputmode="decimal" min="0" step="1" value="${esc(num(e.discAmt) > 0 ? e.discAmt : '')}" placeholder="0"></div></div>
         <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
@@ -3574,7 +3588,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
          <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-app" ${e.lxBy ? (sendOpt.app ? 'checked' : '') : 'disabled'}> ListOut app${e.lxBy ? (e.from ? ' – ' + esc(e.from) : '') : ' (this list did not come from ListOut)'}</label>
          <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-wa" ${sendOpt.wa ? 'checked' : ''}> WhatsApp to
           <select id="lcs-to" style="width:auto;display:inline-block;margin-left:6px;padding:3px 6px">${[['from', 'Electrician' + (e.fromPhone ? ' ' + e.fromPhone : '')], ['cust', 'Customer' + (e.phone ? ' ' + e.phone : '')]].map(([v, t]) => `<option value="${v}" ${sendOpt.to === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
-        <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcs-x">Cancel</button><button class="btn bg" id="lcs-go">📲 Send</button></div>`;
+        <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcs-x">Cancel</button><button class="btn bg" id="lcs-go" ${t.unp ? 'disabled style="opacity:.5"' : ''}>📲 Send</button></div>`;
     };
     const w = document.createElement('div'); w.id = 'lc-send';
     w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
@@ -3585,10 +3599,11 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     w.addEventListener('click', ev => {
       if (ev.target === w || ev.target.id === 'lcs-x') { w.remove(); renderEnq(); return; }
       if (ev.target.id !== 'lcs-go') return;
+      if (unpricedN(e)) { toast(unpricedN(e) + ' item(s) have no rate. Give a rate or mark Not supplying.'); return; }
       if (!sendOpt.app && !sendOpt.wa) { toast('Tick ListOut app or WhatsApp'); return; }
       try {
         ensureQNo(e); lcqLink(e);
-        if (sendOpt.app && e.lxBy) { e.qw = false; e.rq = ''; writeQuoteLink(e); e.lxSent = Date.now(); }
+        if (sendOpt.app && e.lxBy) { e.qw = false; e.rq = ''; e._appSend = 1; try { writeQuoteLink(e); } finally { delete e._appSend; } e.lxSent = Date.now(); }
         if (sendOpt.wa) { writeQuoteLink(e); const ph = sendOpt.to === 'cust' ? (e.custCall || e.phone) : (e.fromCall || e.fromPhone); window.open(wa(ph, quoteText(e)), '_blank', 'noopener'); }
         markQuoted(e); save('e', e);
       } catch (er) { toast('Could not send. Check the internet.'); return; }
