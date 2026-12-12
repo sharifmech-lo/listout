@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0600">
+<meta name="lo-build" content="20261213-0615">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1574,8 +1574,11 @@ document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'sc-in' && el.files[0]) { scImport(el.files[0]); el.value = ''; }
   if (el.id === 'e-kind') { const e = getEnq(openId); e.kind = el.value; save('e', e); renderEnq(); renderEnqs(); }
-  if (el.id === 'e-dpct') { const e = getEnq(openId); e.disc = Math.min(100, Math.max(0, num(el.value))); e.discAmt = ''; save('e', e); renderEnq(); }
-  if (el.id === 'e-damt') { const e = getEnq(openId); e.discAmt = Math.max(0, num(el.value)); e.disc = 0; save('e', e); renderEnq(); }
+  if (el.id === 'e-dpct' || el.id === 'e-damt') {   // a discount asks: adjust the unit rates (by margin, never below cost) or show it only on the total
+    const e = getEnq(openId); if (!e) return; const v = Math.max(0, num(el.value)), pct = el.id === 'e-dpct';
+    if (!v) { if (window.lcUndoRates && e.items.some(it => it.origPrice != null)) window.lcUndoRates(e); e.disc = 0; e.discAmt = ''; save('e', e); renderEnq(); return; }
+    if (window.lcFinalSheet) { const sub = e.items.reduce((a, it) => a + (it.avail && it.price !== '' ? num(it.origPrice != null ? it.origPrice : it.price) * num(it.qty) : 0), 0); window.lcFinalSheet(e, r2(pct ? sub * (1 - Math.min(100, v) / 100) : sub - v), 'Discount ' + (pct ? v + '%' : rs(v)), pct ? Math.min(100, v) : 0); return; }
+    if (pct) { e.disc = Math.min(100, v); e.discAmt = ''; } else { e.discAmt = v; e.disc = 0; } save('e', e); renderEnq(); }
   if (el.dataset && el.dataset.c === 'e' && el.dataset.f === 'price' && el.dataset.i != null) { const e = getEnq(openId), it = e && e.items[+el.dataset.i]; if (it && it.sc) { it.manual = true; save('e', e); renderEnq(); } }
 });
 /* enquiry list: kind badge */
@@ -3942,28 +3945,35 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   }, true);
 
   // 🎯 Final amount: type the amount you want to give (e.g. 10,000 for 11,500); then show it as a discount, or bring the unit rates down – never below cost
-  function finalSheet(e, target) {
+  function finalSheet(e, target, label, pct, snap0) {
+    const snap = snap0 || JSON.stringify({ p: e.items.map(it => [it.price, it.origPrice, it.manual]), rc: e.rateCut || null, d: e.disc, da: e.discAmt });
+    if (e.rateCut || e.items.some(it => it.origPrice != null)) { e.items.forEach(it => { if (it.origPrice != null) { it.price = it.origPrice; delete it.origPrice; } }); delete e.rateCut; e.disc = 0; e.discAmt = ''; save('e', e); }   // a new discount always starts from the original rates
     const c = calc(e), sub = c.sub, D = r2(sub - target);
     if (!(target > 0) || D <= 0) { toast('Type an amount below the total ' + rs(sub)); return; }
     const minM = num(ld('lc_min_margin', 0));
     const room = it => it.avail && it.price !== '' && it.sc && num(it.cost) > 0 ? Math.max(0, (num(it.price) - num(it.cost) * (1 + minM / 100)) * num(it.qty)) : 0;
     const R = r2(e.items.reduce((a, it) => a + room(it), 0)), costN = e.items.filter(it => it.avail && it.price !== '' && !(it.sc && num(it.cost) > 0)).length;
+    const fd = sub > 0 ? D / sub : 0, under = e.items.filter(it => it.avail && it.price !== '' && it.sc && num(it.cost) > 0 && num(it.price) * (1 - fd) < num(it.cost));   // a flat % would sell these below cost
+    const tCost = e.items.reduce((a, it) => a + (it.avail && it.price !== '' && it.sc && num(it.cost) > 0 ? num(it.cost) * num(it.qty) : 0), 0), costedSale = e.items.reduce((a, it) => a + (it.avail && it.price !== '' && it.sc && num(it.cost) > 0 ? num(it.price) * num(it.qty) : 0), 0), loss = D > costedSale - tCost + 0.005 && tCost > 0;
+    const ow = $('lc-final-s'); if (ow) ow.remove();
     const w = document.createElement('div'); w.id = 'lc-final-s'; w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
     w.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:18px 18px 0 0;padding:16px;max-height:90vh;overflow:auto">
-      <div class="h" style="font-size:17px">🎯 Final amount ${esc(rs(target))}</div>
-      <div class="mu" style="margin:2px 0 10px">Total ${esc(rs(sub))} → ${esc(rs(target))}: a reduction of <b>${esc(rs(D))}</b> (${(D / sub * 100).toFixed(1)}%). How should the quotation show it?</div>
-      <button class="btn bo bb" id="lcf-disc" style="display:block;text-align:left;margin-bottom:8px;white-space:normal">💸 <b>Show as discount</b><br><span class="mu">Rates stay; the quotation shows Total, Discount ${esc(rs(D))}, Net Total ${esc(rs(target))}.</span></button>
-      <button class="btn bo bb" id="lcf-rate" style="display:block;text-align:left;white-space:normal" ${D > R ? 'disabled' : ''}>🏷 <b>Reduce the unit rates</b><br><span class="mu">The ${esc(rs(D))} is taken from each item's margin (items with more margin give more), so no item goes below its cost${minM ? ' + ' + minM + '% margin' : ''}. No discount line.</span>
+      <div class="h" style="font-size:17px">${label ? '💸 ' + esc(label) : '🎯 Final amount ' + esc(rs(target))}</div>
+      <div class="mu" style="margin:2px 0 10px">Total ${esc(rs(sub))} → ${esc(rs(target))}: a reduction of <b>${esc(rs(D))}</b> (${(D / sub * 100).toFixed(1)}%). <b>Adjust the unit rates, or show it only on the total?</b></div>
+      ${loss ? `<div style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-weight:800">⚠ This is more than your whole profit (${esc(rs(r2(costedSale - tCost)))}) – the quotation would be at a LOSS.</div>` : ''}
+      <button class="btn ${under.length ? 'bo' : 'bp'} bb" id="lcf-rate" style="display:block;text-align:left;white-space:normal;margin-bottom:8px;${under.length ? 'border:2px solid #16a34a;' : ''}" ${D > R ? 'disabled' : ''}>${under.length ? '<span class="badge b-c" style="float:right">Safer</span>' : ''}🏷 <b>Reduce the unit rates</b><br><span class="mu">The ${esc(rs(D))} is taken from each item's margin (items with more margin give more), so no item goes below its cost${minM ? ' + ' + minM + '% margin' : ''}. No discount line.</span>
         ${D > R ? `<br><span style="color:var(--rd);font-weight:800">Not possible: only ${esc(rs(R))} can come off the rates without selling below cost.</span>` : ''}
         ${costN ? `<br><span style="color:#b45309">${costN} item(s) with no buying cost keep their rate.</span>` : ''}</button>
+      <button class="btn bo bb" id="lcf-disc" style="display:block;text-align:left;white-space:normal" ${loss ? 'disabled' : ''}>💸 <b>Show only on the total</b><br><span class="mu">Rates stay; the quotation shows Total, Discount ${esc(rs(D))}, Net Total ${esc(rs(target))}.</span>
+        ${under.length ? `<br><span style="color:var(--rd);font-weight:800">⚠ A flat ${(fd * 100).toFixed(1)}% is below cost on ${under.length} item(s): ${esc(under.slice(0, 3).map(it => [it.name, it.size].filter(v => v && v !== '-').join(' ')).join(', '))}${under.length > 3 ? ' …' : ''}. On a bill these lines would show a loss – "Adjust the unit rates" avoids it.</span>` : ''}</button>
       <div class="row" style="margin-top:10px;gap:8px;align-items:center"><label for="lcf-min" style="margin:0;flex:1;font-size:13px">Keep at least this margin on every item (%)</label><input id="lcf-min" type="number" min="0" max="50" step="0.5" value="${esc(String(minM || 0))}" style="width:80px;flex:0 0 auto"></div>
       <button class="btn bo bb" id="lcf-x" style="margin-top:10px">Cancel</button></div>`;
     document.body.appendChild(w);
-    w.addEventListener('change', ev => { if (ev.target.id === 'lcf-min') { svl('lc_min_margin', num(ev.target.value)); w.remove(); finalSheet(e, target); } });
+    w.addEventListener('change', ev => { if (ev.target.id === 'lcf-min') { svl('lc_min_margin', num(ev.target.value)); w.remove(); finalSheet(e, target, label, pct, snap); } });
     w.addEventListener('click', ev => {
       const id = ev.target.closest && (ev.target.closest('button') || {}).id;
-      if (ev.target === w || id === 'lcf-x') { w.remove(); return; }
-      if (id === 'lcf-disc') { e.discAmt = D; e.disc = 0; save('e', e); w.remove(); renderEnq(); renderEnqs(); toast('Discount ' + rs(D) + ' · Net ' + rs(calc(e).total)); }
+      if (ev.target === w || id === 'lcf-x') { const S0 = JSON.parse(snap); e.items.forEach((it, k) => { const v = S0.p[k]; if (!v) return; it.price = v[0]; if (v[1] == null) delete it.origPrice; else it.origPrice = v[1]; it.manual = v[2]; }); if (S0.rc) e.rateCut = S0.rc; else delete e.rateCut; e.disc = S0.d; e.discAmt = S0.da; save('e', e); w.remove(); renderEnq(); return; }
+      if (id === 'lcf-disc') { if (pct) { e.disc = pct; e.discAmt = ''; } else { e.discAmt = D; e.disc = 0; } save('e', e); w.remove(); renderEnq(); renderEnqs(); toast('Discount ' + rs(D) + ' · Net ' + rs(calc(e).total)); }
       if (id === 'lcf-rate' && D <= R) {
         e.items.forEach(it => { const rm = room(it); if (!rm) return; if (it.origPrice == null) it.origPrice = it.price; const cut = D * rm / R / num(it.qty); it.price = Math.max(r2(num(it.cost) * (1 + minM / 100)), r2(num(it.price) - cut)); it.manual = true; });
         e.disc = 0; e.discAmt = ''; const left = r2(calc(e).sub - target); if (left > 0) e.discAmt = left;   // a few paise of rounding stay as discount
@@ -3971,7 +3981,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       }
     });
   }
-  window.lcFinalSheet = finalSheet;
+  window.lcFinalSheet = finalSheet; window.lcUndoRates = e => undoRates(e);
   function undoRates(e) { e.items.forEach(it => { if (it.origPrice != null) { it.price = it.origPrice; delete it.origPrice; } }); delete e.rateCut; e.discAmt = ''; save('e', e); renderEnq(); renderEnqs(); toast('Rates put back'); }
 
   // 🛒 an order from ListOut for one of our quotations: that quotation becomes the order, with its rates (items not ordered are marked not supplying)
