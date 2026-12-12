@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0340">
+<meta name="lo-build" content="20261213-0400">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3813,7 +3813,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     try {
       const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code;
       await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify(pay), by: uid, at: F.serverTimestamp() });
-      if (code) await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), kind: 'bill', at: F.serverTimestamp() });
+      if (code) await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() });   // only the fields the Firestore rules allow
       b.sentApp = Date.now(); save('e', e); renderSum(); toast(b.doc.bt + ' ' + no + ' sent to ' + (e.from || 'ListOut'));
     } catch (er) { toast('Could not send. Check the internet.'); }
   }
@@ -3826,6 +3826,30 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       return r;
   }; }
   document.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-bsend]'); if (!b) return; const e = getEnq(openId); if (e) sendBill(e, b.dataset.bsend); });
+
+  // 💬 a message from the shop to the electrician's ListOut app (e.g. "Items ready, collect after 4 pm")
+  async function sendMsg(e, text) {
+    text = String(text || '').trim().slice(0, 1000); if (!text) { toast('Type a message'); return false; }
+    if (!LCFB || !e.lxBy) { toast('This list did not come from the ListOut app'); return false; }
+    const pay = { kd: 'msg', text, sh: shop.name, sp: ph10(shop.phone), cd: (ACC && ACC.code) || shop.code || '', lg: shop.logo || '', c: e.customer, q: e.quoteNo || e.docNo || '', d: e.docNo, dt: today() };
+    try {
+      const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code;
+      await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify(pay), by: uid, at: F.serverTimestamp() });
+      if (code) await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() });
+      e.msgs = (e.msgs || []).concat([{ t: text, at: Date.now() }]); save('e', e); renderEnq(); toast('Message sent to ' + (e.from || 'ListOut')); return true;
+    } catch (er) { toast('Could not send. Check the internet.'); return false; }
+  }
+  { const _reM = renderEnq; renderEnq = function () {
+      const r = _reM.apply(this, arguments);
+      try { const e = getEnq(openId), body = $('ev-body'); if (!e || !body || !e.lxBy || $('lc-msg')) return r;
+        const dup = body.querySelector('[data-a="dupEnq"]'), row = dup && dup.parentElement; if (!row) return r;
+        row.insertAdjacentHTML('beforebegin', `<div class="card" id="lc-msg"><div class="h">💬 Message to ${esc(e.from || 'the electrician')} <span class="mu" style="font-weight:400">(in their ListOut app)</span></div>
+          ${(e.msgs || []).slice(-3).map(m => `<div class="mu" style="margin-top:4px;font-size:12.5px">✓ ${esc(new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}: ${esc(m.t)}</div>`).join('')}
+          <div class="row" style="gap:6px;margin-top:8px;align-items:flex-end"><textarea id="lc-msg-t" rows="2" placeholder="e.g. Items are ready – collect after 4 pm" style="flex:1;resize:vertical"></textarea><button class="btn bp bs" id="lc-msg-go" style="flex:0 0 auto">Send</button></div></div>`);
+      } catch (er) { }
+      return r;
+  }; }
+  document.addEventListener('click', async ev => { if (!ev.target || ev.target.id !== 'lc-msg-go') return; const e = getEnq(openId); if (!e) return; ev.target.disabled = true; const ok = await sendMsg(e, $('lc-msg-t').value); ev.target.disabled = false; if (ok && $('lc-msg-t')) $('lc-msg-t').value = ''; });
 
   // once sent (WhatsApp / PDF / Copy) the list shows QUOTED: in the inbox card and beside the name at the top, with the time
   const seenSt = {};
