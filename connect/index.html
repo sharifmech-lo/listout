@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-0745">
+<meta name="lo-build" content="20261212-1145">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3056,6 +3056,33 @@ body.desk-split #desk-empty{display:flex}
  // a clean address after an update
  if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 })();
+
+/* ---- check the link with ListOut: is this device on the code ListOut sends to? ---- */
+{ const _ro = renderOnline; renderOnline = function () {
+  const r = _ro.apply(this, arguments);
+  try { const c = $('online-card'); if (c && shop.code && !inClaude && !$('lc-chk')) c.insertAdjacentHTML('beforeend', '<button class="btn bo bs" id="lc-chk" style="margin-top:8px" onclick="lcCheckLink()">🔎 Check connection with ListOut</button><div id="lc-chk-out" class="mu" style="margin-top:6px"></div>'); } catch (e) { }
+  return r;
+}; }
+async function lcCheckLink() {
+  const out = $('lc-chk-out'); if (!out) return; const L = []; const show = () => { out.innerHTML = L.join('<br>'); };
+  L.push('Checking…'); show(); L.length = 0;
+  let fb; try { fb = await lcFb(); L.push('✅ Signed in to the LO network'); } catch (e) { L.push('❌ Cannot reach the LO network: ' + esc(e.code || e.message || e)); show(); return; }
+  const { F, db } = fb, ph = ph10(shop.phone || shop.call);
+  L.push('This device: shop code <b>' + esc(shop.code) + '</b>, WhatsApp ' + esc(ph));
+  try {
+    const d = await F.getDoc(F.doc(db, 'shops', shop.code));
+    if (!d.exists()) L.push('❌ This shop code is not on the network any more. Put the shop online again.');
+    else { const p = ph10(d.data().phone); L.push(p === ph ? '✅ Shop card found with the same WhatsApp number' : '⚠️ The shop card has WhatsApp ' + esc(p) + ' – ListOut users must save that number'); }
+    const q = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('phone', '==', ph), F.limit(5)));
+    const ms = x => { const t = x.data().at; return !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000; };
+    const best = q.docs.slice().sort((a, b) => ms(b) - ms(a))[0];
+    if (!best) L.push('❌ ListOut finds no shop for ' + esc(ph));
+    else if (best.id === shop.code) L.push('✅ ListOut sends lists for ' + esc(ph) + ' to this code' + (q.size > 1 ? ' (other old codes for this number are ignored)' : ''));
+    else L.push('❌ ListOut sends lists for ' + esc(ph) + ' to code <b>' + esc(best.id) + '</b>, but this device is on <b>' + esc(shop.code) + '</b>. Sign in to ' + esc(best.id) + ' here, or put this shop online again.');
+  } catch (e) { L.push('❌ Shop lookup failed: ' + esc(e.code || e.message || e)); }
+  L.push(netState === 'on' ? '✅ Inbox is listening for new lists' : '❌ Inbox is not listening' + (_inboxErr ? ': ' + esc(_inboxErr) + (/permission/i.test(_inboxErr) ? ' – publish the latest Firestore rules' : '') : ''));
+  show();
+}
 </script>
 </body>
 </html>
