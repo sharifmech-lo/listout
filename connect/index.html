@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0510">
+<meta name="lo-build" content="20261213-0550">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3288,6 +3288,13 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       if (!new RegExp('\\b' + qk + '\\b', 'i').test(nm)) x.s -= rk && !same(rk) ? 0.45 : 0.3;
       if (qm && rm && rm !== qm) x.s -= 0.45; else if (qm && qm !== 'pvc' && !rm) x.s -= 0.1;
       if (qp !== /\bpoint\b/i.test(nm)) x.s -= 0.3; });
+    // sanitary fittings and bath accessories with no brand: the shop's default is Livo
+    const bb0 = String(brand || '').toLowerCase().trim();
+    if (!bb0 || bb0 === '-' || /non ?brand/.test(bb0)) {
+      const NOUN = [[/\b(ewc|iwc|wc|closet|commode)\b/i, /\b(ewc|iwc|wc|closet|commode|syphonic|wash ?down|one piece|wall hung)\b/i], [/\bbasin\b/i, /\bbasin\b/i], [/\bsink\b/i, /\bsink\b/i], [/\bpillar\b/i, /\bpillar\b/i], [/\bbib\b/i, /\bbib\b/i], [/\bangle cock\b/i, /\bangle\b/i], [/\bsoap\b/i, /\bsoap\b/i], [/\btowel\b/i, /\btowel\b/i], [/\bshower\b/i, /\bshower\b/i], [/\bfaucet\b/i, /\bfaucet\b/i], [/\bflush tank\b/i, /\bflush tank|cistern\b/i], [/\burinal\b/i, /\burinal\b/i], [/\bcorner tray\b/i, /\bcorner\b/i], [/\bbottle trap\b/i, /\bbottle trap\b/i]];
+      const nn = NOUN.find(n => n[0].test(q));   // sanitary fittings and bath accessories with no brand: Livo, for the same kind of item only
+      if (nn) res.forEach(x => { const nm = String(x.r.name || ''); if (!nn[1].test(nm)) x.s -= 0.3; else if (/\blivo\b/i.test(String(x.r.brand || '') + ' ' + nm) && !(/\b(ewc|wc|closet)\b/i.test(q) && /basin/i.test(nm))) x.s += 0.35; });
+    }
     // a word that names a different thing (cycle screw, screw driver …) must not stand in for a plain item
     ['cycle', 'driver', 'nut', 'washer', 'hook', 'wall plug', 'holder', 'clamp', 'hose', 'bolt', 'anchor', 'drain'].forEach(w => { const re = new RegExp('\\b' + w + '\\b', 'i'); if (!re.test(q)) res.forEach(x => { if (re.test(String(x.r.name || ''))) x.s -= 0.5; }); });
     res.sort((x, y) => y.s - x.s);
