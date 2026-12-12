@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0615">
+<meta name="lo-build" content="20261213-0630">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3624,43 +3624,55 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const sendOpt = { app: true, wa: true, to: 'from' };
   function sendSheet() {
     const e = getEnq(openId); if (!e) return; const old = $('lc-send'); if (old) old.remove();
-    sendOpt.app = !!e.lxBy; sendOpt.wa = true; sendOpt.to = e.fromPhone || e.fromCall ? 'from' : 'cust';
+    const elPh = ph10(e.fromPhone || e.fromCall), cuPh = () => ph10(e.phone || e.custCall);
+    sendOpt.app = !!e.lxBy; sendOpt.to = elPh ? 'from' : (cuPh() ? 'cust' : 'skip');   // WhatsApp: the ListOut user's own number by default
+    const fmt = () => { const v = ld('lc_wa_fmt', 'img'); return v === 'pdf' || v === 'link' ? v : 'img'; };
+    const pick = (on, attrs, html) => `<button type="button" ${attrs} style="all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;margin:0 0 7px;border-radius:12px;padding:10px 12px;${on ? 'border:2px solid #e0643a;background:#fff4ee' : 'border:1.5px solid var(--line);background:#fff'}">${on ? '<b style="color:#e0643a">✓ </b>' : ''}${html}</button>`;
     const draw = () => {
-      const t = sendTotals(e), w = $('lc-send'); if (!w) return;
-      w.querySelector('.in').innerHTML = `<div class="h" style="font-size:17px">📲 Send quotation</div>
-        <div class="mu" style="margin:2px 0 10px">To ${esc(e.from || 'the electrician')}${e.customer ? ' · ' + esc(e.customer) : ''}. Check the cost and discount, then send. In ListOut they see each rate, line amount and total, and can make a PDF with your logo for the customer.</div>
-        ${t.unp ? `<div style="background:#fee2e2;color:#991b1b;font-weight:800;border-radius:10px;padding:8px 10px;margin-bottom:8px">⚠ ${t.unp} item(s) NOT PRICED – the quotation cannot be sent. Give each a rate, or tap “Not supplying?”.</div>` : ''}
-        <div class="g2"><div><label style="margin-top:0" for="lcs-dp">Discount %</label><input id="lcs-dp" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(num(e.discAmt) > 0 ? '' : (e.disc || ''))}" placeholder="0"></div>
-        <div><label style="margin-top:0" for="lcs-da">or Discount Rs.</label><input id="lcs-da" type="number" inputmode="decimal" min="0" step="1" value="${esc(num(e.discAmt) > 0 ? e.discAmt : '')}" placeholder="0"></div></div>
-        <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
-         <div class="tl"><span>Total</span><span>${esc(rs(t.c.sub))}</span></div>${t.c.disc ? `<div class="tl"><span>${esc(discLabel(e))}</span><span>− ${esc(rs(t.c.disc))}</span></div>` : ''}
-         <div class="tl big"><span>Net Total</span><span class="amt">${esc(rs(t.c.total))}</span></div>
-         ${canCost() ? `<div class="tl" style="margin-top:4px"><span class="mu">Your buying cost ${esc(rs(t.cost))}</span><span style="font-weight:800;color:${t.pr < 0 ? 'var(--rd)' : '#15803d'}">${t.pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(t.pr)))}${t.cost ? ' (' + (t.pr / t.cost * 100).toFixed(1) + '%)' : ''}</span></div><div class="mu" style="font-size:11.5px">Cost and profit are only for you; ListOut never sees them.</div>` : ''}
-        </div>
-        <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px"><div class="h" style="font-size:14px;margin-bottom:4px">Send to</div>
-         <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-app" ${e.lxBy ? (sendOpt.app ? 'checked' : '') : 'disabled'}> ListOut app${e.lxBy ? (e.from ? ' – ' + esc(e.from) : '') : ' (this list did not come from ListOut)'}</label>
-         <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-wa" ${sendOpt.wa ? 'checked' : ''}> WhatsApp as <select id="lcs-fmt" style="width:auto;display:inline-block;margin:0 6px;padding:3px 6px"><option value="img" ${waFmt() !== 'pdf' ? 'selected' : ''}>🖼 Image</option><option value="pdf" ${waFmt() === 'pdf' ? 'selected' : ''}>📄 PDF</option></select> to
-          <select id="lcs-to" style="width:auto;display:inline-block;margin-left:6px;padding:3px 6px">${[['from', 'Electrician' + (e.fromPhone ? ' ' + e.fromPhone : '')], ['cust', 'Customer' + (e.phone ? ' ' + e.phone : '')]].map(([v, t]) => `<option value="${v}" ${sendOpt.to === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
-        <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcs-x">Cancel</button><button class="btn bg" id="lcs-go" ${t.unp ? 'disabled style="opacity:.5"' : ''}>📲 Send</button></div>`;
+      const t = sendTotals(e), w = $('lc-send'); if (!w) return; const to = sendOpt.to, f = fmt(), wa = to !== 'skip';
+      const goTxt = sendOpt.app && e.lxBy ? (wa ? '📲 Send – ListOut + WhatsApp' : '📲 Send to ListOut only') : (wa ? '📲 Send on WhatsApp' : 'Choose where to send');
+      w.querySelector('.in').innerHTML = `<div class="h" style="font-size:17px">📲 Send ${enqKind(e) === 'order' ? 'sales order' : 'quotation'}</div>
+        <div class="mu" style="margin:2px 0 10px">${esc([e.quoteNo, e.from, e.customer].filter(Boolean).join(' · '))} · Net Total <b>${esc(rs(t.c.total))}</b></div>
+        ${t.unp ? `<div style="background:#fee2e2;color:#991b1b;font-weight:800;border-radius:10px;padding:8px 10px;margin-bottom:8px">⚠ ${t.unp} item(s) NOT PRICED – cannot send.</div>` : ''}
+        <div class="h" style="font-size:14px;margin:4px 0 6px">① ListOut app</div>
+        ${e.lxBy ? pick(sendOpt.app, 'data-s="app"', `<b>${esc(e.from || 'Electrician')}</b> – in the ListOut app<br><span class="mu" style="font-size:12px">Rates, totals and your logo; they can make a PDF for the customer.</span>`) : '<div class="mu" style="font-size:12.5px;margin-bottom:6px">This list did not come from ListOut.</div>'}
+        <div class="h" style="font-size:14px;margin:8px 0 6px">② WhatsApp</div>
+        ${elPh ? pick(to === 'from', 'data-s="to" data-v="from"', `<b>${esc(e.from || 'Electrician')}</b> · ${esc(elPh)} <span class="badge b-c">ListOut user</span>`) : ''}
+        ${pick(to === 'cust', 'data-s="to" data-v="cust"', `<b>Customer${e.customer ? ' – ' + esc(e.customer) : ''}</b>${cuPh() ? ' · ' + esc(cuPh()) : ' <span class="mu">(type the number)</span>'}`)}
+        ${to === 'cust' && !cuPh() ? '<input id="lcs-cph" type="tel" inputmode="tel" placeholder="Customer WhatsApp number" style="margin:-2px 0 8px">' : ''}
+        ${pick(to === 'skip', 'data-s="to" data-v="skip"', `<b>Skip WhatsApp</b> <span class="mu">– ${e.lxBy ? 'send to the app only' : 'do not send now'}</span>`)}
+        ${wa ? `<div class="h" style="font-size:14px;margin:8px 0 6px">③ On WhatsApp as</div>
+        <div class="g3" style="gap:6px">${[['link', '💬 Link', 'Opens their chat'], ['img', '🖼 Image', 'Pages as photos'], ['pdf', '📄 PDF', 'One file']].map(([v, a, b]) => `<button type="button" data-s="fmt" data-v="${v}" style="all:unset;box-sizing:border-box;cursor:pointer;text-align:center;border-radius:12px;padding:8px 4px;${f === v ? 'border:2px solid #e0643a;background:#fff4ee' : 'border:1.5px solid var(--line);background:#fff'}"><b>${f === v ? '✓ ' : ''}${a}</b><br><span class="mu" style="font-size:11px">${b}</span></button>`).join('')}</div>
+        <div class="mu" style="font-size:12px;margin-top:6px">${f === 'link' ? '💬 WhatsApp opens straight in the chat with ' + esc(to === 'cust' ? 'the customer' : (e.from || 'the electrician')) + ', with a short message and a link to the quotation (your logo, rates, PDF).' : 'On a phone the share sheet opens: choose WhatsApp, then the chat. On a computer the chat with this number opens; paste or attach the file.'}</div>` : ''}
+        <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcs-x">Cancel</button><button class="btn bp" id="lcs-go" ${t.unp || (!wa && !(sendOpt.app && e.lxBy)) ? 'disabled style="opacity:.5"' : ''}>${goTxt}</button></div>`;
     };
     const w = document.createElement('div'); w.id = 'lc-send';
     w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
     w.innerHTML = '<div class="in card" style="width:min(520px,100%);max-height:90vh;overflow:auto;margin:0;border-radius:18px 18px 0 0;padding:16px"></div>';
     document.body.appendChild(w); draw();
-    w.addEventListener('change', ev => { const id = ev.target.id; if (id === 'lcs-fmt') svl('lc_wa_fmt', ev.target.value); if (id === 'lcs-app') sendOpt.app = ev.target.checked; if (id === 'lcs-wa') sendOpt.wa = ev.target.checked; if (id === 'lcs-to') sendOpt.to = ev.target.value; });
-    w.addEventListener('input', ev => { const id = ev.target.id; if (id === 'lcs-dp') { e.disc = num(ev.target.value); e.discAmt = ''; } else if (id === 'lcs-da') { e.discAmt = ev.target.value === '' ? '' : num(ev.target.value); } else return; save('e', e); const f = document.activeElement && document.activeElement.id, pos = document.activeElement && document.activeElement.selectionStart; draw(); const el = f && $(f); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (er) { } } });
-    w.addEventListener('click', ev => {
+    w.addEventListener('input', ev => { if (ev.target.id === 'lcs-cph') { const v = ph10(ev.target.value); if (v.length === 10) { e.phone = v; save('e', e); draw(); } } });
+    w.addEventListener('click', async ev => {
       if (ev.target === w || ev.target.id === 'lcs-x') { w.remove(); renderEnq(); return; }
-      if (ev.target.id !== 'lcs-go') return;
-      if (unpricedN(e)) { toast(unpricedN(e) + ' item(s) have no rate. Give a rate or mark Not supplying.'); return; }
-      if (!sendOpt.app && !sendOpt.wa) { toast('Tick ListOut app or WhatsApp'); return; }
+      const sb = ev.target.closest && ev.target.closest('[data-s]');
+      if (sb) { if (sb.dataset.s === 'app') sendOpt.app = !sendOpt.app; if (sb.dataset.s === 'to') sendOpt.to = sb.dataset.v; if (sb.dataset.s === 'fmt') svl('lc_wa_fmt', sb.dataset.v); draw(); return; }
+      if (!(ev.target.closest && ev.target.closest('#lcs-go'))) return;
+      if (unpricedN(e)) { toast(unpricedN(e) + ' item(s) have no rate.'); return; }
+      const to = sendOpt.to, ph = to === 'cust' ? cuPh() : to === 'from' ? elPh : '';
+      if (to === 'cust' && !ph) { toast('Type the customer WhatsApp number'); const i = $('lcs-cph'); if (i) i.focus(); return; }
+      const app = sendOpt.app && e.lxBy, waOn = to !== 'skip';
+      if (!app && !waOn) { toast('Choose ListOut app or WhatsApp'); return; }
       try {
-        ensureQNo(e); lcqLink(e);
-        if (sendOpt.app && e.lxBy) { e.qw = false; e.rq = ''; e._appSend = 1; try { writeQuoteLink(e); } finally { delete e._appSend; } e.lxSent = Date.now(); }
-        if (sendOpt.wa) { const ph = sendOpt.to === 'cust' ? (e.custCall || e.phone) : (e.fromCall || e.fromPhone); waImage(e, ph); }
+        ensureQNo(e); const link = lcqLink(e);
+        if (app) { e.qw = false; e.rq = ''; e._appSend = 1; try { writeQuoteLink(e); } finally { delete e._appSend; } e.lxSent = Date.now(); }
+        if (waOn) {
+          if (fmt() === 'link') { if (!app) { try { writeQuoteLink(e); } catch (er) { } }
+            const msg = (enqKind(e) === 'order' ? 'Sales order ' : 'Quotation ') + (e.quoteNo || '') + (shop.name ? ' from ' + shop.name : '') + ' – Net Total ' + rs(calc(e).total) + '\n' + link;
+            window.open(wa(ph, msg), '_blank', 'noopener'); }
+          else await waImage(e, ph);
+        }
         markQuoted(e); save('e', e);
       } catch (er) { toast('Could not send. Check the internet.'); return; }
-      w.remove(); renderEnq(); renderEnqs(); toast('Quotation sent' + (sendOpt.app && e.lxBy ? ' to ListOut' : '') + (sendOpt.wa ? (sendOpt.app && e.lxBy ? ' and' : '') + ' on WhatsApp' : ''));
+      w.remove(); renderEnq(); renderEnqs(); toast('Sent' + (app ? ' to ListOut' : '') + (waOn ? (app ? ' and' : '') + ' on WhatsApp' : ''));
     });
   }
   const _rsum = renderSum; renderSum = function () {
