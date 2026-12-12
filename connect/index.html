@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1440">
+<meta name="lo-build" content="20261212-1610">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2493,8 +2493,17 @@ function closeApp() {
   try { A.tab('inbox'); window.scrollTo(0, 0); } catch (e) { }
   try { sessionStorage.setItem('lc_closed', '1'); } catch (e) { }
   try { window.close(); } catch (e) { }          // Android may close it; iPhone does not let a web app close itself
+  setTimeout(() => { if (!document.hidden) lcClosedScreen(); }, 500);   // still open: show a closed screen instead
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) try { if (sessionStorage.getItem('lc_closed')) { sessionStorage.removeItem('lc_closed'); A.tab('inbox'); window.scrollTo(0, 0); } } catch (e) { } });
+function lcClosedScreen() {
+  if ($('lc-closed')) return;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), d = document.createElement('div'); d.id = 'lc-closed';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#1c1917;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;font-family:inherit';
+  d.innerHTML = '<div style="font-size:22px;font-weight:900">LO Connect is closed</div><div style="font-size:14px;color:#d6d3d1;max-width:310px">Lists from ListOut still reach your shop and show the moment you open it.<br><br>' + (ios ? 'To close fully: swipe up from the bottom and push LO Connect away.<br>പൂർണ്ണമായി ക്ലോസ് ചെയ്യാൻ: താഴെ നിന്ന് മുകളിലേക്ക് സ്വൈപ്പ് ചെയ്ത് LO Connect മുകളിലേക്ക് തള്ളിക്കളയുക.' : 'To close fully: press the phone’s Home button or swipe it away from recent apps.') + '</div><button type="button" style="margin-top:6px;border:none;border-radius:12px;background:#f5c842;color:#1c1917;font-weight:900;font-size:16px;padding:14px 26px">Open LO Connect</button>';
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.appendChild(d);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) try { if (sessionStorage.getItem('lc_closed')) { sessionStorage.removeItem('lc_closed'); $('lc-closed')?.remove(); A.tab('inbox'); window.scrollTo(0, 0); } } catch (e) { } });
 powerBtn();
 (function () { const st = document.createElement('style'); st.textContent = '#pw-btn{min-width:38px;padding:6px 9px!important;font-size:17px!important}#pw-sheet{display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);position:fixed;inset:0;z-index:400}#pw-sheet .box{background:#fff;border-radius:18px;padding:18px;width:calc(100% - 40px)}'; document.head.appendChild(st); })();
 /* start: a signed-in (non-anonymous) user goes straight to the shared shop */
