@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2000">
+<meta name="lo-build" content="20261212-2030">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2632,7 +2632,7 @@ function learnFromQuote(e) {
 A.aiSc = (_, btn) => {
   const e = getEnq(openId); if (!e) return;
   if (!SC.length) { toast('Load the SincA price list first'); return; }
-  if (!SAMPLE) { toast('AI works when LO Connect is opened inside Claude'); return; }
+  if (!SAMPLE) { toast('AI is off here: open LO Connect inside Claude, or add a Claude API key in My shop → AI in this app'); return; }
   const todo = e.items.map((it, i) => ({ it, i })).filter(x => x.it.avail && (!x.it.sc || x.it.how === 'check') && !MAP[liKey(x.it)]).slice(0, 40);
   if (!todo.length) { toast('Every item already has a SincA match'); return; }
   const req = todo.map(x => ({ i: x.i, item: [x.it.name, x.it.size, x.it.brand, num(x.it.qty) + ' ' + (x.it.unit || '')].filter(Boolean).join(' | '),
@@ -2653,7 +2653,7 @@ A.aiSc = (_, btn) => {
   renderSum = function () {
     _rs2.apply(this, arguments);
     const b = document.querySelector('#enq-view [data-a="aiMatch"]');
-    if (b && SC.length && !document.querySelector('#enq-view [data-a="aiSc"]')) b.insertAdjacentHTML('afterend', ` <button class="btn bo bs" data-a="aiSc" ${SAMPLE ? '' : 'title="Works when LO Connect is opened inside Claude"'}>AI match SincA</button>`);
+    if (b && SC.length && !document.querySelector('#enq-view [data-a="aiSc"]')) b.insertAdjacentHTML('afterend', ` <button class="btn bo bs" data-a="aiSc" ${SAMPLE ? '' : 'title="Needs AI: open inside Claude, or add an API key in My shop"'}>AI match SincA</button>`);
   };
 }
 
@@ -3162,6 +3162,58 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     if (!ev.target.closest || !ev.target.closest('#conv-order')) return;
     const e = getEnq(openId); if (!e) return; toOrder(e, ''); renderEnq(); renderEnqs(); toast('Converted to order');
   });
+})();
+
+/* ===== AI outside Claude: with the shop's own Claude API key (kept on this device only), AI reading and AI match SincA work in the installed app too ===== */
+(function () {
+  const KEY = 'lc_ai_key', MODEL = 'lc_ai_model';
+  const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+  const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+  async function apiSample(prompt, opts) {
+    const key = getKey(); if (!key) throw { code: 'none' };
+    const content = [];
+    for (const im of (opts && opts.images) || []) { try { content.push({ type: 'image', source: { type: 'base64', media_type: im.type || 'image/jpeg', data: await b64(im) } }); } catch (e) { } }
+    content.push({ type: 'text', text: prompt });
+    if (opts && opts.onText) try { opts.onText({ text: '' }); } catch (e) { }
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: localStorage.getItem(MODEL) || 'claude-sonnet-5-5', max_tokens: 8000, messages: [{ role: 'user', content }] }) });
+    if (r.status === 429 || r.status === 529) throw { code: 'rate_limited' };
+    if (r.status === 401 || r.status === 403) throw { code: 'not_granted' };
+    if (!r.ok) throw { code: 'api', status: r.status };
+    const j = await r.json();
+    return { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('') };
+  }
+  apiSample.limits = async () => ({ images: true });
+  function useKey() {
+    if (window.claude) return;
+    if (getKey()) { SAMPLE = apiSample; IMG = true; } else if (SAMPLE === apiSample) { SAMPLE = null; IMG = false; }
+    try { aiNote(); } catch (e) { } try { renderAll(); } catch (e) { } try { if (openId) renderEnq(); } catch (e) { }
+  }
+  function card() {
+    if (window.claude || $('ai-key-card')) return; const t = $('tab-shop'); if (!t) return;
+    const can = (() => { try { return !ACC || accCan('settings'); } catch (e) { return true; } })(); if (!can) return;
+    const k = getKey();
+    t.insertAdjacentHTML('beforeend', `<div class="card" id="ai-key-card"><div class="h">🤖 AI in this app</div>
+      <div class="mu" style="margin-top:4px">${k ? '<b style="color:#166534">AI is on</b> on this device (key ending …' + esc(k.slice(-4)) + ').' : 'Inside the Claude app, AI works by itself. In the installed app, paste your Claude API key (console.anthropic.com → API keys) to use AI reading and AI match SincA. AI use is billed to that key.'}</div>
+      <input id="ai-key" type="password" autocomplete="off" placeholder="sk-ant-…" style="margin-top:8px" value="">
+      <div class="g2" style="margin-top:8px"><button class="btn bp" id="ai-key-save">${k ? 'Change key' : 'Save key'}</button>${k ? '<button class="btn bo" id="ai-key-del">Remove key</button>' : '<span></span>'}</div>
+      <div class="mu" style="margin-top:6px;font-size:12.5px">The key stays on this device only, in this app. Use a key with a monthly spend limit, and remove it if others use this computer.</div></div>`);
+  }
+  document.addEventListener('click', async ev => {
+    const id = ev.target && ev.target.id;
+    if (id === 'ai-key-save') {
+      const v = ($('ai-key').value || '').trim(); if (!/^sk-ant-/.test(v)) { toast('Paste a Claude API key (it starts with sk-ant-)'); return; }
+      try { localStorage.setItem(KEY, v); } catch (e) { }
+      toast('Checking the key…');
+      try { await apiSample('Reply with JSON only: {"ok":true}', {}); toast('AI is on'); } catch (e) { try { localStorage.removeItem(KEY); } catch (er) { } toast(e && e.code === 'not_granted' ? 'This key was refused' : 'Could not reach Claude – check the key and the internet'); }
+      $('ai-key-card').remove(); useKey(); card();
+    }
+    if (id === 'ai-key-del') { try { localStorage.removeItem(KEY); } catch (e) { } $('ai-key-card').remove(); useKey(); card(); toast('AI key removed'); }
+  });
+  // the buttons that were drawn before the key was known
+  const _aiNote = aiNote; aiNote = function () { _aiNote.apply(this, arguments); document.querySelectorAll('[data-a="aiSc"]').forEach(b => { if (SAMPLE) b.removeAttribute('title'); }); };
+  setTimeout(() => { useKey(); card(); }, 1500);
+  const _tab = A.tab; A.tab = function (n) { const r = _tab.apply(this, arguments); if (n === 'shop') setTimeout(card, 50); return r; };
 })();
 
 /* ===== Item map: ListOut items ↔ SincA codes, imported from the mapping sheet in one go; shop words (synonyms) ===== */
