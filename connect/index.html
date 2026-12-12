@@ -3166,6 +3166,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
 
 /* ===== AI outside Claude: with the shop's own Claude API key (kept on this device only), AI reading and AI match SincA work in the installed app too ===== */
 (function () {
+  // matching lines with SincA: Claude Haiku (cheap); reading photos, PDFs and lists: Claude Sonnet
   const KEY = 'lc_ai_key', MODEL = 'lc_ai_model';
   const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
   const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
@@ -3176,7 +3177,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     content.push({ type: 'text', text: prompt });
     if (opts && opts.onText) try { opts.onText({ text: '' }); } catch (e) { }
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: localStorage.getItem(MODEL) || 'claude-sonnet-5-5', max_tokens: 8000, messages: [{ role: 'user', content }] }) });
+      body: JSON.stringify({ model: localStorage.getItem(MODEL) || (/^You match/.test(prompt) && !(opts && opts.images && opts.images.length) ? 'claude-haiku-5-5' : 'claude-sonnet-5-5'), max_tokens: 8000, messages: [{ role: 'user', content }] }) });
     if (r.status === 429 || r.status === 529) throw { code: 'rate_limited' };
     if (r.status === 401 || r.status === 403) throw { code: 'not_granted' };
     if (!r.ok) throw { code: 'api', status: r.status };
