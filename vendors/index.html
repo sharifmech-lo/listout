@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ListOut Vendors</title>
-<meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. An electrical, plumbing and hardware catalogue with brands for quick product setup, an Excel import template with every price, normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, owner and staff logins. Installs on Android and iPhone as a phone app with its own icon and works offline.">
+<meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. An electrical, plumbing and hardware catalogue with brands for quick product setup, an Excel import template with every price, normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, online business accounts with owner and staff logins on any phone. Installs on Android and iPhone as a phone app with its own icon and works offline.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <meta name="theme-color" content="#1E44B0">
 <meta name="mobile-web-app-capable" content="yes">
@@ -61,6 +61,35 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
   <p>Products, rates, stock, orders, delivery notes and shop accounts for distributors, in one app.</p>
   <div class="card" id="g-inst" hidden></div>
   <div class="gtabs" role="tablist"><button type="button" id="gt-in" role="tab">Sign in</button><button type="button" id="gt-new" role="tab">New business</button></div>
+  <div class="card" id="g-cin" hidden>
+   <h2 style="font-size:22px">Sign in</h2>
+   <div class="mu">Your business account works on every phone. Staff: ask the owner for the business code.</div>
+   <form id="f-cin">
+    <label for="ci-code">Business code <span style="font-weight:400">(owner with email can leave empty)</span></label><input id="ci-code" autocapitalize="characters" maxlength="6" placeholder="6 letters, e.g. K7MQ2D" style="text-transform:uppercase;letter-spacing:2px">
+    <label for="ci-u">Username, or owner's email</label><input id="ci-u" autocapitalize="none" autocomplete="username" required>
+    <label for="ci-p">Password</label><input id="ci-p" type="password" autocomplete="current-password" required>
+    <div class="err" id="ci-err"></div>
+    <button class="btn bp" style="width:100%;margin-top:4px" id="ci-go">Sign in</button>
+   </form>
+   <button class="btn bo" style="width:100%;margin-top:8px" type="button" id="ci-forgot">Owner: forgot password (email me a link)</button>
+   <div class="mu" style="margin-top:8px">Staff: forgot the password? The owner sets a new one in Logins &amp; roles.</div>
+   <button class="btn bo" style="width:100%;margin-top:10px" type="button" id="ci-local" hidden></button>
+  </div>
+  <div class="card" id="g-cnew" hidden>
+   <h2 style="font-size:22px">New business account</h2>
+   <div class="mu">You become the owner. Your staff sign in on their own phones with your business code.</div>
+   <form id="f-cnew">
+    <label for="cn-biz">Business name</label><input id="cn-biz" required placeholder="e.g. Malabar Electrical Agencies">
+    <div class="g2"><div><label for="cn-ph">WhatsApp number</label><input id="cn-ph" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 digits"></div><div><label for="cn-place">Place</label><input id="cn-place"></div></div>
+    <label for="cn-name">Your name</label><input id="cn-name" required>
+    <label for="cn-em">Your email (to sign in and to reset a forgotten password)</label><input id="cn-em" type="email" autocomplete="email" required>
+    <label for="cn-pw">Password (6 or more)</label><input id="cn-pw" type="password" minlength="6" autocomplete="new-password" required>
+    <label class="tick" style="border:0" id="cn-upw" hidden><input type="checkbox" id="cn-up" checked> <span>Bring in the business saved on this phone (<b id="cn-upn"></b>)</span></label>
+    <div class="err" id="cn-err"></div>
+    <button class="btn bp" style="width:100%;margin-top:4px" id="cn-go">Create business account</button>
+   </form>
+   <button class="btn bo" style="width:100%;margin-top:8px" type="button" id="cn-demo">Try with sample data (this phone only)</button>
+  </div>
   <div class="card" id="g-none" hidden>
    <h2 style="font-size:22px">Sign in</h2>
    <p class="mu" style="color:var(--mu);margin:6px 0 0;text-shadow:none">There is no account in this app on this phone yet. Accounts are kept where they were made: the Claude link, Safari and the home-screen app each keep their own.</p>
@@ -240,16 +269,17 @@ const ini = s => String(s || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 
 /* ================= data ================= */
 const BIZ0 = { name: '', phone: '', place: '', address: '', gstin: '', upi: '', gstOn: true, levels: [{ id: 'sp', name: 'Special' }, { id: 'dl', name: 'Dealer' }], terms: 'Goods once sold will not be taken back.\nPayment within the agreed credit days.', pre: { quote: 'QT', invoice: 'INV', order: 'OR', dn: 'DN', in: 'RC', out: 'PV' }, next: { quote: 1, invoice: 1, order: 1, dn: 1, in: 1, out: 1 } };
 const KINDS = ['users', 'brands', 'products', 'shops', 'routes', 'docs', 'money', 'stock', 'notes'];
-const S = {}; KINDS.forEach(k => { S[k] = ld('lv_' + k, []); });
-let biz = Object.assign({}, BIZ0, ld('lv_biz', {}));
+let PFX = 'lv_';            // storage prefix: this phone's own business, or a cloud business's copy (lvc_CODE_)
+const S = {}; KINDS.forEach(k => { S[k] = ld(PFX + k, []); });
+let biz = Object.assign({}, BIZ0, ld(PFX + 'biz', {}));
 let COL = null, DL = null, ME = null;
 const IMG = {};
-function put(k, rec) { const a = S[k], i = a.findIndex(x => x.id === rec.id); if (i < 0) a.push(rec); else a[i] = rec; sv('lv_' + k, a); rPut(k + '_' + rec.id, Object.assign({ _k: k }, rec)); }
-function del(k, id) { S[k] = S[k].filter(x => x.id !== id); sv('lv_' + k, S[k]); rDel(k + '_' + id); }
-function putBiz() { sv('lv_biz', biz); rPut('biz_main', Object.assign({ _k: 'biz' }, biz)); }
+function put(k, rec) { const a = S[k], i = a.findIndex(x => x.id === rec.id); if (i < 0) a.push(rec); else a[i] = rec; sv(PFX + k, a); cloudPut(k, rec); rPut(k + '_' + rec.id, Object.assign({ _k: k }, rec)); }
+function del(k, id) { S[k] = S[k].filter(x => x.id !== id); sv(PFX + k, S[k]); cloudDel(k, id); rDel(k + '_' + id); }
+function putBiz() { sv(PFX + 'biz', biz); cloudBiz(); rPut('biz_main', Object.assign({ _k: 'biz' }, biz)); }
 function rPut(key, o) { if (COL) COL(key).set(JSON.parse(JSON.stringify(o))).catch(() => { }); }
 function rDel(key) { if (COL) COL(key).delete().catch(() => { }); }
-function nextNo(kind) { const n = biz.next[kind] || 1; biz.next[kind] = n + 1; putBiz(); return (biz.pre[kind] || kind.toUpperCase()) + '-' + n; }
+function nextNo(kind) { if (CLOUD) return cloudNext(kind); const n = biz.next[kind] || 1; biz.next[kind] = n + 1; putBiz(); return (biz.pre[kind] || kind.toUpperCase()) + '-' + n; }
 const get = (k, id) => S[k].find(x => x.id === id);
 
 /* images: IndexedDB on this phone + a copy in the synced store */
@@ -259,7 +289,7 @@ const IDB = (() => {
   return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)), keys: () => tx('readonly', s => s.getAllKeys()) };
 })();
 async function loadImgs() { try { const ks = await IDB.keys(); for (const k of ks) IMG[k] = await IDB.get(k); render(); } catch (e) { } }
-function setImg(key, data) { if (data) { IMG[key] = data; IDB.set(key, data).catch(() => { }); rPut('img_' + key, { _k: 'img', d: data }); } else { delete IMG[key]; IDB.del(key).catch(() => { }); rDel('img_' + key); } }
+function setImg(key, data) { cloudImg(key, data); if (data) { IMG[key] = data; IDB.set(key, data).catch(() => { }); rPut('img_' + key, { _k: 'img', d: data }); } else { delete IMG[key]; IDB.del(key).catch(() => { }); rDel('img_' + key); } }
 function shrink(file, max) {
   return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .72)); }; im.onerror = rej; im.src = fr.result; }; fr.onerror = rej; fr.readAsDataURL(file); });
 }
@@ -277,7 +307,7 @@ async function hashPw(pw, salt) {
 }
 async function setPw(u, pw) { u.salt = uid() + uid(); u.hash = await hashPw(pw, u.salt); }
 function startSession(u, keep) { ME = u; try { sessionStorage.setItem('lv_me', u.id); } catch (e) { } sv('lv_last', u.id); if (keep !== false) sv('lv_keep', { id: u.id, until: Date.now() + 30 * 864e5 }); else sv('lv_keep', null); u.seen = Date.now(); put('users', u); showApp(); }
-function logout() { NAV = []; updBack(); ME = null; try { sessionStorage.removeItem('lv_me'); } catch (e) { } sv('lv_keep', null); closeAll(); showGate(); }
+function logout() { if (CLOUD) { cloudLogout(); return; } NAV = []; updBack(); ME = null; GT = 'in'; GLOCAL = true; try { sessionStorage.removeItem('lv_me'); } catch (e) { } sv('lv_keep', null); closeAll(); showGate(); }
 
 /* ================= pricing, schemes ================= */
 function offerOn(p, d) { const o = p.offer; return o && num(o.rate) > 0 && (!o.from || o.from <= d) && (!o.to || o.to >= d); }
@@ -448,9 +478,21 @@ const val = id => { const e = top() && top().querySelector('#' + id); return e ?
 
 /* ================= gate ================= */
 let GT = null;
-function showGate(t) {
-  $('app').hidden = true; $('gate').hidden = false;
-  const has = S.users.length > 0; GT = t || GT || (has ? 'in' : 'new');
+let GLOCAL = false;
+function showGate(t, local) {
+  $('app').hidden = true; $('gate').hidden = false; if (local != null) GLOCAL = local;
+  const has = S.users.length > 0; GT = t || GT || (has || cloudOK() ? 'in' : 'new');
+  if (cloudOK() && !GLOCAL) {
+    ['g-login', 'g-none', 'g-setup'].forEach(id => { $(id).hidden = true; });
+    $('gt-in').classList.toggle('on', GT === 'in'); $('gt-new').classList.toggle('on', GT === 'new');
+    $('g-cin').hidden = GT !== 'in'; $('g-cnew').hidden = GT !== 'new';
+    const c = ld('lv_cloud_last', null); if (c && !$('ci-code').value) { $('ci-code').value = c.code || ''; $('ci-u').value = c.login || ''; }
+    $('ci-local').hidden = !has; $('ci-local').textContent = has ? 'Open the business saved only on this phone (' + (biz.name || 'no name') + ')' : '';
+    const loc = has && S.users.some(u => u.role === 'owner'); $('cn-upw').hidden = !loc; $('cn-up').checked = loc; $('cn-upn').textContent = biz.name || '';
+    if (loc && !$('cn-biz').value) { $('cn-biz').value = biz.name || ''; $('cn-ph').value = biz.phone || ''; $('cn-place').value = biz.place || ''; }
+    return;
+  }
+  $('g-cin').hidden = true; $('g-cnew').hidden = true;
   $('gt-in').classList.toggle('on', GT === 'in'); $('gt-new').classList.toggle('on', GT === 'new');
   $('g-login').hidden = !(GT === 'in' && has); $('g-none').hidden = !(GT === 'in' && !has); $('g-setup').hidden = GT !== 'new';
   $('f-setup').hidden = has; $('g-setup').querySelector('h2').textContent = has ? 'This phone already has a business' : 'Set up your business'; $('g-setup').querySelector('.mu').textContent = has ? (biz.name || 'A business') + ' is set up here. Sign in, or start again (this deletes it from this app).' : 'You become the owner. Add staff logins later.';
@@ -483,7 +525,34 @@ $('f-reset').addEventListener('submit', async ev => {
 });
 $('b-fresh').addEventListener('click', () => A.wipe());
 $('b-fresh2').addEventListener('click', () => A.wipe());
-$('gt-in').addEventListener('click', () => showGate('in'));
+$('gt-in').addEventListener('click', () => showGate('in', false));
+$('ci-local').addEventListener('click', () => showGate('in', true));
+$('cn-demo').addEventListener('click', () => $('b-demo').click());
+$('f-cin').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('ci-err').textContent = ''; const b = $('ci-go'); b.disabled = true; b.textContent = 'Signing in…';
+  try { await cloudSignIn($('ci-code').value, $('ci-u').value, $('ci-p').value); sv('lv_cloud_last', { code: CLOUD.code, login: $('ci-u').value.trim() }); $('ci-p').value = ''; }
+  catch (e) { $('ci-err').textContent = authErr(e); try { if (FB && FB.auth.currentUser && !FB.auth.currentUser.isAnonymous && !CLOUD) await FB.Au.signOut(FB.auth); } catch (x) { } }
+  b.disabled = false; b.textContent = 'Sign in';
+});
+$('ci-forgot').addEventListener('click', async () => {
+  const em = $('ci-u').value.trim(); if (!/@/.test(em)) { $('ci-err').textContent = 'Type your owner email above, then tap this again.'; $('ci-u').focus(); return; }
+  try { const { Au, auth } = await fbLoad(); await Au.sendPasswordResetEmail(auth, em); $('ci-err').textContent = ''; toast('Email sent to ' + em + ' – open the link to set a new password'); } catch (e) { $('ci-err').textContent = authErr(e); }
+});
+$('f-cnew').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('cn-err').textContent = ''; const b = $('cn-go');
+  if ($('cn-pw').value.length < 6) { $('cn-err').textContent = 'Password: at least 6 characters'; return; }
+  if (ph10($('cn-ph').value).length !== 10) { $('cn-err').textContent = 'WhatsApp number: 10 digits'; return; }
+  b.disabled = true; b.textContent = 'Creating…';
+  try { const code = await cloudCreate({ biz: $('cn-biz').value.trim(), phone: $('cn-ph').value, place: $('cn-place').value.trim(), name: $('cn-name').value.trim(), email: $('cn-em').value.trim().toLowerCase(), pw: $('cn-pw').value, upload: !$('cn-upw').hidden && $('cn-up').checked });
+    sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
+  catch (e) { $('cn-err').textContent = authErr(e); }
+  b.disabled = false; b.textContent = 'Create business account';
+});
+function codeSheet(code, first) {
+  const b = sheet(first ? 'Your business is online' : 'Business code');
+  b.innerHTML = `<div class="mu">Your business code is</div><div class="ttl" style="font-size:44px;letter-spacing:6px;margin:6px 0 10px;color:var(--b)">${esc(code)}</div><div>Staff sign in on their own phones with this code, their username and password. You sign in with your email and password.</div>
+   <div class="g2" style="margin-top:12px"><button class="btn bo" data-a="copyCode" data-i="${esc(code)}">Copy code</button><button class="btn bp" data-a="${first && !S.products.length ? 'supplyFirst' : 'close'}">${first && !S.products.length ? 'Next: what I supply' : 'Done'}</button></div>`;
+}
 $('gt-new').addEventListener('click', () => showGate('new'));
 $('gn-new').addEventListener('click', () => showGate('new'));
 $('gn-paste').addEventListener('click', () => restore($('gn-txt').value.trim()));
@@ -506,7 +575,7 @@ function showTab(n) {
 }
 function render() {
   if (!ME || $('app').hidden) return;
-  $('h-sub').textContent = (biz.name || 'Your business') + ' · ' + roleName(ME);
+  $('h-sub').textContent = (biz.name || 'Your business') + ' · ' + roleName(ME) + (CLOUD ? ' · ' + CLOUD.code : '');
   const nn = S.docs.filter(d => d.kind === 'order' && d.status === 'new').length; $('nv-dot').hidden = !nn; $('nv-dot').textContent = nn;
   ({ home: rHome, sales: rSales, prod: rProd, shops: rShops, money: rMoney })[TAB]();
   const fab = { sales: can({ orders: 'orders', quotes: 'quotes', invoices: 'invoices', dns: 'dn' }[SEG.sales]), prod: can('products'), shops: can('shops'), money: SEG.money === 'in' ? can('collect') : SEG.money === 'out' ? can('payments') : false }[TAB];
@@ -984,8 +1053,9 @@ function menuSheet() {
   items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
   if (can('products')) items.push(['supply', 'Item catalogue: what I supply']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
   if (can('users')) items.push(['users', 'Logins & roles']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
+  if (CLOUD) items.unshift(['showCode', 'Business code: ' + CLOUD.code]); else if (cloudOK() && ME.role === 'owner') items.unshift(['goCloud', 'Put this business online – staff on their own phones']);
   items.push(['myPw', 'Change my password']);
-  b.innerHTML = (PWA_BTN() ? `<div class="inst">${PWA_BTN()}</div>` : '') + (DESK && DESK.notification ? '<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="deskNotif">Windows reminders: order days, new orders, low stock</button>' : '') + items.map(i => `<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="${i[0]}" data-i="${i[2] || ''}"${i[3] ? ` data-s="${i[3]}"` : ''}>${esc(i[1])}</button>`).join('') + '<button class="btn bp" style="width:100%;margin-top:16px" data-a="logout">Log out</button><div class="mu" style="margin-top:10px">Data is kept on this phone' + (COL ? ' and synced to your Claude account' : '') + '. Take a backup now and then.</div>';
+  b.innerHTML = (PWA_BTN() ? `<div class="inst">${PWA_BTN()}</div>` : '') + (DESK && DESK.notification ? '<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="deskNotif">Windows reminders: order days, new orders, low stock</button>' : '') + items.map(i => `<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="${i[0]}" data-i="${i[2] || ''}"${i[3] ? ` data-s="${i[3]}"` : ''}>${esc(i[1])}</button>`).join('') + '<button class="btn bp" style="width:100%;margin-top:16px" data-a="logout">Log out</button><div class="mu" style="margin-top:10px">' + (CLOUD ? 'Online business ' + CLOUD.code + ': every change reaches the other phones; a copy stays on this phone for offline use.' : 'Data is kept on this phone' + (COL ? ' and synced to your Claude account' : '') + '. Take a backup now and then.') + '</div>';
 }
 function bizSheet() {
   const b = sheet('Business details');
@@ -999,11 +1069,13 @@ function bizSheet() {
    <label for="bz-terms">Terms on bills</label><textarea id="bz-terms">${esc(biz.terms)}</textarea>
    <button class="btn bp" style="width:100%;margin-top:12px" data-a="bizSave">Save</button>`;
 }
-function usersSheet() {
+async function usersSheet() {
+  if (CLOUD) { const b = sheet('Logins & roles'); b.innerHTML = '<div class="mu">Loading…</div>'; let L = []; try { L = await cloudMembers(); } catch (e) { b.innerHTML = '<div class="mu red">Needs internet.</div>'; return; } UL = L;
+    b.innerHTML = `<div class="card"><div class="mu">Business code</div><div class="ttl" style="font-size:30px;letter-spacing:4px;color:var(--b)">${esc(CLOUD.code)}</div><div class="mu">Staff sign in on any phone with this code, their username and password.</div></div>` + L.map(u => `<div class="card li" data-a="userOpen" data-i="${esc(u.id)}"><div class="th">${esc(ini(u.name))}</div><div class="m"><b>${esc(u.name)}</b><span class="mu">${esc(/lo-connect\.app$/.test(u.login) ? '@' + u.login.replace(/@.*/, '') : u.login)} · ${esc(u.role === 'owner' ? 'Owner' : roleName(u))}</span>${u.active === false ? '<span class="tag r">Switched off</span>' : ''}</div></div>`).join('') + '<button class="btn bp" style="width:100%;margin-top:8px" data-a="userOpen" data-i="">Add staff login</button>'; return; }
   const b = sheet('Logins & roles');
   b.innerHTML = S.users.map(u => `<div class="card li" data-a="userOpen" data-i="${u.id}"><div class="th">${esc(ini(u.name))}</div><div class="m"><b>${esc(u.name)}</b><span class="mu">@${esc(u.login)} · ${esc(roleName(u))}${u.seen ? ' · last in ' + esc(new Date(u.seen).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })) : ''}</span>${u.active === false ? '<span class="tag r">Switched off</span>' : ''}</div></div>`).join('') + '<button class="btn bp" style="width:100%;margin-top:8px" data-a="userOpen" data-i="">Add staff login</button><div class="mu" style="margin-top:8px">Staff sign in on this phone with their own username and password and see only what is ticked for them.</div>';
 }
-let UE = null;
+let UE = null, UL = [];
 function userSheet(u) {
   UE = u ? JSON.parse(JSON.stringify(u)) : { id: uid(), name: '', login: '', role: 'sales', perms: ROLES.sales[1].slice(), active: true, added: today() };
   const own = UE.role === 'owner', b = sheet(u ? u.name : 'New staff login');
@@ -1020,7 +1092,7 @@ function backupSheet() {
   const b = sheet('Backup & restore');
   b.innerHTML = `<div class="card"><b>Backup</b><div class="mu">Keeps products, pictures, shops, bills, money and logins in one file.</div><div class="g2" style="margin-top:8px">${canSave() ? '<button class="btn bp" data-a="bkSave">Save backup file</button>' : ''}<button class="btn bo" data-a="bkCopy">Copy backup text</button></div></div>
    <div class="card"><b>Restore</b><div class="mu">Replaces everything on this phone with the backup.</div><label class="btn bo" style="width:100%;margin-top:8px" for="bk-file">Choose backup file</label><input type="file" id="bk-file" accept=".json,application/json,text/plain" hidden><textarea id="bk-txt" placeholder="…or paste backup text here" style="margin-top:8px"></textarea><button class="btn bb" style="width:100%;margin-top:8px" data-a="bkLoad">Restore from pasted text</button></div>
-   <div class="card"><b>Start fresh</b><div class="mu">Deletes all data on this phone, including logins.</div><button class="btn bx" style="width:100%;margin-top:8px" data-a="wipe">Delete everything</button></div>`;
+   ${CLOUD ? '' : '<div class="card"><b>Start fresh</b><div class="mu">Deletes all data on this phone, including logins.</div><button class="btn bx" style="width:100%;margin-top:8px" data-a="wipe">Delete everything</button></div>'}`;
   b.querySelector('#bk-file').addEventListener('change', ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => restore(r.result); r.readAsText(f); });
 }
 function restore(t) {
@@ -1377,6 +1449,199 @@ function xiRun() {
   XI = null; closeAll(); render(); toast(np + ' products, ' + ns + ' shops, ' + nr + ' shop rates imported');
 }
 
+/* ================= CLOUD ACCOUNTS: Firebase, the same project and rules as LO Connect =================
+   A business is shops/CODE (owner = the owner's login). Its people are shops/CODE/members/UID with a rights list;
+   staff usernames point to their login in shops/CODE/logins/USERNAME. Data lives in shops/CODE/mods/MOD/docs/KEY,
+   one folder per right, so the existing rules decide who reads and writes what:
+   shop (business details) · prices (products, brands, pictures) · costs (buying cost) · stock (stock and its log) ·
+   crm (shops, routes, offers sent) · sales (orders, quotations, delivery notes, invoices, money, numbering). */
+const FB_CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
+const FBV = 'https://www.gstatic.com/firebasejs/12.19.0/';
+let FB = null, FBP = null, CLOUD = null, UNSUB = [], CNT = {}, COSTS = {}, QTY = {}, DENIED = 0, lostT = 0;
+const MODK = { brands: 'prices', shops: 'crm', routes: 'crm', notes: 'crm', docs: 'sales', money: 'sales', stock: 'stock' };
+const cloudOK = () => onWeb();
+function fbLoad() {
+  if (FBP) return FBP;
+  FBP = (async () => {
+    const [Ap, Au, F] = await Promise.all([import(FBV + 'firebase-app.js'), import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-firestore.js')]);
+    const app = Ap.getApps().find(a => a.name === 'lo-vendors') || Ap.initializeApp(FB_CFG, 'lo-vendors'), auth = Au.getAuth(app);
+    let db; try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache() }); } catch (e) { db = F.getFirestore(app); }
+    if (auth.authStateReady) await auth.authStateReady();
+    FB = { Ap, Au, F, app, auth, db }; return FB;
+  })().catch(e => { FBP = null; throw e; });
+  return FBP;
+}
+const loginEmail = (u, code) => /@/.test(u) ? u.trim().toLowerCase() : (u.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@' + String(code || '').toLowerCase() + '.lo-connect.app');
+function shortId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 6)); return Array.from(r, x => a[x % 32]).join(''); }
+// the rights the Firestore rules know, added to the app's own rights
+function rulePerms(perms, owner) {
+  const s = new Set(perms); ['sales', 'crm', 'stock'].forEach(x => s.add(x));
+  if (owner || perms.includes('products')) s.add('prices');
+  if (owner || perms.includes('cost')) s.add('costs');
+  if (owner || perms.includes('users')) s.add('logins');
+  return [...s];
+}
+const appPerms = list => (list || []).filter(p => PERMS.some(x => x[0] === p));
+function authErr(e) {
+  const c = String(e && (e.code || e.message) || '');
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong username or password';
+  if (/email-already-in-use/.test(c)) return 'This email already has an account – use Sign in';
+  if (/weak-password/.test(c)) return 'Password: at least 6 characters';
+  if (/invalid-email/.test(c)) return 'This email is not valid';
+  if (/network|unavailable|failed to fetch|noweb/i.test(c)) return 'No internet – connect and try again';
+  if (/too-many-requests/.test(c)) return 'Too many tries – wait a few minutes';
+  if (/permission/.test(c)) return 'No access to this business';
+  if (/nobiz/.test(c)) return 'No business found for this login. Type the business code.';
+  if (/nocode/.test(c)) return 'No business with this code';
+  if (/inactive/.test(c)) return 'This login is switched off. Ask the owner.';
+  return 'Could not sign in (' + c.replace(/^auth\//, '') + ')';
+}
+let cloudErrT = 0;
+function cloudErr(e) { if (Date.now() - cloudErrT < 4000) return; cloudErrT = Date.now(); toast(/permission/.test(String(e && (e.code || e.message))) ? 'Not saved online: your login does not have this right' : 'Saved on this phone; it goes online when the internet is back'); }
+function usePrefix(p) { PFX = p; KINDS.forEach(k => { S[k] = ld(PFX + k, []); }); biz = Object.assign({}, BIZ0, ld(PFX + 'biz', {})); CNT = ld(PFX + 'cnt', {}); }
+const mref = (mod, id) => FB.F.doc(FB.db, 'shops', CLOUD.code, 'mods', mod, 'docs', id);
+function cw(mod, id, k, obj) { return FB.F.setDoc(mref(mod, id), { k, d: JSON.stringify(obj), at: FB.F.serverTimestamp() }).catch(cloudErr); }
+function cloudPut(k, rec) {
+  if (!CLOUD || !FB || k === 'users') return;
+  if (k === 'products') {
+    const pub = Object.assign({}, rec); ['cost', 'spr', 'sup', 'stock'].forEach(x => delete pub[x]);
+    if (can('products')) cw('prices', 'products_' + rec.id, k, pub);
+    if (can('cost')) cw('costs', 'pc_' + rec.id, 'pc', { cost: rec.cost ?? '', spr: rec.spr ?? '', sup: rec.sup ?? '' });
+    if (QTY[rec.id] !== num(rec.stock)) { QTY[rec.id] = num(rec.stock); cw('stock', 'q_' + rec.id, 'q', { q: num(rec.stock) }); }
+    return;
+  }
+  if (MODK[k]) cw(MODK[k], k + '_' + rec.id, k, rec);
+}
+function cloudDel(k, id) {
+  if (!CLOUD || !FB || k === 'users') return; const D_ = r => FB.F.deleteDoc(r).catch(cloudErr);
+  if (k === 'products') { D_(mref('prices', 'products_' + id)); if (can('cost')) D_(mref('costs', 'pc_' + id)); D_(mref('stock', 'q_' + id)); return; }
+  if (MODK[k]) D_(mref(MODK[k], k + '_' + id));
+}
+function cloudImg(key, data) { if (!CLOUD || !FB) return; const mod = /^shop_/.test(key) ? 'crm' : 'prices'; if (mod === 'prices' && !can('products')) return; if (data) cw(mod, 'img_' + key, 'img', data); else FB.F.deleteDoc(mref(mod, 'img_' + key)).catch(() => { }); }
+function cloudBiz() { if (!CLOUD || !FB || !can('settings')) return; const b = Object.assign({}, biz); delete b.next; cw('shop', 'biz', 'biz', b); }
+function cloudNext(kind) { const n = Math.max(num(CNT[kind]), num(biz.next[kind]) - 1, 0) + 1; CNT[kind] = n; sv(PFX + 'cnt', CNT); if (FB) cw('sales', 'counters', 'counters', CNT); return (biz.pre[kind] || kind.toUpperCase()) + '-' + n; }
+
+/* listening: every change by anyone in the business comes to this phone */
+let applyT = 0;
+function mergeP(pid) { const p = get('products', pid); if (!p) return; if (COSTS[pid]) Object.assign(p, COSTS[pid]); if (QTY[pid] !== undefined) p.stock = QTY[pid]; }
+function applyDoc(mod, id, x, removed) {
+  let v = null; if (!removed) { try { v = JSON.parse(x.d); } catch (e) { return; } }
+  if (mod === 'shop') { if (id === 'biz' && v) { biz = Object.assign({}, BIZ0, v, { next: biz.next }); sv(PFX + 'biz', biz); } return; }
+  if (id === 'counters') { if (v) { Object.keys(v).forEach(k => { CNT[k] = Math.max(num(CNT[k]), num(v[k])); }); sv(PFX + 'cnt', CNT); } return; }
+  if (id.startsWith('img_')) { const key = id.slice(4); if (removed) { delete IMG[key]; IDB.del(key).catch(() => { }); } else if (IMG[key] !== v) { IMG[key] = v; IDB.set(key, v).catch(() => { }); } return; }
+  if (mod === 'costs') { const pid = id.slice(3); if (removed) delete COSTS[pid]; else COSTS[pid] = v; mergeP(pid); return; }
+  if (id.startsWith('q_')) { const pid = id.slice(2); if (removed) delete QTY[pid]; else QTY[pid] = num(v.q); mergeP(pid); return; }
+  const i = id.indexOf('_'), k = id.slice(0, i), rid = id.slice(i + 1); if (!S[k]) return;
+  if (removed) { S[k] = S[k].filter(r => r.id !== rid); return; }
+  if (k === 'products') { const old = get('products', rid); v.stock = QTY[rid] !== undefined ? QTY[rid] : old ? old.stock : 0; if (COSTS[rid]) Object.assign(v, COSTS[rid]); else if (old) ['cost', 'spr', 'sup'].forEach(f => { if (old[f] != null) v[f] = old[f]; }); }
+  const a = S[k], j = a.findIndex(r => r.id === rid); if (j < 0) a.push(v); else a[j] = v;
+}
+function cloudListen() {
+  UNSUB.forEach(u => { try { u(); } catch (e) { } }); UNSUB = []; DENIED = 0;
+  const { F, db } = FB, mods = ['shop', 'prices', 'crm', 'sales', 'stock'].concat(can('cost') ? ['costs'] : []);
+  return Promise.all(mods.map(mod => new Promise(res => {
+    let first = true; const done = () => { if (first) { first = false; res(); } };
+    UNSUB.push(F.onSnapshot(F.collection(db, 'shops', CLOUD.code, 'mods', mod, 'docs'), snap => {
+      snap.docChanges().forEach(ch => applyDoc(mod, ch.doc.id, ch.doc.data(), ch.type === 'removed'));
+      KINDS.forEach(k => sv(PFX + k, S[k])); clearTimeout(applyT); applyT = setTimeout(() => { render(); if (ME) $('h-sub').textContent = (biz.name || CLOUD.name) + ' · ' + roleName(ME) + ' · ' + CLOUD.code; }, 120); done();
+    }, e => { done(); if (/permission/.test(String(e && e.code))) { if (++DENIED >= 2 && !lostT) lostT = setTimeout(() => { toast('Your login was changed or switched off – sign in again'); setTimeout(cloudLogout, 1800); }, 300); return; } cloudErr(e); }));
+    setTimeout(done, 9000);
+  })));
+}
+
+/* sign in, new business, sign out */
+async function cloudStart(code, quiet) {
+  const { F, db, auth } = FB, me = auth.currentUser.uid;
+  if (!code) { const q = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('owner', '==', me), F.limit(5))); if (!q.docs.length) throw new Error('nobiz'); code = q.docs[0].id; }
+  code = String(code).toUpperCase();
+  const sd = await F.getDoc(F.doc(db, 'shops', code)); if (!sd.exists()) throw new Error('nocode');
+  const owner = sd.data().owner === me, md = await F.getDoc(F.doc(db, 'shops', code, 'members', me));
+  if (!owner && (!md.exists() || md.data().active === false)) throw new Error('inactive');
+  const m = md.exists() ? md.data() : { name: 'Owner', login: auth.currentUser.email || '', role: 'owner', perms: [] };
+  ME = { id: me, name: m.name || 'Owner', login: m.login || '', role: owner || m.role === 'owner' ? 'owner' : (ROLES[m.role] ? m.role : 'custom'), perms: appPerms(m.perms), cloud: true };
+  CLOUD = { code, uid: me, owner, name: sd.data().name || '' };
+  sv('lv_cloud', { code, me: ME, name: CLOUD.name });
+  if (PFX !== 'lvc_' + code + '_') usePrefix('lvc_' + code + '_');
+  F.setDoc(F.doc(db, 'shops', code, 'seen', me), { name: ME.name, dev: navigator.userAgent.slice(0, 80), at: F.serverTimestamp() }).catch(() => { });
+  await cloudListen();
+  if (!quiet) showApp(); else render();
+  return true;
+}
+async function cloudSignIn(code, u, p) {
+  const { Au, F, auth, db } = await fbLoad(); code = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let em = /@/.test(u) ? u.trim().toLowerCase() : '';
+  if (!em) {
+    if (!code) throw new Error('nocode');
+    if (!auth.currentUser) await Au.signInAnonymously(auth);
+    try { const d = await F.getDoc(F.doc(db, 'shops', code, 'logins', u.trim().toLowerCase())); em = d.exists() && d.data().e ? d.data().e : loginEmail(u, code); } catch (e) { em = loginEmail(u, code); }
+  }
+  await Au.signInWithEmailAndPassword(auth, em, p);
+  return cloudStart(code);
+}
+async function cloudCreate(f) {
+  const { Au, F, auth, db } = await fbLoad();
+  await Au.createUserWithEmailAndPassword(auth, f.email, f.pw);
+  const me = auth.currentUser.uid; let code = '';
+  for (let i = 0; i < 5 && !code; i++) { const c = shortId(6); const d = await F.getDoc(F.doc(db, 'shops', c)); if (!d.exists()) code = c; }
+  await F.setDoc(F.doc(db, 'shops', code), { name: f.biz, place: f.place || '', phone: ph10(f.phone), owner: me, at: F.serverTimestamp() });
+  const all = PERMS.map(p => p[0]);
+  await F.setDoc(F.doc(db, 'shops', code, 'members', me), { name: f.name, login: f.email, role: 'owner', perms: rulePerms(all, true), active: true, at: F.serverTimestamp() });
+  // the business starts from this phone's data, or empty
+  const keep = f.upload ? { S: JSON.parse(JSON.stringify(S)), biz: JSON.parse(JSON.stringify(biz)), img: Object.assign({}, IMG) } : null;
+  ME = { id: me, name: f.name, login: f.email, role: 'owner', perms: [], cloud: true }; CLOUD = { code, uid: me, owner: true, name: f.biz };
+  usePrefix('lvc_' + code + '_'); sv('lv_cloud', { code, me: ME, name: f.biz });
+  if (keep) { KINDS.forEach(k => { if (k !== 'users') S[k] = keep.S[k]; }); biz = Object.assign({}, BIZ0, keep.biz); CNT = {}; Object.keys(biz.next || {}).forEach(k => { CNT[k] = num(biz.next[k]) - 1; }); }
+  biz.name = f.biz; if (f.phone) biz.phone = ph10(f.phone); sv(PFX + 'biz', biz); KINDS.forEach(k => sv(PFX + k, S[k]));
+  await cloudUpload(keep ? keep.img : {});
+  await cloudListen(); showApp();
+  return code;
+}
+async function cloudUpload(imgs) {
+  const { F } = FB; let b = F.writeBatch(FB.db), n = 0; const add = (mod, id, k, obj) => { b.set(mref(mod, id), { k, d: JSON.stringify(obj), at: F.serverTimestamp() }); if (++n % 400 === 0) { const c = b; b = F.writeBatch(FB.db); return c.commit(); } };
+  const jobs = []; const go = (...a) => { const r = add(...a); if (r) jobs.push(r); };
+  const bz = Object.assign({}, biz); delete bz.next; go('shop', 'biz', 'biz', bz); go('sales', 'counters', 'counters', CNT);
+  S.products.forEach(p => { const pub = Object.assign({}, p); ['cost', 'spr', 'sup', 'stock'].forEach(x => delete pub[x]); go('prices', 'products_' + p.id, 'products', pub); go('costs', 'pc_' + p.id, 'pc', { cost: p.cost ?? '', spr: p.spr ?? '', sup: p.sup ?? '' }); go('stock', 'q_' + p.id, 'q', { q: num(p.stock) }); QTY[p.id] = num(p.stock); });
+  Object.keys(MODK).forEach(k => S[k].forEach(r => go(MODK[k], k + '_' + r.id, k, r)));
+  Object.keys(imgs || {}).forEach(key => go(/^shop_/.test(key) ? 'crm' : 'prices', 'img_' + key, 'img', imgs[key]));
+  jobs.push(b.commit()); await Promise.all(jobs);
+}
+async function cloudLogout() { UNSUB.forEach(u => { try { u(); } catch (e) { } }); UNSUB = []; sv('lv_cloud', null); try { if (FB) await FB.Au.signOut(FB.auth); } catch (e) { } location.reload(); }
+function cloudResume() {
+  const c = ld('lv_cloud', null); if (!c || !c.code || !cloudOK()) return false;
+  usePrefix('lvc_' + c.code + '_'); ME = c.me; CLOUD = { code: c.code, uid: c.me.id, owner: c.me.role === 'owner', name: c.name || '' };
+  showApp();                                            // opens at once from this phone's copy, also offline
+  fbLoad().then(({ auth }) => { if (!auth.currentUser || auth.currentUser.isAnonymous) { toast('Signed out – sign in again'); cloudLogout(); return; } return cloudStart(c.code, true); })
+    .catch(e => { if (/inactive|nocode/.test(String(e && e.message))) { toast(authErr(e)); cloudLogout(); } });
+  return true;
+}
+
+/* staff logins in the cloud */
+async function cloudMembers() { const { F, db } = FB; const q = await F.getDocs(F.collection(db, 'shops', CLOUD.code, 'members')); return q.docs.map(d => Object.assign({ id: d.id }, d.data(), { perms: appPerms(d.data().perms) })); }
+async function cloudUserSave(u, isNew, pw) {
+  const { Au, Ap, F, db } = FB, code = CLOUD.code, perms = u.role === 'owner' ? PERMS.map(p => p[0]) : u.perms;
+  const rec = { name: u.name, login: u.login, role: u.role, perms: rulePerms(perms, u.role === 'owner'), active: u.active !== false, at: F.serverTimestamp() };
+  const maker = async email => { const app2 = Ap.getApps().find(a => a.name === 'staff-maker') || Ap.initializeApp(FB_CFG, 'staff-maker'), auth2 = Au.getAuth(app2); const cr = await Au.createUserWithEmailAndPassword(auth2, email, pw); await Au.signOut(auth2); return cr.user.uid; };
+  if (isNew) {
+    const t = await F.getDoc(F.doc(db, 'shops', code, 'logins', u.login)); if (t.exists()) throw new Error('taken');
+    const id = await maker(loginEmail(u.login, code));
+    await F.setDoc(F.doc(db, 'shops', code, 'members', id), rec);
+    await F.setDoc(F.doc(db, 'shops', code, 'logins', u.login), { e: loginEmail(u.login, code), uid: id, at: F.serverTimestamp() });
+    return;
+  }
+  if (pw && u.id !== FB.auth.currentUser.uid) {
+    // a new password: a fresh login behind the same username; the old one stops working
+    const email = u.login.replace(/@.*/, '') + '.' + Date.now().toString(36) + '@' + code.toLowerCase() + '.lo-connect.app';
+    const id = await maker(email);
+    await F.setDoc(F.doc(db, 'shops', code, 'members', id), rec);
+    await F.setDoc(F.doc(db, 'shops', code, 'logins', u.login), { e: email, uid: id, at: F.serverTimestamp() });
+    await F.deleteDoc(F.doc(db, 'shops', code, 'members', u.id)).catch(() => { });
+    return;
+  }
+  await F.setDoc(F.doc(db, 'shops', code, 'members', u.id), rec);
+}
+async function cloudUserDel(u) { const { F, db } = FB; await F.deleteDoc(F.doc(db, 'shops', CLOUD.code, 'members', u.id)); if (!/@/.test(u.login)) await F.deleteDoc(F.doc(db, 'shops', CLOUD.code, 'logins', u.login)).catch(() => { }); }
+async function cloudMyPw(oldPw, newPw) { const { Au, auth } = FB; const u = auth.currentUser; await Au.reauthenticateWithCredential(u, Au.EmailAuthProvider.credential(u.email, oldPw)); await Au.updatePassword(u, newPw); }
+
 /* ================= actions ================= */
 const A = {
   close: closeSheet, menu: menuSheet, logout: () => { closeAll(); logout(); },
@@ -1486,6 +1751,10 @@ const A = {
   notify(i, el) { closeAll(); notifySheet(i || 'new', el && el.dataset.s); },
   /* settings, users */
   connect: connectSheet, impRun,
+  copyCode(c) { navigator.clipboard.writeText(c).then(() => toast('Code copied'), () => toast(c)); },
+  supplyFirst() { closeAll(); supplySheet(true); },
+  goCloud() { closeAll(); confirmBox('Make an online account for this business? Everything on this phone moves into it, and staff can then sign in on their own phones.', () => { ME = null; NAV = []; try { sessionStorage.removeItem('lv_me'); } catch (e) { } sv('lv_keep', null); showGate('new', false); }, 'Continue'); },
+  showCode() { codeSheet(CLOUD.code); },
   supply() { closeAll(); supplySheet(false); },
   supSave() { biz.supply = SUP; Object.keys(SUP).forEach(sid => SUP[sid].forEach(n => { if (!S.brands.find(b => b.name.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); })); putBiz(); closeAll(); render(); const n = Object.keys(SUP).length; toast(n ? n + ' product groups saved' : 'Saved'); if (n && !S.products.length) setTimeout(() => quickSheet(), 300); },
   prodAdd() { const b = sheet('Add product'); b.innerHTML = `<button class="btn bp" style="width:100%;justify-content:flex-start;margin-top:4px" data-a="prodQuick">From the catalogue – many sizes and brands at once</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="prodNew1">One product, typed in</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="xlSheet">From Excel – with all prices</button>`; },
@@ -1511,8 +1780,16 @@ const A = {
   tlSave() { biz.tally = {}; top().querySelectorAll('[data-tl]').forEach(e => { if (e.value.trim()) biz.tally[e.dataset.tl] = e.value.trim(); }); putBiz(); toast('Ledger names saved'); },
   bizSheet, users: usersSheet, backup: backupSheet, myPw: pwSheet,
   bizSave() { Object.assign(biz, { name: val('bz-name'), phone: ph10(val('bz-ph')), place: val('bz-place'), address: val('bz-addr'), gstin: val('bz-gst').toUpperCase(), upi: val('bz-upi'), gstOn: q('#bz-gon').checked, terms: q('#bz-terms').value.trim() }); biz.levels = [...top().querySelectorAll('[data-lvn]')].filter(e => e.value.trim()).map(e => ({ id: e.dataset.lvn, name: e.value.trim() })); top().querySelectorAll('[data-pre]').forEach(e => { biz.pre[e.dataset.pre] = e.value.trim() || biz.pre[e.dataset.pre]; }); top().querySelectorAll('[data-nx]').forEach(e => { biz.next[e.dataset.nx] = Math.max(1, num(e.value)); }); putBiz(); closeAll(); render(); toast('Saved'); },
-  userOpen(id) { userSheet(id ? get('users', id) : null); },
+  userOpen(id) { userSheet(id ? (CLOUD ? UL.find(u => u.id === id) : get('users', id)) : null); },
   async userSave() {
+    if (CLOUD) { const name = val('ue-name'), login = (val('ue-login') || UE.login).toLowerCase(), pw = q('#ue-pw').value, isNewU = !UE.id || !UL.some(u => u.id === UE.id);
+      if (!name) { toast('Type the name'); return; }
+      if (isNewU && !/^[a-z0-9._-]{3,20}$/.test(login)) { toast('Username: 3–20 letters or numbers'); return; }
+      if ((isNewU || pw) && pw.length < 6) { toast('Password: at least 6 characters'); return; }
+      if (pw && UE.id === ME.id) { toast('Change your own password from Menu → Change my password'); return; }
+      UE.name = name; UE.login = isNewU ? login : UE.login; if (UE.role !== 'owner') UE.active = q('#ue-act').checked;
+      try { await cloudUserSave(UE, isNewU, pw); closeSheet(); closeSheet(); usersSheet(); toast(isNewU ? 'Login made: ' + login + ' with code ' + CLOUD.code : 'Login saved'); } catch (e) { toast(e && e.message === 'taken' ? 'This username is taken' : authErr(e)); }
+      return; }
     const name = val('ue-name'), login = (val('ue-login') || UE.login).toLowerCase(), pw = q('#ue-pw').value, isNewU = !get('users', UE.id);
     if (!name) { toast('Type the name'); return; }
     if (isNewU) { if (!/^[a-z0-9._-]{3,20}$/.test(login)) { toast('Username: 3–20 letters or numbers'); return; } if (S.users.some(u => u.login === login)) { toast('This username is taken'); return; } if (pw.length < 4) { toast('Password: at least 4 characters'); return; } }
@@ -1520,12 +1797,12 @@ const A = {
     if (pw) { if (pw.length < 4) { toast('Password: at least 4 characters'); return; } await setPw(UE, pw); }
     put('users', UE); if (UE.id === ME.id) { ME = UE; showApp(); } closeSheet(); closeSheet(); usersSheet(); toast('Login saved');
   },
-  userDel() { if (UE.id === ME.id) { toast('You cannot delete your own login'); return; } confirmBox('Delete login ' + UE.login + '?', () => { del('users', UE.id); closeSheet(); closeSheet(); usersSheet(); }, 'Delete'); },
-  async pwSave() { if (await hashPw(q('#pw-o').value, ME.salt) !== ME.hash) { toast('Current password is wrong'); return; } const n = q('#pw-n').value; if (n.length < 4) { toast('At least 4 characters'); return; } await setPw(ME, n); put('users', ME); closeAll(); toast('Password changed'); },
+  userDel() { if (CLOUD) { if (UE.id === ME.id || UE.role === 'owner') { toast('This login cannot be deleted'); return; } confirmBox('Delete login ' + UE.login.replace(/@.*/, '') + '?', async () => { try { await cloudUserDel(UE); closeSheet(); closeSheet(); usersSheet(); } catch (e) { toast(authErr(e)); } }, 'Delete'); return; } if (UE.id === ME.id) { toast('You cannot delete your own login'); return; } confirmBox('Delete login ' + UE.login + '?', () => { del('users', UE.id); closeSheet(); closeSheet(); usersSheet(); }, 'Delete'); },
+  async pwSave() { if (CLOUD) { const n = q('#pw-n').value; if (n.length < 6) { toast('At least 6 characters'); return; } try { await cloudMyPw(q('#pw-o').value, n); closeAll(); toast('Password changed'); } catch (e) { toast(authErr(e)); } return; } if (await hashPw(q('#pw-o').value, ME.salt) !== ME.hash) { toast('Current password is wrong'); return; } const n = q('#pw-n').value; if (n.length < 4) { toast('At least 4 characters'); return; } await setPw(ME, n); put('users', ME); closeAll(); toast('Password changed'); },
   bkSave() { saveBlob('ListOut Vendors backup ' + today() + '.json', new Blob([backupJson()], { type: 'application/json' })).then(() => toast('Backup saved'), () => toast('The backup was not saved')); },
   bkCopy() { navigator.clipboard.writeText(backupJson()).then(() => toast('Backup copied – paste it in a safe place'), () => toast('Copy is blocked here')); },
   bkLoad() { restore(val('bk-txt')); },
-  wipe() { confirmBox('Delete ALL data on this phone? This cannot be undone.', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = []; sv('lv_' + k, []); }); Object.keys(IMG).forEach(k => setImg(k, null)); biz = JSON.parse(JSON.stringify(BIZ0)); putBiz(); closeAll(); GT = 'new'; logout(); }, 'Delete everything'); }
+  wipe() { confirmBox('Delete ALL data on this phone? This cannot be undone.', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = []; sv('lv_' + k, []); }); Object.keys(IMG).forEach(k => setImg(k, null)); biz = JSON.parse(JSON.stringify(BIZ0)); putBiz(); closeAll(); logout(); showGate('new', false); }, 'Delete everything'); }
 };
 document.addEventListener('click', ev => {
   const st = ev.target.closest('[data-stop]'); if (st) { ev.stopPropagation(); return; }
@@ -1628,7 +1905,7 @@ function pwaInit() {
 }
 
 /* ================= start ================= */
-(() => { let id = (() => { try { return sessionStorage.getItem('lv_me'); } catch (e) { return null; } })(); const k = ld('lv_keep', null); if (!id && k && k.until > Date.now()) id = k.id; const u = id && get('users', id); if (u && u.active !== false) startSession(u, !!(k && k.id === id)); else showGate(); })();
+(() => { if (cloudResume()) return; let id = (() => { try { return sessionStorage.getItem('lv_me'); } catch (e) { return null; } })(); const k = ld('lv_keep', null); if (!id && k && k.until > Date.now()) id = k.id; const u = id && get('users', id); if (u && u.active !== false) startSession(u, !!(k && k.id === id)); else showGate(); })();
 loadImgs(); initDb(); initDesk(); pwaInit();
 }
 </script>
