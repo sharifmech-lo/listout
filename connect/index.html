@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2220">
+<meta name="lo-build" content="20261212-2230">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3529,6 +3529,11 @@ function wipe(el){if(el.value){el.value='';el.dispatchEvent(new Event('input',{b
 document.addEventListener('input',e=>{const el=e.target;if(!isS(el)||!el.value)return;if(Date.now()-(last.get(el)||0)>1500){e.stopImmediatePropagation();wipe(el)}},true);
 function clean(){document.querySelectorAll('input[type=search]').forEach(el=>{let af=false;try{af=el.matches(':-webkit-autofill')||el.matches(':autofill')}catch(x){}if(af||(el.value&&!last.has(el)))wipe(el)})}
 [200,800,2000,4000,8000].forEach(t=>setTimeout(clean,t));window.addEventListener('pageshow',()=>setTimeout(clean,200));
-document.addEventListener('click',()=>setTimeout(clean,30),true);document.addEventListener('visibilitychange',()=>setTimeout(clean,100));})();</script>
+document.addEventListener('click',()=>setTimeout(clean,30),true);
+/* Chrome treats every box on a page without <form> as one login form, so it offers saved logins ("Server", shop name) in search boxes.
+   Each search box gets its own small form with no password in it, so Chrome no longer sees it as a username box. */
+function wrap(el){if(!el||el.type!=='search'||el.closest('form'))return;const f=document.createElement('form');f.setAttribute('autocomplete','off');f.setAttribute('role','search');f.setAttribute('novalidate','');f.style.display='contents';f.addEventListener('submit',ev=>ev.preventDefault());el.setAttribute('autocomplete','off');el.setAttribute('data-lpignore','true');el.setAttribute('data-1p-ignore','');el.setAttribute('data-form-type','other');el.parentNode.insertBefore(f,el);f.appendChild(el)}
+function wrapAll(root){(root||document).querySelectorAll&&(root||document).querySelectorAll('input[type=search]').forEach(wrap)}
+wrapAll();new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.matches&&n.matches('input[type=search]'))wrap(n);else wrapAll(n)}))).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('visibilitychange',()=>setTimeout(clean,100));})();</script>
 </body>
 </html>
