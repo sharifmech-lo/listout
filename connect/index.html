@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0320">
+<meta name="lo-build" content="20261213-0340">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -337,12 +337,12 @@ nav .dot{background:var(--or);color:#fff;border-radius:99px;font-size:10px;paddi
 
 <div class="modal" id="con-modal"><div class="sheet">
  <div class="ttl" id="cm-title">Electrician / plumber</div>
- <label for="cm-name">Name</label><input id="cm-name" placeholder="e.g. Hameed Poyilil">
+ <label for="cm-name">Name</label><div class="row" style="gap:6px"><input id="cm-name" autocomplete="name" placeholder="e.g. Hameed Poyilil" style="flex:1"><button type="button" class="btn bo bs" style="flex:0 0 auto" id="cm-pick">📇 From phone</button></div>
  <div class="g2">
   <div><label for="cm-place">Place</label><input id="cm-place"></div>
   <div><label for="cm-trade">Work</label><select id="cm-trade"><option value="">—</option><option>Electrician</option><option>Plumber</option><option>Electrician & Plumber</option><option>Contractor</option><option>Other</option></select></div>
  </div>
- <div class="ph"><label for="cm-call">Contact number</label><input id="cm-call" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits"><label class="tick"><input type="checkbox" id="same-cm-phone" data-same="cm-phone" data-call="cm-call" checked> Same number on WhatsApp</label><div id="waw-cm-phone" hidden><label for="cm-phone">WhatsApp number</label><input id="cm-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits"></div></div>
+ <div class="ph"><label for="cm-call">Contact number</label><input id="cm-call" type="tel" autocomplete="tel-national" inputmode="numeric" maxlength="10" placeholder="10 digits"><label class="tick"><input type="checkbox" id="same-cm-phone" data-same="cm-phone" data-call="cm-call" checked> Same number on WhatsApp</label><div id="waw-cm-phone" hidden><label for="cm-phone">WhatsApp number</label><input id="cm-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits"></div></div>
  <label for="cm-note">Notes</label><input id="cm-note" placeholder="e.g. Pays monthly, gives 2% commission">
  <div id="cm-hist"></div>
  <div class="g2" style="margin-top:12px"><a class="btn bg" id="cm-wa" href="#" target="_blank" rel="noopener">WhatsApp</a><button class="btn bp" data-a="conSave">Save</button></div>
@@ -4024,6 +4024,29 @@ body.desk-split #desk-empty{display:flex}
  if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 })();
 
+</script>
+<script>// 📇 a contact from the phone: Android Chrome opens the phone's contact list; where that is not possible (iPhone, computer) a contact card (.vcf) can be picked – iPhone: Contacts → contact → Share Contact → Save to Files 
+function vcfParse(t) { 
+ const un = String(t || '').replace(/\r?\n[ \t]/g, ''), fn = (un.match(/^FN(?:;[^:]*)?:(.*)$/mi) || [])[1], n = (un.match(/^N(?:;[^:]*)?:(.*)$/mi) || [])[1]; 
+ const tel = (un.match(/^(?:item\d+\.)?TEL(?:;[^:]*)?:(.*)$/mi) || [])[1]; 
+ const name = (fn || (n ? n.split(';').slice(0, 2).reverse().join(' ') : '')).replace(/\\,/g, ',').trim(); 
+ return { name, tel: tel || '' }; 
+} 
+function ph10x(v) { const d = String(v || '').replace(/\D/g, ''); return d.length > 10 ? d.slice(-10) : d; } 
+function phoneContact() { 
+ return new Promise(async (res) => { 
+  if ('contacts' in navigator && 'ContactsManager' in window) { 
+   try { const c = await navigator.contacts.select(['name', 'tel'], { multiple: false }); if (c && c[0]) return res({ name: (c[0].name || [])[0] || '', tel: ph10x((c[0].tel || [])[0]) }); return res(null); } catch (e) { return res(null); } 
+  } 
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.vcf,text/vcard,text/x-vcard'; inp.style.display = 'none'; 
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return res(null); const r = new FileReader(); r.onload = () => { const v = vcfParse(r.result); res(v.name || v.tel ? { name: v.name, tel: ph10x(v.tel) } : null); inp.remove(); }; r.readAsText(f); }; 
+  document.body.appendChild(inp); 
+  try { (window.toast || (() => { }))('Pick a contact card (.vcf). iPhone: Contacts → the contact → Share Contact → Save to Files.'); } catch (e) { } 
+  inp.click(); 
+ }); 
+} 
+
+document.addEventListener('click', async ev => { if (!ev.target || ev.target.id !== 'cm-pick') return; const k = await phoneContact(); if (!k) return; const n = document.getElementById('cm-name'), t = document.getElementById('cm-call'); if (k.name && n) { n.value = k.name; n.dispatchEvent(new Event('input', { bubbles: true })); } if (k.tel && t) { t.value = k.tel; t.dispatchEvent(new Event('input', { bubbles: true })); } });
 </script>
 <script>/* Stop the browser's saved login (e.g. "Server") from being autofilled into search boxes.
    Boxes start read-only (browsers never autofill those) and unlock on tap; any text that arrives without typing is wiped. */
