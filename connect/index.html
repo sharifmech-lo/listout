@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1145">
+<meta name="lo-build" content="20261212-1500">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2894,6 +2894,57 @@ A.skExport = async () => {
 };
 
 linkAll(); renderAll(); aiNote(); fromHash(); initCaps(); initDb();
+
+/* ---- check the link with ListOut: is this device on the code ListOut sends to? ---- */
+{ const _ro = renderOnline; renderOnline = function () {
+  const r = _ro.apply(this, arguments);
+  try { const c = $('online-card'); if (c && shop.code && !inClaude && !$('lc-chk')) c.insertAdjacentHTML('beforeend', '<button class="btn bo bs" id="lc-chk" style="margin-top:8px" onclick="lcCheckLink()">🔎 Check connection with ListOut</button><div id="lc-chk-out" class="mu" style="margin-top:6px"></div>'); } catch (e) { }
+  return r;
+}; }
+window.lcCheckLink = (...a) => lcCheckLink(...a);
+async function lcCheckLink() {
+  const out = $('lc-chk-out'); if (!out) return; const L = []; const show = () => { out.innerHTML = L.join('<br>'); };
+  L.push('Checking…'); show(); L.length = 0;
+  let fb; try { fb = await lcFb(); L.push('✅ Signed in to the LO network'); } catch (e) { L.push('❌ Cannot reach the LO network: ' + esc(e.code || e.message || e)); show(); return; }
+  const { F, db } = fb, ph = ph10(shop.phone || shop.call);
+  L.push('This device: shop code <b>' + esc(shop.code) + '</b>, WhatsApp ' + esc(ph));
+  try {
+    const d = await F.getDoc(F.doc(db, 'shops', shop.code));
+    if (!d.exists()) L.push('❌ This shop code is not on the network any more. Put the shop online again.');
+    else { const p = ph10(d.data().phone); L.push(p === ph ? '✅ Shop card found with the same WhatsApp number' : '⚠️ The shop card has WhatsApp ' + esc(p) + ' – ListOut users must save that number'); }
+    const q = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('phone', '==', ph), F.limit(5)));
+    const ms = x => { const t = x.data().at; return !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000; };
+    const best = q.docs.slice().sort((a, b) => ms(b) - ms(a))[0];
+    if (!best) L.push('❌ ListOut finds no shop for ' + esc(ph));
+    else if (best.id === shop.code) L.push('✅ ListOut sends lists for ' + esc(ph) + ' to this code' + (q.size > 1 ? ' (other old codes for this number are ignored)' : ''));
+    else L.push('❌ ListOut sends lists for ' + esc(ph) + ' to code <b>' + esc(best.id) + '</b>, but this device is on <b>' + esc(shop.code) + '</b>. Sign in to ' + esc(best.id) + ' here, or put this shop online again.');
+  } catch (e) { L.push('❌ Shop lookup failed: ' + esc(e.code || e.message || e)); }
+  L.push(netState === 'on' ? '✅ Inbox is listening for new lists' : '❌ Inbox is not listening' + (_inboxErr ? ': ' + esc(_inboxErr) + (/permission/i.test(_inboxErr) ? ' – publish the latest Firestore rules' : '') : ''));
+  show();
+}
+
+/* ---- connected status: ListOut users (sent lists here) and LO Vendors suppliers (sent LV1 quotes / invoices) in green ---- */
+const lcGreen = t => `<span style="display:inline-block;background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:999px;font-size:11px;font-weight:800;padding:1px 8px;margin-left:6px;vertical-align:middle">● ${t}</span>`;
+const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:#64748b;border-radius:999px;font-size:11px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:middle">○ ${t}</span>`;
+{ const _rl = readLV; readLV = function () { const r = _rl.apply(this, arguments); try { const v = r && r.o && getSup(r.o.sid); if (v) { v.lv = Date.now(); save('v', v); } } catch (e) { } return r; }; }
+{ const _rc2 = renderContacts; renderContacts = function () {
+  _rc2.apply(this, arguments);
+  try {
+    if (cSeg === 'su') document.querySelectorAll('#c-list .card.eq[data-a="openSup"]').forEach(c => { const v = getSup(c.dataset.i), h = c.querySelector('.h'); if (v && h && !h.querySelector('.lc-st')) h.insertAdjacentHTML('beforeend', `<span class="lc-st">${v.lv ? lcGreen('Connected · LO Vendors') : lcGrey('Not connected')}</span>`); });
+    else document.querySelectorAll('#c-list .card.pros .biz-row .t b').forEach(b => { if (!b.querySelector('.lc-st')) b.insertAdjacentHTML('beforeend', `<span class="lc-st">${lcGreen('Connected')}</span>`); });
+  } catch (e) { }
+}; }
+{ const _ro2 = renderOnline; renderOnline = function () {
+  const r = _ro2.apply(this, arguments);
+  try {
+    const c = $('online-card'); if (!c || !shop.code || inClaude) return r;
+    let box = $('lc-conn'); if (!box) { c.insertAdjacentHTML('beforeend', '<div id="lc-conn" style="margin-top:10px"></div>'); box = $('lc-conn'); }
+    const vs = S.v.filter(v => v.lv), pros = typeof PROS !== 'undefined' ? PROS : [];
+    box.innerHTML = `<div class="mu"><b>📲 ListOut users connected:</b> ${pros.length ? pros.map(p => lcGreen(esc(p.name || 'ListOut user'))).join(' ') : 'none yet – they connect when they send you a list'}</div>
+     <div class="mu" style="margin-top:6px"><b>🏭 Vendors connected:</b> ${vs.length ? vs.map(v => lcGreen(esc(v.name))).join(' ') : 'none yet – a vendor connects when you paste their LO Vendors (LV1) message'}</div>`;
+  } catch (e) { }
+  return r;
+}; }
 }
 </script>
 <style>
@@ -3057,32 +3108,6 @@ body.desk-split #desk-empty{display:flex}
  if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 })();
 
-/* ---- check the link with ListOut: is this device on the code ListOut sends to? ---- */
-{ const _ro = renderOnline; renderOnline = function () {
-  const r = _ro.apply(this, arguments);
-  try { const c = $('online-card'); if (c && shop.code && !inClaude && !$('lc-chk')) c.insertAdjacentHTML('beforeend', '<button class="btn bo bs" id="lc-chk" style="margin-top:8px" onclick="lcCheckLink()">🔎 Check connection with ListOut</button><div id="lc-chk-out" class="mu" style="margin-top:6px"></div>'); } catch (e) { }
-  return r;
-}; }
-async function lcCheckLink() {
-  const out = $('lc-chk-out'); if (!out) return; const L = []; const show = () => { out.innerHTML = L.join('<br>'); };
-  L.push('Checking…'); show(); L.length = 0;
-  let fb; try { fb = await lcFb(); L.push('✅ Signed in to the LO network'); } catch (e) { L.push('❌ Cannot reach the LO network: ' + esc(e.code || e.message || e)); show(); return; }
-  const { F, db } = fb, ph = ph10(shop.phone || shop.call);
-  L.push('This device: shop code <b>' + esc(shop.code) + '</b>, WhatsApp ' + esc(ph));
-  try {
-    const d = await F.getDoc(F.doc(db, 'shops', shop.code));
-    if (!d.exists()) L.push('❌ This shop code is not on the network any more. Put the shop online again.');
-    else { const p = ph10(d.data().phone); L.push(p === ph ? '✅ Shop card found with the same WhatsApp number' : '⚠️ The shop card has WhatsApp ' + esc(p) + ' – ListOut users must save that number'); }
-    const q = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('phone', '==', ph), F.limit(5)));
-    const ms = x => { const t = x.data().at; return !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000; };
-    const best = q.docs.slice().sort((a, b) => ms(b) - ms(a))[0];
-    if (!best) L.push('❌ ListOut finds no shop for ' + esc(ph));
-    else if (best.id === shop.code) L.push('✅ ListOut sends lists for ' + esc(ph) + ' to this code' + (q.size > 1 ? ' (other old codes for this number are ignored)' : ''));
-    else L.push('❌ ListOut sends lists for ' + esc(ph) + ' to code <b>' + esc(best.id) + '</b>, but this device is on <b>' + esc(shop.code) + '</b>. Sign in to ' + esc(best.id) + ' here, or put this shop online again.');
-  } catch (e) { L.push('❌ Shop lookup failed: ' + esc(e.code || e.message || e)); }
-  L.push(netState === 'on' ? '✅ Inbox is listening for new lists' : '❌ Inbox is not listening' + (_inboxErr ? ': ' + esc(_inboxErr) + (/permission/i.test(_inboxErr) ? ' – publish the latest Firestore rules' : '') : ''));
-  show();
-}
 </script>
 </body>
 </html>
