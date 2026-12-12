@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0405">
+<meta name="lo-build" content="20261213-0420">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1486,7 +1486,7 @@ renderSum = function () {
   const pr = sale - cost;
   $('ev-sum').innerHTML = `<div class="in">
    ${c.disc ? `<div class="tl"><span>Total</span><span>${esc(rs(c.sub))}</span></div><div class="tl"><span>${esc(discLabel(e))}</span><span>− ${esc(rs(c.disc))}</span></div>` : ''}
-   ${cost && showCost() ? `<div class="tl"><span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu" style="${pr < 0 ? 'color:var(--rd);font-weight:900' : ''}">${pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(pr)))} (${(pr / cost * 100).toFixed(1)}%)</span></div>` : ''}
+   ${cost && showCost() ? `<div class="tl"><span class="mu">Your cost ${esc(rs(cost))}</span><span class="mu" style="${pr < 0 ? 'color:var(--rd);font-weight:900' : ''}">${pr < 0 ? 'LOSS ' : 'Profit '}${esc(rs(Math.abs(pr)))} (${(c.total > 0 ? pr / c.total * 100 : 0).toFixed(1)}%)</span></div>` : ''}
    <div class="tl big"><span>Net Total</span><span class="amt">${esc(rs(c.total))}</span></div>
    <div class="g3"><a class="btn bg" href="${esc(wa(e.fromPhone || e.phone, quoteText(e)))}" target="_blank" rel="noopener" data-a="sent">WhatsApp</a><button class="btn bd" data-a="pdf">PDF</button><button class="btn bo" data-a="copyQ">Copy</button></div></div>`;
 };
@@ -3667,6 +3667,102 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   };
   document.addEventListener('click', ev => { if (ev.target && ev.target.closest && ev.target.closest('#lc-send-btn')) sendSheet(); });
 
+  // 💰 cost on top of the Discount card · 👁 Save & preview (only when every item is priced and every match is confirmed) → preview → 📲 Send (who and how)
+  function costBox(e, net0) {
+    if (!canCost()) return '';
+    const c = calc(e); let cost = 0, miss = 0;
+    e.items.forEach(it => { if (!it.avail || it.price === '') return; if (it.sc && num(it.cost) > 0) cost += num(it.cost) * num(it.qty); else miss++; });
+    const net = net0 != null ? net0 : c.total, pr = net - cost, mg = net > 0 ? pr / net * 100 : 0, maxD = c.sub > 0 && cost > 0 ? Math.max(0, (1 - cost / c.sub) * 100) : 0;
+    const cell = (t, v, st) => `<div><div class="mu" style="font-size:11.5px">${t}</div><b style="font-size:16px;${st || ''}">${v}</b></div>`;
+    return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-variant-numeric:tabular-nums">
+      ${cell('💰 Buying cost <span style="font-weight:400">(only you)</span>', esc(rs(r2(cost))))}${cell(net0 != null ? 'Quotation after this discount' : 'Quotation now', esc(rs(r2(net))))}
+      ${cell(pr < 0 ? 'LOSS' : 'Profit', esc(rs(r2(Math.abs(pr)))) + (cost ? ' · ' + mg.toFixed(1) + '%' : ''), 'color:' + (pr < 0 ? 'var(--rd)' : '#15803d'))}${cell('Discount up to (no loss)', cost ? maxD.toFixed(1) + '%' : '—')}</div>
+      ${miss ? `<div style="margin-top:6px;font-size:12px;color:#b45309">⚠ ${miss} priced item(s) have no buying cost – not in the cost.</div>` : ''}`;
+  }
+  function costBoxPut() {
+    const e = getEnq(openId), dp = $('e-dpct'), card = dp && dp.closest('.card'); if (!e || !card || !canCost()) return;
+    let b = $('lc-costbox'); if (!b) { b = document.createElement('div'); b.id = 'lc-costbox'; b.style.cssText = 'background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:10px 12px;margin-bottom:10px'; const h = card.querySelector('.h'); if (h) h.after(b); else card.prepend(b); }
+    b.innerHTML = costBox(e);
+    [...card.querySelectorAll('.mu')].forEach(m => { if (/discount up to/i.test(m.textContent) && m.parentElement === card) m.remove(); });
+  }
+  document.addEventListener('input', ev => {   // the profit follows what is typed, before it is saved
+    const id = ev.target && ev.target.id; if (!/^(e-dpct|e-damt|lc-final)$/.test(id || '')) return; const e = getEnq(openId), b = $('lc-costbox'); if (!e || !b) return;
+    const sub = calc(e).sub, v = num(ev.target.value); if (ev.target.value === '') { b.innerHTML = costBox(e); return; }
+    b.innerHTML = costBox(e, r2(id === 'e-dpct' ? sub * (1 - Math.min(100, v) / 100) : id === 'e-damt' ? Math.max(0, sub - v) : v));
+  });
+  const gateOn = new Set();
+  const probs = e => (e.items || []).map((it, i) => ({ it, i })).filter(x => x.it.avail && (x.it.price === '' || x.it.how === 'check'));
+  const whyP = it => it.price === '' ? (it.sc ? 'No rate' : 'Not matched · no rate') : 'Match not confirmed';
+  function goProb(e, x) {
+    document.querySelectorAll('.lc-fixme').forEach(n => n.remove()); document.querySelectorAll('.lc-fixcard').forEach(n => { n.classList.remove('lc-fixcard'); n.style.outline = ''; });
+    const inp = $('r' + x.i), card = inp && inp.closest('.card'); if (!card) return;
+    const it = x.it, b = [];
+    if (it.how === 'check' && it.sc) b.push(`<button class="btn bg bs" data-a="scOk" data-i="${x.i}">✓ Match is correct</button>`);
+    b.push(`<button class="btn bo bs" data-a="scPick" data-i="${x.i}">🔍 ${it.sc ? 'Change match' : 'Find in SincA'}</button>`);
+    if (it.price === '') b.push(`<button class="btn bo bs" data-fix="rate" data-i="${x.i}">✏️ Type the rate</button>`);
+    if (!it.sc) b.push(`<button class="btn bo bs" data-fix="plist" data-i="${x.i}">➕ Add to my price list</button>`);
+    card.classList.add('lc-fixcard'); card.style.outline = '3px solid var(--rd)'; card.style.outlineOffset = '2px';
+    card.insertAdjacentHTML('afterbegin', `<div class="lc-fixme" style="background:#fee2e2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:9px 11px;margin-bottom:8px">
+      <b>⚠ ${esc(whyP(it))}</b> <span style="font-size:12px">– ${it.how === 'check' && it.price !== '' ? 'is the SincA item below the right one?' : 'give a rate before preview'}</span>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">${b.join('')}</div></div>`);
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function gatePop(e, list) {
+    const old = $('lc-gate'); if (old) old.remove();
+    const w = document.createElement('div'); w.id = 'lc-gate'; w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+    const np = list.filter(x => x.it.price === '').length, nc = list.length - np;
+    w.innerHTML = `<div class="card" style="width:min(460px,100%);margin:0;border-radius:18px;padding:16px;border:2px solid var(--rd)">
+      <div class="h" style="font-size:18px;color:var(--rd)">⚠ ${list.length} item${list.length > 1 ? 's are' : ' is'} not ready</div>
+      <div class="mu" style="margin:4px 0 8px">${[np && np + ' not priced', nc && nc + ' match not confirmed'].filter(Boolean).join(' · ')}. Fix ${list.length > 1 ? 'them' : 'it'} before the preview – the quotation can't go out like this.</div>
+      <div style="max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${list.slice(0, 30).map(x => `<div style="padding:7px 10px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center"><span style="flex:1;font-size:13.5px">${x.i + 1}. ${esc([x.it.name, x.it.size, x.it.brand].filter(v => v && v !== '-').join(' · '))}</span><span class="badge b-no" style="flex:0 0 auto">${esc(whyP(x.it))}</span></div>`).join('')}</div>
+      <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcg-x">Close</button><button class="btn bp" id="lcg-go">Go to item ${list[0].i + 1} →</button></div></div>`;
+    document.body.appendChild(w);
+    w.addEventListener('click', ev => { if (ev.target === w || ev.target.id === 'lcg-x') w.remove(); if (ev.target.id === 'lcg-go') { w.remove(); goProb(e, list[0]); } });
+  }
+  async function previewQ() {
+    const e = getEnq(openId); if (!e) return; const list = probs(e);
+    if (list.length) { gateOn.add(e.id); renderSum(); gatePop(e, list); return; }
+    gateOn.delete(e.id); ensureQNo(e); save('e', e);
+    const old = $('lc-prev'); if (old) old.remove(); const SO = enqKind(e) === 'order';
+    const w = document.createElement('div'); w.id = 'lc-prev'; w.style.cssText = 'position:fixed;inset:0;z-index:9998;background:#57534e;display:flex;flex-direction:column';
+    w.innerHTML = `<div style="background:#f6cb45;border-bottom:4px solid #e0643a;padding:10px 12px;display:flex;gap:10px;align-items:center;flex:0 0 auto">
+        <button class="btn bo bs" id="lcp-x" style="flex:0 0 auto;background:#fff">✕ Close</button><div style="min-width:0"><div style="font-weight:900;font-size:17px">${SO ? 'Sales order' : 'Quotation'} preview</div><div style="font-size:12.5px;color:#b9461d;font-weight:800">${esc([e.quoteNo || e.docNo, e.from, rs(calc(e).total)].filter(Boolean).join(' · '))}</div></div></div>
+      <div id="lcp-doc" style="flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch"><div class="mu" style="color:#fff;text-align:center;padding:40px">Making the preview…</div></div>
+      <div style="background:#fff;border-radius:18px 18px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));flex:0 0 auto;box-shadow:0 -6px 20px #0003">
+        <div class="mu" style="font-size:12.5px;margin-bottom:8px">Looks right? Next you choose who gets it and how.</div>
+        <div style="display:flex;gap:8px"><button class="btn bo" id="lcp-ed" style="flex:1">✏️ Edit</button><button class="btn bp" id="lcp-send" style="flex:2;font-size:17px">📲 Send</button></div></div>`;
+    document.body.appendChild(w);
+    w.addEventListener('click', ev => { const id = ev.target && ev.target.id; if (id === 'lcp-x' || id === 'lcp-ed') w.remove(); if (id === 'lcp-send') { w.remove(); sendSheet(); } });
+    try { const cv = await quoteCanvas(e); const d = $('lcp-doc'); if (d) d.innerHTML = `<img src="${cv.toDataURL('image/jpeg', 0.9)}" alt="Quotation preview" style="display:block;width:100%;max-width:720px;margin:0 auto;background:#fff;border-radius:6px;box-shadow:0 2px 12px #0005">`; }
+    catch (er) { const d = $('lcp-doc'); if (d) d.innerHTML = '<div style="color:#fff;text-align:center;padding:40px">Could not make the preview.</div>'; }
+  }
+  window.lcPreview = previewQ;
+  { const _rs2 = renderSum; renderSum = function () {
+      const r = _rs2.apply(this, arguments);
+      try {
+        const e = getEnq(openId), box = $('ev-sum') && $('ev-sum').querySelector('.in'); if (!e || !box) return r;
+        const pdf = box.querySelector('[data-a="pdf"]'); if (pdf && pdf.closest('.g3')) pdf.closest('.g3').remove();
+        const sb = $('lc-send-btn'); if (sb) sb.remove();
+        const SO = enqKind(e) === 'order', pl = probs(e);
+        const big = box.querySelector('.tl.big');
+        const html = (gateOn.has(e.id) && pl.length ? `<div style="display:flex;gap:8px;align-items:center;background:#fee2e2;color:#991b1b;border-radius:10px;padding:7px 10px;margin-top:8px;font-weight:800;font-size:13.5px"><span style="flex:1">⚠ ${pl.length} item${pl.length > 1 ? 's' : ''} still not ready</span><button class="btn bd bs" id="lc-next-fix" style="flex:0 0 auto">Next ›</button></div>` : '')
+          + `<button class="btn bp bb" id="lc-prev-btn" style="margin-top:8px;font-size:17px">👁 Save &amp; preview ${SO ? 'sales order' : 'quotation'}${e.lxSent ? ' <span style="font-weight:600;font-size:12px">(sent ' + esc(new Date(e.lxSent).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + ')</span>' : ''}</button>`;
+        if (big) big.insertAdjacentHTML('afterend', html); else box.insertAdjacentHTML('beforeend', html);
+        const bl = box.querySelector('.bills'); if (bl) box.appendChild(bl);
+      } catch (er) { }
+      return r;
+    }; }
+  window.lcCostBox = costBoxPut;
+  document.addEventListener('click', ev => {
+    const t = ev.target && ev.target.closest && ev.target.closest('#lc-prev-btn, #lc-next-fix, [data-fix]'); if (!t) return;
+    const e = getEnq(openId); if (!e) return;
+    if (t.id === 'lc-prev-btn') { previewQ(); return; }
+    if (t.id === 'lc-next-fix') { const pl = probs(e); if (pl.length) goProb(e, pl[0]); return; }
+    const i = +t.dataset.i;
+    if (t.dataset.fix === 'rate') { const inp = $('r' + i); if (inp) { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); inp.focus(); } }
+    if (t.dataset.fix === 'plist') A.toList(i);
+  });
+
   // 🖼 Shop logo (My shop): on quotation PDFs here and on the quotation / PDF the electrician gets in ListOut
   async function logoFrom(src) {
     const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
@@ -3970,7 +4066,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const st = ST[e.status]; if (!st) return;
     t.insertAdjacentHTML('beforeend', ` <span class="badge ${st[1]} lc-stb" style="vertical-align:middle;font-size:11px">${esc(st[0])}${e.status === 'quoted' && e.quotedAt ? ' · ' + esc(new Date(e.quotedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : ''}</span>`);
   }
-  const _reL = renderEnq; renderEnq = function () { const r = _reL.apply(this, arguments); try { layout(); } catch (er) { console.warn('layout', er); } try { quotedMark(); } catch (er) { } return r; };
+  const _reL = renderEnq; renderEnq = function () { const r = _reL.apply(this, arguments); try { layout(); } catch (er) { console.warn('layout', er); } try { window.lcCostBox && window.lcCostBox(); } catch (er) { } try { quotedMark(); } catch (er) { } return r; };
   const _mq = markQuoted; markQuoted = function (e) { const r = _mq.apply(this, arguments); try { if (e && e.status === 'quoted' && !e.quotedAt) { e.quotedAt = Date.now(); save('e', e); } renderEnqs(); } catch (er) { } return r; };
   document.addEventListener('click', ev => {
     const t = ev.target; if (!t || !t.closest) return;
