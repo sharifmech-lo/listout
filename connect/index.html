@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0120">
+<meta name="lo-build" content="20261213-0050">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3383,10 +3383,10 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const MM2IN = { 20: '1/2', 25: '3/4', 32: '1', 40: '1.25', 50: '1.5', 63: '2', 75: '2.5', 90: '3', 110: '4', 125: '5', 160: '6' };
   const inchOf = z => { const v = String(z || '').toLowerCase(); const mm = v.match(/(\d+)\s*mm/); if (mm && MM2IN[mm[1]]) return MM2IN[mm[1]]; const m = v.match(/(\d+(?:\.\d+)?(?:\/\d+)?)\s*(?:"|inch|in\b|$)/); return m ? m[1] : ''; };
   // concrete nails are sold by kg: a list in Nos / g / packets is turned into kg first (same weights as ListOut)
-  const NAIL_G = { '1': 2, '1.5': 3, '2': 1000 / 210, '2.5': 6.2, '3': 7.6, '4': 12 };   // 2": about 210 nails in 1 kg
+  const NAIL_G = { '1': 2, '1.5': 3, '2': 4.9, '2.5': 6.2, '3': 7.6, '4': 12 };
   function nailToKg(it) {
     const u = String(it.unit || '').toLowerCase(), q = num(it.qty);
-    if (/^(nos|no|pcs|pc)$/.test(u)) { const g = NAIL_G[szNum(it.size)] || 1000 / 210; it.note = it.note || ('≈ ' + q + ' Nos'); it.qty = Math.max(0.05, Math.round(q * g / 10) / 100); it.unit = 'Kg'; }
+    if (/^(nos|no|pcs|pc)$/.test(u)) { const g = NAIL_G[szNum(it.size)] || 4.9; it.note = it.note || ('≈ ' + q + ' Nos'); it.qty = Math.max(0.05, Math.round(q * g / 10) / 100); it.unit = 'Kg'; }
     else if (/^g(m|ms|rams?)?$/.test(u)) { it.qty = Math.round(q / 10) / 100; it.unit = 'Kg'; }
     else if (/packet|pkt/.test(u)) { it.unit = 'Kg'; }
   }
