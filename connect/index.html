@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1930">
+<meta name="lo-build" content="20261212-1945">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3087,6 +3087,47 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       throw new Error('grn handled');
     }
     return _v2.apply(this, arguments);
+  };
+})();
+
+/* ===== Return credit as a balance for each electrician and customer (until the ERP keeps full accounts) ===== */
+(function () {
+  const open = e => e.retAt && !e.retSettled && enqKind(e) === 'return';
+  const balC = id => r2(S.e.filter(e => e.cid === id && open(e)).reduce((a, e) => a + num(e.retTot), 0));
+  const balU = id => r2(S.e.filter(e => e.kid === id && open(e)).reduce((a, e) => a + num(e.retTot), 0));
+  const tag = v => `<div class="mu" style="margin-top:4px"><span class="badge b-no">↩️ Return credit ${esc(rs(v))}</span></div>`;
+  const _rc = renderContacts; renderContacts = function () {
+    const r = _rc.apply(this, arguments);
+    try {
+      document.querySelectorAll('#c-list [data-a="conEdit"]').forEach(c => { const v = balC(c.dataset.i); if (v) c.insertAdjacentHTML('beforeend', tag(v)); });
+      document.querySelectorAll('#c-list [data-a="custEdit"]').forEach(c => { const v = balU(c.dataset.i); if (v) c.insertAdjacentHTML('beforeend', tag(v)); });
+    } catch (e) { }
+    return r;
+  };
+  function box(list) {
+    const h = $('cm-hist'); if (!h) return; const L = list.filter(open), all = list.filter(e => e.retAt && enqKind(e) === 'return');
+    if (!all.length) return;
+    const tot = r2(L.reduce((a, e) => a + num(e.retTot), 0));
+    h.insertAdjacentHTML('afterbegin', `<div class="card" id="cm-ret" style="margin:8px 0"><div class="row"><div class="h">↩️ Return credit balance</div><div class="h" style="flex:0 0 auto;color:${tot ? 'var(--rd)' : 'inherit'}">${esc(rs(tot))}</div></div>
+      ${all.slice(0, 15).map(e => `<div class="row" style="margin-top:6px"><div class="mu" style="flex:1">${esc(fmtD(e.retAt))} · ${esc(e.customer || e.site || 'Return')} · <b>${esc(rs(e.retTot))}</b>${e.retSettled ? ' · adjusted ' + esc(fmtD(e.retSettled)) : ''}</div>${e.retSettled ? '' : `<button class="btn bo bs" style="flex:0 0 auto" data-retset="${esc(e.id)}">Mark adjusted</button>`}</div>`).join('')}
+      <div class="mu" style="margin-top:6px">Mark a return adjusted when you give the money back or deduct it from a bill.</div></div>`);
+  }
+  let last = null;
+  const _oc = openCon; openCon = function (id) { const r = _oc.apply(this, arguments); last = ['c', id]; try { if (id) box(S.e.filter(e => e.cid === id)); } catch (e) { } return r; };
+  const _ou = openCust; openCust = function (id) { const r = _ou.apply(this, arguments); last = ['u', id]; try { if (id) box(S.e.filter(e => e.kid === id)); } catch (e) { } return r; };
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest && ev.target.closest('[data-retset]'); if (!b) return;
+    const e = getEnq(b.dataset.retset); if (!e) return; e.retSettled = todayISO(); save('e', e); toast('Marked adjusted');
+    if (last) (last[0] === 'c' ? openCon : openCust)(last[1]); renderContacts();
+  });
+  // on the return itself: the running balance of that electrician / customer
+  const _re3 = renderEnq; renderEnq = function () {
+    const r = _re3.apply(this, arguments);
+    try {
+      const e = getEnq(openId), k = $('ret-card'); if (!e || !k || !e.retAt) return r;
+      const v = e.cid ? balC(e.cid) : e.kid ? balU(e.kid) : 0; if (v) k.insertAdjacentHTML('beforeend', `<div class="mu" style="margin-top:6px">Total return credit for ${esc(e.from || e.customer || 'them')}: <b>${esc(rs(v))}</b> (Contacts)</div>`);
+    } catch (er) { }
+    return r;
   };
 })();
 
