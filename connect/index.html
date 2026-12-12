@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2340">
+<meta name="lo-build" content="20261212-2350">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3519,18 +3519,19 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
           : `<button class="btn bo bs bb" style="margin-top:8px" id="lc-cost-show">👁 Show buying cost & profit (only you see it)</button>`);
       }
     }
-    // 4. stock on each line: the shop's LO stock (if kept here) or the stock in the last SincA import, against what this list needs
+    // 4. the Stock column shows the stock itself (LO stock if kept here, else the Stock Qty of the last SincA import) against what this list needs
     let SM = null; try { SM = stockMap(); } catch (er) { }
     e.items.forEach((it, i) => {
       const sel = $('a' + i); if (!sel) return; const cell = sel.parentElement, r = it.sc ? SCX.get(String(it.sc)) : null;
       const k = (() => { try { return skKey(it); } catch (er) { return ''; } })(), lo = SM && k && SM.has(k) ? SM.get(k) : null, sca = r && r.stk != null && r.stk !== '' ? num(r.stk) : null;
-      const have = lo != null ? lo : sca; const u = r ? U(r.unit) : (it.unit || '');
-      const need = r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1));
-      let h;
-      if (have == null) h = `<span class="mu">${r ? 'Stock not in SincA file' : 'No stock record'}</span>`;
-      else h = `<span style="font-weight:800;color:${have <= 0 ? 'var(--rd)' : have < need ? '#b45309' : '#15803d'}">${have <= 0 ? 'Out of stock' : 'Stock ' + esc(String(r2(have))) + ' ' + esc(u)}</span>${have > 0 && have < need ? ` <span class="mu">· need ${esc(String(need))}, short ${esc(String(r2(need - have)))}</span>` : ''}<span class="mu"> · ${lo != null ? 'LO stock' : 'SincA'}</span>`;
-      cell.insertAdjacentHTML('beforeend', `<div style="font-size:11.5px;margin-top:3px;line-height:1.3">${h}</div>`);
-      if (have != null && !it.availSet && have <= 0 && it.avail) sel.style.borderColor = 'var(--rd)';
+      const have = lo != null ? lo : sca, u = r ? U(r.unit) : (it.unit || ''), need = r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1));
+      const col = have == null ? 'var(--muted)' : have <= 0 ? 'var(--rd)' : have < need ? '#b45309' : '#15803d';
+      sel.style.display = 'none';
+      const lab = cell.querySelector('label'); if (lab) lab.textContent = 'Stock' + (have != null ? ' (' + (lo != null ? 'LO' : 'SincA') + ')' : '');
+      cell.insertAdjacentHTML('beforeend', `<div class="lc-stk" style="border:1px solid var(--line);border-radius:10px;padding:5px 9px;min-height:34px;display:flex;flex-direction:column;justify-content:center;line-height:1.2">
+        <b style="color:${col};font-size:14px">${have == null ? '—' : have <= 0 ? '0 · Out' : esc(String(r2(have))) + ' ' + esc(u)}</b>
+        ${have != null && have > 0 && have < need ? `<span style="font-size:11px;color:#b45309">short ${esc(String(r2(need - have)))}</span>` : have == null ? `<span class="mu" style="font-size:11px">${r ? 'not in SincA file' : 'no record'}</span>` : ''}</div>
+        <button type="button" class="lc-sup" data-i="${i}" style="all:unset;cursor:pointer;font-size:11px;margin-top:3px;color:${it.avail ? 'var(--muted)' : 'var(--rd)'};text-decoration:underline">${it.avail ? 'Not supplying?' : '✕ Not supplying · undo'}</button>`);
     });
     // 5. label rule matches
     e.items.forEach((it, i) => { if (it.how !== 'rule') return; const inp = $('r' + i), card = inp && inp.closest('.card'); const bd = card && [...card.querySelectorAll('.badge.b-c')].find(b => /saved match/i.test(b.textContent)); if (bd) { bd.textContent = 'Shop rule'; bd.className = 'badge b-q'; } });
@@ -3538,6 +3539,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const _reL = renderEnq; renderEnq = function () { const r = _reL.apply(this, arguments); try { layout(); } catch (er) { console.warn('layout', er); } return r; };
   document.addEventListener('click', ev => {
     const t = ev.target; if (!t || !t.closest) return;
+    const sp = t.closest('.lc-sup'); if (sp) { const e = getEnq(openId), it = e && e.items[+sp.dataset.i]; if (it) { it.avail = !it.avail; it.availSet = 1; save('e', e); renderEnq(); renderEnqs(); } return; }
     if (t.closest('#lc-cost-show')) costToggle(true);
     if (t.closest('#lc-cost-hide')) costToggle(false);
     const j = t.closest('[data-jump]'); if (j) {
