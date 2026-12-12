@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2200">
+<meta name="lo-build" content="20261212-2210">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -90,7 +90,7 @@ main{padding:12px;max-width:680px;margin:0 auto}
  <div id="today-card"></div>
  <div class="stats" id="stats"></div>
  <div class="card">
-  <input type="search" id="e-search" placeholder="Search customer, electrician, site" aria-label="Search enquiries">
+  <input type="search" id="e-search" name="q-e-search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search customer, electrician, site" aria-label="Search enquiries">
   <div class="filters" style="margin-top:8px" id="filters"></div>
  </div>
  <div id="enq-list"></div>
@@ -174,7 +174,7 @@ main{padding:12px;max-width:680px;margin:0 auto}
 <section class="tab" id="tab-contacts">
  <div class="card">
   <div class="filters" id="ct-seg"></div>
-  <div class="row" style="margin-top:8px"><input type="search" id="c-search" placeholder="Search name, phone, place, brand" aria-label="Search contacts"><button class="btn bp" style="flex:0 0 auto" data-a="conNew">Add</button></div>
+  <div class="row" style="margin-top:8px"><input type="search" id="c-search" name="q-c-search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search name, phone, place, brand" aria-label="Search contacts"><button class="btn bp" style="flex:0 0 auto" data-a="conNew">Add</button></div>
  </div>
  <div id="c-list"></div>
 </section>
@@ -183,7 +183,7 @@ main{padding:12px;max-width:680px;margin:0 auto}
 <style>.pr{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.pr .r{flex:0 0 auto;text-align:right}</style>
 <section class="tab" id="tab-prices">
  <div class="card">
-  <input type="search" id="p-search" placeholder="Search your price list" aria-label="Search prices">
+  <input type="search" id="p-search" name="q-p-search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search your price list" aria-label="Search prices">
   <div class="g2" style="margin-top:8px"><button class="btn bp" data-a="priceNew">Add item</button><button class="btn bo" data-a="openImp">Import / Export</button></div>
   <div class="mu" style="margin-top:8px" id="p-count"></div>
  </div>
@@ -1600,7 +1600,7 @@ renderEnqs = function () {
 /* sheet HTML */
 document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="sc-modal"><div class="sheet">
  <div class="ttl" id="sc-title">SincA</div>
- <input type="search" id="sc-q" placeholder="e.g. astral cpvc elbow 1&quot;" aria-label="Search SincA items">
+ <input type="search" id="sc-q" name="q-sc-q" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. astral cpvc elbow 1&quot;" aria-label="Search SincA items">
  <div id="sc-fw" class="row" style="margin-top:8px;gap:6px"><span class="mu" style="flex:0 0 auto">1 <span id="sc-ul"></span> =</span><input id="sc-f" type="number" inputmode="decimal" step="any" style="flex:0 0 90px;padding:6px 8px" placeholder="1"><span class="mu" id="sc-su" style="flex:0 0 auto">SincA unit</span></div>
  <div id="sc-res" style="margin-top:6px"></div>
  <button class="btn bo bb" style="margin-top:10px" data-a="closeModal" data-i="sc-modal">Close</button>
@@ -2782,7 +2782,7 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
   $('tab-prices').insertAdjacentHTML('afterend', `<section class="tab" id="tab-stock">
    <div class="card"><div class="row"><div class="ttl" style="margin:0">Stock</div><button class="btn bp bs" style="flex:0 0 auto" data-a="skIn">Stock in</button><button class="btn bo bs" style="flex:0 0 auto" data-a="skAdj">Adjust</button></div>
     <div class="sk-kpi" id="sk-kpi"></div>
-    <div class="row" style="margin-top:10px"><input type="search" id="sk-q" placeholder="Search item, brand, code" aria-label="Search stock"></div>
+    <div class="row" style="margin-top:10px"><input type="search" id="sk-q" name="q-sk-q" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search item, brand, code" aria-label="Search stock"></div>
     <div class="filters" style="margin-top:8px" id="sk-f"></div></div>
    <div class="card" id="sk-list"></div>
    <div class="card"><div class="h">Opening stock</div><div class="mu">Load your current stock once from Excel or CSV: one column with the SincA item ID (or the item name) and one column named <b>Stock</b>, <b>Qty</b> or <b>Closing</b>. Loading again replaces the opening stock.</div>
@@ -2864,7 +2864,7 @@ function skForm(type, k0) {
       <input type="number" inputmode="decimal" style="flex:0 0 96px" data-skq="${i}" value="${esc(l.qty)}" placeholder="${type === 'adj' ? '+5 or -2' : 'qty'}" aria-label="Quantity"><button class="btn bo bs" style="flex:0 0 auto" data-skdel="${i}">✕</button></div>`).join('') || '<div class="mu" style="margin-top:6px">Search and add items.</div>';
   };
   accForm(type === 'adj' ? 'Adjust stock' : 'Stock in', `<div class="mu">${type === 'adj' ? 'Use + to add and − to remove (damage, count correction, own use, return to supplier).' : 'Goods received without a purchase order in this app. Orders received in the Orders tab add stock by themselves.'}</div>
-    <label for="skf-q">Add item</label><input id="skf-q" type="search" autocomplete="off" placeholder="Search SincA items"><div id="skf-sug"></div>
+    <label for="skf-q">Add item</label><input id="skf-q" type="search" name="q-skf" autocomplete="off" placeholder="Search SincA items"><div id="skf-sug"></div>
     <div id="skf-lines"></div>
     <label for="skf-note">${type === 'adj' ? 'Reason' : 'Supplier / bill no.'}</label><input id="skf-note" placeholder="${type === 'adj' ? 'e.g. Damaged, stock count' : 'e.g. Supreme Sales inv 1528'}">
     <label for="skf-d">Date</label><input id="skf-d" type="date" value="${todayISO()}">`, () => {
@@ -3519,5 +3519,12 @@ body.desk-split #desk-empty{display:flex}
 })();
 
 </script>
+<script>/* Stop the browser's saved login (e.g. "Server") from being autofilled into search boxes */
+(function(){const typed=new WeakSet();
+document.addEventListener('keydown',e=>{if(e.target&&e.target.type==='search')typed.add(e.target)},true);
+document.addEventListener('paste',e=>{if(e.target&&e.target.type==='search')typed.add(e.target)},true);
+function clean(){document.querySelectorAll('input[type=search]').forEach(el=>{if(el.value&&!typed.has(el)){el.value='';el.dispatchEvent(new Event('input',{bubbles:true}))}})}
+[200,800,2000,4000].forEach(t=>setTimeout(clean,t));window.addEventListener('pageshow',()=>setTimeout(clean,200));
+document.addEventListener('focusin',e=>{if(e.target&&e.target.type==='search'&&!typed.has(e.target))setTimeout(clean,50)},true);})();</script>
 </body>
 </html>
