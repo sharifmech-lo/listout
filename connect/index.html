@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2320">
+<meta name="lo-build" content="20261212-2330">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3386,6 +3386,11 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       pick: it => /pendant|pendent/i.test(it.name + ' ' + it.size) ? find(/SAVIC PENDENT HOLDER/i) : (find(/SAVIC ANGLE BATTEN NORMAL/i) || find(/SAVIC ANGLE BATTEN/i)) },
     { test: it => /patta\s*clamp|ss\s*clamp/i.test(it.name) && !/pvc|astm|gi/i.test(it.brand || '') && PC[inchOf(it.size)],     // SS patta clamp: 1/2" = PC20, 3/4" = PC25, 1" = PC32 …
       pick: it => find(new RegExp('PATTA PIPE CLAMB.*\\bPC' + PC[inchOf(it.size)] + '\\b', 'i')) },
+    { test: it => /brass\s*(threaded\s*)?(bt)?\s*mta|\bbtmta\b/i.test(it.name) && /^(cpvc|ppr)\b/i.test(it.name),   // CPVC brass threaded MTA, e.g. 3/4 x 1/2" → ASTRAL CPVC MTA 3/4X1/2" BRASS
+      pick: it => { const mat = it.name.match(/^(cpvc|ppr)/i)[1], z = String(it.size || '').replace(/["\s]|inch/gi, '').toLowerCase().split(/[x×]/), br = String(it.brand || '').split(' ')[0];
+        if (z.length < 2 || !z[0]) return null; const sz = reN(z[0]).replace('/', '\\/') + '"?\\s*X\\s*' + reN(z[1]).replace('/', '\\/');
+        const rows = SC.filter(r => new RegExp(mat + '\\b.*MTA', 'i').test(r.name) && new RegExp(sz + '(?![\\d/])', 'i').test(r.name) && /brass/i.test(r.name));
+        return rows.find(r => br && new RegExp('^' + br, 'i').test(r.name + ' ' + r.brand) && !/sdr\s*9/i.test(r.name)) || null; } },
     { test: it => /cycle\s*screw\s*nut/i.test(it.name),            // cycle screw is 3/16
       pick: it => { if (!/3\/16/.test(it.size || '')) it.size = '3/16"'; return isSS(it) ? find(/SS NUT 3\/16/i) : find(/^CYCLE SCREW NUT 3\/16/i); } },
     { test: it => /cycle\s*screw\s*washer/i.test(it.name),
@@ -3422,9 +3427,24 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const _sa = scApply;
   scApply = function (e, it, id, f, how) { const r = SCX.get(String(id)); if (r && (!num(f) || num(f) === 1)) { const g = guessF(it.unit, r); if (g !== 1) f = g; } return _sa.call(this, e, it, id, f, how); };
 
+  // concealed plumbing: a brass threaded MTA or a CPVC / PPR fitting with no brand takes the material and brand of the pipe / fittings in the same list
+  function inheritPipe(e) {
+    const cnt = {}; (e.items || []).forEach(it => { const m = String(it.name || '').match(/^(CPVC|PPR)\b/i), b = String(it.brand || '').trim(); if (m && b && b !== '-') { const k = m[1].toUpperCase(); cnt[k] = cnt[k] || {}; cnt[k][b] = (cnt[k][b] || 0) + num(it.qty || 1); } });
+    const mats = Object.keys(cnt); if (!mats.length) return;
+    const top = k => Object.entries(cnt[k]).sort((a, b) => b[1] - a[1])[0][0];
+    const main = mats.sort((a, b) => Object.values(cnt[b]).reduce((x, y) => x + y, 0) - Object.values(cnt[a]).reduce((x, y) => x + y, 0))[0];
+    (e.items || []).forEach(it => {
+      const b = String(it.brand || '').trim(); if (b && b !== '-') return;
+      const m = String(it.name || '').match(/^(CPVC|PPR)\b/i);
+      if (m && cnt[m[1].toUpperCase()]) { it.brand = top(m[1].toUpperCase()); return; }
+      if (!m && /brass\s*(threaded\s*)?(bt)?\s*mta|\bbtmta\b/i.test(it.name || '')) { it.name = main + ' ' + String(it.name).trim(); it.brand = top(main); }
+    });
+  }
+  window.lcInheritPipe = inheritPipe;
   // rules come before the imported mapping sheet; a match the shop picked by hand in the app (marked u) comes first
   const _sf = scFill;
   scFill = function (e, onlyEmpty) {
+    try { inheritPipe(e); } catch (er) { }
     if (!SC.length) return 0; let n = 0; const rest = [];
     (e.items || []).forEach(it => {
       if (onlyEmpty && it.price !== '') return;
