@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-1610">
+<meta name="lo-build" content="20261212-1715">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1464,7 +1464,7 @@ renderEnq = function () {
     if (r) {
       const f = num(it.f) || 1, uLi = it.unit, uS = U(r.unit);
       d.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><div class="mu"><b>SincA #${esc(r.id)}</b> · ${esc(r.name)}</div>
-        <div class="mu">${f !== 1 || uS !== U(uLi) ? `1 ${esc(uLi)} = ${esc(f)} ${esc(uS)} · ` : ''}Sell <b>${esc(rs(it.sell))}</b>${showCost() ? ' · Cost ' + esc(rs(it.cost)) : ''}</div>
+        <div class="mu">${f !== 1 || uS !== U(uLi) ? `1 ${esc(uLi)} = ${esc(f)} ${esc(uS)} · ` : ''}Sell <b>${esc(rs(it.sell))}</b>${showCost() ? ' · Cost ' + esc(rs(it.cost)) + (num(it.qty) > 1 ? ' × ' + esc(num(it.qty)) + ' = <b>' + esc(rs(r2(num(it.cost) * num(it.qty)))) + '</b>' : '') : ''}</div>
         <div style="margin-top:4px">${it.price !== '' && showCost() && num(it.price) * (1 - dfr) < num(it.cost) ? '<span class="badge b-no">Below cost after discount</span>' : it.manual ? '<span class="badge b-l">Rate typed</span>' : ''}</div></div>
         <div style="flex:0 0 auto;text-align:right">${it.how === 'check' ? `<button class="btn bg bs" data-a="scOk" data-i="${i}">✓ Correct</button>` : '<span class="badge b-c">Saved match</span>'}<br><button class="btn bo bs" style="margin-top:6px" data-a="scPick" data-i="${i}">Change</button></div></div>`;
     } else d.innerHTML = `<div class="row"><span class="mu">${SC.length ? 'Not matched with SincA yet' : ''}</span><button class="btn bo bs" style="flex:0 0 auto" data-a="scPick" data-i="${i}" ${SC.length ? '' : 'disabled'}>Find in SincA</button></div>`;
@@ -2954,7 +2954,100 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   } catch (e) { }
   return r;
 }; }
+/* ===== Item map: ListOut items ↔ SincA codes, imported from the mapping sheet in one go; shop words (synonyms) ===== */
+(function () {
+  // shop words: what ListOut calls an item = what SincA calls it (one per line). Used when matching lists to SincA.
+  const SYN_DEF = 'ceramic fuse holder = fuse\nfuse holder = fuse';
+  const synTxt = () => { const v = ld('lc_syn', null); return v == null ? SYN_DEF : v; };
+  let SYN = [];
+  const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function synParse() { SYN = synTxt().split('\n').map(l => l.split('=')).filter(a => a.length === 2 && a[0].trim() && a[1].trim()).map(a => [new RegExp('\\b' + reEsc(a[0].trim().toLowerCase()).replace(/\s+/g, '\\s+') + '\\b', 'g'), ' ' + a[1].trim().toLowerCase() + ' ']).sort((x, y) => y[0].source.length - x[0].source.length); }
+  synParse();
+  const _snorm = snorm;
+  snorm = function (t) { let v = String(t || '').toLowerCase(); SYN.forEach(([re, to]) => { v = v.replace(re, to); }); return _snorm(v); };
+  if (SC.length) scIndex();
+
+  // a list line finds its saved match even when words are in another order or spaced differently
+  const sig = (n, z, b) => [...new Set(stoks([n, z, b].join(' ')))].sort().join(' ');
+  let MS = null, msN = -1;
+  function msIndex() { const n = Object.keys(MAP).length; if (MS && n === msN) return MS; MS = new Map(); msN = n; Object.keys(MAP).forEach(k => { const [a, b, c] = k.split('|'); MS.set(sig(a, b, c), MAP[k]); }); return MS; }
+  const _scFill = scFill;
+  scFill = function (e, onlyEmpty) {
+    try { const ix = msIndex(); (e.items || []).forEach(it => { const k = liKey(it); if (!MAP[k]) { const v = ix.get(sig(it.name, it.size, it.brand)); if (v) MAP[k] = v; } }); } catch (er) { }
+    return _scFill.apply(this, arguments);
+  };
+
+  let pend = [];   // rows of the last imported sheet that have no SincA code yet
+  function card() {
+    const sc = $('sc-card'); if (!sc) return;
+    let c = $('map-card'); if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'map-card'; sc.after(c); }
+    c.innerHTML = `<div class="h">Item map – ListOut → SincA</div>
+     <div class="mu" style="margin:4px 0 8px"><b>${Object.keys(MAP).length.toLocaleString('en-IN')}</b> ListOut items mapped to SincA codes. Import the mapping sheet (Item, Size, Brand, SincA Item Code) to map many at once; every phone of the shop gets them.</div>
+     <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">⬆️ Import mapping sheet<input type="file" id="map-in" accept=".xlsx,.xls,.csv" hidden></label><button class="btn bo" id="map-out">⬇️ Download map</button></div>
+     ${pend.length ? `<button class="btn bo bb" id="map-sug" style="margin-top:8px" ${SC.length ? '' : 'disabled'}>🤖 Suggest SincA codes for ${pend.length.toLocaleString('en-IN')} rows without a code</button>` : ''}
+     <div class="prog" id="map-prog"></div>
+     <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">Shop words (ListOut name = SincA name)</summary>
+      <textarea id="map-syn" rows="4" style="width:100%;margin-top:6px;font-size:14px">${esc(synTxt())}</textarea>
+      <div class="mu" style="font-size:12.5px">One per line, e.g. <b>ceramic fuse holder = fuse</b>. Used when lists are matched to SincA.</div>
+      <button class="btn bo bs" id="map-syn-save" style="margin-top:6px">Save shop words</button></details>`;
+  }
+  const _rsc = renderScCard; renderScCard = function () { const r = _rsc.apply(this, arguments); try { card(); } catch (e) { } return r; };
+  try { card(); } catch (e) { }
+
+  const col = (H, re) => H.findIndex(h => re.test(h));
+  async function importMap(file) {
+    const pr = $('map-prog'); pr.textContent = 'Reading ' + file.name + '…';
+    try {
+      const X = await xlsxLib(), wb = X.read(await file.arrayBuffer(), { type: 'array' });
+      let rows = null, h = -1;
+      for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: '' }); const k = a.findIndex(r => r.some(c => /^item$/i.test(String(c).trim())) && r.some(c => /sinca.*code/i.test(String(c)))); if (k >= 0) { rows = a; h = k; break; } }
+      if (!rows) { pr.textContent = 'This file needs the columns Item and SincA Item Code (and Size, Brand). Download the mapping sheet and use it.'; return; }
+      const H = rows[h].map(c => String(c).trim()), ci = { item: col(H, /^item$/i), size: col(H, /^size$/i), brand: col(H, /^brand$/i), code: col(H, /sinca.*code/i), f: col(H, /factor/i), vr: col(H, /variant/i), lo: col(H, /lo item code/i) };
+      let ok = 0, bad = 0; pend = [];
+      rows.slice(h + 1).forEach(r => {
+        const name = String(r[ci.item] || '').trim(); if (!name) return;
+        const it = { name, size: ci.size >= 0 ? String(r[ci.size] || '').trim() : '', brand: ci.brand >= 0 ? String(r[ci.brand] || '').trim() : '' };
+        const code = String(r[ci.code] || '').trim();
+        if (!code) { pend.push(Object.assign({ lo: ci.lo >= 0 ? r[ci.lo] : '', vr: ci.vr >= 0 ? r[ci.vr] : '' }, it)); return; }
+        if (SC.length && !SCX.get(code)) { bad++; return; }
+        MAP[liKey(it)] = { id: code, f: (ci.f >= 0 && num(r[ci.f])) || 1 }; ok++;
+      });
+      if (ok) saveMap();
+      card();
+      $('map-prog').textContent = `${ok.toLocaleString('en-IN')} items mapped.` + (bad ? ` ${bad} codes are not in your SincA list.` : '') + (pend.length ? ` ${pend.length.toLocaleString('en-IN')} rows have no SincA code yet.` : '');
+      toast(ok + ' items mapped');
+    } catch (e) { pr.textContent = 'Could not read this file.'; }
+  }
+  async function exportMap() {
+    const X = await xlsxLib();
+    const rows = [['Item', 'Size', 'Brand', 'SincA Item Code', 'SincA Item Name', 'Factor']];
+    Object.keys(MAP).sort().forEach(k => { const [n, z, b] = k.split('|'), v = MAP[k], r = SCX.get(String(v.id)); rows.push([n, z, b, String(v.id), r ? r.name : '', v.f || 1]); });
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), 'Item map');
+    X.writeFile(wb, 'LO Connect item map.xlsx');
+  }
+  async function suggest() {
+    if (!SC.length || !pend.length) return;
+    const pr = $('map-prog'), out = [['LO Item Code', 'Item', 'Size', 'Variant / Class', 'Brand', 'SincA Item Code', 'SincA Item Name', 'Match score']];
+    for (let i = 0; i < pend.length; i++) {
+      const p = pend[i], top = scRank([p.name, p.size, p.brand].join(' '), 1, p.brand)[0];
+      out.push([p.lo, p.name, p.size, p.vr, p.brand, top && top.s >= 0.6 ? top.r.id : '', top && top.s >= 0.6 ? top.r.name : '', top ? Math.round(top.s * 100) : 0]);
+      if (i % 300 === 0) { pr.textContent = `Matching ${i.toLocaleString('en-IN')} / ${pend.length.toLocaleString('en-IN')}…`; await new Promise(r => setTimeout(r, 0)); }
+    }
+    const X = await xlsxLib(), wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(out), 'Suggested codes');
+    X.writeFile(wb, 'SincA code suggestions.xlsx');
+    pr.textContent = 'Suggestions downloaded. Check the codes (a low score needs a look), clear the wrong ones, then import the file here.';
+  }
+  document.addEventListener('change', ev => { if (ev.target.id === 'map-in' && ev.target.files[0]) { importMap(ev.target.files[0]); ev.target.value = ''; } });
+  document.addEventListener('click', ev => {
+    const id = ev.target && ev.target.id;
+    if (id === 'map-out') exportMap();
+    if (id === 'map-sug') suggest();
+    if (id === 'map-syn-save') { svl('lc_syn', $('map-syn').value); synParse(); if (SC.length) scIndex(); toast('Shop words saved'); }
+  });
+})();
+
 }
+
 </script>
 <style>
 /* LO Connect look (v6): the logo's yellow block framed by its orange-red L; cards shaped like the D.
