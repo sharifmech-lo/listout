@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ListOut Vendors</title>
-<meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. Normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, owner and staff logins. Installs on Android and iPhone as a phone app with its own icon and works offline.">
+<meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. An electrical, plumbing and hardware catalogue with brands for quick product setup, an Excel import template with every price, normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, owner and staff logins. Installs on Android and iPhone as a phone app with its own icon and works offline.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <meta name="theme-color" content="#1E44B0">
 <meta name="mobile-web-app-capable" content="yes">
@@ -191,6 +191,8 @@ nav .dot{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:
 .code{font:12px/1.4 ui-monospace,monospace;word-break:break-all;background:var(--card);border:1px dashed var(--inl);border-radius:10px;padding:8px;max-height:120px;overflow:auto;white-space:pre-wrap}
 .pic{width:100%;aspect-ratio:4/3;border-radius:14px;background:var(--soft);display:grid;place-items:center;overflow:hidden;color:var(--mu);font-size:14px;cursor:pointer;border:1.5px dashed var(--inl)}
 .pic img{width:100%;height:100%;object-fit:cover}
+.scroll{overflow-x:auto}
+.rg td:first-child,.rg th:first-child{position:sticky;left:0;background:var(--bg);z-index:1;min-width:130px;max-width:150px}
 .stm{width:100%;border-collapse:collapse;font-size:13.5px}.stm td,.stm th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.stm .n{text-align:right;white-space:nowrap}
 #print{display:none}
 @media print{body.printing>*{display:none!important}body.printing>#print{display:block!important;color:#000;background:#fff;font:12px/1.4 Inter,Arial,sans-serif;padding:10mm}#print .ph{display:flex;justify-content:space-between;border-bottom:3px solid #1E44B0;padding-bottom:8px}#print h1{font-size:20px}#print h2{font-size:16px}#print table{width:100%;border-collapse:collapse;margin-top:8px}#print th,#print td{border-bottom:1px solid #ccc;padding:5px 4px;text-align:left}#print .n{text-align:right}#print .tt{width:50%;margin-left:50%}#print .tm{white-space:pre-wrap;color:#444}}
@@ -452,7 +454,7 @@ $('f-setup').addEventListener('submit', async ev => {
   if (!/^[a-z0-9._-]{3,20}$/.test(login)) { $('s-err').textContent = 'Username: 3–20 letters or numbers, no spaces.'; return; }
   biz.name = $('s-biz').value.trim(); biz.phone = ph10($('s-ph').value); putBiz();
   const u = { id: uid(), name: $('s-name').value.trim(), login, role: 'owner', perms: [], active: true, added: today() };
-  await setPw(u, $('s-p').value); put('users', u); startSession(u);
+  await setPw(u, $('s-p').value); put('users', u); startSession(u); setTimeout(() => supplySheet(true), 250);
 });
 $('b-forgot').addEventListener('click', () => { $('f-reset').hidden = !$('f-reset').hidden; if (!$('f-reset').hidden) $('r-ph').focus(); });
 $('f-reset').addEventListener('submit', async ev => {
@@ -502,9 +504,10 @@ function rHome() {
   if (!ordR.length && !delR.length) H.push(`<div class="mu" style="margin-top:6px">${S.routes.length ? 'No route has an order or delivery day today.' : 'Add routes with order and delivery days in Shops → Routes.'}</div>`);
   H.push('</div>');
   if (PWA_BTN()) H.push(`<div class="inst">${PWA_BTN()}</div>`);
+  if (!S.products.length && can('products')) H.push(`<div class="card"><h3 style="font-size:19px">Set up your products</h3><div class="mu" style="margin:4px 0 10px">Pick what you supply from the electrical, plumbing and hardware catalogue, then add products in a few taps, or fill the Excel template with all your prices.</div><div class="g2"><button class="btn bp" data-a="supply">What I supply</button><button class="btn bo" data-a="xlSheet">Excel template</button></div></div>`);
   const qa = [];
   if (can('orders')) qa.push(['pasteOrder', 'order', 'Paste order']); if (can('invoices')) qa.push(['newDoc', 'inv', 'New invoice', 'invoice']); if (can('quotes')) qa.push(['newDoc', 'quote', 'Quotation', 'quote']); if (can('collect')) qa.push(['newMoney', 'cash', 'Collect', 'in']);
-  if (can('notify')) qa.push(['notify', 'bell', 'Notify shops', 'new']); if (can('products')) qa.push(['prodNew', 'box', 'Add product']); if (can('shops')) qa.push(['shopNew', 'shop', 'Add shop']); qa.push(['tab', 'route', 'Routes', 'shops', 'routes']);
+  if (can('notify')) qa.push(['notify', 'bell', 'Notify shops', 'new']); if (can('products')) qa.push(['prodAdd', 'box', 'Add product']); if (can('shops')) qa.push(['shopNew', 'shop', 'Add shop']); qa.push(['tab', 'route', 'Routes', 'shops', 'routes']);
   H.push(`<div class="qa">${qa.slice(0, 8).map(a => `<button data-a="${a[0]}" data-i="${a[3] || ''}"${a[4] ? ` data-s="${a[4]}"` : ''}>${svg(a[1])}${esc(a[2])}</button>`).join('')}</div>`);
   const sale = S.docs.filter(d => d.kind === 'invoice' && d.date === t && d.status !== 'cancelled').reduce((a, d) => a + num(d.tot), 0);
   const col = S.money.filter(m => m.k === 'in' && m.date === t).reduce((a, m) => a + num(m.amt), 0);
@@ -543,17 +546,19 @@ function rSales() {
 /* ---------- PRODUCTS ---------- */
 function prodRow(p) {
   const sc = schemeText(p), r = priceFor(p, 1);
-  return `<div class="card li" data-a="prodOpen" data-i="${p.id}">${thumb(p.id, p.name)}<div class="m"><b>${esc(pName(p))}</b><span class="mu">${esc([p.brand, p.unit].filter(Boolean).join(' · '))}</span><div>${isNew(p) ? '<span class="tag">New</span>' : ''}${sc.length ? '<span class="tag b">Scheme</span>' : ''}${p.active === false ? '<span class="tag r">Hidden</span>' : ''}</div></div><div class="r"><b class="amt">${rs(r)}</b>${levels().filter(l => p.lv && num(p.lv[l.id])).map(l => `<span class="mu" style="display:block">${esc(l.name)} ${rs(p.lv[l.id])}</span>`).join('')}<span class="mu ${low(p) ? 'red' : ''}">Stock ${num(p.stock)}</span></div></div>`;
+  return `<div class="card li" data-a="prodOpen" data-i="${p.id}">${thumb(p.id, p.name)}<div class="m"><b>${esc(pName(p))}</b><span class="mu">${esc([p.brand, p.unit].filter(Boolean).join(' · '))}</span><div>${isNew(p) ? '<span class="tag">New</span>' : ''}${sc.length ? '<span class="tag b">Scheme</span>' : ''}${p.active === false ? '<span class="tag r">Hidden</span>' : ''}</div></div><div class="r">${r ? `<b class="amt">${rs(r)}</b>` : '<b class="mu">No rate</b>'}${levels().filter(l => p.lv && num(p.lv[l.id])).map(l => `<span class="mu" style="display:block">${esc(l.name)} ${rs(p.lv[l.id])}</span>`).join('')}<span class="mu ${low(p) ? 'red' : ''}">Stock ${num(p.stock)}</span></div></div>`;
 }
 function brandList() { const m = new Map(); S.brands.forEach(b => m.set(b.name.toLowerCase(), b.name)); S.products.forEach(p => { if (p.brand && !m.has(p.brand.toLowerCase())) m.set(p.brand.toLowerCase(), p.brand); }); return [...m.values()].sort(); }
 function rProd() {
   let L = S.products.slice();
   if (PF.brand) L = L.filter(p => (p.brand || '').toLowerCase() === PF.brand.toLowerCase());
   if (PF.low) L = L.filter(low);
+  if (PF.cat) L = L.filter(p => (p.cat || '') === PF.cat);
   if (PF.q) { const w = norm(PF.q).split(' '); L = L.filter(p => { const h = norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')); return w.every(x => h.includes(x)); }); }
   L.sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name));
   const bl = brandList();
   $('tab-prod').innerHTML = `<div class="row" style="margin-top:10px"><input type="search" id="p-q" placeholder="Search name, size, brand" value="${esc(PF.q)}" aria-label="Search products"><button class="btn bo" style="flex:none" data-a="brands">Brands</button>${can('stock') ? '<button class="btn bo" style="flex:none" data-a="stockSheet">Stock</button>' : ''}</div>
+   ${(() => { const cs = [...new Set(S.products.map(p => p.cat).filter(Boolean))].sort(); return cs.length > 1 ? `<select id="p-cat" style="margin-top:8px" aria-label="Category"><option value="">All categories</option>${cs.map(c => `<option${PF.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''; })()}
    <div class="chips" style="margin-top:8px"><button class="${!PF.brand && !PF.low ? 'on' : ''}" data-a="pf" data-i="">All ${S.products.length}</button><button class="${PF.low ? 'on' : ''}" data-a="pf" data-i="!low">Low stock</button>${bl.map(b => `<button class="${PF.brand === b ? 'on' : ''}" data-a="pf" data-i="${esc(b)}">${esc(b)}</button>`).join('')}</div>
    ${L.length ? L.slice(0, 300).map(prodRow).join('') : `<div class="card empty">${S.products.length ? 'Nothing matches.' : 'No products yet. Tap + to add your first product.'}</div>`}`;
 }
@@ -620,10 +625,12 @@ function prodSheet(p) {
    ${!ro && IMG[P.id] ? '<button class="btn bo" style="width:100%;margin-top:6px" data-a="picDel">Remove picture</button>' : ''}
    <label for="pe-name">Product name</label><input id="pe-name" value="${esc(P.name)}" placeholder="e.g. FR wire 90 m coil">
    <div class="g2"><div><label for="pe-size">Size / model</label><input id="pe-size" value="${esc(P.size)}" placeholder="e.g. 1.5 sqmm"></div><div><label for="pe-brand">Brand</label><input id="pe-brand" list="pe-bl" value="${esc(P.brand)}"><datalist id="pe-bl">${bl.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div></div>
-   <div class="g2"><div><label for="pe-cat">Category</label><input id="pe-cat" value="${esc(P.cat)}" placeholder="e.g. Wires"></div><div><label for="pe-unit">Unit</label><select id="pe-unit">${UNITS.map(u => `<option${u === (P.unit || 'Nos') ? ' selected' : ''}>${u}</option>`).join('')}</select></div></div>
+   <div class="g2"><div><label for="pe-cat">Category</label><input id="pe-cat" list="pe-cl" value="${esc(P.cat)}" placeholder="e.g. Wires & cables"><datalist id="pe-cl">${[...new Set(CAT.flatMap(c => c.subs.map(x => x.n)).concat(S.products.map(p => p.cat).filter(Boolean)))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></div><div><label for="pe-unit">Unit</label><select id="pe-unit">${UNITS.map(u => `<option${u === (P.unit || 'Nos') ? ' selected' : ''}>${u}</option>`).join('')}</select></div></div>
    <div class="g3"><div><label for="pe-rate">Rate ₹</label><input id="pe-rate" inputmode="decimal" value="${esc(P.rate)}"></div><div><label for="pe-mrp">MRP ₹</label><input id="pe-mrp" inputmode="decimal" value="${esc(P.mrp)}"></div><div><label for="pe-gst">GST %</label><select id="pe-gst">${[0, 5, 12, 18, 28].map(g => `<option${num(P.gst ?? 18) === g ? ' selected' : ''}>${g}</option>`).join('')}</select></div></div>
    ${levels().length ? `<div class="g${Math.min(3, levels().length)}">${levels().map(l => `<div><label for="pe-lv-${l.id}">${esc(l.name)} rate ₹</label><input id="pe-lv-${l.id}" data-lvr="${l.id}" inputmode="decimal" value="${esc((P.lv || {})[l.id] || '')}" placeholder="same as rate"></div>`).join('')}</div>` : ''}
    <div class="g3">${can('cost') ? `<div><label for="pe-cost">Buying cost ₹</label><input id="pe-cost" inputmode="decimal" value="${esc(P.cost)}"></div>` : ''}<div><label for="pe-hsn">HSN</label><input id="pe-hsn" inputmode="numeric" value="${esc(P.hsn)}"></div><div><label for="pe-code">Item code</label><input id="pe-code" value="${esc(P.code)}"></div></div>
+   <div class="g2"><div><label for="pe-model">Model / range</label><input id="pe-model" value="${esc(P.model)}" placeholder="e.g. Roma, Coral"></div><div><label for="pe-lp">List price ₹</label><input id="pe-lp" inputmode="decimal" value="${esc(P.lp)}" placeholder="company price list"></div></div>
+   ${can('cost') ? `<div class="g2"><div><label for="pe-sup">Supplier</label><input id="pe-sup" value="${esc(P.sup)}" placeholder="who you buy from"></div><div><label for="pe-spr">Supplier price ₹</label><input id="pe-spr" inputmode="decimal" value="${esc(P.spr)}"></div></div>` : ''}
    ${can('cost') ? '<div class="mu" id="pe-mg" style="margin-top:4px"></div>' : ''}
    <div class="g2"><div><label for="pe-stock">Stock now</label><input id="pe-stock" inputmode="decimal" value="${esc(P.stock ?? '')}" ${p.name && !can('stock') ? 'disabled' : ''}></div><div><label for="pe-min">Alert below</label><input id="pe-min" inputmode="decimal" value="${esc(P.min)}"></div></div>
    <div class="card" style="margin-top:14px"><h3 style="font-size:18px">Schemes</h3>
@@ -688,7 +695,7 @@ function actR() {
   if (saved && D.shopId) {
     A_.push(`<a class="btn bg" href="${esc(wa(s && s.phone, docText(get('docs', id))))}" target="_blank" rel="noopener" data-a="docSent">WhatsApp</a>`);
     A_.push(`<button class="btn bo" data-a="docCopy">Copy</button>`);
-    if (DL) A_.push(`<button class="btn bo" data-a="docPdf">PDF</button>`);
+    if (canSave()) A_.push(`<button class="btn bo" data-a="docPdf">PDF</button>`);
     if (DESK && DESK.window) A_.push(`<button class="btn bo" data-a="docPrint">Print</button>`);
   }
   if (saved && D.kind === 'order') { if (D.status === 'new') A_.push('<button class="btn bb" data-a="orderAccept">Accept order</button>'); if (can('quotes')) A_.push('<button class="btn bo" data-a="convert" data-i="quote">Make quotation</button>'); if (can('dn') && D.status !== 'done') A_.push('<button class="btn bb" data-a="convert" data-i="dn">Make delivery note</button>'); if (can('invoices') && D.status !== 'done') A_.push('<button class="btn bo" data-a="convert" data-i="invoice">Invoice without delivery note</button>'); }
@@ -779,7 +786,7 @@ function stmtSheet(sid) {
     const txt = [`*Account statement – ${s.name}*`, `${biz.name} · ${fmtD(f)} to ${fmtD(to)}`, '', `Opening balance: ${rs(R.open)}`].concat(R.rows.map(r => `${fmtD(r.date)} ${r.t}  ${r.dr ? rs(r.dr) + ' Dr' : rs(r.cr) + ' Cr'}  → ${rs(r.bal)}`)).concat(['', `*Balance due: ${rs(R.close)}*`, biz.upi ? 'UPI: ' + biz.upi : '']).filter(x => x !== null).join('\n');
     STMT = { s, f, to, R, txt };
     b.querySelector('#st-b').innerHTML = `<div class="card"><table class="stm"><tr><th>Date</th><th>Details</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th></tr><tr><td></td><td>Opening</td><td></td><td></td><td class="n">${rs(R.open)}</td></tr>${R.rows.map(r => `<tr><td>${esc(fmtD(r.date))}</td><td>${esc(r.t)}</td><td class="n">${r.dr ? rs(r.dr) : ''}</td><td class="n grn">${r.cr ? rs(r.cr) : ''}</td><td class="n">${rs(r.bal)}</td></tr>`).join('')}<tr><th></th><th>Balance due</th><th></th><th></th><th class="n amt">${rs(R.close)}</th></tr></table></div>
-     <div class="g3"><a class="btn bg" href="${esc(wa(s.phone, txt))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn bo" data-a="copyTxt">Copy</button>${DL ? '<button class="btn bo" data-a="stmtPdf">PDF</button>' : ''}</div>`;
+     <div class="g3"><a class="btn bg" href="${esc(wa(s.phone, txt))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn bo" data-a="copyTxt">Copy</button>${canSave() ? '<button class="btn bo" data-a="stmtPdf">PDF</button>' : ''}</div>`;
   };
   b.addEventListener('change', draw); draw();
 }
@@ -919,7 +926,7 @@ function pdfHead(d, title, right) {
   d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(title, W - 12, 12, { align: 'right' }); d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text(right, W - 12, 18, { align: 'right' });
   d.setTextColor(20, 26, 46);
 }
-async function savePdf(d, name) { try { await DL.save({ filename: name, data: d.output('blob') }); } catch (e) { toast('The PDF was not saved'); } }
+async function savePdf(d, name) { try { await saveBlob(name, d.output('blob')); } catch (e) { toast('The PDF was not saved'); } }
 async function docPdf(x) {
   const J = await pdfLib(), d = new J({ unit: 'mm', format: 'a4' }), s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax;
   pdfHead(d, KN[x.kind].toUpperCase(), x.no + '  ·  ' + fmtD(x.date));
@@ -954,6 +961,7 @@ function menuSheet() {
   const b = sheet(ME.name + ' · ' + roleName(ME)), items = [];
   if (can('notify')) items.push(['notify', 'Notify shops: new products, offers, order day', 'new']);
   items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
+  if (can('products')) items.push(['supply', 'Item catalogue: what I supply']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
   if (can('users')) items.push(['users', 'Logins & roles']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
   items.push(['myPw', 'Change my password']);
   b.innerHTML = (PWA_BTN() ? `<div class="inst">${PWA_BTN()}</div>` : '') + (DESK && DESK.notification ? '<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="deskNotif">Windows reminders: order days, new orders, low stock</button>' : '') + items.map(i => `<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="${i[0]}" data-i="${i[2] || ''}"${i[3] ? ` data-s="${i[3]}"` : ''}>${esc(i[1])}</button>`).join('') + '<button class="btn bp" style="width:100%;margin-top:16px" data-a="logout">Log out</button><div class="mu" style="margin-top:10px">Data is kept on this phone' + (COL ? ' and synced to your Claude account' : '') + '. Take a backup now and then.</div>';
@@ -989,7 +997,7 @@ function userSheet(u) {
 function backupJson() { return JSON.stringify({ app: 'lo-vendors', v: 1, at: new Date().toISOString(), biz, data: S, img: IMG }); }
 function backupSheet() {
   const b = sheet('Backup & restore');
-  b.innerHTML = `<div class="card"><b>Backup</b><div class="mu">Keeps products, pictures, shops, bills, money and logins in one file.</div><div class="g2" style="margin-top:8px">${DL ? '<button class="btn bp" data-a="bkSave">Save backup file</button>' : ''}<button class="btn bo" data-a="bkCopy">Copy backup text</button></div></div>
+  b.innerHTML = `<div class="card"><b>Backup</b><div class="mu">Keeps products, pictures, shops, bills, money and logins in one file.</div><div class="g2" style="margin-top:8px">${canSave() ? '<button class="btn bp" data-a="bkSave">Save backup file</button>' : ''}<button class="btn bo" data-a="bkCopy">Copy backup text</button></div></div>
    <div class="card"><b>Restore</b><div class="mu">Replaces everything on this phone with the backup.</div><label class="btn bo" style="width:100%;margin-top:8px" for="bk-file">Choose backup file</label><input type="file" id="bk-file" accept=".json,application/json,text/plain" hidden><textarea id="bk-txt" placeholder="…or paste backup text here" style="margin-top:8px"></textarea><button class="btn bb" style="width:100%;margin-top:8px" data-a="bkLoad">Restore from pasted text</button></div>
    <div class="card"><b>Start fresh</b><div class="mu">Deletes all data on this phone, including logins.</div><button class="btn bx" style="width:100%;margin-top:8px" data-a="wipe">Delete everything</button></div>`;
   b.querySelector('#bk-file').addEventListener('change', ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => restore(r.result); r.readAsText(f); });
@@ -1075,14 +1083,15 @@ function exportData(kind, f, t) {
 function connectSheet() {
   const b = sheet('Connect your software'), t = today(), m0 = t.slice(0, 8) + '01', TL = Object.assign({}, TL0, biz.tally || {});
   b.innerHTML = `<div class="mu">Use ListOut Vendors beside Tally, Busy, Marg, Vyapar, Zoho or your own billing software: bring your item list and stock in, and send bills and collections back to your accounts.</div>
-   <div class="card"><h3 style="font-size:18px">1 · Bring products in</h3><div class="mu">Export the item list from your software as CSV (Excel → Save as CSV). Columns are found by their names: Item name, Size, Brand, Group, Unit, Rate, MRP, Cost, GST %, HSN, Stock, Item code.</div>
+   <button class="btn bp" style="width:100%;margin-top:10px" data-a="xlSheet">Excel template with all prices (recommended)</button>
+   <div class="card"><h3 style="font-size:18px">1 · Bring products in (CSV)</h3><div class="mu">Export the item list from your software as CSV (Excel → Save as CSV). Columns are found by their names: Item name, Size, Brand, Group, Unit, Rate, MRP, Cost, GST %, HSN, Stock, Item code.</div>
     <label class="btn bo" style="width:100%;margin-top:8px" for="ix-file">Choose CSV file</label><input type="file" id="ix-file" accept=".csv,.txt,text/csv,text/plain" hidden>
     <textarea id="ix-txt" placeholder="…or paste rows copied from Excel" style="margin-top:8px"></textarea><div id="ix-pv"></div>
     <label class="tick"><input type="checkbox" id="ix-st" checked> Set stock to the quantity in the file</label>
     <button class="btn bp" style="width:100%;margin-top:6px" data-a="impRun">Import products</button></div>
    <div class="card"><h3 style="font-size:18px">2 · Send to your accounts</h3>
     <div class="g2"><div><label for="ex-f">From</label><input type="date" id="ex-f" value="${m0}"></div><div><label for="ex-t">To</label><input type="date" id="ex-t" value="${t}"></div></div>
-    ${[['tally', 'Tally: sales + receipts (XML)'], ['inv', 'Invoices with items (CSV)'], ['money', 'Collections & payments (CSV)'], ['prod', 'Products, rates & stock (CSV)'], ['shops', 'Shops & balances (CSV)'], ['json', 'Everything for developers (JSON)']].map(x => `<div class="row" style="margin-top:8px"><span style="flex:1;font-weight:600">${x[1]}</span>${DL ? `<button class="btn bb" style="flex:none" data-a="exSave" data-i="${x[0]}">Save</button>` : ''}<button class="btn bo" style="flex:none" data-a="exCopy" data-i="${x[0]}">Copy</button></div>`).join('')}
+    ${[['tally', 'Tally: sales + receipts (XML)'], ['inv', 'Invoices with items (CSV)'], ['money', 'Collections & payments (CSV)'], ['prod', 'Products, rates & stock (CSV)'], ['shops', 'Shops & balances (CSV)'], ['json', 'Everything for developers (JSON)']].map(x => `<div class="row" style="margin-top:8px"><span style="flex:1;font-weight:600">${x[1]}</span>${canSave() ? `<button class="btn bb" style="flex:none" data-a="exSave" data-i="${x[0]}">Save</button>` : ''}<button class="btn bo" style="flex:none" data-a="exCopy" data-i="${x[0]}">Copy</button></div>`).join('')}
     <details style="margin-top:10px"><summary class="mu" style="cursor:pointer">Tally ledger names</summary>${Object.keys(TL0).map(k => `<div class="row" style="margin-top:6px"><span class="mu" style="width:110px">${{ sales: 'Sales', cgst: 'CGST', sgst: 'SGST', igst: 'IGST', round: 'Round off', cash: 'Cash', bank: 'Bank / UPI' }[k]}</span><input data-tl="${k}" value="${esc(TL[k])}" style="flex:1"></div>`).join('')}<button class="btn bo" style="width:100%;margin-top:8px" data-a="tlSave">Save ledger names</button></details>
     <div class="mu" style="margin-top:8px">In Tally: Gateway of Tally → Import → Transactions → choose the XML file. Shops are created as ledgers under Sundry Debtors.</div></div>
    <div class="card"><h3 style="font-size:18px">3 · For developers</h3><div class="mu">Orders, quotations, invoices and offers travel between ListOut apps as short codes inside WhatsApp messages: base64 of JSON, after a prefix. Your software can read and write the same codes.</div>
@@ -1115,6 +1124,238 @@ LF1: offer / new products / order-day list (you → shops)
   b.addEventListener('input', ev => { if (ev.target.id === 'ix-txt') { clearTimeout(b._t); b._t = setTimeout(() => impPreview(ev.target.value), 300); } });
 }
 
+/* ================= INDUSTRY CATALOGUE: electrical, plumbing, hardware ================= */
+// [item name, unit, sizes, hsn?]. HSN and GST are usual values; check them with your accountant.
+const SZ = { sq: ['0.75 sqmm', '1 sqmm', '1.5 sqmm', '2.5 sqmm', '4 sqmm', '6 sqmm'], in: ['1/2"', '3/4"', '1"', '1 1/4"', '1 1/2"', '2"'], cond: ['20 mm', '25 mm', '32 mm'], swr: ['75 mm', '110 mm', '160 mm'] };
+const CAT = [
+ { id: 'el', n: 'Electrical', subs: [
+  { id: 'el-wire', n: 'Wires & cables', hsn: '8544', brands: ['Polycab', 'Finolex', 'Havells', 'RR Kabel', 'KEI', 'V-Guard', 'Anchor', 'Great White'], items: [
+   ['FR house wire 90 m', 'Coil', SZ.sq], ['FRLS house wire 90 m', 'Coil', SZ.sq], ['ZHFR house wire 90 m', 'Coil', ['1 sqmm', '1.5 sqmm', '2.5 sqmm', '4 sqmm']], ['Multi-core flexible cable', 'Mtr', ['2 core 0.75 sqmm', '2 core 1 sqmm', '3 core 1.5 sqmm', '3 core 2.5 sqmm', '4 core 4 sqmm']],
+   ['Armoured cable', 'Mtr', ['2 core 4 sqmm', '2 core 6 sqmm', '4 core 10 sqmm', '4 core 16 sqmm']], ['Submersible flat cable', 'Mtr', ['3 core 1.5 sqmm', '3 core 2.5 sqmm', '3 core 4 sqmm']], ['LAN cable CAT6 305 m', 'Box', ['']], ['TV coaxial cable 90 m', 'Coil', ['RG6', 'RG59']]] },
+  { id: 'el-sw', n: 'Switches & sockets', hsn: '8536', brands: ['Anchor', 'Legrand', 'Havells', 'Schneider', 'GM', 'Great White', 'Goldmedal', 'L&T'], items: [
+   ['Modular switch 1 way', 'Nos', ['6A', '16A', '20A']], ['Modular switch 2 way', 'Nos', ['6A', '16A']], ['Modular socket', 'Nos', ['6A', '16A']], ['Fan regulator step type', 'Nos', ['1 module', '2 module']], ['Bell push', 'Nos', ['']], ['Modular plate', 'Nos', ['1 module', '2 module', '3 module', '4 module', '6 module', '8 module', '12 module']],
+   ['Concealed box', 'Nos', ['1 module', '3 module', '4 module', '6 module', '8 module', '12 module']], ['TV / data socket', 'Nos', ['TV', 'RJ45']], ['USB charger socket', 'Nos', ['']], ['One-piece switch', 'Nos', ['6A']], ['3 pin socket (one-piece)', 'Nos', ['6A', '16A']]] },
+  { id: 'el-sg', n: 'Switchgear & DBs', hsn: '8536', brands: ['Havells', 'Legrand', 'Schneider', 'L&T', 'ABB', 'Siemens', 'Hager', 'Indo Asian'], items: [
+   ['MCB SP C curve', 'Nos', ['6A', '10A', '16A', '20A', '25A', '32A', '40A', '63A']], ['MCB DP C curve', 'Nos', ['16A', '25A', '32A', '40A', '63A']], ['MCB TP C curve', 'Nos', ['16A', '32A', '63A']], ['RCCB 2 pole 30 mA', 'Nos', ['25A', '40A', '63A']], ['RCCB 4 pole 30 mA', 'Nos', ['40A', '63A']],
+   ['Isolator', 'Nos', ['DP 40A', 'DP 63A', 'FP 63A']], ['Distribution board SPN double door', 'Nos', ['4 way', '6 way', '8 way', '12 way'], '8538'], ['Distribution board TPN', 'Nos', ['4 way', '6 way', '8 way', '12 way'], '8538'], ['Changeover switch', 'Nos', ['32A', '63A']]] },
+  { id: 'el-light', n: 'Lighting', hsn: '9405', brands: ['Philips', 'Havells', 'Syska', 'Wipro', 'Crompton', 'Bajaj', 'Surya', 'Orient'], items: [
+   ['LED bulb', 'Nos', ['5W', '7W', '9W', '12W', '15W', '20W'], '8539'], ['LED batten 4 ft', 'Nos', ['20W', '36W'], '8539'], ['LED panel round', 'Nos', ['6W', '12W', '15W', '18W']], ['LED panel square', 'Nos', ['6W', '12W', '18W']], ['COB spot light', 'Nos', ['3W', '7W', '12W']],
+   ['LED flood light', 'Nos', ['20W', '50W', '100W']], ['LED strip 5 m', 'Roll', ['Warm white', 'Cool white']], ['Street light LED', 'Nos', ['24W', '45W']]] },
+  { id: 'el-fan', n: 'Fans', hsn: '8414', brands: ['Havells', 'Crompton', 'Orient', 'Usha', 'Bajaj', 'Atomberg', 'V-Guard', 'Polycab'], items: [
+   ['Ceiling fan', 'Nos', ['900 mm', '1200 mm', '1400 mm']], ['BLDC ceiling fan', 'Nos', ['1200 mm']], ['Exhaust fan', 'Nos', ['150 mm', '200 mm', '250 mm', '300 mm']], ['Pedestal fan', 'Nos', ['400 mm']], ['Wall fan', 'Nos', ['400 mm']]] },
+  { id: 'el-cond', n: 'Conduits & accessories', hsn: '3917', brands: ['Precision', 'AKG', 'Finolex', 'Polycab', 'Supreme', 'Sudhakar'], items: [
+   ['PVC conduit pipe 3 m', 'Length', SZ.cond], ['PVC bend', 'Nos', SZ.cond], ['Junction box', 'Nos', ['1 way 20 mm', '2 way 20 mm', '3 way 20 mm', '4 way 20 mm', '1 way 25 mm', '2 way 25 mm', '3 way 25 mm', '4 way 25 mm'], '3926'], ['Wiring clamp (box of 144)', 'Box', SZ.cond, '3926'], ['Flexible conduit', 'Roll', ['20 mm', '25 mm']], ['PVC coupler', 'Nos', SZ.cond]] },
+  { id: 'el-acc', n: 'Earthing & accessories', hsn: '8536', brands: ['Polycab', 'Havells', 'Anchor', 'Steelgrip', '3M', 'Dowells'], items: [
+   ['Insulation tape', 'Nos', ['Black', 'Red', 'Blue', 'Green'], '3919'], ['Cable tie (pkt of 100)', 'Pkt', ['100 mm', '150 mm', '200 mm', '300 mm'], '3926'], ['Copper lug', 'Nos', ['1.5 sqmm', '2.5 sqmm', '4 sqmm', '6 sqmm', '10 sqmm'], '8536'], ['Earthing electrode GI', 'Nos', ['1.5 m', '2 m', '3 m'], '7308'], ['Earthing compound bag', 'Nos', ['25 kg'], '3824'], ['Doorbell', 'Nos', ['Ding dong', 'Musical'], '8531']] }
+ ] },
+ { id: 'pl', n: 'Plumbing', subs: [
+  { id: 'pl-cpvc', n: 'CPVC pipes & fittings', hsn: '3917', brands: ['Astral', 'Ashirvad', 'Supreme', 'Finolex', 'Prince', 'Ajay', 'Kisan'], items: [
+   ['CPVC pipe SDR 11 3 m', 'Length', SZ.in], ['CPVC elbow 90°', 'Nos', SZ.in], ['CPVC tee', 'Nos', SZ.in], ['CPVC coupler', 'Nos', SZ.in], ['CPVC MTA', 'Nos', SZ.in], ['CPVC FTA', 'Nos', SZ.in], ['CPVC brass elbow', 'Nos', ['1/2"', '3/4"']], ['CPVC ball valve', 'Nos', SZ.in, '8481'], ['CPVC end cap', 'Nos', SZ.in], ['CPVC solvent cement', 'Nos', ['59 ml', '118 ml', '237 ml'], '3506']] },
+  { id: 'pl-upvc', n: 'uPVC pipes & fittings', hsn: '3917', brands: ['Astral', 'Supreme', 'Finolex', 'Prince', 'Ashirvad'], items: [
+   ['uPVC pipe SCH 40 3 m', 'Length', SZ.in], ['uPVC elbow 90°', 'Nos', SZ.in], ['uPVC tee', 'Nos', SZ.in], ['uPVC MTA', 'Nos', SZ.in], ['uPVC FTA', 'Nos', SZ.in], ['uPVC ball valve', 'Nos', SZ.in, '8481']] },
+  { id: 'pl-swr', n: 'SWR & drainage', hsn: '3917', brands: ['Supreme', 'Astral', 'Finolex', 'Prince', 'Ashirvad'], items: [
+   ['SWR pipe 3 m', 'Length', SZ.swr], ['SWR bend 87.5°', 'Nos', SZ.swr], ['SWR single tee', 'Nos', SZ.swr], ['SWR P trap', 'Nos', ['75 mm', '110 mm']], ['Nahani trap', 'Nos', ['75 x 50 mm', '110 x 75 mm']], ['Gully trap', 'Nos', ['110 mm']], ['Floor drain / cockroach trap', 'Nos', ['4"', '5"', '6"'], '7324']] },
+  { id: 'pl-pvc', n: 'PVC pressure pipes', hsn: '3917', brands: ['Finolex', 'Supreme', 'Kisan', 'Prince', 'Ori-Plast'], items: [
+   ['PVC pipe 4 kg/cm² 6 m', 'Length', ['20 mm', '25 mm', '32 mm', '40 mm', '50 mm', '63 mm', '75 mm', '90 mm', '110 mm']], ['PVC pipe 6 kg/cm² 6 m', 'Length', ['20 mm', '25 mm', '32 mm', '40 mm', '50 mm', '63 mm', '75 mm', '90 mm', '110 mm']], ['PVC elbow', 'Nos', ['20 mm', '25 mm', '32 mm', '40 mm', '50 mm', '63 mm']], ['PVC tee', 'Nos', ['20 mm', '25 mm', '32 mm', '40 mm', '50 mm', '63 mm']], ['PVC solvent cement', 'Nos', ['100 ml', '250 ml', '500 ml'], '3506']] },
+  { id: 'pl-gi', n: 'GI pipes & fittings', hsn: '7306', brands: ['Tata', 'Jindal', 'Apollo', 'Surya'], items: [
+   ['GI pipe medium 6 m', 'Length', SZ.in], ['GI elbow', 'Nos', SZ.in, '7307'], ['GI tee', 'Nos', SZ.in, '7307'], ['GI socket', 'Nos', SZ.in, '7307'], ['GI union', 'Nos', SZ.in, '7307'], ['GI nipple', 'Nos', SZ.in, '7307']] },
+  { id: 'pl-tap', n: 'Taps & sanitary fittings', hsn: '8481', brands: ['Jaquar', 'Hindware', 'Parryware', 'Cera', 'Essco', 'Kohler', 'Johnson'], items: [
+   ['Bib cock', 'Nos', ['Short body', 'Long body']], ['Pillar cock', 'Nos', ['']], ['Angle valve', 'Nos', ['']], ['Sink cock', 'Nos', ['Wall mounted', 'Table mounted']], ['Health faucet with tube', 'Set', [''], '3922'], ['Overhead shower', 'Nos', ['4"', '6"', '8"']], ['Wall mixer', 'Nos', ['2 in 1', '3 in 1']], ['Concealed stop cock', 'Nos', ['15 mm', '20 mm']], ['Connection pipe', 'Nos', ['12"', '18"', '24"'], '3917'], ['Wash basin', 'Nos', ['Wall hung', 'Table top'], '6910'], ['EWC with seat', 'Set', ['Floor mounted', 'Wall hung'], '6910']] },
+  { id: 'pl-valve', n: 'Valves', hsn: '8481', brands: ['Zoloto', 'Sant', 'Leader', 'Astral', 'Ashirvad'], items: [
+   ['Brass ball valve', 'Nos', SZ.in], ['Gate valve', 'Nos', SZ.in], ['Foot valve', 'Nos', ['1"', '1 1/4"', '1 1/2"', '2"']], ['Non-return valve', 'Nos', ['1"', '1 1/4"', '1 1/2"']], ['Float valve', 'Nos', ['1/2"', '3/4"', '1"']]] },
+  { id: 'pl-tank', n: 'Water tanks', hsn: '3925', brands: ['Sintex', 'Supreme', 'Vectus', 'Plasto', 'Penguin'], items: [
+   ['Water tank 3 layer', 'Nos', ['500 L', '750 L', '1000 L', '1500 L', '2000 L']]] },
+  { id: 'pl-pump', n: 'Pumps', hsn: '8413', brands: ['Crompton', 'Kirloskar', 'CRI', 'Texmo', 'V-Guard', 'Lubi', 'Havells'], items: [
+   ['Self-priming monoblock pump', 'Nos', ['0.5 HP', '1 HP']], ['Openwell submersible pump', 'Nos', ['0.5 HP', '1 HP', '1.5 HP']], ['Borewell submersible pump', 'Nos', ['1 HP', '1.5 HP', '2 HP']], ['Pressure booster pump', 'Nos', ['0.5 HP', '1 HP']]] },
+  { id: 'pl-acc', n: 'Plumbing accessories', hsn: '3917', brands: ['Astral', 'Ashirvad', 'Pidilite', 'Unik'], items: [
+   ['Teflon tape', 'Nos', ['12 mm x 10 m'], '3919'], ['Pipe clamp', 'Nos', SZ.in, '7326'], ['Hose pipe 30 m', 'Roll', ['1/2"', '3/4"', '1"']], ['Waste coupling', 'Nos', ['32 mm', '40 mm']], ['Bottle trap', 'Nos', ['32 mm', '40 mm']]] }
+ ] },
+ { id: 'hw', n: 'Hardware', subs: [
+  { id: 'hw-fix', n: 'Fasteners & anchors', hsn: '7318', brands: ['Fischer', 'Hilti', 'Unbrako', 'Nettlefolds', 'Generic'], items: [
+   ['Wood screw (box of 100)', 'Box', ['6 x 1"', '8 x 1 1/2"', '10 x 2"']], ['Self-drilling screw (box of 100)', 'Box', ['10 x 1"', '12 x 1 1/2"']], ['Anchor fastener', 'Nos', ['M8', 'M10', 'M12']], ['Wall plug (pkt of 100)', 'Pkt', ['6 mm', '8 mm', '10 mm'], '3926'], ['Wire nails', 'Kg', ['1"', '2"', '3"']], ['Concrete nails (box)', 'Box', ['1"', '1 1/2"', '2"']]] },
+  { id: 'hw-hand', n: 'Hand tools', hsn: '8205', brands: ['Taparia', 'Stanley', 'Bosch', 'Jhalani', 'Pye'], items: [
+   ['Screwdriver set', 'Set', ['']], ['Combination plier', 'Nos', ['6"', '8"']], ['Hammer', 'Nos', ['250 g', '500 g', '1 kg']], ['Spanner set', 'Set', ['6-22 mm']], ['Measuring tape', 'Nos', ['3 m', '5 m', '7.5 m'], '9017'], ['Hacksaw frame', 'Nos', ['12"']], ['Pipe wrench', 'Nos', ['12"', '18"', '24"'], '8204']] },
+  { id: 'hw-power', n: 'Power tools', hsn: '8467', brands: ['Bosch', 'Makita', 'DeWalt', 'Stanley', 'Dongcheng', 'Black+Decker'], items: [
+   ['Impact drill', 'Nos', ['10 mm', '13 mm']], ['Rotary hammer', 'Nos', ['20 mm', '26 mm']], ['Angle grinder', 'Nos', ['100 mm', '125 mm']], ['Cordless drill', 'Nos', ['12V', '18V']], ['Drill bit set', 'Set', ['Masonry', 'Wood', 'Metal'], '8207'], ['Cutting wheel', 'Nos', ['4"', '14"'], '6804']] },
+  { id: 'hw-adh', n: 'Adhesives & sealants', hsn: '3506', brands: ['Pidilite', 'Anabond', 'Araldite', '3M', 'Dr. Fixit'], items: [
+   ['Epoxy putty', 'Nos', ['50 g', '100 g', '500 g']], ['Silicone sealant', 'Nos', ['280 ml'], '3214'], ['Synthetic adhesive', 'Nos', ['100 g', '250 g', '1 kg']], ['Waterproofing liquid', 'Ltr', ['1 L', '5 L', '20 L'], '3824'], ['Spray paint', 'Nos', ['400 ml'], '3208']] },
+  { id: 'hw-door', n: 'Door & furniture fittings', hsn: '8302', brands: ['Godrej', 'Hettich', 'Ebco', 'Dorset', 'Europa', 'Link'], items: [
+   ['Butt hinge (pair)', 'Pair', ['3"', '4"']], ['Auto hinge (pair)', 'Pair', ['0 crank', '8 crank', '15 crank']], ['Tower bolt', 'Nos', ['4"', '6"', '8"', '10"']], ['Door handle', 'Nos', ['6"', '8"', '10"']], ['Mortise lock', 'Set', ['']], ['Padlock', 'Nos', ['40 mm', '50 mm', '65 mm'], '8301'], ['Drawer channel (pair)', 'Pair', ['12"', '16"', '18"', '20"']], ['Door closer', 'Nos', ['']]] }
+ ] }
+];
+const SUBS = {}; CAT.forEach(c => c.subs.forEach(x => { x.grp = c.n; SUBS[x.id] = x; }));
+const myTpl = () => biz.tpl || [];              // the vendor's own item templates
+function subItems(sid) { return (SUBS[sid] ? SUBS[sid].items.map(i => ({ name: i[0], unit: i[1], sizes: i[2], hsn: i[3] || SUBS[sid].hsn, gst: 18 })) : []).concat(myTpl().filter(t => t.sub === sid)); }
+function supplyBrands(sid) { const s = (biz.supply || {})[sid]; return s && s.length ? s : (SUBS[sid] ? SUBS[sid].brands : []); }
+
+/* "What do you supply?" */
+let SUP = null;
+function supplySheet(first) {
+  SUP = JSON.parse(JSON.stringify(biz.supply || {}));
+  const b = sheet(first ? 'What do you supply?' : 'Item catalogue');
+  const draw = () => {
+    b.innerHTML = `<div class="mu">${first ? 'Tick the product groups you deal in and the brands you supply. Your item list and Excel template are made from this; you can change it any time from the menu.' : 'Product groups and brands you supply. Tick a group, then tap the brands you sell in it.'}</div>
+     ${CAT.map(c => `<div class="card"><h3 style="font-size:19px">${esc(c.n)}</h3>${c.subs.map(x => { const on = !!SUP[x.id]; return `<label class="tick"><input type="checkbox" data-sup="${x.id}"${on ? ' checked' : ''}><span style="flex:1"><b>${esc(x.n)}</b><span class="mu" style="display:block">${x.items.length + myTpl().filter(t => t.sub === x.id).length} item types</span></span></label>${on ? `<div class="chips" style="flex-wrap:wrap;padding:4px 0 10px 32px">${x.brands.concat((SUP[x.id] || []).filter(n => !x.brands.includes(n))).map(n => `<button type="button" class="${SUP[x.id].includes(n) ? 'on' : ''}" data-supb="${x.id}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}<button type="button" data-supadd="${x.id}">+ Other brand</button></div>` : ''}`; }).join('')}</div>`).join('')}
+     <div class="g2" style="position:sticky;bottom:-18px;background:var(--bg);padding:10px 0">${first ? '<button class="btn bo" data-a="close">Later</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="supSave">Save</button></div>`;
+  };
+  draw();
+  b.addEventListener('change', ev => { const t = ev.target; if (t.dataset.sup) { if (t.checked) SUP[t.dataset.sup] = []; else delete SUP[t.dataset.sup]; const y = top().querySelector('.sheet').scrollTop; draw(); top().querySelector('.sheet').scrollTop = y; } });
+  b.addEventListener('click', ev => {
+    const c = ev.target.closest('[data-supb],[data-supadd]'); if (!c) return; ev.stopPropagation();
+    const sid = c.dataset.supb || c.dataset.supadd, y = top().querySelector('.sheet').scrollTop;
+    if (c.dataset.supadd) { askText('Brand name', '', n => { if (n && !SUP[sid].includes(n)) SUP[sid].push(n); draw(); top().querySelector('.sheet').scrollTop = y; }); return; }
+    const n = c.dataset.n, a = SUP[sid]; if (a.includes(n)) a.splice(a.indexOf(n), 1); else a.push(n); draw(); top().querySelector('.sheet').scrollTop = y;
+  });
+}
+function askText(title, v, cb) { const b = sheet(title); b.innerHTML = `<input id="at-v" value="${esc(v)}"><button class="btn bp" style="width:100%;margin-top:10px" id="at-ok">OK</button>`; const i = b.querySelector('#at-v'); i.focus(); b.querySelector('#at-ok').addEventListener('click', () => { const x = i.value.trim(); closeSheet(); cb(x); }); }
+
+/* Quick create: one catalogue item × sizes × brands → many products, then rates in a grid */
+let QB = null;
+function quickSheet(sid) {
+  const mine = Object.keys(biz.supply || {}), all = CAT.flatMap(c => c.subs.map(x => x.id));
+  sid = sid || mine[0] || all[0];
+  QB = { sid, item: 0, sizes: null, brands: null };
+  const b = sheet('Add products from catalogue');
+  const draw = () => {
+    const items = subItems(QB.sid), it = items[QB.item] || items[0]; if (!it) return;
+    if (!QB.sizes) QB.sizes = it.sizes.slice(); if (!QB.brands) QB.brands = supplyBrands(QB.sid).slice(0, (biz.supply || {})[QB.sid] && biz.supply[QB.sid].length ? 99 : 1);
+    const brands = [...new Set(supplyBrands(QB.sid).concat(SUBS[QB.sid] ? SUBS[QB.sid].brands : []))];
+    const n = Math.max(1, QB.sizes.length) * QB.brands.length;
+    b.innerHTML = `<label for="qb-sub">Product group</label><select id="qb-sub">${mine.length ? `<optgroup label="What you supply">${mine.map(id => `<option value="${id}"${id === QB.sid ? ' selected' : ''}>${esc(SUBS[id] ? SUBS[id].grp + ' › ' + SUBS[id].n : id)}</option>`).join('')}</optgroup>` : ''}<optgroup label="All groups">${all.filter(id => !mine.includes(id)).map(id => `<option value="${id}"${id === QB.sid ? ' selected' : ''}>${esc(SUBS[id].grp + ' › ' + SUBS[id].n)}</option>`).join('')}</optgroup></select>
+     <label for="qb-item">Item</label><select id="qb-item">${items.map((x, i) => `<option value="${i}"${i === QB.item ? ' selected' : ''}>${esc(x.name)}${x.own ? ' (my template)' : ''}</option>`).join('')}</select>
+     <div class="mu" style="margin-top:4px">Unit ${esc(it.unit)} · HSN ${esc(it.hsn || '')} · GST ${esc(it.gst)}%</div>
+     ${it.sizes.length && !(it.sizes.length === 1 && !it.sizes[0]) ? `<label>Sizes</label><div class="chips" style="flex-wrap:wrap">${it.sizes.map(z => `<button type="button" class="${QB.sizes.includes(z) ? 'on' : ''}" data-qz="${esc(z)}">${esc(z)}</button>`).join('')}</div>` : ''}
+     <label>Brands</label><div class="chips" style="flex-wrap:wrap">${brands.map(z => `<button type="button" class="${QB.brands.includes(z) ? 'on' : ''}" data-qbr="${esc(z)}">${esc(z)}</button>`).join('')}</div>
+     <div class="g2" style="margin-top:14px"><button class="btn bo" data-a="tplNew" data-i="${QB.sid}">My item template</button><button class="btn bp" data-a="qbMake" ${n && QB.brands.length ? '' : 'disabled'}>Make ${QB.brands.length ? n : 0} products</button></div>
+     <div class="mu" style="margin-top:8px">Products already in your list are skipped. Next you type the rates in one table.</div>`;
+  };
+  QB.draw = draw; draw();
+  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'qb-sub') { QB = { sid: t.value, item: 0, sizes: null, brands: null, draw }; draw(); } if (t.id === 'qb-item') { QB.item = +t.value; QB.sizes = null; draw(); } });
+  b.addEventListener('click', ev => { const c = ev.target.closest('[data-qz],[data-qbr]'); if (!c) return; ev.stopPropagation(); const a = c.dataset.qz != null ? QB.sizes : QB.brands, v = c.dataset.qz != null ? c.dataset.qz : c.dataset.qbr; if (a.includes(v)) a.splice(a.indexOf(v), 1); else a.push(v); draw(); });
+}
+function qbMake() {
+  const it = subItems(QB.sid)[QB.item], sx = SUBS[QB.sid] || {}, made = [];
+  const sizes = QB.sizes.length ? QB.sizes : [''];
+  QB.brands.forEach(br => sizes.forEach(z => {
+    if (S.products.some(p => norm(p.name) === norm(it.name) && norm(p.size) === norm(z) && norm(p.brand) === norm(br))) return;
+    const p = { id: uid(), name: it.name, size: z, brand: br, cat: sx.n || it.cat || '', grp: sx.grp || '', unit: it.unit, hsn: it.hsn || '', gst: num(it.gst ?? 18), rate: '', stock: 0, active: true, added: today() };
+    put('products', p); made.push(p.id);
+    if (!S.brands.find(b => b.name.toLowerCase() === br.toLowerCase())) put('brands', { id: uid(), name: br });
+  }));
+  closeSheet(); render();
+  if (!made.length) { toast('All of these are already in your products'); return; }
+  rateGrid(made, it.name);
+}
+function rateGrid(ids, title) {
+  const b = sheet('Rates · ' + (title || ids.length + ' products')), lv = levels(), c = can('cost');
+  b.innerHTML = `<div class="mu">Type what you know; empty boxes can be filled later. Rates are without GST.</div><div class="scroll" style="margin-top:8px"><table class="stm rg" style="min-width:${420 + lv.length * 90 + (c ? 180 : 0)}px"><tr><th>Product</th><th class="n">Rate</th>${lv.map(l => `<th class="n">${esc(l.name)}</th>`).join('')}<th class="n">MRP</th>${c ? '<th class="n">Cost</th><th class="n">Supplier price</th>' : ''}<th class="n">Stock</th></tr>
+   ${ids.map(id => { const p = get('products', id); if (!p) return ''; const f = (k, v) => `<td class="n"><input data-rg="${id}" data-k="${k}" inputmode="decimal" value="${esc(v ?? '')}" style="width:80px;padding:6px" aria-label="${esc(k)} for ${esc(pName(p))}"></td>`; return `<tr><td><b>${esc(pName(p))}</b><span class="mu" style="display:block">${esc(p.brand || '')} · ${esc(p.unit)}</span></td>${f('rate', p.rate)}${lv.map(l => f('lv:' + l.id, (p.lv || {})[l.id])).join('')}${f('mrp', p.mrp)}${c ? f('cost', p.cost) + f('spr', p.spr) : ''}${f('stock', p.stock || '')}</tr>`; }).join('')}</table></div>
+   <button class="btn bp" style="width:100%;margin-top:12px" data-a="rgSave">Save rates</button>`;
+  RG = ids;
+}
+let RG = [];
+function rgSave() {
+  const ch = {};
+  top().querySelectorAll('[data-rg]').forEach(e => { (ch[e.dataset.rg] = ch[e.dataset.rg] || {})[e.dataset.k] = e.value.trim(); });
+  Object.keys(ch).forEach(id => { const p = get('products', id); if (!p) return; const v = ch[id];
+    ['rate', 'mrp', 'cost', 'spr'].forEach(k => { if (v[k] != null) p[k] = v[k] === '' ? '' : num(v[k]); });
+    Object.keys(v).filter(k => k.startsWith('lv:')).forEach(k => { p.lv = p.lv || {}; if (num(v[k]) > 0) p.lv[k.slice(3)] = num(v[k]); else delete p.lv[k.slice(3)]; });
+    put('products', p); if (v.stock != null && v.stock !== '' && num(v.stock) !== num(p.stock)) adjStock(id, r2(num(v.stock) - num(p.stock)), 'Opening stock');
+  });
+  closeSheet(); render(); toast(Object.keys(ch).length + ' products saved');
+}
+function tplSheet(sid) {
+  const b = sheet('My item template');
+  b.innerHTML = `<div class="mu">An item you sell that is not in the catalogue. It then shows in Add products and in the Excel template.</div>
+   <label for="tp-sub">Product group</label><select id="tp-sub">${CAT.map(c => `<optgroup label="${esc(c.n)}">${c.subs.map(x => `<option value="${x.id}"${x.id === sid ? ' selected' : ''}>${esc(x.n)}</option>`).join('')}</optgroup>`).join('')}</select>
+   <label for="tp-name">Item name</label><input id="tp-name" placeholder="e.g. Gang box 6 module deep">
+   <div class="g3"><div><label for="tp-unit">Unit</label><select id="tp-unit">${UNITS.map(u => `<option>${u}</option>`).join('')}</select></div><div><label for="tp-hsn">HSN</label><input id="tp-hsn" inputmode="numeric" value="${esc((SUBS[sid] || {}).hsn || '')}"></div><div><label for="tp-gst">GST %</label><select id="tp-gst">${[0, 5, 12, 18, 28].map(g => `<option${g === 18 ? ' selected' : ''}>${g}</option>`).join('')}</select></div></div>
+   <label for="tp-sizes">Sizes, separated by commas</label><input id="tp-sizes" placeholder='e.g. 1/2", 3/4", 1"'>
+   <button class="btn bp" style="width:100%;margin-top:12px" data-a="tplSave">Save template</button>
+   ${myTpl().length ? `<div class="sh"><h2 style="font-size:18px">My templates</h2></div>${myTpl().map((t, i) => `<div class="ln row"><b style="flex:1">${esc(t.name)}<span class="mu" style="display:block;font-weight:400">${esc((SUBS[t.sub] || {}).n || '')} · ${esc(t.sizes.filter(Boolean).join(', ') || 'no sizes')}</span></b><button class="x" data-a="tplDel" data-i="${i}" aria-label="Delete template">×</button></div>`).join('')}` : ''}`;
+}
+
+/* Excel template: every price in one file */
+let xlsxP = null;
+function xlsxLib() { return xlsxP || (xlsxP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => res(window.XLSX); s.onerror = () => { xlsxP = null; rej(new Error('net')); }; document.head.appendChild(s); })); }
+const PCOLS = () => ['Item code', 'Group', 'Category', 'Item name', 'Size', 'Brand', 'Model / range', 'Unit', 'HSN', 'GST %', 'MRP', 'List price', 'Normal rate'].concat(levels().map(l => l.name + ' rate'), ['Buying cost', 'Supplier', 'Supplier price', 'Stock', 'Min stock', 'Qty 1', 'Rate at qty 1', 'Qty 2', 'Rate at qty 2', 'Free: buy', 'Free: get', 'Offer rate', 'Offer from', 'Offer till', 'Show to shops']);
+function prodRowX(p) { const sl = (p.slabs || []).slice().sort((a, b) => num(a.min) - num(b.min)), o = p.offer || {}, f = p.free || {}, c = can('cost');
+  return [p.code || '', p.grp || '', p.cat || '', p.name, p.size || '', p.brand || '', p.model || '', p.unit || 'Nos', p.hsn || '', p.gst ?? 18, p.mrp || '', p.lp || '', p.rate || ''].concat(levels().map(l => (p.lv || {})[l.id] || ''), [c ? p.cost || '' : '', p.sup || '', c ? p.spr || '' : '', p.stock ?? '', p.min || '', sl[0] ? sl[0].min : '', sl[0] ? sl[0].rate : '', sl[1] ? sl[1].min : '', sl[1] ? sl[1].rate : '', f.buy || '', f.get || '', o.rate || '', o.from || '', o.to || '', p.active === false ? 'No' : 'Yes']); }
+async function makeTemplate(withCat) {
+  const X = await xlsxLib(), wb = X.utils.book_new();
+  const rows = [PCOLS()].concat(S.products.map(prodRowX));
+  if (withCat) Object.keys(biz.supply || {}).forEach(sid => { const sx = SUBS[sid]; subItems(sid).forEach(it => (it.sizes.length ? it.sizes : ['']).forEach(z => supplyBrands(sid).forEach(br => {
+    if (S.products.some(p => norm(p.name) === norm(it.name) && norm(p.size) === norm(z) && norm(p.brand) === norm(br))) return;
+    rows.push(prodRowX({ grp: sx ? sx.grp : '', cat: sx ? sx.n : '', name: it.name, size: z, brand: br, unit: it.unit, hsn: it.hsn, gst: it.gst ?? 18, stock: '' }));
+  }))); });
+  const sh = (data, w) => { const ws = X.utils.aoa_to_sheet(data); ws['!cols'] = data[0].map((h, i) => ({ wch: w && w[i] || Math.max(10, String(h).length + 2) })); ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(1, data.length - 1), c: data[0].length - 1 } }) }; ws['!freeze'] = { xSplit: 0, ySplit: 1 }; return ws; };
+  const readme = [['ListOut Vendors – import template'], [''], ['Fill the sheets, then open ListOut Vendors → Menu → Connect your software → Excel: import. Keep the column headings as they are.'], [''],
+    ['Products', 'One row per product. Rows are matched by Item code, or else by Item name + Size + Brand; matching rows are updated, new rows are added. Catalogue rows you leave without any rate, price or stock are skipped, so delete nothing: just fill what you sell.'],
+    ['Normal rate', 'Your selling rate to shops, without GST.'], ['<Level> rate', 'Rate for shops on that price level (e.g. Special, Dealer). A new "<name> rate" column makes a new price level.'],
+    ['List price', 'The company price list rate (before discount).'], ['MRP', 'Maximum retail price printed on the product.'], ['Buying cost', 'Your landing cost (hidden from staff without the cost right).'],
+    ['Supplier / Supplier price', 'Who you buy from and the price they give you.'], ['Qty 1 / Rate at qty 1', 'Quantity scheme: from this quantity the lower rate applies. Two levels are possible.'],
+    ['Free: buy / get', 'Free goods, e.g. buy 12 get 1.'], ['Offer rate / from / till', 'An offer rate for a period (dates as YYYY-MM-DD).'], ['Show to shops', 'No hides the product.'],
+    ['Shops', 'Your customer shops. Price level must be one of: ' + (levels().map(l => l.name).join(', ') || 'Normal') + ' (or empty for normal rate).'],
+    ['Shop rates', 'A special rate for one shop and one product. It comes before the price level rate.'], [''], ['HSN and GST in the catalogue rows are usual values; check them with your accountant.']];
+  X.utils.book_append_sheet(wb, sh(readme, [24, 110]), 'Read me');
+  X.utils.book_append_sheet(wb, sh(rows, [12, 12, 22, 34, 16, 14, 14, 8, 10, 7]), 'Products');
+  X.utils.book_append_sheet(wb, sh([['Shop name', 'Contact person', 'WhatsApp', 'Place', 'Address', 'GSTIN', 'Route', 'Price level', 'Credit limit', 'Credit days', 'Opening due', 'Latitude', 'Longitude']].concat(S.shops.map(s => [s.name, s.person || '', s.phone || '', s.place || '', s.address || '', s.gstin || '', (get('routes', s.routeId) || {}).name || '', (levels().find(l => l.id === s.level) || {}).name || '', s.limit || '', s.days || 30, s.open || '', s.lat || '', s.lng || ''])), [28, 16, 13, 14, 30]), 'Shops');
+  const sr = [['Shop name', 'Shop WhatsApp', 'Item code', 'Item name', 'Size', 'Brand', 'Special rate']]; S.shops.forEach(s => Object.keys(s.rates || {}).forEach(pid => { const p = get('products', pid); if (p) sr.push([s.name, s.phone || '', p.code || '', p.name, p.size || '', p.brand || '', s.rates[pid]]); }));
+  X.utils.book_append_sheet(wb, sh(sr, [28, 13, 12, 34, 14, 14, 12]), 'Shop rates');
+  const out = X.write(wb, { bookType: 'xlsx', type: 'array' });
+  return new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+async function saveBlob(name, blob) {
+  if (DL) return DL.save({ filename: name, data: blob });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+const canSave = () => !!DL || onWeb();
+let XI = null;
+async function readXlsx(file) {
+  const X = await xlsxLib(), wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  const get_ = n => { const k = wb.SheetNames.find(x => x.toLowerCase() === n.toLowerCase()); return k ? X.utils.sheet_to_json(wb.Sheets[k], { header: 1, defval: '', raw: true }) : null; };
+  const cell = v => v instanceof Date ? iso(v) : String(v ?? '').trim();
+  const tab_ = a => { if (!a || a.length < 2) return []; const h = a[0].map(x => cell(x).toLowerCase()); return a.slice(1).filter(r => r.some(x => cell(x))).map(r => { const o = {}; h.forEach((k, i) => { o[k] = cell(r[i]); }); return o; }); };
+  XI = { prod: tab_(get_('Products')), shops: tab_(get_('Shops')), rates: tab_(get_('Shop rates')) };
+  if (!XI.prod.length && wb.SheetNames.length === 1) XI.prod = tab_(get_(wb.SheetNames[0]));
+  return XI;
+}
+function findP(o) { const code = o['item code']; if (code) { const p = S.products.find(x => x.code && x.code === code); if (p) return p; } return S.products.find(x => norm(x.name) === norm(o['item name']) && norm(x.size) === norm(o['size']) && norm(x.brand) === norm(o['brand'])); }
+function findS(o) { const ph = ph10(o['whatsapp'] || o['shop whatsapp']); return (ph.length === 10 && S.shops.find(s => ph10(s.phone) === ph)) || S.shops.find(s => s.name.toLowerCase() === String(o['shop name'] || '').toLowerCase()); }
+const xFilled = o => ['normal rate', 'mrp', 'list price', 'buying cost', 'supplier price', 'stock'].concat(levels().map(l => l.name.toLowerCase() + ' rate')).some(k => o[k] !== undefined && o[k] !== '');
+function xiSummary() { const skip = XI.prod.filter(o => o['item name'] && !findP(o) && !xFilled(o)).length, np = XI.prod.filter(o => o['item name'] && !findP(o) && xFilled(o)).length, up = XI.prod.filter(o => o['item name'] && findP(o)).length, ns = XI.shops.filter(o => o['shop name'] && !findS(o)).length, us = XI.shops.filter(o => o['shop name'] && findS(o)).length;
+  return `<div class="card"><b>Ready to import</b><div class="mu">Products: ${np} new, ${up} to update${skip ? `, ${skip} empty catalogue rows skipped` : ''} · Shops: ${ns} new, ${us} to update · Shop rates: ${XI.rates.filter(o => o['special rate']).length}</div></div>`; }
+function xiRun() {
+  const nv = v => v === '' || v == null ? '' : num(v), c = can('cost');
+  // price levels named in the headings
+  const lvH = XI.prod.length ? Object.keys(XI.prod[0]).filter(k => / rate$/.test(k) && !['normal rate', 'offer rate', 'special rate'].includes(k) && !/^rate at/.test(k)) : [];
+  biz.levels = levels(); lvH.forEach(k => { const n = k.replace(/ rate$/, ''); if (!biz.levels.find(l => l.name.toLowerCase() === n)) biz.levels.push({ id: uid(), name: n.replace(/\b\w/g, m => m.toUpperCase()) }); }); putBiz();
+  let np = 0, ns = 0, nr = 0;
+  XI.prod.forEach(o => { if (!o['item name']) return; const old = findP(o); if (!old && !xFilled(o)) return; const p = old ? Object.assign({}, old) : { id: uid(), stock: 0, added: today(), active: true };
+    const set = (k, col, f) => { if (o[col] != null && o[col] !== '') p[k] = f ? f(o[col]) : o[col]; };
+    set('code', 'item code'); set('grp', 'group'); set('cat', 'category'); set('name', 'item name'); p.size = o['size'] ?? p.size ?? ''; set('brand', 'brand'); set('model', 'model / range'); set('unit', 'unit'); set('hsn', 'hsn'); set('gst', 'gst %', num);
+    set('mrp', 'mrp', nv); set('lp', 'list price', nv); set('rate', 'normal rate', nv); set('sup', 'supplier'); set('min', 'min stock', nv); if (c) { set('cost', 'buying cost', nv); set('spr', 'supplier price', nv); }
+    levels().forEach(l => { const v = o[l.name.toLowerCase() + ' rate']; if (v !== undefined && v !== '') { p.lv = p.lv || {}; p.lv[l.id] = num(v); } });
+    const sl = [[o['qty 1'], o['rate at qty 1']], [o['qty 2'], o['rate at qty 2']]].filter(x => num(x[0]) > 0 && num(x[1]) > 0).map(x => ({ min: num(x[0]), rate: num(x[1]) })); if (sl.length || o['qty 1'] !== undefined) p.slabs = sl;
+    if (o['free: buy'] !== undefined) p.free = { buy: nv(o['free: buy']), get: nv(o['free: get']) };
+    if (o['offer rate'] !== undefined) p.offer = { label: (p.offer || {}).label || 'Offer', rate: nv(o['offer rate']), from: o['offer from'] || '', to: o['offer till'] || '' };
+    if (o['show to shops']) p.active = !/^n/i.test(o['show to shops']);
+    if (!p.unit) p.unit = 'Nos'; if (p.gst == null || p.gst === '') p.gst = 18;
+    const was = old ? num(old.stock) : 0; p.stock = was; put('products', p); np++;
+    if (o['stock'] !== '' && o['stock'] != null && num(o['stock']) !== was) adjStock(p.id, r2(num(o['stock']) - was), old ? 'Stock from Excel' : 'Opening stock (Excel)');
+    if (p.brand && !S.brands.find(b => b.name.toLowerCase() === p.brand.toLowerCase())) put('brands', { id: uid(), name: p.brand });
+  });
+  XI.shops.forEach(o => { if (!o['shop name']) return; const old = findS(o), s = old ? Object.assign({}, old) : { id: uid(), added: today(), days: 30 };
+    s.name = o['shop name']; const st = (k, col, f) => { if (o[col] !== undefined && o[col] !== '') s[k] = f ? f(o[col]) : o[col]; };
+    st('person', 'contact person'); st('phone', 'whatsapp', ph10); st('place', 'place'); st('address', 'address'); st('gstin', 'gstin', v => v.toUpperCase()); st('limit', 'credit limit', num); st('days', 'credit days', num); st('open', 'opening due', num); st('lat', 'latitude', num); st('lng', 'longitude', num);
+    if (o['route']) { let r = S.routes.find(x => x.name.toLowerCase() === o['route'].toLowerCase()); if (!r) { r = { id: uid(), name: o['route'], orderDays: [], delivDays: [], order: [] }; } if (!(r.order || []).includes(s.id)) r.order = (r.order || []).concat(s.id); put('routes', r); s.routeId = r.id; }
+    if (o['price level'] !== undefined) { const l = levels().find(x => x.name.toLowerCase() === String(o['price level']).toLowerCase()); s.level = l ? l.id : ''; }
+    put('shops', s); ns++;
+  });
+  XI.rates.forEach(o => { if (!o['special rate']) return; const s = findS(o), p = findP(o); if (!s || !p) return; s.rates = s.rates || {}; s.rates[p.id] = num(o['special rate']); put('shops', s); nr++; });
+  XI = null; closeAll(); render(); toast(np + ' products, ' + ns + ' shops, ' + nr + ' shop rates imported');
+}
+
 /* ================= actions ================= */
 const A = {
   close: closeSheet, menu: menuSheet, logout: () => { closeAll(); logout(); },
@@ -1124,7 +1365,7 @@ const A = {
   back() { goBack(); },
   pf(i) { if (i === '!low') { PF.low = !PF.low; PF.brand = ''; } else { PF.brand = i; PF.low = false; } render(); },
   sf(i) { SF.route = i; render(); },
-  fab() { ({ sales: () => A.newDoc({ orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn' }[SEG.sales]), prod: A.prodNew, shops: () => SEG.shops === 'routes' ? routeSheet({ id: uid(), name: '', orderDays: [], delivDays: [] }) : A.shopNew(), money: () => A.newMoney(SEG.money) })[TAB](); },
+  fab() { ({ sales: () => A.newDoc({ orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn' }[SEG.sales]), prod: A.prodAdd, shops: () => SEG.shops === 'routes' ? routeSheet({ id: uid(), name: '', orderDays: [], delivDays: [] }) : A.shopNew(), money: () => A.newMoney(SEG.money) })[TAB](); },
   /* products */
   prodNew() { prodSheet({ id: uid(), name: '', unit: 'Nos', gst: 18, stock: '', active: true }); },
   prodOpen(id) { const p = get('products', id); if (p) prodSheet(p); },
@@ -1135,7 +1376,8 @@ const A = {
     const name = val('pe-name'); if (!name) { toast('Type the product name'); return; }
     const old = get('products', P.id), stockNow = num(val('pe-stock'));
     Object.assign(P, { name, size: val('pe-size'), brand: val('pe-brand'), cat: val('pe-cat'), unit: val('pe-unit'), rate: num(val('pe-rate')), mrp: num(val('pe-mrp')) || '', gst: num(val('pe-gst')), hsn: val('pe-hsn'), code: val('pe-code'), min: num(val('pe-min')) || '', active: q('#pe-act').checked });
-    if (can('cost')) P.cost = num(val('pe-cost')) || ''; else if (old) P.cost = old.cost;
+    if (can('cost')) { P.cost = num(val('pe-cost')) || ''; P.sup = val('pe-sup'); P.spr = num(val('pe-spr')) || ''; } else if (old) { P.cost = old.cost; P.sup = old.sup; P.spr = old.spr; }
+    P.model = val('pe-model'); P.lp = num(val('pe-lp')) || ''; { const sx = CAT.flatMap(c => c.subs).find(x => x.n === P.cat); if (sx) P.grp = sx.grp; }
     P.lv = {}; top().querySelectorAll('[data-lvr]').forEach(e => { if (num(e.value) > 0) P.lv[e.dataset.lvr] = num(e.value); });
     P.slabs = P.slabs.filter(s => num(s.min) > 0 && num(s.rate) > 0).map(s => ({ min: num(s.min), rate: num(s.rate) }));
     P.free = { buy: num(val('pe-fb')) || '', get: num(val('pe-fg')) || '' }; P.offer = { label: val('pe-ol'), rate: num(val('pe-or')) || '', from: val('pe-of'), to: val('pe-ot') };
@@ -1223,12 +1465,27 @@ const A = {
   notify(i, el) { closeAll(); notifySheet(i || 'new', el && el.dataset.s); },
   /* settings, users */
   connect: connectSheet, impRun,
+  supply() { closeAll(); supplySheet(false); },
+  supSave() { biz.supply = SUP; Object.keys(SUP).forEach(sid => SUP[sid].forEach(n => { if (!S.brands.find(b => b.name.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); })); putBiz(); closeAll(); render(); const n = Object.keys(SUP).length; toast(n ? n + ' product groups saved' : 'Saved'); if (n && !S.products.length) setTimeout(() => quickSheet(), 300); },
+  prodAdd() { const b = sheet('Add product'); b.innerHTML = `<button class="btn bp" style="width:100%;justify-content:flex-start;margin-top:4px" data-a="prodQuick">From the catalogue – many sizes and brands at once</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="prodNew1">One product, typed in</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="xlSheet">From Excel – with all prices</button>`; },
+  prodQuick() { closeAll(); quickSheet(); },
+  prodNew1() { closeAll(); A.prodNew(); },
+  qbMake() { qbMake(); }, rgSave() { rgSave(); },
+  tplNew(sid) { tplSheet(sid); },
+  tplSave() { const name = val('tp-name'); if (!name) { toast('Type the item name'); return; } biz.tpl = myTpl().concat({ sub: val('tp-sub'), name, unit: val('tp-unit'), hsn: val('tp-hsn'), gst: num(val('tp-gst')), sizes: val('tp-sizes').split(',').map(x => x.trim()).filter(Boolean).concat(val('tp-sizes').trim() ? [] : ['']), own: 1 }); putBiz(); closeSheet(); if (QB && QB.draw && stack.length) { QB.sid = val('tp-sub') || QB.sid; QB.draw(); } toast('Template saved'); },
+  tplDel(i) { biz.tpl = myTpl().filter((t, j) => j !== +i); putBiz(); closeSheet(); tplSheet(QB && QB.sid); },
+  xlSheet() { closeAll(); const b = sheet('Excel template'); b.innerHTML = `<div class="mu">One Excel file for everything: products with all prices (normal, ${esc(levels().map(l => l.name).join(', ') || 'levels')}, list price, MRP, buying cost, supplier and supplier price, schemes, offers, stock), your shops with their price level, and each shop's special rates.</div>
+    <div class="card"><b>1 · Download the template</b><label class="tick" style="border:0"><input type="checkbox" id="xl-cat" ${Object.keys(biz.supply || {}).length ? 'checked' : 'disabled'}> Fill it with items from what I supply${Object.keys(biz.supply || {}).length ? '' : ' (choose in Item catalogue first)'}</label>${canSave() ? '<button class="btn bb" style="width:100%" data-a="xlDown">Download Excel template</button>' : '<div class="mu">Saving files is not available in this view.</div>'}<div class="mu" style="margin-top:6px">Your products and shops already in the app are in it too, so the same file also works as an export.</div></div>
+    <div class="card"><b>2 · Fill it in Excel or Google Sheets, then import</b><label class="btn bp" style="width:100%;margin-top:8px" for="xl-file">Choose filled Excel file</label><input type="file" id="xl-file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><div id="xl-pv"></div></div>`;
+    b.querySelector('#xl-file').addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return; const pv = b.querySelector('#xl-pv'); pv.innerHTML = '<div class="mu">Reading…</div>'; try { await readXlsx(f); pv.innerHTML = xiSummary() + (can('products') ? '<button class="btn bp" style="width:100%" data-a="xiRun">Import now</button>' : '<div class="mu">You need the products right to import.</div>'); } catch (e) { pv.innerHTML = `<div class="mu red">${e && e.message === 'net' ? 'The Excel reader needs internet the first time.' : 'This file could not be read.'}</div>`; } }); },
+  async xlDown() { try { toast('Making the Excel file…'); const blob = await makeTemplate(q('#xl-cat') && q('#xl-cat').checked); await saveBlob('ListOut Vendors template ' + today() + '.xlsx', blob); toast('Excel template saved'); } catch (e) { toast(e && e.message === 'net' ? 'The Excel maker needs internet the first time' : 'The file was not saved'); } },
+  xiRun() { xiRun(); },
   async pwaInstall() { if (!BIP) return; BIP.prompt(); try { await BIP.userChoice; } catch (e) { } BIP = null; render(); },
   async deskInstall() { try { const r = await DESK.install.request(); if (r === 'installed') { toast('Installing ListOut Vendors as an app…'); INST = instHTML(await DESK.install.state()); render(); } } catch (e) { toast('Install is not available here'); } },
   async deskOpen() { try { await DESK.install.open(); } catch (e) { } },
   async deskNotif() { try { const r = await DESK.permissions.request(['notifications']); if (r.notifications === 'granted') { closeAll(); deskRemind(true); toast('Reminders are on'); } else if (r.notifications === 'denied') await DESK.permissions.manage(); else toast('Reminders are not available'); } catch (e) { toast('Reminders are not available'); } },
   docPrint() { printDoc(get('docs', D.id)); },
-  exSave(k) { const r = exportData(k, val('ex-f'), val('ex-t')); if (!r.n) { toast('Nothing in these dates'); return; } DL.save({ filename: r.name, data: new Blob([r.text], { type: r.type }) }).then(() => toast(r.n + ' records saved'), () => toast('The file was not saved')); },
+  exSave(k) { const r = exportData(k, val('ex-f'), val('ex-t')); if (!r.n) { toast('Nothing in these dates'); return; } saveBlob(r.name, new Blob([r.text], { type: r.type })).then(() => toast(r.n + ' records saved'), () => toast('The file was not saved')); },
   exCopy(k) { const r = exportData(k, val('ex-f'), val('ex-t')); if (!r.n) { toast('Nothing in these dates'); return; } navigator.clipboard.writeText(r.text).then(() => toast(r.n + ' records copied'), () => toast('Copy is blocked here')); },
   tlSave() { biz.tally = {}; top().querySelectorAll('[data-tl]').forEach(e => { if (e.value.trim()) biz.tally[e.dataset.tl] = e.value.trim(); }); putBiz(); toast('Ledger names saved'); },
   bizSheet, users: usersSheet, backup: backupSheet, myPw: pwSheet,
@@ -1244,7 +1501,7 @@ const A = {
   },
   userDel() { if (UE.id === ME.id) { toast('You cannot delete your own login'); return; } confirmBox('Delete login ' + UE.login + '?', () => { del('users', UE.id); closeSheet(); closeSheet(); usersSheet(); }, 'Delete'); },
   async pwSave() { if (await hashPw(q('#pw-o').value, ME.salt) !== ME.hash) { toast('Current password is wrong'); return; } const n = q('#pw-n').value; if (n.length < 4) { toast('At least 4 characters'); return; } await setPw(ME, n); put('users', ME); closeAll(); toast('Password changed'); },
-  bkSave() { DL.save({ filename: 'ListOut Vendors backup ' + today() + '.json', data: new Blob([backupJson()], { type: 'application/json' }) }).then(() => toast('Backup saved'), () => toast('The backup was not saved')); },
+  bkSave() { saveBlob('ListOut Vendors backup ' + today() + '.json', new Blob([backupJson()], { type: 'application/json' })).then(() => toast('Backup saved'), () => toast('The backup was not saved')); },
   bkCopy() { navigator.clipboard.writeText(backupJson()).then(() => toast('Backup copied – paste it in a safe place'), () => toast('Copy is blocked here')); },
   bkLoad() { restore(val('bk-txt')); },
   wipe() { confirmBox('Delete ALL data on this phone? This cannot be undone.', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = []; sv('lv_' + k, []); }); Object.keys(IMG).forEach(k => setImg(k, null)); biz = JSON.parse(JSON.stringify(BIZ0)); putBiz(); closeAll(); logout(); }, 'Delete everything'); }
@@ -1258,6 +1515,7 @@ document.addEventListener('click', ev => {
   f(el.dataset.i, el);
 });
 document.addEventListener('input', ev => { const t = ev.target; if (t.id === 'p-q') { PF.q = t.value; clearTimeout(t._t); t._t = setTimeout(() => { rProd(); const n = $('p-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); } if (t.id === 's-q') { SF.q = t.value; clearTimeout(t._t); t._t = setTimeout(() => { rShops(); const n = $('s-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); } if (t.id === 'd-q') { DF = t.value; clearTimeout(t._t); t._t = setTimeout(() => { rSales(); const n = $('d-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); } });
+document.addEventListener('change', ev => { if (ev.target.id === 'p-cat') { PF.cat = ev.target.value; rProd(); } });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && stack.length) closeSheet(); });
 
 /* ================= sample data ================= */
