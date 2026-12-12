@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2350">
+<meta name="lo-build" content="20261213-0010">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1324,7 +1324,7 @@ function snorm(s) {
     .replace(/sq\.?\s*mm|mm2|mm²/g, 'sqmm').replace(/(\d)\s+(sqmm|mm|a|amp|kg|w)\b/g, '$1$2').replace(/(\d)\s*amps?\b/g, '$1a')
     .replace(/×/g, 'x').replace(/(\d"?)\s*x\s*(\d)/g, '$1 x $2');
 }
-function stoks(s) { return snorm(s).split(/[^a-z0-9."\/]+/).map(t => t.replace(/^\.+|\.+$/g, '')).filter(t => t && !STOP.has(t)); }
+function stoks(s) { return snorm(s).split(/[^a-z0-9."\/]+/).map(t => t.replace(/^\.+|\.+$/g, '').replace(/(\d)"+$/, '$1')).filter(t => t && t !== 'x' && !STOP.has(t)); }   // 3/4" = 3/4 (SincA writes both); the x of 1 x 3/4 is not a word
 const isSize = t => /\d/.test(t);
 const U = u => { const s = String(u || '').toUpperCase().replace(/[^A-Z]/g, ''); return ({ NOS: 'Nos', NO: 'Nos', PCS: 'Nos', PC: 'Nos', MTR: 'Mtr', M: 'Mtr', MTRS: 'Mtr', ROL: 'Roll', ROLL: 'Roll', ROLLS: 'Roll', LENGTH: 'Length', LEN: 'Length', KGS: 'Kg', KG: 'Kg', SET: 'Set', PAC: 'Pkt', PKT: 'Pkt', BOX: 'Box', LTR: 'Ltr' })[s] || (u ? String(u) : 'Nos'); };
 const costOf = r => { const a = num(r.avg), p = num(r.pur); return a > 0 ? Math.max(a, p) : p; };
@@ -3246,7 +3246,9 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
 (function () {
   // shop words: what ListOut calls an item = what SincA calls it (one per line). Used when matching lists to SincA.
   const SYN_DEF = 'ceramic fuse holder = fuse\nfuse holder = fuse';
-  const synTxt = () => { const v = ld('lc_syn', null); return v == null ? SYN_DEF : v; };
+  // built in for every shop: in SincA a tee / elbow with two sizes (TEE 1X3/4) is the reducing tee / elbow
+  const SYN_FIX = 'reducing tee = tee\nreducing elbow = elbow\nred tee = tee\nred elbow = elbow\nreducer tee = tee\nsch 80 = sch80\nsh80 = sch80\nsch 40 = sch40';
+  const synTxt = () => { const v = ld('lc_syn', null); return SYN_FIX + '\n' + (v == null ? SYN_DEF : v); };
   let SYN = [];
   const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function synParse() { SYN = synTxt().split('\n').map(l => l.split('=')).filter(a => a.length === 2 && a[0].trim() && a[1].trim()).map(a => [new RegExp('\\b' + reEsc(a[0].trim().toLowerCase()).replace(/\s+/g, '\\s+') + '\\b', 'g'), ' ' + a[1].trim().toLowerCase() + ' ']).sort((x, y) => y[0].source.length - x[0].source.length); }
@@ -3266,8 +3268,20 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   function serParse() { SER = {}; serTxt().split('\n').forEach(l => { const a = l.split('='); if (a.length === 2 && a[0].trim() && a[1].trim()) SER[a[0].trim().toLowerCase()] = a[1].trim().toLowerCase(); }); }
   serParse();
   const _scRank = scRank;
+  const two = t => /\d\s*"?\s*[x×]\s*\d/i.test(String(t || ''));
   scRank = function (q, n, brand) {
-    const res = _scRank(q, Math.max(n || 20, 30), brand), b = String(brand || '').toLowerCase().trim(), ser = SER[b];
+    const res = _scRank(q, Math.max(n || 20, 30), brand);
+    // fittings: the kind (tee / elbow / bush …), the material (CPVC / PPR / ASTM / PVC) and point / not point must agree
+    const KIND = /\b(tee|elbow|bush|socket|coupler|coupling|reducer|union|mta|fta|cap|plug|bend|valve|trap)\b/i, MAT = t => { const v = String(t).toLowerCase(); return /\bcpvc\b/.test(v) ? 'cpvc' : /\bppr\b/.test(v) ? 'ppr' : /\bastm\b/.test(v) ? 'astm' : /\bupvc\b|\bpvc\b/.test(v) ? 'pvc' : ''; };
+    const qk = (String(q).match(KIND) || [])[1], qm = MAT(q), qp = /\bpoint\b/i.test(q);
+    if (qk) res.forEach(x => { const nm = String(x.r.name || '') + ' ' + String(x.r.brand || ''), rk = (nm.match(KIND) || [])[1], rm = MAT(nm);
+      const same = k => k && (k.toLowerCase() === qk.toLowerCase() || /^coupl/i.test(k) && /^coupl|^socket/i.test(qk));
+      if (!new RegExp('\\b' + qk + '\\b', 'i').test(nm)) x.s -= rk && !same(rk) ? 0.45 : 0.3;
+      if (qm && rm && rm !== qm) x.s -= 0.45; else if (qm && qm !== 'pvc' && !rm) x.s -= 0.1;
+      if (qp !== /\bpoint\b/i.test(nm)) x.s -= 0.3; });
+    if (qk) res.sort((x, y) => y.s - x.s);
+    if (/\b(tee|elbow)\b/i.test(q) && !/\bpoint\b/i.test(q)) { const q2 = two(q); res.forEach(x => { const nm = String(x.r.name || ''); if (/\b(tee|elbow)\b/i.test(nm) && !/point/i.test(nm) && two(nm) !== q2) x.s -= 0.3; }); res.sort((x, y) => y.s - x.s); }
+    const b = String(brand || '').toLowerCase().trim(), ser = SER[b];
     if (ser && !String(q || '').toLowerCase().includes(ser)) { res.forEach(x => { if (String(x.r.name + ' ' + (x.r.brand || '')).toLowerCase().includes(ser)) x.s += 0.2; }); res.sort((x, y) => y.s - x.s); }
     return res.slice(0, n || 20);
   };
