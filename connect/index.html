@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0445">
+<meta name="lo-build" content="20261213-0600">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3792,7 +3792,12 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         <div style="display:flex;gap:8px"><button class="btn bo" id="lcp-ed" style="flex:1">✏️ Edit</button><button class="btn bp" id="lcp-send" style="flex:2;font-size:17px">📲 Send</button></div></div>`;
     document.body.appendChild(w);
     w.addEventListener('click', ev => { const id = ev.target && ev.target.id; if (id === 'lcp-x' || id === 'lcp-ed') w.remove(); if (id === 'lcp-send') { w.remove(); sendSheet(); } });
-    try { const cv = await quoteCanvas(e); const d = $('lcp-doc'); if (d) d.innerHTML = `<img src="${cv.toDataURL('image/jpeg', 0.9)}" alt="Quotation preview" style="display:block;width:100%;max-width:720px;margin:0 auto;background:#fff;border-radius:6px;box-shadow:0 2px 12px #0005">`; }
+    const draw = async () => { const d = $('lcp-doc'); if (!d) return; const ps = await quotePages(e), a5 = pageSz() === 'a5';
+      d.innerHTML = `<div style="display:flex;gap:6px;justify-content:center;margin-bottom:10px">${[['a4', 'A4 · normal'], ['a5', 'A5 · mini']].map(([k, t]) => `<button type="button" class="btn bs ${pageSz() === k ? 'bp' : 'bo'}" data-pgsz="${k}" style="flex:0 0 auto;${pageSz() === k ? '' : 'background:#fff'}">${pageSz() === k ? '✓ ' : ''}${t}</button>`).join('')}</div>
+        <div style="text-align:center;color:#e7e5e4;font-size:12.5px;margin-bottom:8px">${ps.length} page${ps.length > 1 ? 's' : ''} · ${a5 ? 'A5' : 'A4'}</div>`
+        + ps.map((pg, i) => `<img src="${pg.toDataURL('image/jpeg', 0.88)}" alt="Page ${i + 1}" style="display:block;width:100%;max-width:${a5 ? 520 : 720}px;margin:0 auto 14px;background:#fff;border-radius:4px;box-shadow:0 2px 12px #0006">`).join(''); };
+    w.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-pgsz]'); if (b) { svl('lc_page', b.dataset.pgsz); draw(); } });
+    try { await draw(); }
     catch (er) { const d = $('lcp-doc'); if (d) d.innerHTML = '<div style="color:#fff;text-align:center;padding:40px">Could not make the preview.</div>'; }
   }
   window.lcPreview = previewQ;
@@ -3847,7 +3852,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   // 🖼 Quotation as an IMAGE for WhatsApp (not text): phone → share sheet (pick WhatsApp); desktop → image copied, WhatsApp chat opens, paste with Ctrl+V
   const ldImg = src => new Promise(res => { if (!src) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
   async function quoteCanvas(e) {
-    ensureQNo(e); const c = calc(e), W = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = 5000; const g = cv.getContext('2d');
+    ensureQNo(e); const c = calc(e), W = pageSz() === 'a5' ? 800 : 1080, cuts = [], cv = document.createElement('canvas'); cv.width = W; cv.height = 5000; const g = cv.getContext('2d');
     const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const wrapT = (t, max, font) => { g.font = font; const out = []; let ln = ''; String(t).split(' ').forEach(w => { const tr = ln ? ln + ' ' + w : w; if (g.measureText(tr).width > max && ln) { out.push(ln); ln = w; } else ln = tr; }); if (ln) out.push(ln); return out; };
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, cv.height);
@@ -3856,45 +3861,71 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     if (lg) { const h = 120, w = Math.min(360, lg.width * h / lg.height); g.drawImage(lg, 50, y, w, w * lg.height / lg.width); tx = 50 + w + 30; }
     g.fillStyle = '#0f172a'; g.font = '900 34px sans-serif'; g.fillText(SO ? (e.from || e.customer || 'Sales Order') : (shop.name || 'Quotation'), tx, y + 38);
     g.font = '500 22px sans-serif'; g.fillStyle = '#334155';
-    (SO ? [e.fromPhone ? 'Ph: ' + e.fromPhone : ''] : [shop.address || shop.place, shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin ? 'GSTIN: ' + shop.gstin : '']).filter(Boolean).forEach((t, k) => g.fillText(String(t).slice(0, 48), tx, y + 74 + k * 28));
+    (SO ? [e.fromPhone ? 'Ph: ' + e.fromPhone : ''] : [shop.address || shop.place, shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin ? 'GSTIN: ' + shop.gstin : '']).filter(Boolean).forEach((t, k) => g.fillText(String(t).slice(0, W > 900 ? 48 : 34), tx, y + 74 + k * 28));
     g.textAlign = 'right'; g.font = '900 34px sans-serif'; g.fillStyle = '#0f172a'; g.fillText(SO ? 'SALES ORDER' : 'QUOTATION', W - 50, y + 38);
     g.font = '600 22px sans-serif'; g.fillStyle = '#334155'; [e.quoteNo, today()].filter(Boolean).forEach((t, k) => g.fillText(t, W - 50, y + 74 + k * 28)); g.textAlign = 'left';
     y += 170; g.fillStyle = '#354CA7'; g.fillRect(50, y, W - 100, 4); g.fillStyle = '#EF2C3D'; g.fillRect(50, y + 4, W - 100, 2); y += 46;
     g.fillStyle = '#0f172a'; g.font = '700 24px sans-serif'; const to = [e.customer && (SO ? 'Customer: ' : 'To: ') + e.customer, e.site && 'Site: ' + e.site].filter(Boolean).join('   '); if (to) { g.fillText(to, 50, y); y += 42; }
-    g.fillStyle = '#eef2ff'; g.fillRect(50, y - 30, W - 100, 44); g.fillStyle = '#0f172a'; g.font = '800 21px sans-serif';
-    g.fillText('#', 60, y); g.fillText('Item', 100, y); g.textAlign = 'right'; g.fillText('Qty', 700, y); g.fillText('Rate', 860, y); g.fillText('Amount', W - 60, y); g.textAlign = 'left'; y += 44;
+    const hdr = [y - 34, y + 16]; g.fillStyle = '#eef2ff'; g.fillRect(50, y - 30, W - 100, 44); g.fillStyle = '#0f172a'; g.font = '800 21px sans-serif';
+    g.fillText('#', 60, y); g.fillText('Item', 100, y); g.textAlign = 'right'; g.fillText('Qty', W - 380, y); g.fillText('Rate', W - 220, y); g.fillText('Amount', W - 60, y); g.textAlign = 'left'; y += 44;
     e.items.forEach((it, k) => {
       const nm = [it.name, it.size && it.size !== '-' ? it.size : '', bOf(it) ? '(' + bOf(it) + ')' : ''].filter(Boolean).join('  ') + (it.note ? ' ' + it.note : '');
-      const ls = wrapT(nm, 520, '600 21px sans-serif'), h = ls.length * 28 + 14;
+      const ls = wrapT(nm, W - 560, '600 21px sans-serif'), h = ls.length * 28 + 14; cuts.push(y - 30);
       g.fillStyle = it.avail ? '#0f172a' : '#94a3b8'; g.font = '600 21px sans-serif'; g.fillText(String(k + 1), 60, y); ls.forEach((l, j) => g.fillText(l, 100, y + j * 28));
-      g.textAlign = 'right'; g.fillText(num(it.qty) + ' ' + (it.unit || ''), 700, y);
-      if (!it.avail) g.fillText('Not supplying', W - 60, y); else { g.fillText(money(it.price), 860, y); g.font = '800 21px sans-serif'; g.fillText(money(num(it.price) * num(it.qty)), W - 60, y); }
+      g.textAlign = 'right'; g.fillText(num(it.qty) + ' ' + (it.unit || ''), W - 380, y);
+      if (!it.avail) g.fillText('Not supplying', W - 60, y); else { g.fillText(money(it.price), W - 220, y); g.font = '800 21px sans-serif'; g.fillText(money(num(it.price) * num(it.qty)), W - 60, y); }
       g.textAlign = 'left'; g.fillStyle = '#e2e8f0'; g.fillRect(50, y + h - 24, W - 100, 1); y += h;
     });
-    y += 16; const tl = (a, b, big) => { g.fillStyle = '#0f172a'; g.font = (big ? '900 30px' : '600 23px') + ' sans-serif'; g.textAlign = 'right'; g.fillText(a, 800, y); g.fillText(b, W - 60, y); g.textAlign = 'left'; y += big ? 48 : 36; };
+    y += 16; cuts.push(y - 30); const tl = (a, b, big) => { g.fillStyle = '#0f172a'; g.font = (big ? '900 30px' : '600 23px') + ' sans-serif'; g.textAlign = 'right'; g.fillText(a, W - 280, y); g.fillText(b, W - 60, y); g.textAlign = 'left'; y += big ? 48 : 36; };
     if (c.disc) { tl('Total', 'Rs. ' + money(c.sub)); tl(discLabel(e), '− Rs. ' + money(c.disc)); }
     tl('Net Total', 'Rs. ' + money(c.total), true);
     if (shop.note && !SO) { y += 6; g.fillStyle = '#475569'; g.font = '500 18px sans-serif'; String(shop.note).split('\n').slice(0, 8).forEach(l => wrapT(l, W - 100, '500 18px sans-serif').forEach(x => { g.fillText(x, 50, y); y += 24; })); }
     y += 24; g.fillStyle = '#94a3b8'; g.font = '500 16px sans-serif'; g.textAlign = 'center'; g.fillText('Made with LO Connect · ListOut', W / 2, y); g.textAlign = 'left'; y += 24;
-    const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y); const o = out.getContext('2d'); o.drawImage(cv, 0, 0); return out;
+    const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y); const o = out.getContext('2d'); o.drawImage(cv, 0, 0); out._cuts = cuts; out._hdr = hdr; return out;
+  }
+  // 📄 pages: A4 (normal) or A5 (mini); a long list goes on to page 2, 3 … with the table heading again; never one long strip
+  const pageSz = () => ld('lc_page', 'a4') === 'a5' ? 'a5' : 'a4';
+  function pagesOf(cv) {
+    const W = cv.width, PH = Math.round(W * 1.4142), H = cv.height, cuts = (cv._cuts || []).slice().sort((a, b) => a - b), hd = cv._hdr, hh = hd ? hd[1] - hd[0] : 0, FOOT = 56, TOP = 40;
+    const parts = []; let st = 0;
+    while (st < H - 2) {
+      const top = parts.length ? TOP + hh + 6 : 0, room = PH - top - FOOT;
+      let end = H; if (H - st > room) { const ok = cuts.filter(c => c > st + 40 && c - st <= room); end = ok.length ? ok[ok.length - 1] : st + room; }
+      parts.push([st, end, top]); st = end;
+    }
+    return parts.map(([a, b, top], i) => { const pg = document.createElement('canvas'); pg.width = W; pg.height = PH; const g = pg.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, PH);
+      if (i && hd) g.drawImage(cv, 0, hd[0], W, hh, 0, TOP, W, hh);
+      g.drawImage(cv, 0, a, W, b - a, 0, top, W, b - a);
+      if (parts.length > 1) { g.fillStyle = '#64748b'; g.font = '600 18px sans-serif'; g.textAlign = 'right'; g.fillText('Page ' + (i + 1) + ' of ' + parts.length, W - 50, PH - 22); g.textAlign = 'left'; }
+      return pg; });
+  }
+  async function quotePages(e) { return pagesOf(await quoteCanvas(e)); }
+  async function pagesPdf(pages) {
+    if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const f = pageSz(), d = new window.jspdf.jsPDF({ unit: 'mm', format: f }), w = f === 'a5' ? 148 : 210, h = f === 'a5' ? 210 : 297;
+    pages.forEach((pg, i) => { if (i) d.addPage(f); d.addImage(pg.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, w, h); });
+    return d.output('blob');
   }
   const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'q.png', { type: 'image/png' })] })); } catch (er) { return false; } };
   const waFmt = () => ld('lc_wa_fmt', 'img') === 'pdf' ? 'pdf' : 'img';
   let grabPdf = null;
   { const _sf0 = saveFile; saveFile = async function (name, blob) { if (grabPdf) { grabPdf.name = name; grabPdf.blob = blob; return; } return _sf0.apply(this, arguments); }; }
   async function quoteFile(e) {   // the quotation as the shop's chosen file: image (default) or PDF
-    if (waFmt() === 'pdf') { grabPdf = {}; try { await quotePdf(e); } finally { var g = grabPdf; grabPdf = null; } if (g && g.blob) return { blob: g.blob, name: g.name || 'Quotation.pdf', type: 'application/pdf' }; }
-    const cv = await quoteCanvas(e), blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-    return { blob, name: ('Quotation ' + (e.quoteNo || '') + ' ' + (e.customer || '')).replace(/[^\w .-]+/g, '').trim() + '.png', type: 'image/png' };
+    const pages = await quotePages(e), base = ((enqKind(e) === 'order' ? 'Sales order ' : 'Quotation ') + (e.quoteNo || '') + ' ' + (e.customer || e.from || '')).replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim();
+    if (waFmt() === 'pdf') { const blob = await pagesPdf(pages); return { blob, name: base + '.pdf', type: 'application/pdf', files: [new File([blob], base + '.pdf', { type: 'application/pdf' })] }; }
+    const blobs = await Promise.all(pages.map(pg => new Promise(r => pg.toBlob(r, 'image/png'))));
+    const files = blobs.map((b, i) => new File([b], base + (blobs.length > 1 ? ' page ' + (i + 1) : '') + '.png', { type: 'image/png' }));
+    return { blob: blobs[0], name: files[0].name, type: 'image/png', files };
   }
   async function waImage(e, ph) {
     const share = canShareFiles(), tab = share ? null : window.open('', '_blank');
     try {
       const qf = await quoteFile(e), blob = qf.blob, name = qf.name;
-      if (share) { try { await navigator.share({ files: [new File([blob], name, { type: qf.type })], title: 'Quotation ' + (e.quoteNo || '') }); } catch (er) { if (er && er.name === 'AbortError') return false; throw er; } }
+      if (share) { try { await navigator.share({ files: qf.files || [new File([blob], name, { type: qf.type })], title: 'Quotation ' + (e.quoteNo || '') }); } catch (er) { if (er && er.name === 'AbortError') return false; throw er; } }
       else {
-        let copied = false; if (qf.type === 'image/png') { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (er) { } }
-        if (!copied) await saveFile(name, blob);
+        let copied = false; if (qf.type === 'image/png' && !(qf.files && qf.files.length > 1)) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (er) { } }
+        if (!copied) { if (qf.files && qf.files.length > 1) { for (const f of qf.files) await saveFile(f.name, f); } else await saveFile(name, blob); }
         const url = wa(ph, ''); if (tab) tab.location = url; else window.open(url, '_blank', 'noopener');
         toast(copied ? 'Quotation image copied – paste it in the WhatsApp chat (Ctrl+V)' : 'Quotation ' + (qf.type === 'image/png' ? 'image' : 'PDF') + ' saved – attach it in the WhatsApp chat (📎)');
       }
