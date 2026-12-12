@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="lo-build" content="20261212-1900">
+<meta name="lo-build" content="20261213-0010">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ListOut Vendors</title>
 <meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. An electrical, plumbing and hardware catalogue with brands for quick product setup, an Excel import template with every price, normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, online business accounts with owner and staff logins on any phone. Installs on Android and iPhone as a phone app with its own icon and works offline.">
@@ -818,7 +818,8 @@ function shopSheet(s) {
   const b = sheet(s.name || 'New shop'), x = s;
   b.innerHTML = `<label class="pic" for="se-file" style="aspect-ratio:16/7" id="se-pic">${IMG['shop_' + x.id] ? `<img src="${esc(IMG['shop_' + x.id])}" alt="">` : 'Shop photo (optional)'}</label><input type="file" id="se-file" accept="image/*" hidden>
    <label for="se-name">Shop name</label><input id="se-name" value="${esc(x.name)}">
-   <div class="g2"><div><label for="se-person">Owner / contact</label><input id="se-person" value="${esc(x.person)}"></div><div><label for="se-phone">WhatsApp number</label><input id="se-phone" type="tel" inputmode="numeric" maxlength="10" value="${esc(x.phone)}"></div></div>
+   <button type="button" class="btn bs" id="se-pick" style="margin:6px 0 0;background:var(--soft);color:var(--b);font-weight:800">📇 Fill from phone contacts</button>
+   <div class="g2"><div><label for="se-person">Owner / contact</label><input id="se-person" autocomplete="name" value="${esc(x.person)}"></div><div><label for="se-phone">WhatsApp number</label><input id="se-phone" type="tel" autocomplete="tel-national" inputmode="numeric" maxlength="10" value="${esc(x.phone)}"></div></div>
    <div class="g2"><div><label for="se-place">Place</label><input id="se-place" value="${esc(x.place)}"></div><div><label for="se-route">Route</label><select id="se-route"><option value="">No route</option>${S.routes.map(r => `<option value="${r.id}"${r.id === x.routeId ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>
    <label for="se-level">Rates for this shop</label><select id="se-level"><option value="">Normal rate</option>${levels().map(l => `<option value="${l.id}"${l.id === x.level ? ' selected' : ''}>${esc(l.name)} rate</option>`).join('')}</select>
    <div class="mu">Rates set only for this shop (Shop → Special rates) come first.</div>
@@ -1984,6 +1985,31 @@ A.retAccept = function () {
  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
  if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 })();
+</script>
+<script>// 📇 a contact from the phone: Android Chrome opens the phone's contact list; where that is not possible (iPhone, computer) a contact card (.vcf) can be picked – iPhone: Contacts → contact → Share Contact → Save to Files
+function vcfParse(t) {
+ const un = String(t || '').replace(/\r?\n[ \t]/g, ''), fn = (un.match(/^FN(?:;[^:]*)?:(.*)$/mi) || [])[1], n = (un.match(/^N(?:;[^:]*)?:(.*)$/mi) || [])[1];
+ const tel = (un.match(/^(?:item\d+\.)?TEL(?:;[^:]*)?:(.*)$/mi) || [])[1];
+ const name = (fn || (n ? n.split(';').slice(0, 2).reverse().join(' ') : '')).replace(/\\,/g, ',').trim();
+ return { name, tel: tel || '' };
+}
+function ph10x(v) { const d = String(v || '').replace(/\D/g, ''); return d.length > 10 ? d.slice(-10) : d; }
+function phoneContact() {
+ return new Promise(async (res) => {
+  if ('contacts' in navigator && 'ContactsManager' in window) {
+   try { const c = await navigator.contacts.select(['name', 'tel'], { multiple: false }); if (c && c[0]) return res({ name: (c[0].name || [])[0] || '', tel: ph10x((c[0].tel || [])[0]) }); return res(null); } catch (e) { return res(null); }
+  }
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.vcf,text/vcard,text/x-vcard'; inp.style.display = 'none';
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return res(null); const r = new FileReader(); r.onload = () => { const v = vcfParse(r.result); res(v.name || v.tel ? { name: v.name, tel: ph10x(v.tel) } : null); inp.remove(); }; r.readAsText(f); };
+  document.body.appendChild(inp);
+  try { (window.toast || (() => { }))('Pick a contact card (.vcf). iPhone: Contacts → the contact → Share Contact → Save to Files.'); } catch (e) { }
+  inp.click();
+ });
+}
+
+document.addEventListener('click', async ev => { if (!ev.target || ev.target.id !== 'se-pick') return; const k = await phoneContact(); if (!k) return;
+ const n = document.getElementById('se-person'), t = document.getElementById('se-phone'), sn = document.getElementById('se-name');
+ if (k.name && n) n.value = k.name; if (k.name && sn && !sn.value.trim()) sn.value = k.name; if (k.tel && t) t.value = k.tel; });
 </script>
 </body>
 </html>
