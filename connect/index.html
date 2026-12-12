@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2330">
+<meta name="lo-build" content="20261212-2340">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1251,7 +1251,7 @@ document.addEventListener('change', ev => {
         const it = obj.items[+el.dataset.i];
         if (k === 'qty') it.qty = Math.max(0, num(el.value));
         if (k === 'recv') it.recv = el.value === '' ? '' : Math.max(0, num(el.value));
-        if (k === 'avail') it.avail = el.value === '1';
+        if (k === 'avail') { it.avail = el.value === '1'; it.availSet = 1; }
         if (k === 'price') { it.price = el.value === '' ? '' : Math.max(0, num(el.value)); if (!isPo && it.matched) { const m = S.p.find(p => p.id === it.matched); if (!m || m.price !== it.price) it.matched = null; } }
         if (isPo && k === 'recv' && obj.items.some(x => x.recv !== '') && ['draft', 'sent', 'confirmed'].includes(obj.status)) obj.status = 'partial';
         save(isPo ? 'o' : 'e', obj); isPo ? renderPo() : renderEnq();
@@ -1515,10 +1515,10 @@ async function scImport(file) {
     for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); const k = a.findIndex(r => r.some(c => /item\s*description/i.test(String(c))) || (r.some(c => /^\s*name\s*$/i.test(String(c))) && r.some(c => /item\s*id/i.test(String(c))))); if (k >= 0) { rows = a; h = k; break; } }
     if (!rows) { pr.textContent = 'Could not find the "ITEM DESCRIPTION" column. Export the item list from SincA and try again.'; return; }
     const H = rows[h].map(c => String(c).toUpperCase().trim()), col = re => H.findIndex(c => re.test(c));
-    const ci = { id: col(/ITEMS? LIST|ITEM ?ID|^ID$|ITEM ?CODE/), name: col(/ITEM ?DESCRIPTION|^NAME$|^ITEM ?NAME$/), code: col(/PRODUCT ?CODE|^CODE$/), hsn: col(/HSN/), dept: col(/DEPARTMENT|CATEGORY/), brand: col(/BRAND/), unit: col(/^UNIT/), tax: col(/^TAX|GST/), pur: col(/PURCHASE|BUYING|^COST$/), avg: col(/AVERAGE|AVG|^COST$/), sell: col(/SELLING/), mrp: col(/^MRP/) };
+    const ci = { id: col(/ITEMS? LIST|ITEM ?ID|^ID$|ITEM ?CODE/), name: col(/ITEM ?DESCRIPTION|^NAME$|^ITEM ?NAME$/), code: col(/PRODUCT ?CODE|^CODE$/), hsn: col(/HSN/), dept: col(/DEPARTMENT|CATEGORY/), brand: col(/BRAND/), unit: col(/^UNIT/), tax: col(/^TAX|GST/), pur: col(/PURCHASE|BUYING|^COST$/), avg: col(/AVERAGE|AVG|^COST$/), sell: col(/SELLING/), mrp: col(/^MRP/), stk: col(/STOCK|CLOSING|IN ?HAND|BALANCE ?QTY/) };
     if (ci.id < 0) ci.id = 0;
     const out = [];
-    rows.slice(h + 1).forEach(r => { const name = String(r[ci.name] || '').trim(); if (!name) return; const g = k => ci[k] >= 0 ? r[ci[k]] : ''; out.push({ id: String(g('id')).trim(), name, code: String(g('code') || '').trim(), hsn: String(g('hsn') || '').trim(), dept: String(g('dept') || '').trim(), brand: String(g('brand') || '').trim(), unit: String(g('unit') || 'NOS').trim(), tax: num(g('tax')), pur: num(g('pur')), avg: num(g('avg')), sell: num(g('sell')), mrp: num(g('mrp')) }); });
+    rows.slice(h + 1).forEach(r => { const name = String(r[ci.name] || '').trim(); if (!name) return; const g = k => ci[k] >= 0 ? r[ci[k]] : ''; out.push({ id: String(g('id')).trim(), name, code: String(g('code') || '').trim(), hsn: String(g('hsn') || '').trim(), dept: String(g('dept') || '').trim(), brand: String(g('brand') || '').trim(), unit: String(g('unit') || 'NOS').trim(), tax: num(g('tax')), pur: num(g('pur')), avg: num(g('avg')), sell: num(g('sell')), mrp: num(g('mrp')), stk: ci.stk >= 0 && g('stk') !== '' ? num(g('stk')) : null }); });
     if (!out.length) { pr.textContent = 'No items found in this file.'; return; }
     SC = out; scIndex(); await IDB.set('sinca', out.map(r => { const c = Object.assign({}, r); delete c.t; return c; }));
     scMeta = { at: Date.now(), n: out.length, file: file.name }; svl('so_sinca_meta', scMeta);
@@ -3519,7 +3519,20 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
           : `<button class="btn bo bs bb" style="margin-top:8px" id="lc-cost-show">👁 Show buying cost & profit (only you see it)</button>`);
       }
     }
-    // 4. label rule matches
+    // 4. stock on each line: the shop's LO stock (if kept here) or the stock in the last SincA import, against what this list needs
+    let SM = null; try { SM = stockMap(); } catch (er) { }
+    e.items.forEach((it, i) => {
+      const sel = $('a' + i); if (!sel) return; const cell = sel.parentElement, r = it.sc ? SCX.get(String(it.sc)) : null;
+      const k = (() => { try { return skKey(it); } catch (er) { return ''; } })(), lo = SM && k && SM.has(k) ? SM.get(k) : null, sca = r && r.stk != null && r.stk !== '' ? num(r.stk) : null;
+      const have = lo != null ? lo : sca; const u = r ? U(r.unit) : (it.unit || '');
+      const need = r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1));
+      let h;
+      if (have == null) h = `<span class="mu">${r ? 'Stock not in SincA file' : 'No stock record'}</span>`;
+      else h = `<span style="font-weight:800;color:${have <= 0 ? 'var(--rd)' : have < need ? '#b45309' : '#15803d'}">${have <= 0 ? 'Out of stock' : 'Stock ' + esc(String(r2(have))) + ' ' + esc(u)}</span>${have > 0 && have < need ? ` <span class="mu">· need ${esc(String(need))}, short ${esc(String(r2(need - have)))}</span>` : ''}<span class="mu"> · ${lo != null ? 'LO stock' : 'SincA'}</span>`;
+      cell.insertAdjacentHTML('beforeend', `<div style="font-size:11.5px;margin-top:3px;line-height:1.3">${h}</div>`);
+      if (have != null && !it.availSet && have <= 0 && it.avail) sel.style.borderColor = 'var(--rd)';
+    });
+    // 5. label rule matches
     e.items.forEach((it, i) => { if (it.how !== 'rule') return; const inp = $('r' + i), card = inp && inp.closest('.card'); const bd = card && [...card.querySelectorAll('.badge.b-c')].find(b => /saved match/i.test(b.textContent)); if (bd) { bd.textContent = 'Shop rule'; bd.className = 'badge b-q'; } });
   }
   const _reL = renderEnq; renderEnq = function () { const r = _reL.apply(this, arguments); try { layout(); } catch (er) { console.warn('layout', er); } return r; };
