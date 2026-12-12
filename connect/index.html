@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0430">
+<meta name="lo-build" content="20261213-0440">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2453,6 +2453,7 @@ function costToggle(v) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && costOpen) costToggle(false); });
 { const _ra2 = renderAll; renderAll = function () { const r = _ra2.apply(this, arguments); try { costBtn(); } catch (e) { } return r; }; }
+(function () { const st0 = document.createElement('style'); st0.textContent = '#ev-sum [data-a="copyQ"]{display:none!important}#ev-sum .g3:has([data-a="copyQ"]){grid-template-columns:repeat(2,minmax(0,1fr))}'; document.head.appendChild(st0); })();   // quotations go only as image or PDF for now – no text
 (function () { const st = document.createElement('style'); st.textContent = '#cost-eye{white-space:nowrap;min-width:38px;padding:6px 9px!important;font-size:17px!important}#cost-eye.on{background:#b91c1c;color:#fff;border-color:#b91c1c}'; document.head.appendChild(st); })();
 { const box = $('tab-shop'); if (box && !$('upd-card')) box.insertAdjacentHTML('beforeend', '<div class="card" id="upd-card"><div class="row"><div><div class="h">App version</div><div class="mu">' + esc((document.querySelector('meta[name=lo-build]') || {}).content || '') + '</div></div><button class="btn bo bs" onclick="loCheckUpdate()" style="flex:0 0 auto">🔄 Check for updates</button></div></div>'); }
 /* ---- tell the ListOut user when their quotation is ready (they see it next time ListOut is open) ---- */
@@ -3604,7 +3605,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         </div>
         <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px"><div class="h" style="font-size:14px;margin-bottom:4px">Send to</div>
          <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-app" ${e.lxBy ? (sendOpt.app ? 'checked' : '') : 'disabled'}> ListOut app${e.lxBy ? (e.from ? ' – ' + esc(e.from) : '') : ' (this list did not come from ListOut)'}</label>
-         <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-wa" ${sendOpt.wa ? 'checked' : ''}> WhatsApp (image) to
+         <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-wa" ${sendOpt.wa ? 'checked' : ''}> WhatsApp as <select id="lcs-fmt" style="width:auto;display:inline-block;margin:0 6px;padding:3px 6px"><option value="img" ${waFmt() !== 'pdf' ? 'selected' : ''}>🖼 Image</option><option value="pdf" ${waFmt() === 'pdf' ? 'selected' : ''}>📄 PDF</option></select> to
           <select id="lcs-to" style="width:auto;display:inline-block;margin-left:6px;padding:3px 6px">${[['from', 'Electrician' + (e.fromPhone ? ' ' + e.fromPhone : '')], ['cust', 'Customer' + (e.phone ? ' ' + e.phone : '')]].map(([v, t]) => `<option value="${v}" ${sendOpt.to === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
         <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcs-x">Cancel</button><button class="btn bg" id="lcs-go" ${t.unp ? 'disabled style="opacity:.5"' : ''}>📲 Send</button></div>`;
     };
@@ -3612,7 +3613,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
     w.innerHTML = '<div class="in card" style="width:min(520px,100%);max-height:90vh;overflow:auto;margin:0;border-radius:18px 18px 0 0;padding:16px"></div>';
     document.body.appendChild(w); draw();
-    w.addEventListener('change', ev => { const id = ev.target.id; if (id === 'lcs-app') sendOpt.app = ev.target.checked; if (id === 'lcs-wa') sendOpt.wa = ev.target.checked; if (id === 'lcs-to') sendOpt.to = ev.target.value; });
+    w.addEventListener('change', ev => { const id = ev.target.id; if (id === 'lcs-fmt') svl('lc_wa_fmt', ev.target.value); if (id === 'lcs-app') sendOpt.app = ev.target.checked; if (id === 'lcs-wa') sendOpt.wa = ev.target.checked; if (id === 'lcs-to') sendOpt.to = ev.target.value; });
     w.addEventListener('input', ev => { const id = ev.target.id; if (id === 'lcs-dp') { e.disc = num(ev.target.value); e.discAmt = ''; } else if (id === 'lcs-da') { e.discAmt = ev.target.value === '' ? '' : num(ev.target.value); } else return; save('e', e); const f = document.activeElement && document.activeElement.id, pos = document.activeElement && document.activeElement.selectionStart; draw(); const el = f && $(f); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (er) { } } });
     w.addEventListener('click', ev => {
       if (ev.target === w || ev.target.id === 'lcs-x') { w.remove(); renderEnq(); return; }
@@ -3695,16 +3696,24 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y); const o = out.getContext('2d'); o.drawImage(cv, 0, 0); return out;
   }
   const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'q.png', { type: 'image/png' })] })); } catch (er) { return false; } };
+  const waFmt = () => ld('lc_wa_fmt', 'img') === 'pdf' ? 'pdf' : 'img';
+  let grabPdf = null;
+  { const _sf0 = saveFile; saveFile = async function (name, blob) { if (grabPdf) { grabPdf.name = name; grabPdf.blob = blob; return; } return _sf0.apply(this, arguments); }; }
+  async function quoteFile(e) {   // the quotation as the shop's chosen file: image (default) or PDF
+    if (waFmt() === 'pdf') { grabPdf = {}; try { await quotePdf(e); } finally { var g = grabPdf; grabPdf = null; } if (g && g.blob) return { blob: g.blob, name: g.name || 'Quotation.pdf', type: 'application/pdf' }; }
+    const cv = await quoteCanvas(e), blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    return { blob, name: ('Quotation ' + (e.quoteNo || '') + ' ' + (e.customer || '')).replace(/[^\w .-]+/g, '').trim() + '.png', type: 'image/png' };
+  }
   async function waImage(e, ph) {
     const share = canShareFiles(), tab = share ? null : window.open('', '_blank');
     try {
-      const cv = await quoteCanvas(e), blob = await new Promise(r => cv.toBlob(r, 'image/png')), name = ('Quotation ' + (e.quoteNo || '') + ' ' + (e.customer || '')).replace(/[^\w .-]+/g, '').trim() + '.png';
-      if (share) { try { await navigator.share({ files: [new File([blob], name, { type: 'image/png' })], title: 'Quotation ' + (e.quoteNo || '') }); } catch (er) { if (er && er.name === 'AbortError') return false; throw er; } }
+      const qf = await quoteFile(e), blob = qf.blob, name = qf.name;
+      if (share) { try { await navigator.share({ files: [new File([blob], name, { type: qf.type })], title: 'Quotation ' + (e.quoteNo || '') }); } catch (er) { if (er && er.name === 'AbortError') return false; throw er; } }
       else {
-        let copied = false; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (er) { }
+        let copied = false; if (qf.type === 'image/png') { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (er) { } }
         if (!copied) await saveFile(name, blob);
         const url = wa(ph, ''); if (tab) tab.location = url; else window.open(url, '_blank', 'noopener');
-        toast(copied ? 'Quotation image copied – paste it in the WhatsApp chat (Ctrl+V)' : 'Quotation image saved – attach it in the WhatsApp chat');
+        toast(copied ? 'Quotation image copied – paste it in the WhatsApp chat (Ctrl+V)' : 'Quotation ' + (qf.type === 'image/png' ? 'image' : 'PDF') + ' saved – attach it in the WhatsApp chat (📎)');
       }
       try { writeQuoteLink(e); markQuoted(e); renderEnq(); } catch (er) { }
       return true;
