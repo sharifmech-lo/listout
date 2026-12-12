@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0050">
+<meta name="lo-build" content="20261213-0140">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1766,7 +1766,7 @@ function lcFb() {
   return _lcFbP;
 }
 function shortId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 8)); return Array.from(r, x => a[x % 32]).join(''); }
-function v2ToDraft(o) { return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) }; }
+function v2ToDraft(o) { return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) }; }
 
 /* --- short list links: #e=ID opens the list sent from ListOut --- */
 function shortFromHash() {
@@ -3386,7 +3386,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const NAIL_G = { '1': 2, '1.5': 3, '2': 4.9, '2.5': 6.2, '3': 7.6, '4': 12 };
   function nailToKg(it) {
     const u = String(it.unit || '').toLowerCase(), q = num(it.qty);
-    if (/^(nos|no|pcs|pc)$/.test(u)) { const g = NAIL_G[szNum(it.size)] || 4.9; it.note = it.note || ('≈ ' + q + ' Nos'); it.qty = Math.max(0.05, Math.round(q * g / 10) / 100); it.unit = 'Kg'; }
+    if (/^(nos|no|pcs|pc)$/.test(u)) { const g = NAIL_G[szNum(it.size)] || 4.9; it.note = it.note || ('(' + q + ' Nos)'); it.qty = Math.max(0.05, Math.round(q * g / 10) / 100); it.unit = 'Kg'; }
     else if (/^g(m|ms|rams?)?$/.test(u)) { it.qty = Math.round(q / 10) / 100; it.unit = 'Kg'; }
     else if (/packet|pkt/.test(u)) { it.unit = 'Kg'; }
   }
