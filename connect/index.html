@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0200">
+<meta name="lo-build" content="20261213-0220">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1402,7 +1402,7 @@ autoFill = function (e, onlyEmpty) { const n = scFill(e, onlyEmpty); return n + 
 const _decodeCode = decodeCode;
 decodeCode = function (raw) {
   const o = _decodeCode(raw);
-  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', listNote: o.n || '', items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4] })) };
+  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) };
   return o;
 };
 const _openDraft = openDraft;
@@ -1766,7 +1766,7 @@ function lcFb() {
   return _lcFbP;
 }
 function shortId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 8)); return Array.from(r, x => a[x % 32]).join(''); }
-function v2ToDraft(o) { return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) }; }
+function v2ToDraft(o) { return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) }; }
 
 /* --- short list links: #e=ID opens the list sent from ListOut --- */
 function shortFromHash() {
@@ -1783,7 +1783,7 @@ window.addEventListener('hashchange', shortFromHash);
 /* --- short quotation link back to ListOut: #q=ID --- */
 function lcqPayload(e) {
   const c = calc(e);
-  return { sh: shop.name, sp: ph10(shop.phone), lg: shop.logo || '', ad: String(shop.address || shop.place || '').slice(0, 160), gs: shop.gstin || '', q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) };
+  return { sh: shop.name, sp: ph10(shop.phone), cd: (typeof ACC !== 'undefined' && ACC && ACC.code) || shop.code || '', lg: shop.logo || '', ad: String(shop.address || shop.place || '').slice(0, 160), gs: shop.gstin || '', q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) };
 }
 const _lcqLink7 = lcqLink;
 lcqLink = function (e) {
@@ -3508,7 +3508,10 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const dp = $('e-dpct'), dg = dp && dp.closest('.g2'), bs = $('bs-from'), bcard = bs && bs.closest('.card');
     if (dupRow) {
       if (bcard) dupRow.before(bcard);
-      if (dg) { const c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<div class="h" style="margin-bottom:6px">Discount</div>'; c.appendChild(dg); dg.style.marginTop = '0'; dupRow.before(c); }
+      if (dg) { const c = document.createElement('div'); c.className = 'card'; c.innerHTML = '<div class="h" style="margin-bottom:6px">Discount</div>'; c.appendChild(dg); dg.style.marginTop = '0';
+        c.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:8px;gap:6px;align-items:flex-end"><div style="flex:1"><label style="margin-top:0" for="lc-final">or Final amount (Net Total) Rs.</label><input id="lc-final" type="number" inputmode="decimal" min="0" step="1" placeholder="e.g. ${Math.round(calc(e).sub * 0.9 / 100) * 100}"></div><button class="btn bd bs" id="lc-final-go" style="flex:0 0 auto">Apply</button></div>
+          ${e.rateCut ? `<div class="mu" style="margin-top:6px;font-size:12px">🏷 Rates reduced from ${esc(rs(e.rateCut.from))} to ${esc(rs(e.rateCut.to))}. <a href="#" id="lc-undo-rates">Put the old rates back</a></div>` : ''}`);
+        dupRow.before(c); }
     }
     // 3. tools in one collapsible; match summary always visible
     const rf = body.querySelector('[data-a="refill"]'), grid = rf && rf.parentElement, tcard = grid && grid.closest('.card');
@@ -3595,7 +3598,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         </div>
         <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px"><div class="h" style="font-size:14px;margin-bottom:4px">Send to</div>
          <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-app" ${e.lxBy ? (sendOpt.app ? 'checked' : '') : 'disabled'}> ListOut app${e.lxBy ? (e.from ? ' – ' + esc(e.from) : '') : ' (this list did not come from ListOut)'}</label>
-         <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-wa" ${sendOpt.wa ? 'checked' : ''}> WhatsApp to
+         <label class="tick" style="margin:4px 0"><input type="checkbox" id="lcs-wa" ${sendOpt.wa ? 'checked' : ''}> WhatsApp (image) to
           <select id="lcs-to" style="width:auto;display:inline-block;margin-left:6px;padding:3px 6px">${[['from', 'Electrician' + (e.fromPhone ? ' ' + e.fromPhone : '')], ['cust', 'Customer' + (e.phone ? ' ' + e.phone : '')]].map(([v, t]) => `<option value="${v}" ${sendOpt.to === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
         <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcs-x">Cancel</button><button class="btn bg" id="lcs-go" ${t.unp ? 'disabled style="opacity:.5"' : ''}>📲 Send</button></div>`;
     };
@@ -3613,7 +3616,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       try {
         ensureQNo(e); lcqLink(e);
         if (sendOpt.app && e.lxBy) { e.qw = false; e.rq = ''; e._appSend = 1; try { writeQuoteLink(e); } finally { delete e._appSend; } e.lxSent = Date.now(); }
-        if (sendOpt.wa) { writeQuoteLink(e); const ph = sendOpt.to === 'cust' ? (e.custCall || e.phone) : (e.fromCall || e.fromPhone); window.open(wa(ph, quoteText(e)), '_blank', 'noopener'); }
+        if (sendOpt.wa) { const ph = sendOpt.to === 'cust' ? (e.custCall || e.phone) : (e.fromCall || e.fromPhone); waImage(e, ph); }
         markQuoted(e); save('e', e);
       } catch (er) { toast('Could not send. Check the internet.'); return; }
       w.remove(); renderEnq(); renderEnqs(); toast('Quotation sent' + (sendOpt.app && e.lxBy ? ' to ListOut' : '') + (sendOpt.wa ? (sendOpt.app && e.lxBy ? ' and' : '') + ' on WhatsApp' : ''));
@@ -3651,6 +3654,115 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   { const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); try { if (!$('logo-card')) logoCard(); } catch (er) { } return r; }; }
   try { logoCard(); } catch (er) { }
 
+  // 🖼 Quotation as an IMAGE for WhatsApp (not text): phone → share sheet (pick WhatsApp); desktop → image copied, WhatsApp chat opens, paste with Ctrl+V
+  const ldImg = src => new Promise(res => { if (!src) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+  async function quoteCanvas(e) {
+    ensureQNo(e); const c = calc(e), W = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = 5000; const g = cv.getContext('2d');
+    const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const wrapT = (t, max, font) => { g.font = font; const out = []; let ln = ''; String(t).split(' ').forEach(w => { const tr = ln ? ln + ' ' + w : w; if (g.measureText(tr).width > max && ln) { out.push(ln); ln = w; } else ln = tr; }); if (ln) out.push(ln); return out; };
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, cv.height);
+    let y = 40, tx = 50; const lg = await ldImg(shop.logo);
+    if (lg) { const h = 120, w = Math.min(360, lg.width * h / lg.height); g.drawImage(lg, 50, y, w, w * lg.height / lg.width); tx = 50 + w + 30; }
+    g.fillStyle = '#0f172a'; g.font = '900 34px sans-serif'; g.fillText(shop.name || 'Quotation', tx, y + 38);
+    g.font = '500 22px sans-serif'; g.fillStyle = '#334155';
+    [shop.address || shop.place, shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin ? 'GSTIN: ' + shop.gstin : ''].filter(Boolean).forEach((t, k) => g.fillText(String(t).slice(0, 48), tx, y + 74 + k * 28));
+    g.textAlign = 'right'; g.font = '900 34px sans-serif'; g.fillStyle = '#0f172a'; g.fillText(enqKind(e) === 'order' ? 'ORDER' : 'QUOTATION', W - 50, y + 38);
+    g.font = '600 22px sans-serif'; g.fillStyle = '#334155'; [e.quoteNo, today()].filter(Boolean).forEach((t, k) => g.fillText(t, W - 50, y + 74 + k * 28)); g.textAlign = 'left';
+    y += 170; g.fillStyle = '#354CA7'; g.fillRect(50, y, W - 100, 4); g.fillStyle = '#EF2C3D'; g.fillRect(50, y + 4, W - 100, 2); y += 46;
+    g.fillStyle = '#0f172a'; g.font = '700 24px sans-serif'; const to = [e.customer && 'To: ' + e.customer, e.site && 'Site: ' + e.site].filter(Boolean).join('   '); if (to) { g.fillText(to, 50, y); y += 42; }
+    g.fillStyle = '#eef2ff'; g.fillRect(50, y - 30, W - 100, 44); g.fillStyle = '#0f172a'; g.font = '800 21px sans-serif';
+    g.fillText('#', 60, y); g.fillText('Item', 100, y); g.textAlign = 'right'; g.fillText('Qty', 700, y); g.fillText('Rate', 860, y); g.fillText('Amount', W - 60, y); g.textAlign = 'left'; y += 44;
+    e.items.forEach((it, k) => {
+      const nm = [it.name, it.size && it.size !== '-' ? it.size : '', it.brand && it.brand !== '-' ? '(' + it.brand + ')' : ''].filter(Boolean).join('  ') + (it.note ? ' ' + it.note : '');
+      const ls = wrapT(nm, 520, '600 21px sans-serif'), h = ls.length * 28 + 14;
+      g.fillStyle = it.avail ? '#0f172a' : '#94a3b8'; g.font = '600 21px sans-serif'; g.fillText(String(k + 1), 60, y); ls.forEach((l, j) => g.fillText(l, 100, y + j * 28));
+      g.textAlign = 'right'; g.fillText(num(it.qty) + ' ' + (it.unit || ''), 700, y);
+      if (!it.avail) g.fillText('Not supplying', W - 60, y); else { g.fillText(money(it.price), 860, y); g.font = '800 21px sans-serif'; g.fillText(money(num(it.price) * num(it.qty)), W - 60, y); }
+      g.textAlign = 'left'; g.fillStyle = '#e2e8f0'; g.fillRect(50, y + h - 24, W - 100, 1); y += h;
+    });
+    y += 16; const tl = (a, b, big) => { g.fillStyle = '#0f172a'; g.font = (big ? '900 30px' : '600 23px') + ' sans-serif'; g.textAlign = 'right'; g.fillText(a, 800, y); g.fillText(b, W - 60, y); g.textAlign = 'left'; y += big ? 48 : 36; };
+    if (c.disc) { tl('Total', 'Rs. ' + money(c.sub)); tl(discLabel(e), '− Rs. ' + money(c.disc)); }
+    tl('Net Total', 'Rs. ' + money(c.total), true);
+    if (shop.note) { y += 6; g.fillStyle = '#475569'; g.font = '500 18px sans-serif'; String(shop.note).split('\n').slice(0, 8).forEach(l => wrapT(l, W - 100, '500 18px sans-serif').forEach(x => { g.fillText(x, 50, y); y += 24; })); }
+    y += 24; g.fillStyle = '#94a3b8'; g.font = '500 16px sans-serif'; g.textAlign = 'center'; g.fillText('Made with LO Connect · ListOut', W / 2, y); g.textAlign = 'left'; y += 24;
+    const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y); const o = out.getContext('2d'); o.drawImage(cv, 0, 0); return out;
+  }
+  const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'q.png', { type: 'image/png' })] })); } catch (er) { return false; } };
+  async function waImage(e, ph) {
+    const share = canShareFiles(), tab = share ? null : window.open('', '_blank');
+    try {
+      const cv = await quoteCanvas(e), blob = await new Promise(r => cv.toBlob(r, 'image/png')), name = ('Quotation ' + (e.quoteNo || '') + ' ' + (e.customer || '')).replace(/[^\w .-]+/g, '').trim() + '.png';
+      if (share) { try { await navigator.share({ files: [new File([blob], name, { type: 'image/png' })], title: 'Quotation ' + (e.quoteNo || '') }); } catch (er) { if (er && er.name === 'AbortError') return false; throw er; } }
+      else {
+        let copied = false; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (er) { }
+        if (!copied) await saveFile(name, blob);
+        const url = wa(ph, ''); if (tab) tab.location = url; else window.open(url, '_blank', 'noopener');
+        toast(copied ? 'Quotation image copied – paste it in the WhatsApp chat (Ctrl+V)' : 'Quotation image saved – attach it in the WhatsApp chat');
+      }
+      try { writeQuoteLink(e); markQuoted(e); renderEnq(); } catch (er) { }
+      return true;
+    } catch (er) { if (tab) tab.close(); toast('Could not make the quotation image'); return false; }
+  }
+  window.lcWaImage = waImage; window.lcQuoteCanvas = quoteCanvas;
+  // the WhatsApp button under the total sends the image too
+  document.addEventListener('click', ev => {
+    const t = ev.target && ev.target.closest && ev.target.closest('#ev-sum a[data-a="sent"]'); if (!t) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); const e = getEnq(openId); if (!e || unpricedN(e)) return;
+    waImage(e, e.fromCall || e.fromPhone || e.custCall || e.phone);
+  }, true);
+
+  // 🎯 Final amount: type the amount you want to give (e.g. 10,000 for 11,500); then show it as a discount, or bring the unit rates down – never below cost
+  function finalSheet(e, target) {
+    const c = calc(e), sub = c.sub, D = r2(sub - target);
+    if (!(target > 0) || D <= 0) { toast('Type an amount below the total ' + rs(sub)); return; }
+    const minM = num(ld('lc_min_margin', 0));
+    const room = it => it.avail && it.price !== '' && it.sc && num(it.cost) > 0 ? Math.max(0, (num(it.price) - num(it.cost) * (1 + minM / 100)) * num(it.qty)) : 0;
+    const R = r2(e.items.reduce((a, it) => a + room(it), 0)), costN = e.items.filter(it => it.avail && it.price !== '' && !(it.sc && num(it.cost) > 0)).length;
+    const w = document.createElement('div'); w.id = 'lc-final-s'; w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+    w.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:18px 18px 0 0;padding:16px;max-height:90vh;overflow:auto">
+      <div class="h" style="font-size:17px">🎯 Final amount ${esc(rs(target))}</div>
+      <div class="mu" style="margin:2px 0 10px">Total ${esc(rs(sub))} → ${esc(rs(target))}: a reduction of <b>${esc(rs(D))}</b> (${(D / sub * 100).toFixed(1)}%). How should the quotation show it?</div>
+      <button class="btn bo bb" id="lcf-disc" style="display:block;text-align:left;margin-bottom:8px;white-space:normal">💸 <b>Show as discount</b><br><span class="mu">Rates stay; the quotation shows Total, Discount ${esc(rs(D))}, Net Total ${esc(rs(target))}.</span></button>
+      <button class="btn bo bb" id="lcf-rate" style="display:block;text-align:left;white-space:normal" ${D > R ? 'disabled' : ''}>🏷 <b>Reduce the unit rates</b><br><span class="mu">The ${esc(rs(D))} is taken from each item's margin (items with more margin give more), so no item goes below its cost${minM ? ' + ' + minM + '% margin' : ''}. No discount line.</span>
+        ${D > R ? `<br><span style="color:var(--rd);font-weight:800">Not possible: only ${esc(rs(R))} can come off the rates without selling below cost.</span>` : ''}
+        ${costN ? `<br><span style="color:#b45309">${costN} item(s) with no buying cost keep their rate.</span>` : ''}</button>
+      <div class="row" style="margin-top:10px;gap:8px;align-items:center"><label for="lcf-min" style="margin:0;flex:1;font-size:13px">Keep at least this margin on every item (%)</label><input id="lcf-min" type="number" min="0" max="50" step="0.5" value="${esc(String(minM || 0))}" style="width:80px;flex:0 0 auto"></div>
+      <button class="btn bo bb" id="lcf-x" style="margin-top:10px">Cancel</button></div>`;
+    document.body.appendChild(w);
+    w.addEventListener('change', ev => { if (ev.target.id === 'lcf-min') { svl('lc_min_margin', num(ev.target.value)); w.remove(); finalSheet(e, target); } });
+    w.addEventListener('click', ev => {
+      const id = ev.target.closest && (ev.target.closest('button') || {}).id;
+      if (ev.target === w || id === 'lcf-x') { w.remove(); return; }
+      if (id === 'lcf-disc') { e.discAmt = D; e.disc = 0; save('e', e); w.remove(); renderEnq(); renderEnqs(); toast('Discount ' + rs(D) + ' · Net ' + rs(calc(e).total)); }
+      if (id === 'lcf-rate' && D <= R) {
+        e.items.forEach(it => { const rm = room(it); if (!rm) return; if (it.origPrice == null) it.origPrice = it.price; const cut = D * rm / R / num(it.qty); it.price = Math.max(r2(num(it.cost) * (1 + minM / 100)), r2(num(it.price) - cut)); it.manual = true; });
+        e.disc = 0; e.discAmt = ''; const left = r2(calc(e).sub - target); if (left > 0) e.discAmt = left;   // a few paise of rounding stay as discount
+        e.rateCut = { at: Date.now(), from: sub, to: target }; save('e', e); w.remove(); renderEnq(); renderEnqs(); toast('Rates reduced · Net ' + rs(calc(e).total) + ' · no item below cost');
+      }
+    });
+  }
+  window.lcFinalSheet = finalSheet;
+  function undoRates(e) { e.items.forEach(it => { if (it.origPrice != null) { it.price = it.origPrice; delete it.origPrice; } }); delete e.rateCut; e.discAmt = ''; save('e', e); renderEnq(); renderEnqs(); toast('Rates put back'); }
+
+  // 🛒 an order from ListOut for one of our quotations: that quotation becomes the order, with its rates (items not ordered are marked not supplying)
+  { const _ae = addEnquiry; addEnquiry = function (d, source) {
+      try {
+        if (d && d.kind === 'order' && d.qn) {
+          const ex = S.e.find(x => x.quoteNo === d.qn);
+          if (ex) {
+            const want = new Map((d.items || []).map(x => [liKey(x), x]));
+            ex.items.forEach(it => { const w = want.get(liKey(it)); if (w) { it.qty = num(w.qty); } else if (it.avail) { it.avail = false; it.availSet = 1; } });
+            ex.kind = 'order'; ex.status = 'confirmed'; ex.convAt = todayISO(); ex.convBy = d.from || 'ListOut'; ex.orderAt = Date.now(); if (d.listNote) ex.listNote = d.listNote;
+            save('e', ex); try { renderAll(); if (openId === ex.id) renderEnq(); } catch (er) { }
+            try { notifyNew(1, (d.from || 'ListOut') + ' confirmed quotation ' + d.qn + ' as an order'); } catch (er) { }
+            toast((d.from || 'The electrician') + ' confirmed ' + d.qn + ' as an order');
+            return ex;
+          }
+        }
+      } catch (er) { }
+      return _ae.apply(this, arguments);
+  }; }
+
   // once sent (WhatsApp / PDF / Copy) the list shows QUOTED: in the inbox card and beside the name at the top, with the time
   const seenSt = {};
   function quotedMark() {
@@ -3667,6 +3779,8 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   document.addEventListener('click', ev => {
     const t = ev.target; if (!t || !t.closest) return;
     const sp = t.closest('.lc-sup'); if (sp) { const e = getEnq(openId), it = e && e.items[+sp.dataset.i]; if (it) { it.avail = !it.avail; it.availSet = 1; save('e', e); renderEnq(); renderEnqs(); } return; }
+    if (t.closest('#lc-final-go')) { const e = getEnq(openId); if (e) finalSheet(e, num($('lc-final').value)); return; }
+    if (t.closest('#lc-undo-rates')) { ev.preventDefault(); const e = getEnq(openId); if (e) undoRates(e); return; }
     if (t.closest('#lc-cost-show')) costToggle(true);
     if (t.closest('#lc-cost-hide')) costToggle(false);
     const j = t.closest('[data-jump]'); if (j) {
