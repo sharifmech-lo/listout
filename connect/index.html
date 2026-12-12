@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0240">
+<meta name="lo-build" content="20261213-0300">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -685,7 +685,7 @@ function renderEnq() {
    <div class="mu" style="margin-top:8px">${unp ? `<b style="color:var(--rd)">${unp} item(s) need a rate.</b>` : 'All rates filled.'} Rates come from your price list; change any of them.</div></div>` +
   e.items.map((it, i) => `
   <div class="card" style="${it.avail ? '' : 'opacity:.6'}">
-   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div><div class="mu">${esc([it.size, it.brand].filter(Boolean).join(' · ') || '—')}${it.note ? ' · <b style="color:var(--rd)">' + esc(it.note) + '</b>' : ''}</div></div>
+   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div><div class="mu">${esc([it.size, bOf(it)].filter(Boolean).join(' · ') || '—')}${it.note ? ' · <b style="color:var(--rd)">' + esc(it.note) + '</b>' : ''}</div></div>
     <button class="btn bo bs" data-a="itemEdit" data-i="${i}">Edit</button></div>
    <div class="g3" style="margin-top:8px">
     <div><label style="margin-top:0" for="q${i}">Qty (${esc(it.unit)})</label><input id="q${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="e" data-f="qty" data-i="${i}"></div>
@@ -708,7 +708,7 @@ function renderSum() {
 }
 function ensureQNo(e) { if (!e.quoteNo) { e.quoteNo = (shop.prefix || 'Q') + '-' + pad4(shop.next || 1); shop.next = (shop.next || 1) + 1; putShop(); } return e.quoteNo; }
 const pad4 = n => String(n).padStart(4, '0');
-function itemLine(it, i) { return (i + 1) + '. ' + it.name + (it.size ? ' [' + it.size + ']' : '') + (it.brand ? ' (' + it.brand + ')' : '') + ' – ' + it.qty + ' ' + it.unit; }
+function itemLine(it, i) { return (i + 1) + '. ' + it.name + (it.size && it.size !== '-' ? ' [' + it.size + ']' : '') + (bOf(it) ? ' (' + bOf(it) + ')' : '') + ' – ' + it.qty + ' ' + it.unit; }
 function quoteText(e) {
   const c = calc(e), L = [];
   L.push('*QUOTATION' + (e.quoteNo ? ' ' + e.quoteNo : '') + '*' + (shop.name ? ' – ' + shop.name : ''));
@@ -785,7 +785,7 @@ function renderPo() {
   <div class="card"><div class="g2"><button class="btn bo bs" data-a="itemNewPo">Add item</button><button class="btn bo bs" data-a="openSup" data-i="${esc(o.sid)}">Supplier details</button></div></div>` +
   (o.items.length ? o.items.map((it, i) => `
   <div class="card">
-   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div><div class="mu">${esc([it.size, it.brand].filter(Boolean).join(' · ') || '—')}</div></div><button class="btn bo bs" data-a="itemEditPo" data-i="${i}">Edit</button></div>
+   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div><div class="mu">${esc([it.size, bOf(it)].filter(Boolean).join(' · ') || '—')}</div></div><button class="btn bo bs" data-a="itemEditPo" data-i="${i}">Edit</button></div>
    <div class="g3 st" style="margin-top:8px">
     <div><label style="margin-top:0" for="oq${i}">Qty (${esc(it.unit)})</label><input id="oq${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="o" data-f="qty" data-i="${i}"></div>
     <div><label style="margin-top:0" for="or${i}">Rate</label><input id="or${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(it.price)}" data-c="o" data-f="price" data-i="${i}" placeholder="optional"></div>
@@ -809,7 +809,7 @@ function renderPo() {
    <div class="g3"><a class="btn bg" href="${esc(wa(v.phone, poText(o)))}" target="_blank" rel="noopener" data-a="poSent">WhatsApp</a><button class="btn bd" data-a="poPdf">PDF</button><button class="btn bo" data-a="poCopy">Copy</button></div></div>`;
 }
 function lp1(o) {
-  return 'LP1:' + b64({ v: 1, k: 'po', no: o.no, d: o.orderDate, x: o.expDate, n: o.note || '', s: { n: shop.name, p: ph10(shop.phone), g: shop.gstin, a: shop.address || shop.place }, i: o.items.map(it => [it.name, it.size || '', it.brand || '', num(it.qty), it.unit || 'Nos']) });
+  return 'LP1:' + b64({ v: 1, k: 'po', no: o.no, d: o.orderDate, x: o.expDate, n: o.note || '', s: { n: shop.name, p: ph10(shop.phone), g: shop.gstin, a: shop.address || shop.place }, i: o.items.map(it => [it.name, it.size || '', bOf(it), num(it.qty), it.unit || 'Nos']) });
 }
 function poText(o) {
   const v = getSup(o.sid) || {}, L = [], tot = poTotal(o);
@@ -887,14 +887,14 @@ async function quotePdf(e) {
   tot.push(['Total (Rs.)' + (shop.gstMode === 'incl' ? ' incl. GST' : ''), c.total, 1]);
   await docPdf({ title: 'QUOTATION', no: e.quoteNo, date: today(), gst: G, file: 'Quotation ' + e.quoteNo + ' ' + (e.customer || ''), note: shop.note,
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
-    rows: e.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (it.brand ? '  (' + it.brand + ')' : ''), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
+    rows: e.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : ''), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
 }
 async function poPdf(o) {
   const v = getSup(o.sid) || {}, tot = poTotal(o);
   await docPdf({ title: 'PURCHASE ORDER', no: o.no, date: fmtD(o.orderDate), gst: false, file: 'Order ' + o.no + ' ' + (v.name || ''), note: [o.note && 'Note: ' + o.note, 'Deliver to: ' + [shop.name, shop.address || shop.place, shop.phone].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
     to: [v.name && 'To: ' + v.name + (v.person ? ' (' + v.person + ')' : ''), v.phone && 'Ph: ' + v.phone, o.expDate && 'Delivery needed by: ' + fmtD(o.expDate)].filter(Boolean),
-    rows: o.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (it.brand ? '  (' + it.brand + ')' : ''), qty: qtyTxt(it), rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot ? [['Approx. total (Rs.)', tot, 1]] : [] });
+    rows: o.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : ''), qty: qtyTxt(it), rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot ? [['Approx. total (Rs.)', tot, 1]] : [] });
   if (o.status === 'draft') { o.status = 'sent'; save('o', o); } renderPo();
 }
 async function saveFile(name, blob) {
@@ -1335,6 +1335,12 @@ function scIndex() {
   SC.forEach(r => { r.t = new Set(stoks(r.name + ' ' + (r.brand || ''))); SCX.set(String(r.id), r); r.t.forEach(t => { let a = SCT.get(t); if (!a) SCT.set(t, a = []); a.push(r); }); });
 }
 async function scLoad() { try { const d = await IDB.get('sinca'); if (d && d.length) { SC = d; scIndex(); renderScCard(); } } catch (e) { } }
+// brand printed on quotations, invoices, delivery notes: the brand of the SincA item the shop matched (what the shop is giving); else the list's brand; no brand → nothing
+function bOf(it) {
+  try { const r = it && it.sc && typeof SCX !== 'undefined' ? SCX.get(String(it.sc)) : null, rb = r ? String(r.brand || '').trim() : '';
+    if (rb && !/^(local|gen|general|others?|copper|na|n\/a|-|none)$/i.test(rb)) return rb.length <= 3 ? rb.toUpperCase() : rb.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()); } catch (er) { }
+  const b = String((it && it.brand) || '').trim(); return b && b !== '-' && !/^non ?brand$/i.test(b) ? b : '';
+}
 const liKey = it => [it.name, it.size, it.brand].map(x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
 function scRank(q, n, brand) {
   const Q = [...new Set(stoks(q))]; if (!Q.length || !SC.length) return [];
@@ -1415,7 +1421,7 @@ addEnquiry = function (d, source) {
 };
 function lcqLink(e) {
   const c = calc(e);
-  return LISTOUT_URL + '#lcq=' + b64u({ sh: shop.name, sp: ph10(shop.phone), q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) });
+  return LISTOUT_URL + '#lcq=' + b64u({ sh: shop.name, sp: ph10(shop.phone), q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, bOf(it), num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) });
 }
 quoteText = function (e) {
   const c = calc(e), L = [], ord = enqKind(e) === 'order';
@@ -1437,7 +1443,7 @@ quotePdf = async function (e) {
   tot.push(['Net Total (Rs.)', c.total, 1]);
   await docPdf({ title: ord ? 'ORDER CONFIRMATION' : 'QUOTATION', no: e.quoteNo, date: today(), gst: false, file: (ord ? 'Order ' : 'Quotation ') + e.quoteNo + ' ' + (e.customer || ''), note: shop.note,
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
-    rows: e.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (it.brand ? '  (' + it.brand + ')' : ''), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
+    rows: e.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : ''), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
 };
 
@@ -1535,7 +1541,7 @@ function scExport() {
     const c = calc(e), dp = c.sub ? r2(c.disc / c.sub * 100) : 0;
     const rows = [['Item ID', 'Product Code', 'Item Description', 'Unit', 'Qty', 'Rate', 'Disc %', 'Amount', 'ListOut item']];
     e.items.filter(it => it.avail).forEach(it => { const r = it.sc ? SCX.get(String(it.sc)) : null, f = num(it.f) || 1, q = r2(num(it.qty) * f), tx = r ? taxOf(r) : num(it.tax), rate = it.price === '' ? '' : r2(num(it.price) / (1 + tx / 100) / f);
-      rows.push([r ? r.id : '', r ? r.code : '', r ? r.name : '(not matched)', r ? r.unit : it.unit, q, rate, dp, rate === '' ? '' : r2(q * rate * (1 - dp / 100)), [it.name, it.size, it.brand].filter(Boolean).join(' ')]); });
+      rows.push([r ? r.id : '', r ? r.code : '', r ? r.name : '(not matched)', r ? r.unit : it.unit, q, rate, dp, rate === '' ? '' : r2(q * rate * (1 - dp / 100)), [it.name, it.size, bOf(it)].filter(Boolean).join(' ')]); });
     const ws = X.utils.aoa_to_sheet([[(enqKind(e) === 'order' ? 'Order' : 'Quotation') + ' ' + (e.quoteNo || ''), e.customer || '', e.docNo || ''], []].concat(rows)), wb = X.utils.book_new();
     ws['!cols'] = [{ wch: 9 }, { wch: 12 }, { wch: 46 }, { wch: 7 }, { wch: 8 }, { wch: 10 }, { wch: 7 }, { wch: 11 }, { wch: 34 }];
     X.utils.book_append_sheet(wb, ws, 'SincA');
@@ -1783,7 +1789,7 @@ window.addEventListener('hashchange', shortFromHash);
 /* --- short quotation link back to ListOut: #q=ID --- */
 function lcqPayload(e) {
   const c = calc(e);
-  return { sh: shop.name, sp: ph10(shop.phone), cd: (typeof ACC !== 'undefined' && ACC && ACC.code) || shop.code || '', lg: shop.logo || '', ad: String(shop.address || shop.place || '').slice(0, 160), gs: shop.gstin || '', q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, it.brand, num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) };
+  return { sh: shop.name, sp: ph10(shop.phone), cd: (typeof ACC !== 'undefined' && ACC && ACC.code) || shop.code || '', lg: shop.logo || '', ad: String(shop.address || shop.place || '').slice(0, 160), gs: shop.gstin || '', q: e.quoteNo, c: e.customer, d: e.docNo, k: enqKind(e), dt: today(), t: c.total, sub: c.sub, ds: c.disc, dl: c.disc ? discLabel(e) : '', i: e.items.map(it => [it.name, it.size, bOf(it), num(it.qty), it.unit, !it.avail ? null : it.price === '' ? '' : num(it.price)]) };
 }
 const _lcqLink7 = lcqLink;
 lcqLink = function (e) {
@@ -2686,7 +2692,7 @@ async function billPdf(e, k, opt) {
     const base = G && incl ? line / (1 + g / 100) : line, gst = G ? base * g / 100 : 0;
     taxable += base; tax += gst;
     const rate = G && incl ? num(it.price) / (1 + g / 100) : num(it.price);
-    return { d: it.name + (it.size ? '  ' + it.size : '') + (it.brand ? '  (' + it.brand + ')' : '') + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
+    return { d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : '') + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
   });
   if (G) {
     if (df) tot.push(['Discount', -r2((incl ? sub / (1 + num(shop.gst) / 100) : sub) - taxable)]);
@@ -2742,7 +2748,7 @@ if (!ALL_MODS.includes('stock')) ALL_MODS.splice(ALL_MODS.indexOf('purchase'), 0
 MOD_NAMES.stock = 'Stock & inventory';
 let SKL = ld('so_stock_min', {});            // low-stock levels, this device: { key: min }
 const MV = { open: ['Opening', 'b-l'], in: ['Stock in', 'b-c'], po: ['Purchase received', 'b-c'], out: ['Sold', 'b-new'], adj: ['Adjustment', 'b-ai'], ret: ['Sales return', 'b-c'], pret: ['Return to supplier', 'b-new'] };
-const skKey = it => it.sc ? String(it.sc) : 'n:' + snorm([it.name, it.size, it.brand].filter(Boolean).join(' ')).trim();
+const skKey = it => it.sc ? String(it.sc) : 'n:' + snorm([it.name, it.size, bOf(it)].filter(Boolean).join(' ')).trim();
 const skName = k => { const r = SCX.get(k); return r ? r.name : (k.startsWith('n:') ? k.slice(2) : '#' + k); };
 const skUnit = k => { const r = SCX.get(k); return r ? U(r.unit) : 'Nos'; };
 function stockMap() {
@@ -2980,7 +2986,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const L = ['*CREDIT NOTE – SALES RETURN*' + (shop.name ? ' – ' + shop.name : '')];
     if (e.from || e.customer) L.push('To: ' + (e.from || e.customer));
     L.push('Date: ' + fmtD(e.retAt || todayISO())); L.push('');
-    e.items.filter(it => it.avail && num(it.qty) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, it.brand].filter(Boolean).join(' ')} – ${num(it.qty)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
+    e.items.filter(it => it.avail && num(it.qty) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, bOf(it)].filter(Boolean).join(' ')} – ${num(it.qty)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
     L.push(''); L.push('Credit: ' + rs(e.retTot != null ? e.retTot : calc(e).total));
     return L.join('\n');
   }
@@ -3017,7 +3023,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const v = getSup(o.sid) || {}, L = ['*PURCHASE RETURN ' + (o.no || '') + '-R*' + (shop.name ? ' – ' + shop.name : '')];
     if (v.name) L.push('To: ' + v.name);
     L.push('Date: ' + fmtD(todayISO()) + (o.deliv && o.deliv.invoice ? ' · Your invoice: ' + o.deliv.invoice : '')); L.push('');
-    o.items.filter(it => num(it.ret) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, it.brand].filter(Boolean).join(' ')} – ${num(it.ret)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
+    o.items.filter(it => num(it.ret) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, bOf(it)].filter(Boolean).join(' ')} – ${num(it.ret)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
     if (o.retNote) { L.push(''); L.push('Reason: ' + o.retNote); }
     L.push(''); L.push('Please send a credit note.'); L.push(''); L.push('LO Connect code (suppliers: paste this message in LO Vendors):'); L.push(pretCode(o));
     return L.join('\n');
@@ -3041,7 +3047,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   function dnPayload(e) {
     if (!e.dnNo) { e.dnNo = 'DN-' + (e.quoteNo ? String(e.quoteNo).replace(/^\D+/, '') : shortId(4)); }
     return { v: 1, sh: shop.name, sp: ph10(shop.phone), code: shop.code || '', eid: e.id, no: e.dnNo, c: e.customer || '', s: e.site || '', dt: todayISO(),
-      i: dnItems(e).map(it => [it.name, it.size || '', it.brand || '', num(it.qty), it.unit || 'Nos']) };
+      i: dnItems(e).map(it => [it.name, it.size || '', bOf(it), num(it.qty), it.unit || 'Nos']) };
   }
   function dnLink(e) {
     const p = dnPayload(e), sig = JSON.stringify(p);
@@ -3056,7 +3062,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const L = ['*DELIVERY NOTE ' + (e.dnNo || '') + '*' + (shop.name ? ' – ' + shop.name : '')];
     if (e.customer || e.site) L.push('For: ' + [e.customer, e.site].filter(Boolean).join(' · '));
     L.push('Date: ' + fmtD(todayISO())); L.push('');
-    dnItems(e).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, it.brand].filter(Boolean).join(' ')} – ${num(it.qty)} ${it.unit || ''}`));
+    dnItems(e).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, bOf(it)].filter(Boolean).join(' ')} – ${num(it.qty)} ${it.unit || ''}`));
     L.push(''); L.push('Please check the material at site and confirm in ListOut:'); L.push(dnLink(e));
     return L.join('\n');
   }
@@ -3674,7 +3680,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     g.fillStyle = '#eef2ff'; g.fillRect(50, y - 30, W - 100, 44); g.fillStyle = '#0f172a'; g.font = '800 21px sans-serif';
     g.fillText('#', 60, y); g.fillText('Item', 100, y); g.textAlign = 'right'; g.fillText('Qty', 700, y); g.fillText('Rate', 860, y); g.fillText('Amount', W - 60, y); g.textAlign = 'left'; y += 44;
     e.items.forEach((it, k) => {
-      const nm = [it.name, it.size && it.size !== '-' ? it.size : '', it.brand && it.brand !== '-' ? '(' + it.brand + ')' : ''].filter(Boolean).join('  ') + (it.note ? ' ' + it.note : '');
+      const nm = [it.name, it.size && it.size !== '-' ? it.size : '', bOf(it) ? '(' + bOf(it) + ')' : ''].filter(Boolean).join('  ') + (it.note ? ' ' + it.note : '');
       const ls = wrapT(nm, 520, '600 21px sans-serif'), h = ls.length * 28 + 14;
       g.fillStyle = it.avail ? '#0f172a' : '#94a3b8'; g.font = '600 21px sans-serif'; g.fillText(String(k + 1), 60, y); ls.forEach((l, j) => g.fillText(l, 100, y + j * 28));
       g.textAlign = 'right'; g.fillText(num(it.qty) + ' ' + (it.unit || ''), 700, y);
