@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261212-2030">
+<meta name="lo-build" content="20261212-2130">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3234,6 +3234,18 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const sig = (n, z, b) => [...new Set(stoks([n, z, b].join(' ')))].sort().join(' ');
   let MS = null, msN = -1;
   function msIndex() { const n = Object.keys(MAP).length; if (MS && n === msN) return MS; MS = new Map(); msN = n; Object.keys(MAP).forEach(k => { const [a, b, c] = k.split('|'); MS.set(sig(a, b, c), MAP[k]); }); return MS; }
+  // brand series: a brand with no series written means this series (shop rule: L&T = L&T Tripper)
+  const SER_DEF = 'L&T = Tripper';
+  const serTxt = () => { const v = ld('lc_series', null); return v == null ? SER_DEF : v; };
+  let SER = {};
+  function serParse() { SER = {}; serTxt().split('\n').forEach(l => { const a = l.split('='); if (a.length === 2 && a[0].trim() && a[1].trim()) SER[a[0].trim().toLowerCase()] = a[1].trim().toLowerCase(); }); }
+  serParse();
+  const _scRank = scRank;
+  scRank = function (q, n, brand) {
+    const res = _scRank(q, Math.max(n || 20, 30), brand), b = String(brand || '').toLowerCase().trim(), ser = SER[b];
+    if (ser && !String(q || '').toLowerCase().includes(ser)) { res.forEach(x => { if (String(x.r.name + ' ' + (x.r.brand || '')).toLowerCase().includes(ser)) x.s += 0.2; }); res.sort((x, y) => y.s - x.s); }
+    return res.slice(0, n || 20);
+  };
   const _scFill = scFill;
   scFill = function (e, onlyEmpty) {
     try { const ix = msIndex(); (e.items || []).forEach(it => { const k = liKey(it); if (!MAP[k]) { const v = ix.get(sig(it.name, it.size, it.brand)); if (v) MAP[k] = v; } }); } catch (er) { }
@@ -3252,7 +3264,11 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
      <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">Shop words (ListOut name = SincA name)</summary>
       <textarea id="map-syn" rows="4" style="width:100%;margin-top:6px;font-size:14px">${esc(synTxt())}</textarea>
       <div class="mu" style="font-size:12.5px">One per line, e.g. <b>ceramic fuse holder = fuse</b>. Used when lists are matched to SincA.</div>
-      <button class="btn bo bs" id="map-syn-save" style="margin-top:6px">Save shop words</button></details>`;
+      <button class="btn bo bs" id="map-syn-save" style="margin-top:6px">Save shop words</button></details>
+     <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">Brand series (brand = series when none is written)</summary>
+      <textarea id="map-ser" rows="3" style="width:100%;margin-top:6px;font-size:14px">${esc(serTxt())}</textarea>
+      <div class="mu" style="font-size:12.5px">One per line, e.g. <b>L&amp;T = Tripper</b>: a list line with brand L&amp;T is matched to L&amp;T Tripper items first.</div>
+      <button class="btn bo bs" id="map-ser-save" style="margin-top:6px">Save brand series</button></details>`;
   }
   const _rsc = renderScCard; renderScCard = function () { const r = _rsc.apply(this, arguments); try { card(); } catch (e) { } return r; };
   try { card(); } catch (e) { }
@@ -3305,6 +3321,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const id = ev.target && ev.target.id;
     if (id === 'map-out') exportMap();
     if (id === 'map-sug') suggest();
+    if (id === 'map-ser-save') { svl('lc_series', $('map-ser').value); serParse(); toast('Brand series saved'); }
     if (id === 'map-syn-save') { svl('lc_syn', $('map-syn').value); synParse(); if (SC.length) scIndex(); toast('Shop words saved'); }
   });
 })();
