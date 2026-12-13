@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1120">
+<meta name="lo-build" content="20261213-1135">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3450,6 +3450,12 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       pick: it => find(new RegExp('^EARTH ROD\\s*' + reN(szNum(it.size)) + '\\s*F(?:EE)?T', 'i')) },
     { test: it => /earth\s*compound/i.test(it.name),                // 5 kg unless the list says 8 kg
       pick: it => { if (!szNum(it.size)) it.size = '5 kg'; return find(new RegExp('EARTH COMPOUND\\s*' + reN(szNum(it.size)) + '\\s*KG', 'i'), it.brand && it.brand !== '-' ? new RegExp(it.brand.split(' ')[0], 'i') : null); } },
+    { test: it => /\bu[\s-]*(clamp|clip|bolt)\b/i.test(it.name),   // U clamp = U bolt; GI unless SS is asked; size in inches ("4" = 4")
+      pick: it => { const ss = /\bss\b|stainless/i.test(it.name + ' ' + (it.size || '') + ' ' + (it.brand || '')); let v = String(it.size || '').replace(/["\s]*(inch|in)?$/i, '').trim(); v = ({ '1 1/4': '1.25', '1 1/2': '1.5', '2 1/2': '2.5' })[v] || v.replace(/"/g, '');
+        if (!/^[\d./]+$/.test(v)) { const m = String(it.name).match(/(\d+(?:\.\d+)?(?:\/\d+)?)\s*"?\s*$/); if (!m) return null; v = m[1]; }
+        const sz = new RegExp('(?:^|\\s)' + v.replace(/\./g, '\\.').replace('/', '\\/') + '"*(?![\\d./])', 'i');
+        const rows = SC.filter(r => /\bu\s*bolt\b/i.test(r.name) && sz.test(String(r.name).replace(/^.*?u\s*bolt/i, ' ').replace(/\d+mm\s*x\s*/i, ' ')));
+        return rows.find(r => (ss ? /^ss\b/i : /^gi\b/i).test(r.name) && num(r.stk) > 0) || rows.find(r => (ss ? /^ss\b/i : /^gi\b/i).test(r.name)) || rows[0] || null; } },
     { test: it => /short\s*bend/i.test(it.name),   // short bend in the list's brand; Astral has no small sizes → Deo Star → Sharon → Supreme
       pick: it => { let v = String(it.size || '').replace(/["\s]*(inch|in)?$/i, '').trim(); v = ({ '1 1/4': '1.25', '1 1/2': '1.5', '2 1/2': '2.5', '1-1/4': '1.25', '1-1/2': '1.5', '2-1/2': '2.5' })[v] || v.replace(/"/g, '');
         if (!/^[\d./]+$/.test(v)) return null; const sz = new RegExp('(?:^|\\s)' + v.replace(/\./g, '\\.').replace('/', '\\/') + '(?![\\d./])', 'i');
@@ -3828,7 +3834,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         const sb = $('lc-send-btn'); if (sb) sb.remove();
         const SO = enqKind(e) === 'order', pl = probs(e);
         const big = box.querySelector('.tl.big');
-        const html = (gateOn.has(e.id) && pl.length ? `<div style="display:flex;gap:8px;align-items:center;background:#fee2e2;color:#991b1b;border-radius:10px;padding:7px 10px;margin-top:8px;font-weight:800;font-size:13.5px"><span style="flex:1">⚠ ${pl.length} item${pl.length > 1 ? 's' : ''} still not ready</span><button class="btn bd bs" id="lc-next-fix" style="flex:0 0 auto">Next ›</button></div>` : '')
+        const html = (gateOn.has(e.id) && pl.length ? `<div style="display:flex;gap:8px;align-items:center;background:#fee2e2;color:#991b1b;border-radius:10px;padding:7px 10px;margin-top:8px;font-weight:800;font-size:13.5px"><span style="flex:1">⚠ ${(n => [n.np && n.np + ' not priced', n.nc && n.nc + ' match' + (n.nc > 1 ? 'es' : '') + ' to confirm (✓ Correct)'].filter(Boolean).join(' · '))({ np: pl.filter(x => x.it.price === '').length, nc: pl.filter(x => x.it.price !== '').length })}</span><button class="btn bd bs" id="lc-next-fix" style="flex:0 0 auto">Next ›</button></div>` : '')
           + `<button class="btn bp bb" id="lc-prev-btn" style="margin-top:8px;font-size:17px">👁 Save &amp; preview ${SO ? 'sales order' : 'quotation'}${e.lxSent ? ' <span style="font-weight:600;font-size:12px">(sent ' + esc(new Date(e.lxSent).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + ')</span>' : ''}</button>`;
         if (big) big.insertAdjacentHTML('afterend', html); else box.insertAdjacentHTML('beforeend', html);
         const bl = box.querySelector('.bills'); if (bl) box.appendChild(bl);
