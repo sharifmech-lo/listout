@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1740">
+<meta name="lo-build" content="20261213-1750">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4413,6 +4413,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       <label for="si-leave">Leave / closed days (one per line)</label><textarea id="si-leave" rows="2" placeholder="e.g. 25 Dec – Christmas&#10;14 Jan – Pongal (half day)">${esc(I.leave || '')}</textarea>
       <label>Staff from your LO Connect logins</label><div id="si-team" class="mu" style="font-size:12.5px">${ACC && ACC.code ? 'Loading staff…' : 'Sign in to the shop to use your staff logins.'}</div>
       <label>Other staff, not in LO Connect</label><div id="si-others"></div><button type="button" class="btn bo bb bs" id="si-addo" style="margin-top:2px">+ Add staff not in LO Connect</button>
+      <label for="si-loc">Shop location <span class="mu" style="font-weight:400">(taken where you signed in; update it at the shop)</span></label><div style="display:flex;gap:6px"><input id="si-loc" value="${esc(I.loc || '')}" placeholder="Google Maps link or lat,lng" style="flex:1"><button type="button" class="btn bo bs" id="si-here" style="flex:0 0 auto">📍 I'm at the shop</button>${I.loc ? `<a class="btn bo bs" style="flex:0 0 auto" target="_blank" rel="noopener" href="${esc(/^https?:/i.test(I.loc) ? I.loc : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(I.loc))}">🗺 Map</a>` : ''}</div>
       <label for="si-about">About the shop (optional)</label><input id="si-about" value="${esc(I.about || '')}" placeholder="e.g. Electrical & plumbing wholesale, free delivery in Mukkam">
       <button class="btn bp bb" id="si-save" style="margin-top:10px">Save & show in ListOut</button>
       <div class="mu" id="si-note" style="margin-top:6px;font-size:12px"></div>`;
@@ -4456,7 +4457,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     document.querySelectorAll('#si-team .si-tm').forEach(r => { const v = rowVal(r); team[r.dataset.uid] = v; if (v.on && v.p) lines.push(stLine(v)); });
     if (!document.querySelector('#si-team .si-tm')) Object.values(team).forEach(t => { if (t.on !== false && t.p) lines.push(stLine(t)); });
     const others = [...document.querySelectorAll('#si-others .si-tm')].map(rowVal).filter(v => v.n || v.p); others.forEach(v => { if (v.on && (v.p || v.n)) lines.push(stLine(v)); });
-    shop.info = { hours: $('si-hours').value.trim().slice(0, 120), off, leave: $('si-leave').value.trim().slice(0, 600), staff: lines.join('\n').slice(0, 1500), team, others, about: $('si-about').value.trim().slice(0, 200) };
+    shop.info = { hours: $('si-hours').value.trim().slice(0, 120), off, leave: $('si-leave').value.trim().slice(0, 600), staff: lines.join('\n').slice(0, 1500), team, others, about: $('si-about').value.trim().slice(0, 200), loc: (v => /^https?:\/\//i.test(v) || /^-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+$/.test(v) ? v.replace(/\s+/g, '') : '')(($('si-loc') ? $('si-loc').value : '').trim()), locAuto: shop.info && shop.info.locAuto && $('si-loc') && $('si-loc').value.trim() === (shop.info.loc || '') ? 1 : 0 };
     putShop(); publishCard(true); toast('Saved');
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.id === 'si-save') infoSave(); });
@@ -4473,7 +4474,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       if (!d.exists() || d.data().owner !== ACC.uid) return;
       const o = d.data(), I = shop.info || {};
       const base = { name: shop.name || o.name, place: shop.place || '', phone: ph10(shop.phone || shop.call) || o.phone, owner: o.owner, at: o.at || F.serverTimestamp(), addr: String(shop.address || '').slice(0, 300), gst: String(shop.gstin || '').slice(0, 20) };
-      const full = Object.assign({}, base, { hours: I.hours || '', off: (I.off || []).join(','), leave: I.leave || '', staff: I.staff || '', about: I.about || '' });
+      const full = Object.assign({}, base, { hours: I.hours || '', off: (I.off || []).join(','), leave: I.leave || '', staff: I.staff || '', about: I.about || '', loc: I.loc || '' });
       const same = k => JSON.stringify(o[k] || '') === JSON.stringify(full[k] || '');
       if (!force && Object.keys(full).every(same)) return;
       try { await F.setDoc(r, full); if ($('si-note')) $('si-note').textContent = '✓ Shown in ListOut'; }
@@ -5150,6 +5151,12 @@ ${JSON.stringify(part)}`);
 })();
 
 window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_reg_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { } };
+
+
+// shop location (13 Dec 2026): taken once where the owner signs in, if none yet; "I'm at the shop" sets it on the spot
+{ const geo = () => new Promise((ok, no) => { if (!navigator.geolocation) return no(); navigator.geolocation.getCurrentPosition(p => ok(p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6)), no, { enableHighAccuracy: true, timeout: 15000 }); });
+  document.addEventListener('click', async ev => { if (!(ev.target && ev.target.id === 'si-here')) return; try { toast('Finding your location…'); const v = await geo(); const i = $('si-loc'); if (i) i.value = v; toast('Location filled – tap Save to show it in ListOut'); } catch (e) { toast('Could not get the location – allow location for this site'); } });
+  setTimeout(async () => { try { if (inClaude || !ACC || !ACC.main || !shop.code || (shop.info && shop.info.loc) || localStorage.getItem('lc_loc_auto')) return; localStorage.setItem('lc_loc_auto', '1'); const v = await geo(); shop.info = Object.assign({}, shop.info || {}, { loc: v, locAuto: 1 }); putShop(); try { const c = $('info-card'); if (c) c.remove(); window.lcInfoCard && window.lcInfoCard(); } catch (e) { } } catch (e) { } }, 20000); }
 
 }
 
