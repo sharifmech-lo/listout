@@ -2722,7 +2722,8 @@ function mapSync(all) {
 // a match you used in a quotation without changing it counts as correct
 function learnFromQuote(e) {
   let n = 0;
-  (e.items || []).forEach(it => { if (it.avail && it.sc && SCX.get(String(it.sc)) && !it.manual) { const k = liKey(it), v = { id: String(it.sc), f: num(it.f) || 1 }; if (!MAP[k] || MAP[k].id !== v.id || MAP[k].f !== v.f) { MAP[k] = v; n++; } if (it.how === 'check') it.how = 'saved'; } });
+  // a guessed match ("check") is never saved by itself – only a match someone confirmed (✓ Correct / Change) is kept for next time (13 Dec 2026)
+  (e.items || []).forEach(it => { if (it.avail && it.sc && SCX.get(String(it.sc)) && !it.manual && it.how !== 'check') { const k = liKey(it), v = { id: String(it.sc), f: num(it.f) || 1 }; if (!MAP[k] || MAP[k].id !== v.id || MAP[k].f !== v.f) { MAP[k] = v; n++; } } });
   if (n) saveMap();
 }
 {
