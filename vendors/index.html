@@ -77,8 +77,9 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
   </div>
   <div class="card" id="g-cnew" hidden>
    <h2 style="font-size:22px">New business account</h2>
-   <div class="mu">You become the owner. Your staff sign in on their own phones with your business code.</div>
+   <div class="mu">You become the owner. Your staff sign in on their own phones with your business code. You need an access code from ListOut to start.</div>
    <form id="f-cnew">
+    <label for="cn-inv">Access code from ListOut</label><input id="cn-inv" required autocapitalize="characters" autocomplete="off" placeholder="LV-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:1px">
     <label for="cn-biz">Business name</label><input id="cn-biz" required placeholder="e.g. Malabar Electrical Agencies">
     <div class="g2"><div><label for="cn-ph">WhatsApp number</label><input id="cn-ph" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 digits"></div><div><label for="cn-place">Place</label><input id="cn-place"></div></div>
     <label for="cn-name">Your name</label><input id="cn-name" required>
@@ -542,14 +543,18 @@ $('ci-forgot').addEventListener('click', async () => {
 });
 $('f-cnew').addEventListener('submit', async ev => {
   ev.preventDefault(); $('cn-err').textContent = ''; const b = $('cn-go');
+  const inv = await invCheck($('cn-inv').value); if (inv < 0) { $('cn-err').textContent = 'This access code is not valid. Ask ListOut for your code.'; $('cn-inv').focus(); return; }
   if ($('cn-pw').value.length < 6) { $('cn-err').textContent = 'Password: at least 6 characters'; return; }
   if (ph10($('cn-ph').value).length !== 10) { $('cn-err').textContent = 'WhatsApp number: 10 digits'; return; }
   b.disabled = true; b.textContent = 'Creating…';
   try { const code = await cloudCreate({ biz: $('cn-biz').value.trim(), phone: $('cn-ph').value, place: $('cn-place').value.trim(), name: $('cn-name').value.trim(), email: $('cn-em').value.trim().toLowerCase(), pw: $('cn-pw').value, upload: !$('cn-upw').hidden && $('cn-up').checked });
-    sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
+    biz.inv = 'LV' + (inv + 1); putBiz(); sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
   catch (e) { $('cn-err').textContent = authErr(e); }
   b.disabled = false; b.textContent = 'Create business account';
 });
+// access codes given out by ListOut: only their fingerprints are kept here
+const INV_H = ["ca71c0088819793c2f031b710add3faec88434d60c6da1db2cda04719ce414aa", "f31b4b73d5908718eff55595a76eb30d7d50cba1b9b7e7343e268e709704a736", "acf17f14cb73fb6e9c1ddc620ac79cefe1bdec26b83507a3f841960a24cfb9e7", "26a8e5489971030035023a8dd2faf6bbcdfc0bdf5e1166e4871f448f6946d46c", "8fa66fd105d23cc2a87fc974f55a5639d26219218e915183ea1d462fe29fc2bc", "b28a9f7e276af79abed9e2566e28f767e4c6113a8477aa2eaee82822342b6201", "12828ddcd924b2881555201fc569f2595a4b995f3d0a9cb9b3a1f94cfd3f9707", "f2cee14b7df921ef08ce4f2091d226e20b0410fe2c8610ac280a55fddc0ab09b", "02bda84cc7fb6a747c071e80b833dd0179a6ff9c5fab9f03cb827b7721b4a722", "b944b1634adedf2b48e51105c3c1f3044f248ec472ac6d9d366b1d222c59ecca"];
+async function invCheck(c) { const n = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n.length < 8) return -1; try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lo-vendors:' + n)); const h = Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join(''); return INV_H.indexOf(h); } catch (e) { return -1; } }
 function codeSheet(code, first) {
   const b = sheet(first ? 'Your business is online' : 'Business code');
   b.innerHTML = `<div class="mu">Your business code is</div><div class="ttl" style="font-size:44px;letter-spacing:6px;margin:6px 0 10px;color:var(--b)">${esc(code)}</div><div>Staff sign in on their own phones with this code, their username and password. You sign in with your email and password.</div>
