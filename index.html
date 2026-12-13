@@ -10940,6 +10940,17 @@ const V47_TAG_MAP = { 'light (lms)': 'Light', 'light': 'Light', 'medium (mms)': 
 function v47Units(s) {
  return String(s || '').replace(/(\d)\s*sq\.?\s*mm\b/gi, '$1sqmm').replace(/(\d)\s+(mm|mA|A|ft|kg|g|ml|W|m|MD|SWG)\b/g, '$1$2').replace(/\s{2,}/g, ' ').trim();
 }
+// lists, templates and own items saved before 13 Dec 2026 on this phone: "Open Surface Box" becomes "Surface Box" (once)
+(function lxRenameOld() {
+ try {
+  if (localStorage.getItem('lo_ren_osb') === '1') return;
+  for (let i = 0; i < localStorage.length; i++) {
+   const k = localStorage.key(i); if (!/^lo_/.test(k)) continue;
+   const v = localStorage.getItem(k); if (v && /Open Surface Box/i.test(v)) localStorage.setItem(k, v.replace(/Open Surface Box/gi, 'Surface Box'));
+  }
+  localStorage.setItem('lo_ren_osb', '1');
+ } catch (e) { }
+})();
 // a metal box is named "Metal Box" (GI, the usual one) or "SS Metal Box"; size after it with a space (13 Dec 2026)
 function lxBoxName(mat) { return /^ss\b/i.test(String(mat || '').trim()) ? 'SS Metal Box' : 'Metal Box'; }
 function v47CompactEntry(c) {
@@ -10948,6 +10959,7 @@ function v47CompactEntry(c) {
  const tags = []; name = name.replace(/\s*\[([^\]]+)\]/g, (m, t) => { tags.push(t.trim()); return ''; });
  const isConduit = /conduit|wiring pipe/i.test(name), isMetalBox = /metal box/i.test(name), isPlate = /plate|switch|socket|bell push|dimmer|regulator|usb charger|bulb|tube/i.test(name);   // white is understood for switches, sockets, plates, bulbs, LED tubes
  name = name.replace(/^PVC Conduit Pipe\s*\(3\s*m\)/i, 'Conduit').replace(/^PVC Conduit /i, 'Conduit ').replace(/\s*\(\d+(\.\d+)?\s*m\)(?=\s|$)/i, isConduit ? '' : '$&');
+ name = name.replace(/\bOpen Surface Box\b/gi, 'Surface Box');   // a surface box is always open
  if (isMetalBox) { name = name.replace(/^Modular Metal Box/i, 'Metal Box'); if (tags.some(t => /^SS$/i.test(t)) && !/^SS /i.test(name)) name = 'SS ' + name; }
  name = name.replace(/\s+[–—]\s+/g, ' ').replace(/\s+-\s+/g, ' ');
  const tg = tags.map(t => V47_TAG_MAP[t.toLowerCase()] || t).filter(t => !(isMetalBox && /^(GI|SS)$/i.test(t)) && !(isConduit && /^Black$/i.test(t)) && !(isPlate && /^White$/i.test(t)))   // understood: GI box, black pipe, white plate.sort((a, b) => (/ISI/.test(b) ? 1 : 0) - (/ISI/.test(a) ? 1 : 0));
