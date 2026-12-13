@@ -16054,5 +16054,19 @@ function lxStatusB(s) {
  if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 })();
 </script>
+<script>
+/* who uses ListOut: one card per phone for the ListOut admin (appusers/UID), at most once a day (13 Dec 2026) */
+setTimeout(async () => {
+ try {
+  if (window.claude || typeof lxFb !== 'function' || typeof lxMyCard !== 'function') return;
+  const c = lxMyCard(); if (!c.name && !c.phone) return;
+  const k = 'lx_reg', last = +localStorage.getItem(k) || 0; if (Date.now() - last < 864e5) return;
+  const fb = await lxFb(), o = { app: 'listout', name: c.name || '', phone: c.phone || '', place: c.place || '', trade: c.trade || '', last: fb.F.serverTimestamp(), v: 1 };
+  if (!last) o.first = fb.F.serverTimestamp();
+  await fb.F.setDoc(fb.F.doc(fb.db, 'appusers', fb.uid), o, { merge: true });
+  localStorage.setItem(k, String(Date.now()));
+ } catch (e) { }
+}, 8000);
+</script>
 </body>
 </html>

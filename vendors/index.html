@@ -543,17 +543,28 @@ $('ci-forgot').addEventListener('click', async () => {
 });
 $('f-cnew').addEventListener('submit', async ev => {
   ev.preventDefault(); $('cn-err').textContent = ''; const b = $('cn-go');
-  const inv = await invCheck($('cn-inv').value); if (inv < 0) { $('cn-err').textContent = 'This access code is not valid. Ask ListOut for your code.'; $('cn-inv').focus(); return; }
+  const ic = await invOnline($('cn-inv').value); if (!ic.ok) { $('cn-err').textContent = ic.msg; $('cn-inv').focus(); return; }
   if ($('cn-pw').value.length < 6) { $('cn-err').textContent = 'Password: at least 6 characters'; return; }
   if (ph10($('cn-ph').value).length !== 10) { $('cn-err').textContent = 'WhatsApp number: 10 digits'; return; }
   b.disabled = true; b.textContent = 'Creating…';
-  try { const code = await cloudCreate({ biz: $('cn-biz').value.trim(), phone: $('cn-ph').value, place: $('cn-place').value.trim(), name: $('cn-name').value.trim(), email: $('cn-em').value.trim().toLowerCase(), pw: $('cn-pw').value, upload: !$('cn-upw').hidden && $('cn-up').checked });
-    biz.inv = 'LV' + (inv + 1); putBiz(); sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
+  try { const code = await cloudCreate({ inv: ic, biz: $('cn-biz').value.trim(), phone: $('cn-ph').value, place: $('cn-place').value.trim(), name: $('cn-name').value.trim(), email: $('cn-em').value.trim().toLowerCase(), pw: $('cn-pw').value, upload: !$('cn-upw').hidden && $('cn-up').checked });
+    biz.inv = ic.label; putBiz(); sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
   catch (e) { $('cn-err').textContent = authErr(e); }
   b.disabled = false; b.textContent = 'Create business account';
 });
 // access codes given out by ListOut: only their fingerprints are kept here
 const INV_H = ["ca71c0088819793c2f031b710add3faec88434d60c6da1db2cda04719ce414aa", "f31b4b73d5908718eff55595a76eb30d7d50cba1b9b7e7343e268e709704a736", "acf17f14cb73fb6e9c1ddc620ac79cefe1bdec26b83507a3f841960a24cfb9e7", "26a8e5489971030035023a8dd2faf6bbcdfc0bdf5e1166e4871f448f6946d46c", "8fa66fd105d23cc2a87fc974f55a5639d26219218e915183ea1d462fe29fc2bc", "b28a9f7e276af79abed9e2566e28f767e4c6113a8477aa2eaee82822342b6201", "12828ddcd924b2881555201fc569f2595a4b995f3d0a9cb9b3a1f94cfd3f9707", "f2cee14b7df921ef08ce4f2091d226e20b0410fe2c8610ac280a55fddc0ab09b", "02bda84cc7fb6a747c071e80b833dd0179a6ff9c5fab9f03cb827b7721b4a722", "b944b1634adedf2b48e51105c3c1f3044f248ec472ac6d9d366b1d222c59ecca"];
+// the access code is checked online and used up there (invites/CODE); before the new rules are live, the fingerprints above decide
+async function invOnline(c) {
+  const n = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), bad = { ok: false, msg: 'This access code is not valid. Ask ListOut for your code.' };
+  if (n.length < 8) return bad;
+  try {
+    const { Au, F, auth, db } = await fbLoad(); if (!auth.currentUser) await Au.signInAnonymously(auth);
+    const d = await F.getDoc(F.doc(db, 'invites', n));
+    if (d.exists()) { const v = d.data(); if (v.usedBy) return { ok: false, msg: 'This access code is already used. Ask ListOut for a new one.' }; if (v.status === 'stopped') return { ok: false, msg: 'This access code was stopped. Ask ListOut.' }; return { ok: true, id: n, online: true, label: n.replace(/^(LV)(\w{4})(\w{4})$/, '$1-$2-$3') }; }
+  } catch (e) { if (!/permission/.test(String(e && (e.code || e.message)))) { if (/network|unavailable|failed/i.test(String(e && (e.code || e.message)))) return { ok: false, msg: 'No internet – connect and try again' }; } }
+  const i = await invCheck(c); return i >= 0 ? { ok: true, id: n, online: false, label: 'LV' + (i + 1) } : bad;
+}
 async function invCheck(c) { const n = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n.length < 8) return -1; try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lo-vendors:' + n)); const h = Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join(''); return INV_H.indexOf(h); } catch (e) { return -1; } }
 function codeSheet(code, first) {
   const b = sheet(first ? 'Your business is online' : 'Business code');
@@ -1573,6 +1584,7 @@ async function cloudStart(code, quiet) {
   sv('lv_cloud', { code, me: ME, name: CLOUD.name });
   if (PFX !== 'lvc_' + code + '_') usePrefix('lvc_' + code + '_');
   F.setDoc(F.doc(db, 'shops', code, 'seen', me), { name: ME.name, dev: navigator.userAgent.slice(0, 80), at: F.serverTimestamp() }).catch(() => { });
+  F.setDoc(F.doc(db, 'appusers', me), { app: 'vendors', name: ME.name, login: ME.login, role: ME.role, code, biz: CLOUD.name || biz.name || '', last: F.serverTimestamp(), v: 1 }, { merge: true }).catch(() => { });
   await cloudListen();
   if (!quiet) showApp(); else render();
   return true;
@@ -1593,9 +1605,13 @@ async function cloudCreate(f) {
   await Au.createUserWithEmailAndPassword(auth, f.email, f.pw);
   const me = auth.currentUser.uid; let code = '';
   for (let i = 0; i < 5 && !code; i++) { const c = shortId(6); const d = await F.getDoc(F.doc(db, 'shops', c)); if (!d.exists()) code = c; }
-  await F.setDoc(F.doc(db, 'shops', code), { name: f.biz, place: f.place || '', phone: ph10(f.phone), owner: me, at: F.serverTimestamp() });
+  const card = { name: f.biz, place: f.place || '', phone: ph10(f.phone), owner: me, at: F.serverTimestamp() };
+  try { await F.setDoc(F.doc(db, 'shops', code), Object.assign({ kind: 'vendor' }, card)); } catch (e) { await F.setDoc(F.doc(db, 'shops', code), card); }   // kind needs the 13 Dec rules
   const all = PERMS.map(p => p[0]);
   await F.setDoc(F.doc(db, 'shops', code, 'members', me), { name: f.name, login: f.email, role: 'owner', perms: rulePerms(all, true), active: true, at: F.serverTimestamp() });
+  if (f.inv && f.inv.online) await F.setDoc(F.doc(db, 'invites', f.inv.id), { usedBy: code, usedAt: F.serverTimestamp(), uid: me, usedName: f.biz, status: 'used' }, { merge: true }).catch(() => { });
+  F.setDoc(F.doc(db, 'shops', code, 'seen', me), { name: f.name, dev: navigator.userAgent.slice(0, 80), at: F.serverTimestamp() }).catch(() => { });
+  F.setDoc(F.doc(db, 'appusers', me), { app: 'vendors', name: f.name, login: f.email, role: 'owner', code, biz: f.biz, phone: ph10(f.phone), place: f.place || '', first: F.serverTimestamp(), last: F.serverTimestamp(), v: 1 }, { merge: true }).catch(() => { });
   // the business starts from this phone's data, or empty
   const keep = f.upload ? { S: JSON.parse(JSON.stringify(S)), biz: JSON.parse(JSON.stringify(biz)), img: Object.assign({}, IMG) } : null;
   ME = { id: me, name: f.name, login: f.email, role: 'owner', perms: [], cloud: true }; CLOUD = { code, uid: me, owner: true, name: f.biz };

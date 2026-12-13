@@ -3091,6 +3091,23 @@ A.skExport = async () => {
     const w = document.querySelector('#pv-sum a[data-a=poSent]'); if (w && canApp(v)) w.textContent = 'WhatsApp + app';
     const g = document.getElementById('grn-wa'); if (g && canApp(v)) g.textContent = 'Send goods-received (WhatsApp + app)';
   };
+  /* ---------- who uses LO Connect: one card per login or phone, for the ListOut admin (appusers/UID) ---------- */
+  async function regLC(force) {
+    if (inClaude || !shop.code) return;
+    const k = 'lc_reg_' + shop.code; let last = 0; try { last = +localStorage.getItem(k) || 0; } catch (e) { }
+    if (!force && Date.now() - last < 6 * 36e5) return;
+    try {
+      const fb = await lcFb(), { F, db } = fb; let uid = fb.uid, em = '';
+      try { const am = await authMods(); if (am.auth && am.auth.currentUser) { uid = am.auth.currentUser.uid; em = am.auth.currentUser.email || ''; } } catch (e) { }
+      const acc = typeof ACC !== 'undefined' && ACC ? ACC : null;
+      const o = { app: 'connect', name: (acc && acc.name) || shop.name || '', login: (acc && acc.login) || em || '', role: acc ? (acc.main ? 'owner' : acc.role || 'staff') : 'device', code: shop.code, biz: shop.name || '', phone: ph10(shop.phone || shop.call), place: shop.place || '', last: F.serverTimestamp(), v: 1 };
+      if (!last) o.first = F.serverTimestamp();
+      await F.setDoc(F.doc(db, 'appusers', uid), o, { merge: true });
+      try { localStorage.setItem(k, String(Date.now())); } catch (e) { }
+    } catch (e) { }
+  }
+  if (typeof accStart === 'function') { const _accStart = accStart; accStart = async function () { const r = await _accStart.apply(this, arguments); if (r) setTimeout(() => regLC(true), 1500); return r; }; }
+  setTimeout(() => regLC(false), 6000);
   // orders tab: vendor price lists + purchase invoices
   $('po-list').insertAdjacentHTML('beforebegin', '<div id="vpl"></div>');
   const _ro = renderOrders;

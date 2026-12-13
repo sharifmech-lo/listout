@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ListOut Admin</title>
+<meta name="theme-color" content="#13213f">
+<link rel="icon" type="image/png" href="../icons/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--n:#13213f;--o:#F26A21;--y:#F7CD47;--b:#1E44B0;--bg:#F3F5FA;--card:#fff;--ink:#131a2e;--mu:#5d6880;--line:#e1e6f1;--gr:#15803d;--rd:#c62828;--soft:#eaf0ff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1.5px solid #c9d1e3;border-radius:10px;background:#fff}
+label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:7px 14px;border-radius:11px;border:1.5px solid transparent;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;background:var(--soft);color:var(--b)}
+.bp{background:var(--o);color:#fff}.bn{background:var(--n);color:#fff}.bg{background:#1f9d55;color:#fff}.bo{background:#fff;border-color:#c9d1e3;color:var(--ink)}.bx{background:#fff;border-color:#c9d1e3;color:var(--rd)}
+.btn:disabled{opacity:.5}
+.mu{color:var(--mu);font-size:13.5px}.red{color:var(--rd)}.grn{color:var(--gr)}
+header{background:var(--n);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:12px;box-shadow:inset 0 -4px 0 var(--o);position:sticky;top:0;z-index:5}
+header h1{font-size:20px;flex:1}header .s{font-size:12.5px;color:#c7d2ee}
+main{max-width:1180px;margin:0 auto;padding:12px 14px 40px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}
+.tabs button{flex:none;min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid #c9d1e3;background:#fff;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--n);border-color:var(--n);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:6px 0 12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.stat span{display:block;font-size:12.5px;color:var(--mu)}.stat b{font-family:Outfit;font-size:26px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f7f9fd;font-size:12.5px;color:var(--mu);font-weight:700;position:sticky;top:0}
+tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--b);white-space:nowrap}
+.tag.g{background:#e3f6ea;color:var(--gr)}.tag.y{background:#fff5d6;color:#7a5200}.tag.r{background:#fde8e8;color:var(--rd)}.tag.n{background:#eef0f4;color:var(--mu)}
+.code{font:600 14px ui-monospace,monospace;letter-spacing:.5px}
+.modal{position:fixed;inset:0;background:rgba(8,12,26,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;border-top:5px solid var(--o);padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:760px){.modal{align-items:center}.sheet{border-radius:20px}}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#gate{max-width:420px;margin:40px auto;padding:0 16px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--n);color:var(--y);padding:10px 16px;border-radius:12px;font-weight:600;z-index:40;display:none;max-width:90vw}
+.err{color:var(--rd);font-size:13.5px;min-height:18px;margin-top:6px}
+@media(max-width:700px){table.stack thead{display:none}table.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.stack td{border:0;padding:2px 10px}table.stack td[data-l]::before{content:attr(data-l) ": ";color:var(--mu);font-size:12px}}
+</style>
+</head>
+<body>
+<header><div style="flex:1"><h1>ListOut Admin</h1><div class="s" id="h-sub">Access codes, vendors, shops and app users</div></div><button class="btn bo" id="b-out" hidden style="background:transparent;color:#fff;border-color:#ffffff55">Sign out</button></header>
+
+<div id="gate" hidden>
+ <div class="card">
+  <h2 style="font-size:22px">Admin sign in</h2>
+  <div class="mu">Only the ListOut admin email can open this page.</div>
+  <form id="f-in">
+   <label for="i-e">Email</label><input id="i-e" type="email" autocomplete="username" required>
+   <label for="i-p">Password</label><input id="i-p" type="password" autocomplete="current-password" required>
+   <div class="err" id="i-err"></div>
+   <button class="btn bp" style="width:100%">Sign in</button>
+  </form>
+  <button class="btn bo" style="width:100%;margin-top:8px" id="b-reset">Forgot password – email me a link</button>
+ </div>
+</div>
+
+<main id="app" hidden>
+ <div class="tabs" role="tablist">
+  <button data-t="codes" class="on">Access codes</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button>
+ </div>
+ <div id="view"></div>
+</main>
+<div id="toast" role="status"></div>
+
+<script type="module">
+const ADMINS = ['sharifmech@gmail.com'];
+const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
+const B = 'https://www.gstatic.com/firebasejs/12.19.0/';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+let tT; const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(tT); tT = setTimeout(() => { e.style.display = 'none'; }, 2800); };
+const ms = t => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.__ts ? t.__ts : (t.seconds || 0) * 1000;
+const when = t => { const m = ms(t); if (!m) return ''; const d = new Date(m), days = Math.floor((Date.now() - m) / 864e5); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }) + (days === 0 ? ', ' + d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : ''); };
+const ago = t => { const m = ms(t); if (!m) return ''; const h = (Date.now() - m) / 36e5; return h < 1 ? 'now' : h < 24 ? Math.floor(h) + ' h ago' : Math.floor(h / 24) + ' days ago'; };
+const fmtCode = id => String(id).replace(/^(LV)(\w{4})(\w{4})$/, '$1-$2-$3');
+const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+const [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+const app = Ap.initializeApp(CFG, 'lo-admin'), auth = Au.getAuth(app), db = F.getFirestore(app);
+if (auth.authStateReady) await auth.authStateReady();
+
+let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = 'codes', Q = '';
+const isAdm = () => auth.currentUser && !auth.currentUser.isAnonymous && ADMINS.includes(String(auth.currentUser.email || '').toLowerCase());
+async function start() {
+  if (!isAdm()) { $('gate').hidden = false; $('app').hidden = true; $('b-out').hidden = true; if (auth.currentUser && !auth.currentUser.isAnonymous) $('i-err').textContent = 'This login is not the ListOut admin.'; return; }
+  $('gate').hidden = true; $('app').hidden = false; $('b-out').hidden = false; $('h-sub').textContent = auth.currentUser.email;
+  $('view').innerHTML = '<div class="mu">Loading…</div>';
+  await load(); draw();
+}
+async function load() {
+  const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
+  const [inv, shops, users, adm] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => [])]);
+  const RANK = { used: 0, given: 1, notgiven: 2, stopped: 3 }; D.inv = inv.sort((a, b) => (RANK[a.status || 'notgiven'] - RANK[b.status || 'notgiven']) || String(b.given || '').localeCompare(String(a.given || '')) || a.id.localeCompare(b.id)); D.shops = shops; D.users = users; D.adm = Object.fromEntries(adm.map(a => [a.id, a]));
+  const used = new Set(inv.filter(i => i.usedBy).map(i => i.usedBy));
+  D.shops.forEach(s => { s.vendor = s.kind === 'vendor' || used.has(s.id) || (D.adm['s_' + s.id] || {}).type === 'vendor'; s.inv = inv.find(i => i.usedBy === s.id); });
+  // logins and last use, a few businesses at a time
+  const sub = (code, n) => F.getDocs(F.collection(db, 'shops', code, n)).then(q => q.docs.map(d => Object.assign({ id: d.id }, d.data()))).catch(() => []);
+  for (let i = 0; i < D.shops.length; i += 8) await Promise.all(D.shops.slice(i, i + 8).map(async s => { const [m, se] = await Promise.all([sub(s.id, 'members'), sub(s.id, 'seen')]); D.mem[s.id] = m; D.seen[s.id] = se; s.last = Math.max(0, ...se.map(x => ms(x.at)), ...D.users.filter(u => u.code === s.id).map(u => ms(u.last))); }));
+}
+const nm = (k, fb) => (D.adm[k] && D.adm[k].name) || fb || '';
+const note = k => (D.adm[k] && D.adm[k].note) || '';
+const ST = { notgiven: ['Not given', 'n'], given: ['Given', 'y'], used: ['Account made', 'g'], stopped: ['Stopped', 'r'] };
+const filt = (L, f) => !Q ? L : L.filter(x => f(x).toLowerCase().includes(Q.toLowerCase()));
+function draw() {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
+  const v = $('view'), search = `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search name, phone, place, code" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="reload">Refresh</button>${TAB === 'codes' ? '<button class="btn bn" data-a="newCodes">Add codes</button><button class="btn bo" data-a="csv">Download for Excel</button>' : ''}</div>`;
+  if (TAB === 'codes') {
+    const c = k => D.inv.filter(i => (i.status || 'notgiven') === k).length;
+    const L = filt(D.inv, i => [i.id, fmtCode(i.id), i.name, i.person, i.phone, i.place, i.usedName, i.usedBy].join(' '));
+    v.innerHTML = `<div class="stats"><div class="stat"><span>Codes</span><b>${D.inv.length}</b></div><div class="stat"><span>Not given</span><b>${D.inv.filter(i => !i.status || i.status === 'notgiven').length}</b></div><div class="stat"><span>Given, not used</span><b>${c('given')}</b></div><div class="stat"><span>Account made</span><b class="grn">${c('used')}</b></div><div class="stat"><span>Stopped</span><b>${c('stopped')}</b></div></div>${search}
+     ${D.inv.length ? `<div class="tw"><table class="stack"><thead><tr><th>Code</th><th>Vendor</th><th>Contact</th><th>Place</th><th>Given</th><th>Status</th><th>Used by</th><th>Last active</th></tr></thead><tbody>${L.map(i => { const st = ST[i.status || 'notgiven'] || ST.notgiven, s = D.shops.find(x => x.id === i.usedBy); return `<tr class="cl" data-a="codeOpen" data-i="${esc(i.id)}"><td class="code">${esc(fmtCode(i.id))}</td><td data-l="Vendor"><b>${esc(i.name || '')}</b>${i.products ? `<div class="mu">${esc(i.products)}</div>` : ''}</td><td data-l="Contact">${esc([i.person, i.phone].filter(Boolean).join(' · '))}</td><td data-l="Place">${esc(i.place || '')}</td><td data-l="Given">${esc(i.given || '')}</td><td><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Used by">${i.usedBy ? `${esc(i.usedName || (s && s.name) || '')} <span class="code">${esc(i.usedBy)}</span><div class="mu">${esc(when(i.usedAt))}</div>` : ''}</td><td data-l="Last active">${s && s.last ? esc(ago(s.last)) : ''}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="card"><b>No access codes online yet.</b><div class="mu" style="margin:6px 0 10px">Paste the 10 codes you gave out (from the project doc ListOut_Vendors_access_codes), or make new ones.</div><button class="btn bn" data-a="newCodes">Add codes</button></div>`}`;
+  }
+  if (TAB === 'vendors' || TAB === 'shops') {
+    const L = filt(D.shops.filter(s => TAB === 'vendors' ? s.vendor : !s.vendor), s => [s.id, s.name, nm('s_' + s.id), s.place, s.phone].join(' ')).sort((a, b) => (b.last || 0) - (a.last || 0));
+    const act = L.filter(s => s.last && Date.now() - s.last < 7 * 864e5).length;
+    v.innerHTML = `<div class="stats"><div class="stat"><span>${TAB === 'vendors' ? 'Vendor businesses' : 'LO Connect shops'}</span><b>${L.length}</b></div><div class="stat"><span>Used this week</span><b class="grn">${act}</b></div><div class="stat"><span>Logins</span><b>${L.reduce((n, s) => n + (D.mem[s.id] || []).length, 0)}</b></div></div>${search}
+     <div class="tw"><table class="stack"><thead><tr><th>Business</th><th>Code</th><th>Place</th><th>WhatsApp</th><th>Owner</th><th>Logins</th>${TAB === 'vendors' ? '<th>Access code</th>' : ''}<th>Made</th><th>Last active</th></tr></thead><tbody>${L.map(s => { const m = D.mem[s.id] || [], o = m.find(x => x.id === s.owner) || m.find(x => x.role === 'owner') || {}; return `<tr class="cl" data-a="bizOpen" data-i="${esc(s.id)}"><td><b>${esc(nm('s_' + s.id, s.name))}</b>${nm('s_' + s.id) && nm('s_' + s.id) !== s.name ? `<div class="mu">${esc(s.name)}</div>` : ''}${note('s_' + s.id) ? `<div class="mu">${esc(note('s_' + s.id))}</div>` : ''}</td><td class="code">${esc(s.id)}</td><td data-l="Place">${esc(s.place || '')}</td><td data-l="WhatsApp">${esc(s.phone || '')}</td><td data-l="Owner">${esc(o.name || '')}<div class="mu">${esc(o.login || '')}</div></td><td data-l="Logins">${m.length}</td>${TAB === 'vendors' ? `<td data-l="Access code" class="code">${s.inv ? esc(fmtCode(s.inv.id)) : ''}</td>` : ''}<td data-l="Made">${esc(when(s.at))}</td><td data-l="Last active">${s.last ? `<span class="${Date.now() - s.last < 7 * 864e5 ? 'grn' : ''}">${esc(ago(s.last))}</span>` : '<span class="mu">not yet</span>'}</td></tr>`; }).join('') || '<tr><td colspan="9" class="mu">None yet.</td></tr>'}</tbody></table></div>`;
+  }
+  if (TAB === 'users' || TAB === 'all') {
+    const L = filt(D.users.filter(u => TAB === 'all' || u.app === 'listout'), u => [u.name, nm('u_' + u.id), u.phone, u.place, u.trade, u.biz, u.code, u.login].join(' ')).sort((a, b) => ms(b.last) - ms(a.last));
+    const act = L.filter(u => Date.now() - ms(u.last) < 7 * 864e5).length, APP = { listout: 'ListOut', connect: 'LO Connect', vendors: 'ListOut Vendors' };
+    v.innerHTML = `<div class="stats"><div class="stat"><span>${TAB === 'users' ? 'ListOut users' : 'App logins and phones'}</span><b>${L.length}</b></div><div class="stat"><span>Used this week</span><b class="grn">${act}</b></div>${TAB === 'all' ? Object.keys(APP).map(a => `<div class="stat"><span>${APP[a]}</span><b>${L.filter(u => u.app === a).length}</b></div>`).join('') : ''}</div>${search}
+     <div class="tw"><table class="stack"><thead><tr><th>Name</th>${TAB === 'all' ? '<th>App</th><th>Business</th><th>Role</th>' : '<th>Trade</th>'}<th>Phone</th><th>Place</th><th>First</th><th>Last active</th></tr></thead><tbody>${L.map(u => `<tr class="cl" data-a="userOpen" data-i="${esc(u.id)}"><td><b>${esc(nm('u_' + u.id, u.name) || 'No name')}</b>${nm('u_' + u.id) && u.name && nm('u_' + u.id) !== u.name ? `<div class="mu">${esc(u.name)}</div>` : ''}${note('u_' + u.id) ? `<div class="mu">${esc(note('u_' + u.id))}</div>` : ''}</td>${TAB === 'all' ? `<td data-l="App"><span class="tag">${esc(APP[u.app] || u.app)}</span></td><td data-l="Business">${esc(u.biz || '')} <span class="code">${esc(u.code || '')}</span></td><td data-l="Role">${esc(u.role || '')}</td>` : `<td data-l="Trade">${esc(u.trade || '')}</td>`}<td data-l="Phone">${esc(u.phone || u.login || '')}</td><td data-l="Place">${esc(u.place || '')}</td><td data-l="First">${esc(when(u.first))}</td><td data-l="Last active"><span class="${Date.now() - ms(u.last) < 7 * 864e5 ? 'grn' : ''}">${esc(ago(u.last))}</span></td></tr>`).join('') || '<tr><td colspan="8" class="mu">None yet. Phones appear here the next time they open the app.</td></tr>'}</tbody></table></div>`;
+  }
+}
+function sheet(title, html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet"><div class="row" style="margin-bottom:6px"><h2 style="flex:1;font-size:21px">${esc(title)}</h2><button class="btn bo" data-a="close" aria-label="Close">✕</button></div><div class="bd">${html}</div></div>`; m.addEventListener('click', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); return m; }
+const closeTop = () => { const m = [...document.querySelectorAll('.modal')].pop(); if (m) m.remove(); };
+const val = (m, id) => (m.querySelector('#' + id) || {}).value?.trim() || '';
+function noteForm(k, fbName) { return `<label for="n-name">Name (yours)</label><input id="n-name" value="${esc(nm(k))}" placeholder="${esc(fbName || '')}"><label for="n-note">Note</label><textarea id="n-note" rows="2">${esc(note(k))}</textarea>`; }
+async function saveNote(m, k, extra) { const o = Object.assign({ name: val(m, 'n-name'), note: val(m, 'n-note'), at: F.serverTimestamp() }, extra || {}); await F.setDoc(F.doc(db, 'adm', k), o, { merge: true }); D.adm[k] = Object.assign(D.adm[k] || {}, o); }
+const msg = i => `Hello ${i.person || i.name || ''},\nYour access code for ListOut Vendors: *${fmtCode(i.id)}*\n\n1. Open https://sharifmech-lo.github.io/listout/vendors/\n2. Tap New business\n3. Type the code, your business name, WhatsApp number, email and a password.\n\nThe code works once. Add it to your home screen (Share → Add to Home Screen, or Install app).\n– ListOut`;
+const A = {
+  close: closeTop, reload: async () => { $('view').innerHTML = '<div class="mu">Loading…</div>'; await load(); draw(); toast('Up to date'); },
+  codeOpen(id) {
+    const i = D.inv.find(x => x.id === id); const s = D.shops.find(x => x.id === i.usedBy), m = D.mem[i.usedBy] || [];
+    const md = sheet(fmtCode(id), `${i.usedBy ? `<div class="card" style="border-left:5px solid var(--gr)"><b>Account made: ${esc(i.usedName || (s && s.name) || '')}</b> <span class="code">${esc(i.usedBy)}</span><div class="mu">${esc(when(i.usedAt))}${s && s.last ? ' · last active ' + esc(ago(s.last)) : ''} · ${m.length} logins</div>${s ? `<button class="btn bo" style="margin-top:8px" data-a="bizOpen" data-i="${esc(s.id)}">Open business</button>` : ''}</div>` : ''}
+      <div class="g2"><div><label for="c-name">Vendor (business) name</label><input id="c-name" value="${esc(i.name)}"></div><div><label for="c-person">Contact person</label><input id="c-person" value="${esc(i.person)}"></div></div>
+      <div class="g2"><div><label for="c-phone">WhatsApp number</label><input id="c-phone" type="tel" inputmode="numeric" maxlength="10" value="${esc(i.phone)}"></div><div><label for="c-place">Place</label><input id="c-place" value="${esc(i.place)}"></div></div>
+      <label for="c-products">Products / brands</label><input id="c-products" value="${esc(i.products)}">
+      <div class="g2"><div><label for="c-given">Date given</label><input id="c-given" type="date" value="${esc(i.given || '')}"></div><div><label for="c-status">Status</label><select id="c-status" ${i.usedBy ? 'disabled' : ''}>${Object.keys(ST).filter(k => k !== 'used' || i.usedBy).map(k => `<option value="${k}"${(i.status || 'notgiven') === k ? ' selected' : ''}>${ST[k][0]}</option>`).join('')}</select></div></div>
+      <label for="c-note">Note</label><textarea id="c-note" rows="2">${esc(i.note)}</textarea>
+      <div class="g2" style="margin-top:12px"><button class="btn bp" data-a="codeSave" data-i="${esc(id)}">Save</button>${ph10(i.phone).length === 10 && !i.usedBy ? `<a class="btn bg" target="_blank" rel="noopener" href="https://wa.me/91${ph10(i.phone)}?text=${encodeURIComponent(msg(i))}" data-a="codeSent" data-i="${esc(id)}">Send code on WhatsApp</a>` : '<span></span>'}</div>
+      <button class="btn bo" style="width:100%;margin-top:8px" data-a="copyMsg" data-i="${esc(id)}">Copy message with the code</button>`);
+  },
+  async codeSave(id) {
+    const m = [...document.querySelectorAll('.modal')].pop(), i = D.inv.find(x => x.id === id);
+    const o = { name: val(m, 'c-name'), person: val(m, 'c-person'), phone: ph10(val(m, 'c-phone')), place: val(m, 'c-place'), products: val(m, 'c-products'), given: val(m, 'c-given'), note: val(m, 'c-note') };
+    if (!i.usedBy) { o.status = val(m, 'c-status') || 'notgiven'; if (o.status === 'notgiven' && (o.name || o.phone)) o.status = 'given'; if (o.status === 'given' && !o.given) o.given = today(); }
+    try { await F.setDoc(F.doc(db, 'invites', id), o, { merge: true }); Object.assign(i, o); closeTop(); draw(); toast('Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
+  },
+  async codeSent(id) { const i = D.inv.find(x => x.id === id); if (i.status && i.status !== 'notgiven') return; const o = { status: 'given', given: i.given || today() }; await F.setDoc(F.doc(db, 'invites', id), o, { merge: true }).catch(() => { }); Object.assign(i, o); draw(); },
+  copyMsg(id) { const i = D.inv.find(x => x.id === id); navigator.clipboard.writeText(msg(i)).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  newCodes() {
+    sheet('Add access codes', `<div class="card"><b>Make new codes</b><div class="row" style="margin-top:8px"><input id="n-count" type="number" min="1" max="50" value="10" style="width:100px;flex:none"><button class="btn bn" data-a="makeCodes">Make codes</button></div></div>
+     <div class="card"><b>Add codes you already gave out</b><div class="mu">Paste them, one per line or with spaces (e.g. LV-BFDR-E3HW).</div><textarea id="n-paste" rows="5" style="margin-top:8px"></textarea><button class="btn bn" style="margin-top:8px" data-a="pasteCodes">Add these codes</button></div>`);
+  },
+  async makeCodes() { const n = Math.min(50, Math.max(1, +val([...document.querySelectorAll('.modal')].pop(), 'n-count') || 10)), a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', made = [];
+    while (made.length < n) { const r = crypto.getRandomValues(new Uint8Array(8)), id = 'LV' + Array.from(r, x => a[x % 32]).join(''); if (!D.inv.some(x => x.id === id) && !made.includes(id)) made.push(id); }
+    for (const id of made) await F.setDoc(F.doc(db, 'invites', id), { status: 'notgiven', made: F.serverTimestamp() });
+    closeTop(); await load(); draw(); toast(made.length + ' new codes'); },
+  async pasteCodes() { const t = val([...document.querySelectorAll('.modal')].pop(), 'n-paste'), ids = [...new Set((t.toUpperCase().match(/LV[\s-]*[A-Z0-9]{4}[\s-]*[A-Z0-9]{4}/g) || []).map(normCode))].filter(id => !D.inv.some(x => x.id === id));
+    if (!ids.length) { toast('No new codes found in the text'); return; }
+    for (const id of ids) await F.setDoc(F.doc(db, 'invites', id), { status: 'notgiven', made: F.serverTimestamp() });
+    closeTop(); await load(); draw(); toast(ids.length + ' codes added'); },
+  csv() { const rows = [['Code', 'Vendor', 'Contact', 'WhatsApp', 'Place', 'Products', 'Date given', 'Status', 'Used by', 'Business code', 'Used on', 'Note']].concat(D.inv.map(i => [fmtCode(i.id), i.name, i.person, i.phone, i.place, i.products, i.given, (ST[i.status || 'notgiven'] || ST.notgiven)[0], i.usedName, i.usedBy, when(i.usedAt), i.note]));
+    const c = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }, blob = new Blob(['﻿' + rows.map(r => r.map(c).join(',')).join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ListOut access codes ' + today() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 2000); },
+  bizOpen(id) {
+    closeTop(); const s = D.shops.find(x => x.id === id), m = D.mem[id] || [], se = D.seen[id] || [];
+    const md = sheet(s.name || id, `<div class="mu"><span class="code">${esc(id)}</span> · ${esc([s.place, s.phone].filter(Boolean).join(' · '))} · made ${esc(when(s.at))}${s.inv ? ' · access code <span class="code">' + esc(fmtCode(s.inv.id)) + '</span>' : ''}</div>
+      <h3 style="margin:14px 0 6px">Logins</h3><div class="tw"><table><thead><tr><th>Name</th><th>User ID</th><th>Role</th><th>Last used</th></tr></thead><tbody>${m.map(x => { const z = se.find(y => y.id === x.id); return `<tr><td>${esc(x.name)}${x.active === false ? ' <span class="tag r">off</span>' : ''}</td><td>${esc(String(x.login || '').replace(/@.*lo-connect\.app$/, ''))}</td><td>${esc(x.id === s.owner ? 'Owner' : x.role || '')}</td><td>${z ? esc(ago(z.at)) + '<div class="mu">' + esc(String(z.dev || '').slice(0, 40)) + '</div>' : '<span class="mu">not yet</span>'}</td></tr>`; }).join('') || '<tr><td colspan="4" class="mu">No logins (used on one device without an account)</td></tr>'}</tbody></table></div>
+      <h3 style="margin:14px 0 6px">Your name and note</h3>${noteForm('s_' + id, s.name)}
+      <label for="n-type">Kind</label><select id="n-type"><option value="">${s.kind === 'vendor' ? 'ListOut Vendors' : 'Automatic'}</option><option value="vendor"${(D.adm['s_' + id] || {}).type === 'vendor' ? ' selected' : ''}>ListOut Vendors</option><option value="shop"${(D.adm['s_' + id] || {}).type === 'shop' ? ' selected' : ''}>LO Connect shop</option></select>
+      <button class="btn bp" style="width:100%;margin-top:12px" data-a="bizSave" data-i="${esc(id)}">Save</button>`);
+  },
+  async bizSave(id) { const m = [...document.querySelectorAll('.modal')].pop(); await saveNote(m, 's_' + id, { type: val(m, 'n-type') }); const s = D.shops.find(x => x.id === id), t = val(m, 'n-type'); if (t) s.vendor = t === 'vendor'; closeTop(); draw(); toast('Saved'); },
+  userOpen(id) { const u = D.users.find(x => x.id === id); sheet(u.name || 'User', `<div class="mu">${esc([u.app, u.trade, u.phone || u.login, u.place].filter(Boolean).join(' · '))}${u.biz ? ' · ' + esc(u.biz) + ' <span class="code">' + esc(u.code) + '</span>' : ''}<br>First ${esc(when(u.first))} · last ${esc(when(u.last))}</div>${noteForm('u_' + id, u.name)}<button class="btn bp" style="width:100%;margin-top:12px" data-a="userSave" data-i="${esc(id)}">Save</button>`); },
+  async userSave(id) { const m = [...document.querySelectorAll('.modal')].pop(); await saveNote(m, 'u_' + id); closeTop(); draw(); toast('Saved'); }
+};
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('.tabs button'); if (t) { TAB = t.dataset.t; draw(); return; }
+  const el = ev.target.closest('[data-a]'); if (!el || !A[el.dataset.a]) return; if (el.tagName !== 'A') ev.preventDefault(); A[el.dataset.a](el.dataset.i, el);
+});
+document.addEventListener('input', ev => { if (ev.target.id === 'q') { Q = ev.target.value; clearTimeout(ev.target._t); ev.target._t = setTimeout(() => { draw(); const q = $('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 250); } });
+$('f-in').addEventListener('submit', async ev => { ev.preventDefault(); $('i-err').textContent = ''; try { await Au.signInWithEmailAndPassword(auth, $('i-e').value.trim().toLowerCase(), $('i-p').value); $('i-p').value = ''; await start(); } catch (e) { $('i-err').textContent = /invalid|wrong|not-found/.test(String(e.code)) ? 'Wrong email or password' : 'Could not sign in (' + (e.code || e.message) + ')'; } });
+$('b-reset').addEventListener('click', async () => { const em = $('i-e').value.trim(); if (!/@/.test(em)) { $('i-err').textContent = 'Type your email above first.'; return; } try { await Au.sendPasswordResetEmail(auth, em); toast('Email sent to ' + em); } catch (e) { $('i-err').textContent = String(e.code || e.message); } });
+$('b-out').addEventListener('click', async () => { await Au.signOut(auth); location.reload(); });
+start().catch(e => { $('view').innerHTML = `<div class="card red">Could not load: ${esc(e.code || e.message)}. If it says permission, the new Firestore rules are not published yet.</div>`; });
+</script>
+</body>
+</html>
