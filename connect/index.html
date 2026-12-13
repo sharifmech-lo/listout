@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1600">
+<meta name="lo-build" content="20261213-1615">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1492,6 +1492,11 @@ renderEnq = function () {
         <div style="flex:0 0 auto;text-align:right">${it.how === 'check' ? `<button class="btn bg bs" data-a="scOk" data-i="${i}">✓ Correct</button>` : '<span class="badge b-c">Saved match</span>'}<br><button class="btn bo bs" style="margin-top:6px" data-a="scPick" data-i="${i}">Change</button></div></div>`;
     } else d.innerHTML = `<div class="row"><span class="mu">${SC.length ? 'Not matched with SincA yet' : ''}</span><button class="btn bo bs" style="flex:0 0 auto" data-a="scPick" data-i="${i}" ${SC.length ? '' : 'disabled'}>Find in SincA</button></div>`;
     card.appendChild(d);
+    if (SC.length && (!r || it.how === 'check' || it.how === 'ai')) {
+      const alt = scRank([it.brand, it.name, it.size].filter(Boolean).join(' '), 4, it.brand).filter(x => !r || String(x.r.id) !== String(r.id)).slice(0, 3);
+      if (alt.length) { const t = document.createElement('div'); t.className = 'sc-alt'; t.style.cssText = 'margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden';
+        t.innerHTML = '<div class="mu" style="padding:4px 8px;background:rgba(0,0,0,.03);font-size:11.5px">' + (r ? 'Other close items' : 'Closest SincA items') + ' – tap one to use</div>' + alt.map(x => `<button type="button" data-a="scAlt" data-i="${i}" data-id="${esc(x.r.id)}" style="display:flex;width:100%;gap:8px;align-items:center;border:0;border-top:1px solid var(--line);background:none;padding:7px 8px;text-align:left;font-size:12.5px"><span style="flex:1">${esc(x.r.name)} <span class="mu">#${esc(x.r.id)}</span></span><b class="amt" style="white-space:nowrap">${esc(rs(x.r.sell))}</b></button>`).join('');
+        card.appendChild(t); } }
     if (r) { const t = card.querySelector('[data-a="toList"]'); if (t) t.remove(); }
   });
 };
@@ -1510,16 +1515,16 @@ renderPrices = function () { _renderPrices(); if (SC.length && !S.p.length && !$
 /* --- SincA search / match sheet --- */
 let scCtx = null;
 function scSheet(title, q, onPick, it) {
-  scCtx = { onPick, it };
-  $('sc-title').textContent = title; $('sc-q').value = q || ''; $('sc-fw').style.display = it ? '' : 'none';
+  scCtx = { onPick, it, q0: q || '' };
+  $('sc-title').textContent = title; $('sc-q').value = it ? '' : (q || ''); $('sc-q').placeholder = 'Type to search: item, size, brand'; $('sc-fw').style.display = it ? '' : 'none';
   if (it) $('sc-ul').textContent = it.unit;
   scList(); $('sc-modal').classList.add('open'); setTimeout(() => $('sc-q').focus(), 50);
 }
 function scList() {
-  const q = $('sc-q').value.trim(), it = scCtx && scCtx.it;
-  const res = q.length > 1 ? scRank(q, 30, it && it.brand) : [];
+  const q0 = $('sc-q').value.trim(), it = scCtx && scCtx.it, sug = q0.length < 2 && it && scCtx.q0, q = sug ? scCtx.q0 : q0;
+  const res = q.length > 1 ? scRank(q, sug ? 12 : 30, it && it.brand) : [];
   $('sc-res').innerHTML = !SC.length ? '<div class="empty">Import the SincA Excel first (Prices tab).</div>' : !res.length ? '<div class="empty">Type a few words: brand, item, size.</div>' :
-    res.map(x => `<button class="sug" data-a="scChoose" data-i="${esc(x.r.id)}"><b>${esc(x.r.name)}</b><br><span class="mu">#${esc(x.r.id)} · ${esc(U(x.r.unit))} · ${esc(x.r.dept || '')}</span> — <span class="amt">${esc(rs(x.r.sell))}</span>${showCost() ? ` <span class="mu">cost ${esc(rs(costOf(x.r)))}</span>` : ''}</button>`).join('');
+    (sug ? '<div class="mu" style="padding:2px 4px 6px">Best matches for this item – or type above to search</div>' : '') + res.map(x => `<button class="sug" data-a="scChoose" data-i="${esc(x.r.id)}"><b>${esc(x.r.name)}</b><br><span class="mu">#${esc(x.r.id)} · ${esc(U(x.r.unit))} · ${esc(x.r.dept || '')}</span> — <span class="amt">${esc(rs(x.r.sell))}</span>${showCost() ? ` <span class="mu">cost ${esc(rs(costOf(x.r)))}</span>` : ''}</button>`).join('');
 }
 function renderScCard() {
   let c = $('sc-card');
@@ -1581,7 +1586,13 @@ Object.assign(A, {
     if (it && $('sc-f').value === '') { const r = SCX.get(String(id)); $('sc-f').value = guessF(it.unit, r); $('sc-su').textContent = U(r.unit); if (guessF(it.unit, r) !== 1 || U(r.unit) !== U(it.unit)) { toast('Check the unit, then tap the item again'); scCtx.pending = id; return; } }
     $('sc-modal').classList.remove('open'); if (cb) cb(id);
   },
-  scBrowse() { scSheet('Search SincA', '', null, null); },
+  scAlt(i, el) {   // one tap on a close item: use it and save the match (unit factor guessed as in the search sheet)
+    const e = getEnq(openId), it = e.items[+i], id = el && el.dataset ? el.dataset.id : null, r = id && SCX.get(String(id)); if (!r) return;
+    const f = guessF(it.unit, r); MAP[liKey(it)] = { id: r.id, f }; saveMap();
+    e.items.forEach(x => { if (liKey(x) === liKey(it)) scApply(e, x, r.id, f, 'saved'); });
+    save('e', e); renderEnq(); toast(f !== 1 || U(r.unit) !== U(it.unit) ? 'Match saved – check the unit' : 'Match saved');
+  },
+    scBrowse() { scSheet('Search SincA', '', null, null); },
   scExport() { scExport(); }
 });
 document.addEventListener('input', ev => { if (ev.target.id === 'sc-q') scList(); });
@@ -3468,7 +3479,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     // a ceramic fuse holder (kit kat / rewirable fuse) is not an HRC fuse link or a black fuse
     if (/ceramic|porcelain|kit\s*-?\s*kat|rewir|fuse\s*holder/i.test(q) && !/\bhrc\b|black\s*fuse|fuse\s*link/i.test(q)) res.forEach(x => { const nm = String(x.r.name || '');
       if (/\bhrc\b|black\s*fuse|fuse\s*link|cylindrical|bolted|cartridge|\bdin\b|\bmcb\b|switch\s*fuse|sfu\b|fuse\s*unit|\bbase\b/i.test(nm)) x.s -= 0.6;
-      if (/kit\s*-?\s*kat|ceramic|porcelain|rewir/i.test(nm)) x.s += 0.3; });
+      if (/kit\s*-?\s*kat|ceramic|porcelain|rewir|^\s*fuse\s*\d/i.test(nm)) x.s += 0.3; if (/a\+/i.test(nm + ' ' + (x.r.brand || ''))) x.s += 0.15; });
     // a pipe is a pipe: not a bush / MTA / bend of the same size, and the material must agree
     if (!qk && /\bpipe\b/i.test(q)) res.forEach(x => { const nm = String(x.r.name || ''), rm = MAT(nm + ' ' + String(x.r.brand || ''));
       if (!/\bpipe\b/i.test(nm)) x.s -= 0.3; if (KIND.test(nm) || /\b(clamp|clip|saddle|step over)\b/i.test(nm)) x.s -= 0.45; if (qm && rm && rm !== qm) x.s -= 0.45; });
@@ -3592,6 +3603,10 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   }
   // each rule: which list lines it is for, and which SincA item gives the rate
   const RULES = [
+    { test: it => /ceramic|porcelain|kit\s*-?\s*kat|rewir|fuse\s*holder/i.test(it.name) && /fuse/i.test(it.name) && !/hrc|black|link/i.test(it.name + ' ' + (it.brand || '')) && szNum(it.size),   // ceramic fuse: in SincA just FUSE 32A …; shop's default brand A+
+      pick: it => { const n = reN(szNum(it.size)), rows = SC.filter(r => new RegExp('^\\s*FUSE\\s*' + n + '\\s*A(?:MP)?\\b', 'i').test(String(r.name || '')) && !/hrc|black|link/i.test(r.name)); if (!rows.length) return null;
+        const own = it.brand && it.brand !== '-' && !/non ?brand/i.test(it.brand) ? String(it.brand).trim().split(/\s+/)[0].replace(/[^\w+]/g, '') : 'A+', pref = new RegExp(own.replace('+', '\\+'), 'i');
+        return rows.find(r => pref.test(r.name + ' ' + (r.brand || ''))) || rows.find(r => /a\+/i.test(r.name + ' ' + (r.brand || ''))) || rows[0]; } },
     { test: it => /\bnails?\b/i.test(it.name + ' ' + it.brand) && !/\b(ms|gi)\s*nail|nail\s*(washer|plate)|tax|thadi|nerma|chair|drawing|standard|local|zebra|alzebra/i.test(it.name + ' ' + (it.brand || '')),      // electricians / plumbers: a nail is a concrete nail – Cobra CN by size (no size = CN2; 1.5" → CN1.5, 2.5" → CN2.5)
       pick: it => { nailToKg(it); return find(new RegExp('^CN\\s*' + reN(szNum(it.size) || '2') + '(?![\\d.])', 'i'), /cobra/i); } },
     { test: it => /wall\s*plug|rawl\s*plug/i.test(it.name) && szNum(it.size),      // wall plug by mm; SincA rate per packet of 100 → per piece
