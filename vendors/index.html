@@ -1984,7 +1984,7 @@ async function deskRemind(force) {
 
 /* ================= phone app (PWA: Android "Install app", iPhone "Add to Home Screen") ================= */
 let BIP = null;
-const standalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+const standalone = () => { try { return window.top !== window.self || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return true; } };   // inside the LO Vendors app shell counts as installed
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const onWeb = () => /^https?:$/.test(location.protocol) && !/claude\.(ai|site)|claudeusercontent|anthropic/i.test(location.hostname);
 function PWA_BTN() {
