@@ -838,6 +838,7 @@ function readLV(t) {
     if (r[6]) it.vid = r[6];
     if (r[5] != null && r[5] !== '') it.price = num(r[5]);
     if (r[7] != null && r[7] !== '') it.gst = num(r[7]);
+    if (r[8]) it.hsn = String(r[8]);
     if (del) it.dq = num(r[3]);
     if (inv) { it.bq = num(r[3]); if (!ticked) it.recv = num(r[3]); }
   });
@@ -3165,8 +3166,54 @@ A.skExport = async () => {
     _ro.apply(this, arguments);
     const V = S.v.filter(v => v.pl && v.pl.i && v.pl.i.length), P = S.o.filter(o => o.pinv).sort((a, b) => (b.pinv.date || '').localeCompare(a.pinv.date || '')).slice(0, 8);
     $('vpl').innerHTML = (V.length ? `<div class="card"><div class="h">Order from vendor price lists</div>${V.map(v => `<button class="sug" data-a="plOpen" data-i="${esc(v.id)}"><b>${esc(v.name)}</b><br><span class="mu">${v.pl.i.length} items · your rates of ${esc(fmtD(v.pl.d))}</span></button>`).join('')}</div>` : '<div class="card"><div class="mu">Vendors on ListOut Vendors can send you their price list with your rates. Paste it in <b>Supplier reply</b> below, then order from it here.</div></div>')
-      + (P.length ? `<div class="card"><div class="h">Purchase invoices</div>${P.map(o => `<button class="sug" data-a="openPo" data-i="${esc(o.id)}"><b>${esc(o.pinv.no)}</b> · ${esc((getSup(o.sid) || {}).name || '')}<br><span class="mu">${esc(fmtD(o.pinv.date))} · ${esc(rs(o.pinv.t ? o.pinv.t.tot : poTotal(o)))} · ${esc(o.no)}</span></button>`).join('')}</div>` : '');
+      + (P.length ? `<div class="card"><div class="row"><div class="h" style="flex:1">Purchase invoices</div><button class="btn bo bs" style="flex:0 0 auto" data-a="peOpen">Export for accounts</button></div>${P.map(o => `<button class="sug" data-a="openPo" data-i="${esc(o.id)}"><b>${esc(o.pinv.no)}</b> · ${esc((getSup(o.sid) || {}).name || '')}<br><span class="mu">${esc(fmtD(o.pinv.date))} · ${esc(rs(o.pinv.t ? o.pinv.t.tot : poTotal(o)))} · ${esc(o.no)}</span></button>`).join('')}</div>` : '');
   };
+  /* ---------- purchase invoices out to the shop's accounting software (Tally XML, CSV) ---------- */
+  const PE0 = { pur: 'Purchase', cgst: 'Input CGST', sgst: 'Input SGST', igst: 'Input IGST', round: 'Round Off', grp: 'Sundry Creditors' };
+  const peL = () => Object.assign({}, PE0, shop.tally || {});
+  const xq = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+  const csvC = v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const r2_ = n => Math.round((+n || 0) * 100) / 100;
+  // one purchase invoice: billed lines, and totals as the vendor sent them (or worked out when it sent none)
+  function peInv(o) {
+    const v = getSup(o.sid) || {}, lines = o.items.filter(it => num(it.bq != null ? it.bq : it.recv) > 0).map(it => { const q = num(it.bq != null ? it.bq : it.recv), a = r2_(q * num(it.price)); return { it, q, a, g: num(it.gst) }; });
+    const t = o.pinv.t || {}, sub = t.sub != null ? num(t.sub) : r2_(lines.reduce((x, l) => x + l.a, 0)), tax = t.tax != null ? num(t.tax) : 0, round = num(t.round), tot = t.tot != null ? num(t.tot) : Math.round(sub + tax);
+    return { o, v, lines, sub, tax, round, tot, igst: !!t.igst };
+  }
+  function peList(f, to) { return S.o.filter(o => o.pinv && (o.pinv.date || '') >= f && (o.pinv.date || '') <= to).sort((a, b) => (a.pinv.date || '').localeCompare(b.pinv.date || '')).map(peInv); }
+  function peTally(L) {
+    const N = peL(), ymd = d => String(d || '').replace(/-/g, ''), M = [];
+    const le = (name, pos, amt) => `<LEDGERENTRIES.LIST><LEDGERNAME>${xq(name)}</LEDGERNAME><ISDEEMEDPOSITIVE>${pos ? 'Yes' : 'No'}</ISDEEMEDPOSITIVE><AMOUNT>${r2_(amt).toFixed(2)}</AMOUNT></LEDGERENTRIES.LIST>`;
+    [...new Map(L.map(x => [x.v.name, x.v])).values()].forEach(v => M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><LEDGER NAME="${xq(v.name)}" ACTION="Create"><NAME>${xq(v.name)}</NAME><PARENT>${xq(N.grp)}</PARENT><ISBILLWISEON>Yes</ISBILLWISEON>${v.gstin ? `<PARTYGSTIN>${xq(v.gstin)}</PARTYGSTIN><GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>` : '<GSTREGISTRATIONTYPE>Unregistered</GSTREGISTRATIONTYPE>'}<LEDGERMOBILE>${xq(v.phone || '')}</LEDGERMOBILE></LEDGER></TALLYMESSAGE>`));
+    L.forEach(x => { const E = [le(x.v.name, 0, x.tot), le(N.pur, 1, -x.sub)];
+      if (x.tax) { if (x.igst) E.push(le(N.igst, 1, -x.tax)); else { const h = r2_(x.tax / 2); E.push(le(N.cgst, 1, -h), le(N.sgst, 1, -r2_(x.tax - h))); } }
+      if (x.round) E.push(le(N.round, 1, -x.round));
+      M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="Purchase" ACTION="Create" OBJVIEW="Accounting Voucher View"><DATE>${ymd(x.o.pinv.date)}</DATE><VOUCHERTYPENAME>Purchase</VOUCHERTYPENAME><VOUCHERNUMBER>${xq(x.o.pinv.no)}</VOUCHERNUMBER><REFERENCE>${xq(x.o.pinv.no)}</REFERENCE><REFERENCEDATE>${ymd(x.o.pinv.date)}</REFERENCEDATE><PARTYLEDGERNAME>${xq(x.v.name)}</PARTYLEDGERNAME><NARRATION>${xq('PO ' + x.o.no + ': ' + x.lines.map(l => [l.it.name, l.it.size, bOf(l.it)].filter(Boolean).join(' ') + ' x ' + l.q).join('; '))}</NARRATION><PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>${E.join('')}</VOUCHER></TALLYMESSAGE>`); });
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>All Masters</REPORTNAME></REQUESTDESC><REQUESTDATA>\n${M.join('\n')}\n</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`;
+  }
+  function peCsv(L) {
+    const R = [['Invoice no', 'Invoice date', 'Vendor', 'Vendor GSTIN', 'Our order', 'Item', 'Size', 'Brand', 'HSN', 'Qty', 'Unit', 'Rate', 'Amount', 'GST %', 'Invoice taxable', 'Invoice GST', 'IGST', 'Round off', 'Invoice total']];
+    L.forEach(x => x.lines.forEach((l, i) => R.push([x.o.pinv.no, x.o.pinv.date, x.v.name, x.v.gstin || '', x.o.no, l.it.name, l.it.size || '', bOf(l.it) || '', l.it.hsn || '', l.q, l.it.unit || '', num(l.it.price), l.a, x.tax ? l.g : 0, i ? '' : x.sub, i ? '' : x.tax, i ? '' : (x.igst ? 'Yes' : 'No'), i ? '' : x.round, i ? '' : x.tot])));
+    return R.map(r => r.map(csvC).join(',')).join('\n');
+  }
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="pe-modal"><div class="sheet"><div class="ttl">Purchase invoices to your accounts</div>
+   <div class="mu">Vendor invoices that came in LO Connect, as purchase bills for Tally, or as a CSV for SincA, Busy, Marg or Excel.</div>
+   <div class="row" style="margin-top:8px"><div style="flex:1"><label for="pe-f">From</label><input type="date" id="pe-f"></div><div style="flex:1"><label for="pe-t">To</label><input type="date" id="pe-t"></div></div>
+   <div class="mu" id="pe-n" style="margin-top:8px"></div>
+   <div class="row" style="margin-top:8px"><button class="btn bp" data-a="peSave" data-i="tally">Tally XML</button><button class="btn bo" data-a="peSave" data-i="csv">CSV</button></div>
+   <details style="margin-top:10px"><summary class="mu" style="cursor:pointer">Tally ledger names</summary><div id="pe-led"></div><button class="btn bo" style="margin-top:8px;width:100%" data-a="peLed">Save ledger names</button></details>
+   <div class="mu" style="margin-top:10px">In Tally: Gateway of Tally → Import → Transactions → choose the XML file. Vendors are made as ledgers under Sundry Creditors; each invoice is a Purchase voucher with its GST. Check the first few with your accountant.</div>
+   <button class="btn bo bb" style="margin-top:8px" data-a="closeModal" data-i="pe-modal">Close</button></div></div>`);
+  $('pe-modal').addEventListener('click', ev => { if (ev.target.id === 'pe-modal') ev.target.classList.remove('open'); });
+  const peCount = () => { const L = peList($('pe-f').value || '2000-01-01', $('pe-t').value || todayISO()); $('pe-n').textContent = L.length ? L.length + (L.length === 1 ? ' purchase invoice' : ' purchase invoices') + ' · ' + rs(L.reduce((a, x) => a + x.tot, 0)) : 'No purchase invoices in these dates.'; return L; };
+  $('pe-f').addEventListener('change', peCount); $('pe-t').addEventListener('change', peCount);
+  A.peOpen = function () { const t = todayISO(); $('pe-f').value = t.slice(0, 8) + '01'; $('pe-t').value = t; const N = peL();
+    $('pe-led').innerHTML = [['pur', 'Purchase'], ['cgst', 'CGST'], ['sgst', 'SGST'], ['igst', 'IGST'], ['round', 'Round off'], ['grp', 'Vendors under']].map(k => `<div class="row" style="margin-top:6px"><span class="mu" style="width:110px">${k[1]}</span><input data-pel="${k[0]}" value="${esc(N[k[0]])}" style="flex:1"></div>`).join('');
+    peCount(); $('pe-modal').classList.add('open'); };
+  A.peLed = function () { shop.tally = {}; $('pe-modal').querySelectorAll('[data-pel]').forEach(e => { if (e.value.trim()) shop.tally[e.dataset.pel] = e.value.trim(); }); putShop(); toast('Ledger names saved'); };
+  A.peSave = function (k) { const f = $('pe-f').value || '2000-01-01', to = $('pe-t').value || todayISO(), L = peCount(); if (!L.length) { toast('No purchase invoices in these dates'); return; }
+    if (k === 'tally') saveFile('Tally purchases ' + f + ' to ' + to + '.xml', new Blob([peTally(L)], { type: 'application/xml' }));
+    else saveFile('Purchase invoices ' + f + ' to ' + to + '.csv', new Blob(['﻿' + peCsv(L)], { type: 'text/csv' })); };
   // supplier view: open its price list
   const _os = openSupV;
   openSupV = function (id) { _os.apply(this, arguments); const v = id && getSup(id); if (v && v.pl && v.pl.i.length) $('sv-orders').insertAdjacentHTML('afterbegin', `<div class="card"><div class="row"><div style="flex:1"><div class="h">Price list</div><div class="mu">${v.pl.i.length} items · rates of ${esc(fmtD(v.pl.d))}</div></div><button class="btn bp bs" style="flex:0 0 auto" data-a="plOpen" data-i="${esc(id)}">Order from list</button></div></div>`); };
