@@ -1340,7 +1340,10 @@ const STOP = new Set(['with', 'and', 'of', 'the', 'for', 'type', 'nos', 'pcs', '
 function snorm(s) {
   return String(s || '').toLowerCase().replace(/\bjunction(\s*box(es)?)?\b|\bj\s*\.?\s*b\b\.?/g, ' jb ').replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
     .replace(/sq\.?\s*mm|mm2|mm²/g, 'sqmm').replace(/(\d)\s+(sqmm|mm|a|amp|kg|w)\b/g, '$1$2').replace(/(\d)\s*amps?\b/g, '$1a')
-    .replace(/×/g, 'x').replace(/(\d"?)\s*x\s*(\d)/g, '$1 x $2');
+    .replace(/×/g, 'x').replace(/(\d"?)\s*x\s*(\d)/g, '$1 x $2')
+    .replace(/(\d)\s*(?:md|mod|modules?)\b/g, '$1md')
+    // boxes, plates and switches: a module size written 2M (ListOut's older lists) is the shop's 2MD (not 2 metres)
+    .replace(/\b(\d{1,2})\s*m\b/g, (m0, n, off, str) => /\b(box|boxes|plate|plates|switch|switches|socket|bell|dimmer|regulator|indicator|module|mylinc|lyncus|gama|esq|surface)\b/.test(str) ? n + 'md' : m0);
 }
 function stoks(s) { return snorm(s).split(/[^a-z0-9."\/]+/).map(t => t.replace(/^\.+|\.+$/g, '').replace(/(\d)"+$/, '$1')).filter(t => t && t !== 'x' && !STOP.has(t)); }   // 3/4" = 3/4 (SincA writes both); the x of 1 x 3/4 is not a word
 const isSize = t => /\d/.test(t);
