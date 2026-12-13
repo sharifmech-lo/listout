@@ -3679,12 +3679,23 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), 'Item map');
     X.writeFile(wb, 'LO Connect item map.xlsx');
   }
+  // name for a new SincA item made from a ListOut line: BRAND MODEL ITEM SIZE GAUGE – one space, no dots or brackets (GM METAL BOX 2MD)
+  function newScName(p) {
+    let n = String(p.name || ''); const tags = [];
+    n = n.replace(/\s*\[([^\]]+)\]/g, (m, t) => { tags.push(t.trim()); return ''; }).replace(/\s*[•·]\s*/g, ' ');
+    const b = String(p.brand || '').trim(), brand = !b || /^(standard|non ?brand|custom|-|none)$/i.test(b) || n.toLowerCase().includes(b.toLowerCase()) ? '' : b;
+    const z = String(p.size || '').trim(), size = !z || z === '-' || /^standard$/i.test(z) || n.toLowerCase().includes(z.toLowerCase()) ? '' : z;
+    const tg = tags.filter(t => !(/metal box/i.test(n) && /^GI$/i.test(t)));
+    if (/metal box/i.test(n) && tg.some(t => /^SS$/i.test(t))) { n = 'SS ' + n.replace(/^modular /i, ''); tg.splice(tg.findIndex(t => /^SS$/i.test(t)), 1); }
+    n = n.replace(/\s*\(\d+(\.\d+)?\s*m\)/i, '');   // a length note such as (3 m) is not part of the name
+    return [brand, n.replace(/^modular metal box/i, 'Metal Box'), size, ...tg, p.vr || ''].filter(Boolean).join(' ').replace(/[()]/g, ' ').replace(/\s{2,}/g, ' ').trim().toUpperCase();
+  }
   async function suggest() {
     if (!SC.length || !pend.length) return;
-    const pr = $('map-prog'), out = [['LO Item Code', 'Item', 'Size', 'Variant / Class', 'Brand', 'SincA Item Code', 'SincA Item Name', 'Match score']];
+    const pr = $('map-prog'), out = [['LO Item Code', 'Item', 'Size', 'Variant / Class', 'Brand', 'SincA Item Code', 'SincA Item Name', 'Match score', 'Name for a new SincA item']];
     for (let i = 0; i < pend.length; i++) {
       const p = pend[i], top = scRank([p.name, p.size, p.brand].join(' '), 1, p.brand)[0];
-      out.push([p.lo, p.name, p.size, p.vr, p.brand, top && top.s >= 0.6 ? top.r.id : '', top && top.s >= 0.6 ? top.r.name : '', top ? Math.round(top.s * 100) : 0]);
+      out.push([p.lo, p.name, p.size, p.vr, p.brand, top && top.s >= 0.6 ? top.r.id : '', top && top.s >= 0.6 ? top.r.name : '', top ? Math.round(top.s * 100) : 0, top && top.s >= 0.6 ? '' : newScName(p)]);
       if (i % 300 === 0) { pr.textContent = `Matching ${i.toLocaleString('en-IN')} / ${pend.length.toLocaleString('en-IN')}…`; await new Promise(r => setTimeout(r, 0)); }
     }
     const X = await xlsxLib(), wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(out), 'Suggested codes');

@@ -10955,7 +10955,8 @@ function v47CompactEntry(c) {
  const size = (!sz || sz === '-' || /^standard$/i.test(sz) || name.toLowerCase().includes(sz.toLowerCase())) ? '' : sz;
  const b = String(c.brand || '').trim();
  const brand = (!b || ['standard', 'non brand', 'custom', '-', 'none'].includes(b.toLowerCase()) || name.toLowerCase().includes(b.toLowerCase())) ? '' : b;
- const full = v47Units([name, size, ...tg].filter(Boolean).join(' ')) + (brand ? ' ' + brand : '');
+ // ListOut's naming rule (13 Dec 2026): Brand Model Item Size Gauge / type – one space between, no dots or brackets (GM Metal Box 2MD)
+ const full = (brand ? brand + ' ' : '') + v47Units([name, size, ...tg].filter(Boolean).join(' '));
  return { ...c, name: full.replace(/\s{2,}/g, ' ').trim(), size: '', brand: '', _v47c: true };
 }
 (function () {
