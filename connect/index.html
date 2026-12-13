@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1615">
+<meta name="lo-build" content="20261213-1635">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3479,7 +3479,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     // a ceramic fuse holder (kit kat / rewirable fuse) is not an HRC fuse link or a black fuse
     if (/ceramic|porcelain|kit\s*-?\s*kat|rewir|fuse\s*holder/i.test(q) && !/\bhrc\b|black\s*fuse|fuse\s*link/i.test(q)) res.forEach(x => { const nm = String(x.r.name || '');
       if (/\bhrc\b|black\s*fuse|fuse\s*link|cylindrical|bolted|cartridge|\bdin\b|\bmcb\b|switch\s*fuse|sfu\b|fuse\s*unit|\bbase\b/i.test(nm)) x.s -= 0.6;
-      if (/kit\s*-?\s*kat|ceramic|porcelain|rewir|^\s*fuse\s*\d/i.test(nm)) x.s += 0.3; if (/a\+/i.test(nm + ' ' + (x.r.brand || ''))) x.s += 0.15; });
+      if (/kit\s*-?\s*kat|ceramic|porcelain|rewir|^\s*fuse\s*\d/i.test(nm)) x.s += 0.3; if (/\ba\s*\+|\ba\s*-?\s*plus\b/i.test(nm + ' ' + (x.r.brand || ''))) x.s += 0.15; });
     // a pipe is a pipe: not a bush / MTA / bend of the same size, and the material must agree
     if (!qk && /\bpipe\b/i.test(q)) res.forEach(x => { const nm = String(x.r.name || ''), rm = MAT(nm + ' ' + String(x.r.brand || ''));
       if (!/\bpipe\b/i.test(nm)) x.s -= 0.3; if (KIND.test(nm) || /\b(clamp|clip|saddle|step over)\b/i.test(nm)) x.s -= 0.45; if (qm && rm && rm !== qm) x.s -= 0.45; });
@@ -3605,8 +3605,8 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const RULES = [
     { test: it => /ceramic|porcelain|kit\s*-?\s*kat|rewir|fuse\s*holder/i.test(it.name) && /fuse/i.test(it.name) && !/hrc|black|link/i.test(it.name + ' ' + (it.brand || '')) && szNum(it.size),   // ceramic fuse: in SincA just FUSE 32A …; shop's default brand A+
       pick: it => { const n = reN(szNum(it.size)), rows = SC.filter(r => new RegExp('^\\s*FUSE\\s*' + n + '\\s*A(?:MP)?\\b', 'i').test(String(r.name || '')) && !/hrc|black|link/i.test(r.name)); if (!rows.length) return null;
-        const own = it.brand && it.brand !== '-' && !/non ?brand/i.test(it.brand) ? String(it.brand).trim().split(/\s+/)[0].replace(/[^\w+]/g, '') : 'A+', pref = new RegExp(own.replace('+', '\\+'), 'i');
-        return rows.find(r => pref.test(r.name + ' ' + (r.brand || ''))) || rows.find(r => /a\+/i.test(r.name + ' ' + (r.brand || ''))) || rows[0]; } },
+        const AP = /\ba\s*\+|\ba\s*-?\s*plus\b/i, own = it.brand && it.brand !== '-' && !/non ?brand/i.test(it.brand) && !AP.test(it.brand) ? String(it.brand).trim().split(/\s+/)[0].replace(/[^\w]/g, '') : '', pref = own ? new RegExp('\\b' + own, 'i') : AP;   // shop's brand APLUS (A+)
+        return rows.find(r => pref.test(r.name + ' ' + (r.brand || ''))) || rows.find(r => AP.test(r.name + ' ' + (r.brand || ''))) || rows[0]; } },
     { test: it => /\bnails?\b/i.test(it.name + ' ' + it.brand) && !/\b(ms|gi)\s*nail|nail\s*(washer|plate)|tax|thadi|nerma|chair|drawing|standard|local|zebra|alzebra/i.test(it.name + ' ' + (it.brand || '')),      // electricians / plumbers: a nail is a concrete nail – Cobra CN by size (no size = CN2; 1.5" → CN1.5, 2.5" → CN2.5)
       pick: it => { nailToKg(it); return find(new RegExp('^CN\\s*' + reN(szNum(it.size) || '2') + '(?![\\d.])', 'i'), /cobra/i); } },
     { test: it => /wall\s*plug|rawl\s*plug/i.test(it.name) && szNum(it.size),      // wall plug by mm; SincA rate per packet of 100 → per piece
