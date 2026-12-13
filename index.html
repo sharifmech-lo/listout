@@ -13263,6 +13263,14 @@ async function lxQuotePdf(q0, brand) {
  const blob = canvasesToPdfBlob(lxPages(cv, Math.ceil(y), cuts, hdr), A5 ? 420 : 595), name = ((q.bt ? q.bt.charAt(0) + q.bt.slice(1).toLowerCase() : 'Quotation') + ' ' + (q.q || '') + ' ' + (q.c || '') + ' ' + (q.sh || '')).replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
  lxFileSheet(blob, name);
 }
+// staff duty from the shop card line, e.g. "Anas – Billing · 8 am – 4 pm · Off Tue – 98…": 'on' | 'off' | 'offday' | ''
+function lxDuty(l) {
+ const D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], now = new Date(), od = (String(l).match(/Off ([A-Za-z, ]+?)(?:\s+[·–-]|$)/) || [])[1];
+ if (od && od.split(/,\s*/).includes(D[now.getDay()])) return 'offday';
+ const m = String(l).match(/(\d{1,2})(?::(\d\d))?\s*(am|pm)\s*[–-]\s*(\d{1,2})(?::(\d\d))?\s*(am|pm)/i); if (!m) return '';
+ const mn = (h, mi, ap) => ((+h % 12) + (/pm/i.test(ap) ? 12 : 0)) * 60 + (+mi || 0), a = mn(m[1], m[2], m[3]), b = mn(m[4], m[5], m[6]), t = now.getHours() * 60 + now.getMinutes();
+ return (a <= b ? t >= a && t < b : t >= a || t < b) ? 'on' : 'off';
+}
 // 📄 A4 / A5 pages: a long quotation goes on to page 2, 3 … (table heading again, page numbers); never one long strip
 function lxPages(cv, H, cuts, hd) {
  const W = cv.width, PH = Math.round(W * 1.4142), hh = hd ? hd[1] - hd[0] : 0, FOOT = 60, TOP = 44, parts = []; let st = 0; cuts = cuts.slice().sort((a, b) => a - b);
@@ -13533,7 +13541,7 @@ async function lxShopInfo(key) {
  const draw = p => { w.innerHTML = `<div class="bx"><div style="font-size:17px;font-weight:900">🏪 ${lxEsc(p.name || s.name)}</div>
   <div style="margin:6px 0 10px">${s.lc ? `<span class="lx-b lc">On LO Connect · code ${lxEsc(s.lc)}</span>` : '<span class="lx-b wa">WhatsApp only – not on LO Connect yet</span>'}</div>
   ${line('Place', p.place || s.place)}${line('WhatsApp', p.phone || s.phone)}${line('Address', p.addr)}${line('GSTIN', p.gst)}${line('🕘 Timings', p.hours)}${line('Holiday', p.off ? String(p.off).split(',').join(', ') : '')}${p.leave ? `<div style="display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--border)"><span style="flex:0 0 92px;color:var(--muted);font-size:12.5px">Leave days</span><b style="font-size:14px;white-space:pre-line">${lxEsc(p.leave)}</b></div>` : ''}${line('About', p.about)}
-  ${p.staff ? `<div style="padding:6px 0;border-top:1px solid var(--border)"><div style="color:var(--muted);font-size:12.5px;margin-bottom:4px">📞 Staff</div>${String(p.staff).split('\n').filter(x => x.trim()).map(l => { const ph = (l.match(/(\d[\d\s]{8,}\d)/) || [])[1]; const n = ph ? ph.replace(/\D/g, '').slice(-10) : ''; return `<div style="display:flex;align-items:center;gap:8px;margin:4px 0"><b style="flex:1;font-size:14px">${lxEsc(l)}</b>${n ? `<a href="tel:${n}" style="text-decoration:none;font-size:18px">📞</a><a href="https://wa.me/91${n}" target="_blank" rel="noopener" style="text-decoration:none;font-size:18px">💬</a>` : ''}</div>`; }).join('')}</div>` : ''}
+  ${p.staff ? `<div style="padding:6px 0;border-top:1px solid var(--border)"><div style="color:var(--muted);font-size:12.5px;margin-bottom:4px">📞 Staff</div>${String(p.staff).split('\n').filter(x => x.trim()).map(l => { const ph = (l.match(/(\d[\d\s]{8,}\d)/) || [])[1]; const n = ph ? ph.replace(/\D/g, '').slice(-10) : ''; const du = lxDuty(l), nm = l.replace(/\s+[–-]\s+\+?[\d\s]{9,}\s*$/, ''), ps = nm.split(/\s+[–-]\s+/); return `<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><div style="flex:1;min-width:0"><b style="font-size:14px">${lxEsc(ps[0])}</b>${ps.length > 1 ? `<span style="color:var(--muted);font-size:12.5px"> · ${lxEsc(ps.slice(1).join(' – '))}</span>` : ''}${du ? `<br><span style="font-size:11.5px;font-weight:800;color:${du === 'on' ? '#15803d' : '#94a3b8'}">${du === 'on' ? '● On duty now' : du === 'offday' ? 'Off today' : 'Not on duty now'}</span>` : ''}</div>${n ? `<a href="tel:${n}" style="text-decoration:none;font-size:18px">📞</a><a href="https://wa.me/91${n}" target="_blank" rel="noopener" style="text-decoration:none;font-size:18px">💬</a>` : ''}</div>`; }).join('')}</div>` : ''}
   ${s.lc ? '<div style="font-size:12.5px;color:var(--muted);margin-top:8px">Your name, number, place and trade are shared with this shop when you send them a list.</div>' : ''}
   <button type="button" class="btn btn-outline btn-block" style="margin-top:12px" data-x="1">Close</button></div>`; };
  draw({}); document.body.appendChild(w);

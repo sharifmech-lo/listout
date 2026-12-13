@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0700">
+<meta name="lo-build" content="20261213-0720">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4136,35 +4136,51 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       <label>Weekly holiday</label><div style="display:flex;flex-wrap:wrap;gap:6px">${DAYS.map(d => `<label class="tick" style="margin:0;border:1px solid var(--line);border-radius:99px;padding:3px 10px"><input type="checkbox" data-off="${d}" ${off.includes(d) ? 'checked' : ''}> ${d}</label>`).join('')}</div>
       <label for="si-leave">Leave / closed days (one per line)</label><textarea id="si-leave" rows="2" placeholder="e.g. 25 Dec – Christmas&#10;14 Jan – Pongal (half day)">${esc(I.leave || '')}</textarea>
       <label>Staff from your LO Connect logins</label><div id="si-team" class="mu" style="font-size:12.5px">${ACC && ACC.code ? 'Loading staff…' : 'Sign in to the shop to use your staff logins.'}</div>
-      <label for="si-staff">Other staff, not in LO Connect (one per line: name – designation – number)</label><textarea id="si-staff" rows="3" placeholder="e.g. Rafi – Delivery – 9847000000">${esc(I.extra != null ? I.extra : (I.staff || ''))}</textarea>
+      <label>Other staff, not in LO Connect</label><div id="si-others"></div><button type="button" class="btn bo bb bs" id="si-addo" style="margin-top:2px">+ Add staff not in LO Connect</button>
       <label for="si-about">About the shop (optional)</label><input id="si-about" value="${esc(I.about || '')}" placeholder="e.g. Electrical & plumbing wholesale, free delivery in Mukkam">
       <button class="btn bp bb" id="si-save" style="margin-top:10px">Save & show in ListOut</button>
       <div class="mu" id="si-note" style="margin-top:6px;font-size:12px"></div>`;
   }
-  // staff shown in ListOut: the shop's own logins (name and designation from there; the number typed once), plus others not in LO Connect
-  const ROLE_D = { owner: 'Partner', manager: 'Manager', staff: 'Staff' };
+  // staff shown in ListOut: the shop's own logins (name and designation from there; number typed once) and others; each with own timing and off days
+  const ROLE_D = { owner: 'Partner', manager: 'Manager', staff: 'Staff' }, WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const t12 = v => { const m = String(v || '').match(/^(\d{1,2}):(\d\d)/); if (!m) return ''; let h = +m[1]; const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (m[2] !== '00' ? ':' + m[2] : '') + ' ' + ap; };
+  const stLine = t => [t.n, [t.d, t.t1 && t.t2 ? t12(t.t1) + ' – ' + t12(t.t2) : '', (t.off || []).length ? 'Off ' + t.off.join(', ') : ''].filter(Boolean).join(' · '), t.p].filter(Boolean).join(' – ');
+  const stRow = (t, kind, key) => `<div class="si-tm" data-k="${kind}" data-uid="${esc(key)}" data-n="${esc(t.n || '')}" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 7px;background:#fff;color:#1c1917">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><label class="tick" style="margin:0;flex:1"><input type="checkbox" class="si-on" ${t.on !== false ? 'checked' : ''}> ${kind === 'm' ? `<b>${esc(t.n || '')}</b> <span class="mu" style="font-size:12px">${esc(t.role || '')} · show in ListOut</span>` : '<span class="mu" style="font-size:12px">show in ListOut</span>'}</label>${kind === 'o' ? '<button type="button" class="btn bo bs si-del" style="flex:0 0 auto;padding:4px 9px">✕</button>' : ''}</div>
+      ${kind === 'o' ? `<input class="si-nm" value="${esc(t.n || '')}" placeholder="Name" style="margin-bottom:6px">` : ''}
+      <div class="g2" style="gap:6px"><input class="si-d" value="${esc(t.d || '')}" placeholder="Designation (e.g. Billing)"><input class="si-p" type="tel" inputmode="tel" value="${esc(t.p || '')}" placeholder="Phone / WhatsApp"></div>
+      <div class="mu" style="font-size:11.5px;margin:6px 0 3px">Timing</div><div class="g2" style="gap:6px"><input class="si-t1" type="time" value="${esc(t.t1 || '')}"><input class="si-t2" type="time" value="${esc(t.t2 || '')}"></div>
+      <div class="mu" style="font-size:11.5px;margin:6px 0 3px">Off days</div><div style="display:flex;flex-wrap:wrap;gap:5px">${WD.map(d => `<label class="tick" style="margin:0;border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12.5px"><input type="checkbox" class="si-off" value="${d}" ${(t.off || []).includes(d) ? 'checked' : ''}> ${d}</label>`).join('')}</div></div>`;
+  function othersDraw() {
+    const el = $('si-others'); if (!el) return; const I = shop.info || {};
+    let O = I.others; if (!O) O = String(I.extra != null ? I.extra : (I.team ? '' : I.staff || '')).split('\n').filter(l => l.trim()).map(l => { const ps = l.split(/\s+[–-]\s+/), ph = (l.match(/(\d[\d\s]{8,}\d)/) || [])[1] || ''; return { n: ps[0] || l, d: ps.length > 2 ? ps[1] : '', p: ph.replace(/\D/g, '').slice(-10), on: true }; });
+    el.innerHTML = O.map((t, i) => stRow(t, 'o', 'o' + i)).join('');
+  }
   async function teamLoad() {
+    othersDraw();
     const el = $('si-team'); if (!el || !ACC || !ACC.code) return;
     try {
       const { F, db } = await authMods(); const q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members'));
       const sd = await F.getDoc(F.doc(db, 'shops', ACC.code)).catch(() => null), mo = sd && sd.exists() ? sd.data().owner : '';
       const T = (shop.info && shop.info.team) || {}, rows = q.docs.map(d => ({ id: d.id, m: d.data() })).filter(x => x.m.active !== false);
       if (!rows.length) { el.textContent = 'No logins yet – add staff under Account → Add a login.'; return; }
-      el.innerHTML = rows.map(({ id, m }) => { const t = T[id] || {}, on = t.on !== false && !!(t.p || '').trim(); return `<div class="si-tm" data-uid="${esc(id)}" data-n="${esc(m.name || '')}" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 7px;background:#fff;color:var(--ink,#1c1917)">
-        <label class="tick" style="margin:0 0 6px"><input type="checkbox" class="si-on" ${on ? 'checked' : ''}> <b>${esc(m.name || '')}</b> <span class="mu" style="font-size:12px">${esc(id === mo ? 'Main owner' : ROLE_D[m.role] || 'Staff')} · show in ListOut</span></label>
-        <div class="g2" style="gap:6px"><input class="si-d" value="${esc(t.d != null ? t.d : (id === mo ? 'Owner' : ROLE_D[m.role] || 'Staff'))}" placeholder="Designation (e.g. Billing)"><input class="si-p" type="tel" inputmode="tel" value="${esc(t.p || '')}" placeholder="Phone / WhatsApp"></div></div>`; }).join('')
-        + '<div class="mu" style="font-size:11.5px">Name and designation come from the logins; type each number once. Untick to keep someone off the list.</div>';
-      el.addEventListener('input', ev => { if (ev.target.classList.contains('si-p')) { const b = ev.target.closest('.si-tm').querySelector('.si-on'); if (ev.target.value.trim() && !b.dataset.touched) b.checked = true; } if (ev.target.classList.contains('si-on')) ev.target.dataset.touched = 1; });
+      el.innerHTML = rows.map(({ id, m }) => { const t = T[id] || {}, role = id === mo ? 'Main owner' : ROLE_D[m.role] || 'Staff';
+        return stRow({ n: m.name || '', role, d: t.d != null ? t.d : (id === mo ? 'Owner' : role), p: t.p || '', t1: t.t1, t2: t.t2, off: t.off, on: t.on != null ? t.on && !!t.p : false }, 'm', id); }).join('')
+        + '<div class="mu" style="font-size:11.5px">Name and role come from the logins; type each number once.</div>';
     } catch (er) { el.textContent = 'Could not load the staff logins (check the internet).'; }
   }
+  document.addEventListener('input', ev => { const t = ev.target; if (!t.classList || !t.closest || !t.closest('#info-card')) return; if (t.classList.contains('si-p') && t.value.trim()) { const b = t.closest('.si-tm').querySelector('.si-on'); if (!b.dataset.touched) b.checked = true; } if (t.classList.contains('si-on')) t.dataset.touched = 1; });
+  document.addEventListener('click', ev => { const t = ev.target; if (!t || !t.closest) return;
+    if (t.id === 'si-addo') { const el = $('si-others'); if (el) { el.insertAdjacentHTML('beforeend', stRow({ on: true }, 'o', 'o' + Date.now())); const n = el.lastElementChild.querySelector('.si-nm'); if (n) n.focus(); } }
+    if (t.classList.contains('si-del')) t.closest('.si-tm').remove(); });
+  const rowVal = r => ({ n: r.querySelector('.si-nm') ? r.querySelector('.si-nm').value.trim() : r.dataset.n, d: r.querySelector('.si-d').value.trim(), p: ph10(r.querySelector('.si-p').value) || r.querySelector('.si-p').value.trim(), t1: r.querySelector('.si-t1').value, t2: r.querySelector('.si-t2').value, off: [...r.querySelectorAll('.si-off:checked')].map(x => x.value), on: r.querySelector('.si-on').checked });
   function infoSave() {
     const off = [...document.querySelectorAll('[data-off]')].filter(x => x.checked).map(x => x.dataset.off);
     const team = Object.assign({}, (shop.info && shop.info.team) || {}), lines = [];
-    document.querySelectorAll('.si-tm').forEach(r => { const p = ph10(r.querySelector('.si-p').value) || r.querySelector('.si-p').value.trim(), d = r.querySelector('.si-d').value.trim(), on = r.querySelector('.si-on').checked;
-      team[r.dataset.uid] = { n: r.dataset.n, d, p, on }; if (on && p) lines.push([r.dataset.n, d, p].filter(Boolean).join(' – ')); });
-    if (!document.querySelector('.si-tm')) Object.values(team).forEach(t => { if (t.on !== false && t.p) lines.push([t.n, t.d, t.p].filter(Boolean).join(' – ')); });
-    const extra = $('si-staff').value.trim().slice(0, 800);
-    shop.info = { hours: $('si-hours').value.trim().slice(0, 120), off, leave: $('si-leave').value.trim().slice(0, 600), staff: lines.concat(extra ? extra.split('\n') : []).join('\n').slice(0, 800), team, extra, about: $('si-about').value.trim().slice(0, 200) };
+    document.querySelectorAll('#si-team .si-tm').forEach(r => { const v = rowVal(r); team[r.dataset.uid] = v; if (v.on && v.p) lines.push(stLine(v)); });
+    if (!document.querySelector('#si-team .si-tm')) Object.values(team).forEach(t => { if (t.on !== false && t.p) lines.push(stLine(t)); });
+    const others = [...document.querySelectorAll('#si-others .si-tm')].map(rowVal).filter(v => v.n || v.p); others.forEach(v => { if (v.on && (v.p || v.n)) lines.push(stLine(v)); });
+    shop.info = { hours: $('si-hours').value.trim().slice(0, 120), off, leave: $('si-leave').value.trim().slice(0, 600), staff: lines.join('\n').slice(0, 1500), team, others, about: $('si-about').value.trim().slice(0, 200) };
     putShop(); publishCard(true); toast('Saved');
   }
   document.addEventListener('click', ev => { if (ev.target && ev.target.id === 'si-save') infoSave(); });
