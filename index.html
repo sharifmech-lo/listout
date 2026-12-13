@@ -1795,7 +1795,7 @@
  <div style="font-size:15px; font-weight:900; color:var(--dark); margin-bottom:8px;">Send list as WhatsApp text to…</div>
  <button type="button" class="btn btn-primary btn-block btn-sm" style="margin-bottom:8px;" onclick="spToggleAdd()">➕ Add new shop</button>
  <div id="sp-add" style="display:none; padding:10px; border:1.5px dashed #fdba74; border-radius:12px; margin-bottom:8px;">
- <div style="display:flex; gap:6px; margin-bottom:6px;"><input type="text" id="sp-name" autocomplete="organization" placeholder="Shop name" style="flex:1;"><button type="button" class="btn btn-sm btn-outline" style="white-space:nowrap;" onclick="pickContactShop()">📇 Contacts</button></div>
+ <div style="display:flex; gap:6px; margin-bottom:6px;"><input type="text" id="sp-name" autocomplete="organization" placeholder="Shop name" style="flex:1;"></div>
  <input type="tel" id="sp-phone" autocomplete="tel-national" inputmode="numeric" maxlength="10" placeholder="Mobile / WhatsApp number" oninput="cleanPhoneInput(this)" style="margin-bottom:6px;">
  <input type="text" id="sp-place" placeholder="Place (optional)" style="margin-bottom:6px;">
  <div style="display:flex; gap:6px; margin-bottom:6px;"><input type="url" id="sp-loc" placeholder="Shop location: Google Maps link (optional)" style="flex:1;"><button type="button" class="btn btn-sm btn-outline" style="white-space:nowrap;" onclick="lxLocHere('sp-loc')">📍 Here</button></div>
@@ -1921,7 +1921,7 @@
  <label>Customer Mobile Number</label>
  <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:9px;">
  <input type="tel" id="cust-phone" autocomplete="tel-national" inputmode="numeric" placeholder="e.g. 9847000000" style="flex:1 1 100%; min-width:0;" oninput="cleanPhoneInput(this); syncDefaultWhatsapp('cust'); syncTopCustomerBanner()">
- <button type="button" class="btn btn-sm btn-outline" id="btn-pick-contact" style="white-space:nowrap; flex:1;" onclick="pickContact()">📇 Contacts</button>
+ 
  <button type="button" class="btn btn-sm btn-outline" style="white-space:nowrap; flex:1;" onclick="pastePhone('cust-phone')">📋 Paste</button>
  </div>
  <label>Customer Location (Optional)</label>
