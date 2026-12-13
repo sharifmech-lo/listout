@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0720">
+<meta name="lo-build" content="20261213-0745">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2023,7 +2023,8 @@ const FBV = 'https://www.gstatic.com/firebasejs/' + LC_FB_V + '/';
 let ACC = null, AU = null, _accUnsub = null;
 const KMOD = { e: 'sales', p: 'prices', o: 'purchase', v: 'purchase', c: 'crm', u: 'crm', f: 'crm', pt: 'crm', cr: 'crm', h: 'hr', a: 'hr', y: 'hr', l: 'hr', s: 'shop' };
 const modOfKey = key => KMOD[kindOfKey(key)] || 'sales';
-const myMods = () => ACC.main ? ['shop', 'sales', 'prices', 'stock', 'purchase', 'crm', 'hr', 'costs'] : (p => ['shop'].concat(p).concat(p.includes('sales') ? ['prices'] : []).filter((x, i, a) => !['settings', 'bills', 'logins'].includes(x) && a.indexOf(x) === i))(myPerms()) ||  ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
+const myMods = () => { const m = myMods0(); return (ACC.main || ACC.role === 'owner') && !m.includes('firm') ? m.concat(['firm']) : m; };   // firm & partners: main owner and partners only
+const myMods0 = () => ACC.main ? ['shop', 'sales', 'prices', 'stock', 'purchase', 'crm', 'hr', 'costs'] : (p => ['shop'].concat(p).concat(p.includes('sales') ? ['prices'] : []).filter((x, i, a) => !['settings', 'bills', 'logins'].includes(x) && a.indexOf(x) === i))(myPerms()) ||  ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
 const docRef = (F, db, key) => F.doc(db, 'shops', ACC.code, 'mods', modOfKey(key), 'docs', key);
 const ALL_MODS = ['sales', 'bills', 'prices', 'costs', 'purchase', 'crm', 'hr', 'settings', 'logins'];
 const OLD_MODS = ['sales', 'prices', 'purchase', 'crm', 'hr', 'settings'];
@@ -2748,6 +2749,7 @@ A.bill = k => {
 // Stock = opening stock + stock in (purchase orders received, manual stock in) − stock out (GST invoices, cash bills) ± adjustments.
 // Every change is a movement (S.k). Movements made from a bill or a purchase order are rebuilt from it, so editing them stays correct.
 K.k = 'so_stock'; S.k = ld(K.k, []); KMOD.k = 'stock';
+K.fm = 'so_firm'; S.fm = ld(K.fm, []); KMOD.fm = 'firm';   // firm details, partners, drawings, expenses, profit settlements (main owner and partners only)
 if (!ALL_MODS.includes('stock')) ALL_MODS.splice(ALL_MODS.indexOf('purchase'), 0, 'stock');
 MOD_NAMES.stock = 'Stock & inventory';
 let SKL = ld('so_stock_min', {});            // low-stock levels, this device: { key: min }
@@ -4233,6 +4235,169 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     }
   });
   document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'lc-cost-ms') { svl('lc_cost_ms', num(ev.target.value)); costToggle(true); toast('Saved'); } });
+})();
+
+
+/* ===== 🏛 Firm & partners · 📊 profit settlement (main owner and partners only) ===== */
+(function () {
+  const isPartner = () => !ACC || ACC.main || ACC.role === 'owner';
+  const F0 = () => S.fm.find(x => x.id === 'firm') || { id: 'firm', type: 'Partnership', gstin: '', pan: '', deed: '', banks: [], partners: [], every: 'q' };
+  const putF = f => { S.fm = S.fm.filter(x => x.id !== 'firm').concat([f]); save('fm', f); };
+  const recs = t => S.fm.filter(x => x.t === t);
+  const TYPES = ['Sole proprietorship', 'Partnership', 'LLP', 'Pvt Ltd'], EVERY = [['m', 'Month', 1], ['q', 'Quarter', 3], ['h', '6 months', 6], ['y', 'Year', 12]];
+  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const fmtD = v => { const d = new Date(v + 'T00:00:00'); return isNaN(d) ? v : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); };
+  const money = v => (Number(v) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  // periods follow the financial year (April – March)
+  function period(f, ref, shift) {
+    const n = (EVERY.find(x => x[0] === f.every) || EVERY[1])[2], d = ref ? new Date(ref + 'T00:00:00') : new Date();
+    const m0 = (d.getMonth() - 3 + 12) % 12, fy = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+    let k = Math.floor(m0 / n) + (shift || 0); const st = new Date(fy, 3 + k * n, 1), en = new Date(fy, 3 + (k + 1) * n, 0);
+    return { from: iso(st), to: iso(en), months: n, label: st.toLocaleDateString('en-IN', { month: 'short' }) + ' – ' + en.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) };
+  }
+  // profit from LO Connect bills in the period: one sale per list (its latest bill), at the list's net amount (before GST), cost from SincA
+  function billProfit(from, to) {
+    let sales = 0, cost = 0, n = 0, noCost = 0;
+    S.e.forEach(e => { const bs = (e.bills || []).filter(b => b.at); if (!bs.length) return; const last = bs.reduce((a, b) => b.at > a.at ? b : a), dt = iso(new Date(last.at)); if (dt < from || dt > to) return;
+      n++; const c = calc(e); sales += c.total; const fac = c.sub ? c.total / c.sub : 1;
+      e.items.forEach(it => { if (!it.avail || it.price === '') return; if (it.sc && num(it.cost) > 0) cost += num(it.cost) * num(it.qty); else { noCost++; cost += num(it.price) * num(it.qty) * fac; } }); });
+    return { sales: r2(sales), cost: r2(cost), n, noCost };
+  }
+  function figures(f, P, extra) {
+    const bp = billProfit(P.from, P.to), xs = recs('x').filter(x => x.date >= P.from && x.date <= P.to), exp = r2(xs.reduce((a, x) => a + num(x.amt), 0));
+    const oS = num(extra.os), oC = num(extra.oc), gross = r2(bp.sales - bp.cost + oS - oC);
+    const sal = f.partners.map(p => r2(num(p.salary) * P.months)), salT = r2(sal.reduce((a, b) => a + b, 0)), net = r2(gross - exp - salT);
+    const rows = f.partners.map((p, i) => { const dr = r2(recs('d').filter(d => d.pid === p.id && d.date >= P.from && d.date <= P.to).reduce((a, d) => a + num(d.amt), 0)), sh = r2(net * num(p.share) / 100);
+      return { pid: p.id, name: p.name, pct: num(p.share), share: sh, sal: sal[i], draw: dr, pay: r2(sh + sal[i] - dr) }; });
+    return { bp, xs, exp, oS, oC, gross, salT, net, rows };
+  }
+  function overlay(id, title, sub, body, foot) {
+    const old = $(id); if (old) old.remove(); const w = document.createElement('div'); w.id = id; w.style.cssText = 'position:fixed;inset:0;z-index:9990;background:#fffaf0;display:flex;flex-direction:column';
+    w.innerHTML = `<div style="background:#f6cb45;border-bottom:4px solid #e0643a;padding:10px 12px;display:flex;gap:10px;align-items:center;flex:0 0 auto"><button class="btn bo bs fm-x" style="flex:0 0 auto;background:#fff">‹ Back</button><div style="min-width:0"><div style="font-weight:900;font-size:17px">${title}</div><div style="font-size:12.5px;color:#b9461d;font-weight:800">${sub}</div></div></div>
+      <div class="fm-body" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px">${body}</div>${foot ? `<div style="background:#fff;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px #0002;flex:0 0 auto">${foot}</div>` : ''}`;
+    document.body.appendChild(w); w.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('.fm-x')) { w.remove(); try { fmCard(); } catch (er) { } } }); return w;
+  }
+  const chip = (on, attrs, t) => `<button type="button" ${attrs} style="all:unset;box-sizing:border-box;cursor:pointer;border-radius:99px;padding:5px 11px;margin:2px;font-size:13px;${on ? 'border:2px solid #e0643a;background:#fff4ee;color:#9a3412;font-weight:800' : 'border:1.5px solid var(--line);background:#fff'}">${on ? '✓ ' : ''}${t}</button>`;
+
+  // ---- Firm & partners editor ----
+  function firmSheet() {
+    const f = JSON.parse(JSON.stringify(F0()));
+    const draw = () => {
+      const tot = f.partners.reduce((a, p) => a + num(p.share), 0), cap = f.partners.reduce((a, p) => a + num(p.capital), 0), P = period(f);
+      w.querySelector('.fm-body').innerHTML = `
+      <div class="card"><div style="background:#fef3c7;border-radius:10px;padding:6px 9px;font-size:12px;color:#92400e;margin-bottom:8px">🔒 Only the main owner and partners see this. Not shown in ListOut.</div>
+        <div class="h">Firm</div><label>Type of firm</label><div>${TYPES.map(t => chip(f.type === t, `data-ty="${t}"`, t)).join('')}</div>
+        <div class="g2"><div><label>GSTIN</label><input data-f="gstin" value="${esc(f.gstin || shop.gst || '')}"></div><div><label>PAN</label><input data-f="pan" value="${esc(f.pan || '')}"></div></div>
+        <label>${f.type === 'Partnership' ? 'Partnership deed date' : f.type === 'Sole proprietorship' ? 'Started on' : 'Registered on'}</label><input type="date" data-f="deed" value="${esc(f.deed || '')}"></div>
+      <div class="card"><div class="h">🏦 Bank accounts</div>
+        ${f.banks.map((b, i) => `<div style="border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:7px"><div class="g2" style="gap:6px"><input data-b="${i}" data-k="bank" value="${esc(b.bank || '')}" placeholder="Bank"><input data-b="${i}" data-k="kind" value="${esc(b.kind || '')}" placeholder="Current / Savings / OD"></div>
+          <div class="g2" style="gap:6px;margin-top:6px"><input data-b="${i}" data-k="acc" value="${esc(b.acc || '')}" placeholder="Account number" inputmode="numeric"><input data-b="${i}" data-k="ifsc" value="${esc(b.ifsc || '')}" placeholder="IFSC"></div>
+          <div style="display:flex;gap:6px;margin-top:6px">${chip(b.main, `data-bm="${i}"`, 'Main account')}<span style="flex:1"></span><button type="button" class="btn bo bs" data-bx="${i}">✕ Remove</button></div></div>`).join('')}
+        <button type="button" class="btn bo bb bs" id="fm-addb">+ Add bank account</button></div>
+      <div class="card"><div class="h">🤝 ${f.type === 'Sole proprietorship' ? 'Owner' : 'Partners'}</div>
+        ${f.partners.map((p, i) => `<div style="border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:7px"><div class="g2" style="gap:6px"><input data-p="${i}" data-k="name" value="${esc(p.name || '')}" placeholder="Name"><input data-p="${i}" data-k="phone" value="${esc(p.phone || '')}" placeholder="Phone" inputmode="tel"></div>
+          <div class="g3" style="gap:6px;margin-top:6px"><div><div class="mu" style="font-size:11px">Capital Rs.</div><input data-p="${i}" data-k="capital" value="${esc(p.capital || '')}" inputmode="decimal"></div><div><div class="mu" style="font-size:11px">Profit share %</div><input data-p="${i}" data-k="share" value="${esc(p.share || '')}" inputmode="decimal"></div><div><div class="mu" style="font-size:11px">Salary / month</div><input data-p="${i}" data-k="salary" value="${esc(p.salary || '')}" inputmode="decimal"></div></div>
+          <div style="text-align:right;margin-top:6px"><button type="button" class="btn bo bs" data-px="${i}">✕ Remove</button></div></div>`).join('')}
+        <button type="button" class="btn bo bb bs" id="fm-addp">+ Add ${f.type === 'Sole proprietorship' ? 'owner' : 'partner'}</button>
+        ${f.partners.length ? `<div class="tl" style="margin-top:8px"><span>Total capital</span><b>${esc(money(cap))}</b></div><div class="tl"><span>Total profit share</span><b style="color:${Math.abs(tot - 100) < 0.01 ? '#15803d' : 'var(--rd)'}">${r2(tot)}% ${Math.abs(tot - 100) < 0.01 ? '✓' : '– must be 100%'}</b></div>` : ''}
+        <div class="mu" style="font-size:11.5px;margin-top:4px">Salary is paid to the partner before the profit is shared. No interest on capital.</div>
+        <label>Settle profit every</label><div>${EVERY.map(([k, t]) => chip(f.every === k, `data-ev="${k}"`, t)).join('')}</div>
+        <div class="mu" style="margin-top:6px">This period: <b>${esc(P.label)}</b> · settle on <b>${esc(fmtD(P.to))}</b> (financial year from April)</div></div>`;
+    };
+    const w = overlay('fm-firm', '🏛 Firm & partners', 'My shop · internal', '', '<button class="btn bp bb" id="fm-save">Save</button>'); draw();
+    w.addEventListener('input', ev => { const t = ev.target, d = t.dataset;
+      if (d.f) f[d.f] = t.value.trim(); if (d.b != null && d.k) f.banks[+d.b][d.k] = t.value.trim();
+      if (d.p != null && d.k) { f.partners[+d.p][d.k] = ['capital', 'share', 'salary'].includes(d.k) ? t.value.replace(/[^\d.]/g, '') : t.value.trim(); if (d.k === 'share') { clearTimeout(w._t); w._t = setTimeout(() => { const y = w.querySelector('.fm-body').scrollTop, a = document.activeElement && document.activeElement.dataset, keep = a && a.p; draw(); w.querySelector('.fm-body').scrollTop = y; if (keep != null) { const el = w.querySelector(`[data-p="${a.p}"][data-k="${a.k}"]`); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } } }, 700); } } });
+    w.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('button'); if (!b) return; const d = b.dataset, y = w.querySelector('.fm-body').scrollTop; let re = true;
+      if (d.ty) f.type = d.ty; else if (d.ev) f.every = d.ev; else if (b.id === 'fm-addb') f.banks.push({ id: uid(), bank: '', kind: 'Current', acc: '', ifsc: '', main: !f.banks.length });
+      else if (d.bm != null) f.banks.forEach((x, i) => x.main = i === +d.bm); else if (d.bx != null) f.banks.splice(+d.bx, 1);
+      else if (b.id === 'fm-addp') f.partners.push({ id: uid(), name: '', phone: '', capital: '', share: '', salary: '' }); else if (d.px != null) { if (confirm('Remove this partner?')) f.partners.splice(+d.px, 1); }
+      else if (b.id === 'fm-save') { const tot = f.partners.reduce((a, p) => a + num(p.share), 0); if (f.partners.length && Math.abs(tot - 100) > 0.01) { toast('Profit shares add up to ' + r2(tot) + '% – make it 100%'); return; } f.partners = f.partners.filter(p => p.name); putF(f); toast('Saved'); w.remove(); fmCard(); return; }
+      else re = false;
+      if (re) { draw(); w.querySelector('.fm-body').scrollTop = y; } });
+  }
+
+  // ---- drawings and expenses ----
+  function entrySheet(kind, P, after) {
+    const f = F0(), w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+    const td = iso(new Date()), dflt = td >= P.from && td <= P.to ? td : P.to;
+    w.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:18px 18px 0 0;padding:16px"><div class="h">${kind === 'd' ? '💵 Money taken by a partner (drawings)' : '🧾 Expense'}</div>
+      ${kind === 'd' ? `<label>Partner</label><select id="en-p">${f.partners.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>` : `<label>Head</label><input id="en-h" list="en-hl" placeholder="e.g. Rent, Salary, Electricity"><datalist id="en-hl">${['Rent', 'Staff salary', 'Electricity', 'Transport', 'Phone & internet', 'Repairs', 'Bank charges', 'Other'].map(x => `<option value="${x}">`).join('')}</datalist>`}
+      <div class="g2"><div><label>Date</label><input id="en-d" type="date" value="${dflt}"></div><div><label>Amount Rs.</label><input id="en-a" inputmode="decimal"></div></div>
+      <label>Note (optional)</label><input id="en-n"><div class="g2" style="margin-top:12px"><button class="btn bo" id="en-x">Cancel</button><button class="btn bp" id="en-ok">Save</button></div></div>`;
+    document.body.appendChild(w); setTimeout(() => { const i = $('en-a'); if (i) i.focus(); }, 50);
+    w.addEventListener('click', ev => { if (ev.target === w || ev.target.id === 'en-x') { w.remove(); return; } if (ev.target.id !== 'en-ok') return;
+      const amt = num($('en-a').value); if (!(amt > 0)) { toast('Type the amount'); return; }
+      const r = { id: kind + '_' + uid(), t: kind, date: $('en-d').value || dflt, amt, note: $('en-n').value.trim(), by: (ACC && ACC.name) || '' };
+      if (kind === 'd') r.pid = $('en-p').value; else r.head = $('en-h').value.trim() || 'Other';
+      S.fm.push(r); save('fm', r); w.remove(); after(); });
+  }
+
+  // ---- settlement ----
+  function settleSheet(shift0) {
+    const f = F0(); if (!f.partners.length) { toast('Add the partners first'); firmSheet(); return; }
+    let shift = shift0 || 0; const extra = { os: '', oc: '' };
+    const w = overlay('fm-set', '📊 Profit settlement', '', '', ''); const body = w.querySelector('.fm-body'), sub = w.querySelector('div[style*="b9461d"]');
+    const draw = () => {
+      const P = period(f, null, shift), done = recs('s').find(x => x.from === P.from && x.to === P.to), X = figures(f, P, extra);
+      sub.textContent = P.label + (done ? ' · settled' : '');
+      const tr = (a, b, st) => `<tr><td style="padding:6px 4px">${a}</td><td style="padding:6px 4px;text-align:right;${st || ''}">${b}</td></tr>`;
+      body.innerHTML = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><button class="btn bo bs" data-sh="-1">‹ Earlier</button><b style="flex:1;text-align:center">${esc(P.label)}</b><button class="btn bo bs" data-sh="1" ${shift >= 0 ? 'disabled style="opacity:.4"' : ''}>Later ›</button></div>
+        ${done ? `<div style="background:#dcfce7;color:#166534;border-radius:10px;padding:8px 10px;margin-bottom:8px;font-weight:800">✓ Settled on ${esc(new Date(done.at).toLocaleDateString('en-IN'))}${done.by ? ' by ' + esc(done.by) : ''} – figures below are as saved then.</div>` : ''}
+        <div class="card"><div class="h">Profit for the period</div><table style="width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums">
+          ${tr(`Sales billed in LO Connect <span class="mu">(${X.bp.n} bills, before GST)</span>`, money(done ? done.sales : X.bp.sales))}
+          ${tr('− Buying cost of what was sold', money(done ? done.cost : X.bp.cost))}
+          ${X.bp.noCost && !done ? `<tr><td colspan="2" class="mu" style="font-size:11.5px;color:#b45309">⚠ ${X.bp.noCost} sold item(s) had no buying cost – counted at no profit.</td></tr>` : ''}
+          <tr><td style="padding:6px 4px">Other sales (not billed in LO Connect)</td><td style="padding:6px 4px;text-align:right"><input id="st-os" inputmode="decimal" value="${esc(done ? done.os || '' : extra.os)}" placeholder="0" style="width:110px;text-align:right" ${done ? 'disabled' : ''}></td></tr>
+          <tr><td style="padding:6px 4px">− Their buying cost</td><td style="padding:6px 4px;text-align:right"><input id="st-oc" inputmode="decimal" value="${esc(done ? done.oc || '' : extra.oc)}" placeholder="0" style="width:110px;text-align:right" ${done ? 'disabled' : ''}></td></tr>
+          ${tr('<b>Gross profit</b>', '<b>' + money(done ? done.gross : X.gross) + '</b>')}
+          ${tr(`− Expenses <span class="mu">(${X.xs.length})</span>`, money(done ? done.exp : X.exp))}
+          ${tr('− Partners’ salary', money(done ? done.salT : X.salT))}
+          ${tr('<b>Net profit to share</b>', '<b>' + money(done ? done.net : X.net) + '</b>', 'color:' + ((done ? done.net : X.net) < 0 ? 'var(--rd)' : '#15803d'))}</table>
+          ${done ? '' : '<div class="g2" style="margin-top:8px"><button class="btn bo bs" id="st-addx">+ Expense</button><button class="btn bo bs" id="st-addd">+ Partner took money</button></div>'}</div>
+        <div class="card"><div class="h">Each partner</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums">
+          <tr class="mu" style="font-size:11px;text-align:right"><th style="text-align:left;padding:4px">Partner</th><th style="padding:4px">Profit share</th><th style="padding:4px">+ Salary</th><th style="padding:4px">− Taken</th><th style="padding:4px">To pay</th></tr>
+          ${(done ? done.rows : X.rows).map(r => `<tr style="border-top:1px solid var(--line);text-align:right"><td style="text-align:left;padding:6px 4px">${esc(r.name)} <span class="mu">${r.pct}%</span></td><td style="padding:6px 4px">${money(r.share)}</td><td style="padding:6px 4px">${money(r.sal)}</td><td style="padding:6px 4px">${money(r.draw)}</td><td style="padding:6px 4px;font-weight:900;color:${r.pay < 0 ? 'var(--rd)' : 'inherit'}">${money(r.pay)}</td></tr>`).join('')}</table></div>
+          <div class="mu" style="font-size:11.5px;margin-top:6px">To pay = profit share + salary − money taken during the period. A minus figure means the partner took more than due.</div></div>
+        ${!done && (X.xs.length || recs('d').some(d => d.date >= P.from && d.date <= P.to)) ? `<div class="card"><div class="h" style="font-size:14px">Entries in this period</div>${X.xs.map(x => `<div class="tl" style="font-size:13px"><span>${esc(fmtD(x.date))} · ${esc(x.head)}${x.note ? ' · ' + esc(x.note) : ''}</span><span>${money(x.amt)} <button class="btn bo bs" data-del="${esc(x.id)}" style="padding:1px 7px">✕</button></span></div>`).join('')}${recs('d').filter(d => d.date >= P.from && d.date <= P.to).map(d => `<div class="tl" style="font-size:13px"><span>${esc(fmtD(d.date))} · ${esc((f.partners.find(p => p.id === d.pid) || {}).name || 'Partner')} took${d.note ? ' · ' + esc(d.note) : ''}</span><span>${money(d.amt)} <button class="btn bo bs" data-del="${esc(d.id)}" style="padding:1px 7px">✕</button></span></div>`).join('')}</div>` : ''}
+        <div class="g2" style="margin:4px 0 10px"><button class="btn bo" id="st-xl">⬇️ Excel</button>${done ? '<button class="btn bo" id="st-undo">Undo settled</button>' : '<button class="btn bp" id="st-ok">✓ Mark settled</button>'}</div>
+        ${recs('s').length ? `<div class="card"><div class="h" style="font-size:14px">Earlier settlements</div>${recs('s').sort((a, b) => b.from.localeCompare(a.from)).map(x => `<div class="mu" style="font-size:12.5px;margin:3px 0">${esc(fmtD(x.from))} – ${esc(fmtD(x.to))} · Net ${money(x.net)} · settled ${esc(new Date(x.at).toLocaleDateString('en-IN'))}${x.by ? ' by ' + esc(x.by) : ''}</div>`).join('')}</div>` : ''}`;
+    };
+    draw();
+    body.addEventListener('change', ev => { if (ev.target.id === 'st-os') { extra.os = ev.target.value; draw(); } if (ev.target.id === 'st-oc') { extra.oc = ev.target.value; draw(); } });
+    body.addEventListener('click', async ev => { const b = ev.target.closest && ev.target.closest('button'); if (!b) return; const P = period(f, null, shift);
+      if (b.dataset.sh) { shift = Math.min(0, shift + +b.dataset.sh); draw(); }
+      if (b.id === 'st-addx') entrySheet('x', P, draw); if (b.id === 'st-addd') entrySheet('d', P, draw);
+      if (b.dataset.del) { if (!confirm('Delete this entry?')) return; remove('fm', b.dataset.del); draw(); }
+      if (b.id === 'st-ok') { const X = figures(f, P, extra); if (!confirm('Mark ' + P.label + ' as settled? Net profit ' + money(X.net) + '.')) return;
+        const r = { id: 's_' + P.from, t: 's', from: P.from, to: P.to, sales: X.bp.sales, cost: X.bp.cost, os: X.oS, oc: X.oC, gross: X.gross, exp: X.exp, salT: X.salT, net: X.net, rows: X.rows, at: Date.now(), by: (ACC && ACC.name) || '' };
+        S.fm = S.fm.filter(x => x.id !== r.id).concat([r]); save('fm', r); toast('Settled'); draw(); }
+      if (b.id === 'st-undo') { if (!confirm('Undo this settlement?')) return; remove('fm', 's_' + P.from); draw(); }
+      if (b.id === 'st-xl') { try { const XL = await xlsxLib(), done = recs('s').find(x => x.from === P.from && x.to === P.to), X = figures(f, P, extra), v = done || { sales: X.bp.sales, cost: X.bp.cost, os: X.oS, oc: X.oC, gross: X.gross, exp: X.exp, salT: X.salT, net: X.net, rows: X.rows };
+          const aoa = [['Profit settlement', shop.name || '', P.label], [], ['Sales billed in LO Connect', v.sales], ['Buying cost', v.cost], ['Other sales', v.os || 0], ['Their buying cost', v.oc || 0], ['Gross profit', v.gross], ['Expenses', v.exp], ["Partners' salary", v.salT], ['Net profit', v.net], [], ['Partner', 'Share %', 'Profit share', 'Salary', 'Taken', 'To pay']].concat(v.rows.map(r => [r.name, r.pct, r.share, r.sal, r.draw, r.pay]))
+            .concat([[], ['Expenses'], ['Date', 'Head', 'Amount', 'Note']]).concat(X.xs.map(x => [x.date, x.head, num(x.amt), x.note || '']))
+            .concat([[], ['Money taken by partners'], ['Date', 'Partner', 'Amount', 'Note']]).concat(recs('d').filter(d => d.date >= P.from && d.date <= P.to).map(d => [d.date, (f.partners.find(p => p.id === d.pid) || {}).name || '', num(d.amt), d.note || '']));
+          const ws = XL.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 30 }, { wch: 16 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 12 }]; const wb = XL.utils.book_new(); XL.utils.book_append_sheet(wb, ws, 'Settlement');
+          await saveFile(('Profit settlement ' + P.from + ' to ' + P.to).replace(/[^\w .-]+/g, '') + '.xlsx', new Blob([XL.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        } catch (er) { toast('Could not make the Excel file – check the internet once'); } }
+    });
+  }
+
+  // ---- the card in My shop, and a reminder in the inbox when a settlement is due ----
+  function fmCard() {
+    const tab = $('tab-shop'); if (!tab) return; let c = $('fm-card');
+    if (!isPartner()) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'fm-card'; const a = $('info-card') || tab.querySelector('.card'); if (a) a.after(c); else tab.appendChild(c); }
+    const f = F0(), P = period(f), prev = period(f, null, -1), due = !recs('s').some(x => x.from === prev.from) && f.partners.length && recs('s').length + S.e.filter(e => (e.bills || []).length).length > 0;
+    c.innerHTML = `<div class="h">🏛 Firm & partners <span class="mu" style="font-weight:400">🔒 owner & partners only</span></div>
+      <div class="mu" style="font-size:13px">${esc(f.type)}${f.partners.length ? ' · ' + f.partners.map(p => esc(p.name) + ' ' + num(p.share) + '%').join(', ') : ' · no partners added'}${f.banks.length ? ' · ' + f.banks.length + ' bank a/c' : ''}</div>
+      ${f.partners.length ? `<div class="mu" style="font-size:12.5px;margin-top:4px">This period ${esc(P.label)} · settle on <b>${esc(fmtD(P.to))}</b>${due ? ` · <b style="color:var(--rd)">${esc(prev.label)} not settled</b>` : ''}</div>` : ''}
+      <div class="g2" style="margin-top:8px"><button class="btn bo" id="fm-open">✏️ Firm & partners</button><button class="btn bd" id="fm-settle">📊 Settlement</button></div>`;
+  }
+  window.lcFmCard = fmCard;
+  document.addEventListener('click', ev => { const t = ev.target; if (!t || !t.closest) return; if (t.closest('#fm-open')) firmSheet(); if (t.closest('#fm-settle')) { const f = F0(), prev = period(f, null, -1); settleSheet(f.partners.length && !recs('s').some(x => x.from === prev.from) && iso(new Date()) <= iso(new Date(new Date(prev.to + 'T00:00:00').getTime() + 20 * 864e5)) ? -1 : 0); } });
+  { const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); try { fmCard(); } catch (er) { } return r; }; }
+  try { fmCard(); } catch (er) { }
 })();
 
 }
