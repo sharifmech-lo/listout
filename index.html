@@ -10993,7 +10993,7 @@ function v47CompactEntry(c) {
  const tg = tags.map(t => V47_TAG_MAP[t.toLowerCase()] || t).filter(t => !(isMetalBox && /^(GI|SS)$/i.test(t)) && !(isConduit && /^Black$/i.test(t)) && !(isPlate && /^White$/i.test(t)))   // understood: GI box, black pipe, white plate.sort((a, b) => (/ISI/.test(b) ? 1 : 0) - (/ISI/.test(a) ? 1 : 0));
  const sz = String(c.size || '').trim();
  const size = (!sz || sz === '-' || /^standard$/i.test(sz) || (isPlate && /^white$/i.test(sz)) || name.toLowerCase().includes(sz.toLowerCase())) ? '' : (isCFuse || isBFuse ? sz.replace(/(\d)\s+A\b/i, '$1A') : sz);
- const b = String(c.brand || '').trim() || (isCFuse ? 'Fybros' : '');
+ const b = String(c.brand || '').trim() || (isCFuse || isBFuse ? 'Fybros' : '');
  const brand = (!b || ['standard', 'non brand', 'custom', '-', 'none'].includes(b.toLowerCase()) || name.toLowerCase().includes(b.toLowerCase())) ? '' : b;
  // ListOut's naming rule (13 Dec 2026): Brand Model Item Size Gauge / type – one space between, no dots or brackets (GM Metal Box 2MD)
  const full = (brand ? brand + ' ' : '') + v47Units([name, size, ...tg].filter(Boolean).join(' '));
