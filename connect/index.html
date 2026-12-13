@@ -708,7 +708,7 @@ function renderSum() {
 }
 function ensureQNo(e) { if (!e.quoteNo) { e.quoteNo = (shop.prefix || 'Q') + '-' + pad4(shop.next || 1); shop.next = (shop.next || 1) + 1; putShop(); } return e.quoteNo; }
 const pad4 = n => String(n).padStart(4, '0');
-function itemLine(it, i) { return (i + 1) + '. ' + it.name + (it.size && it.size !== '-' ? ' [' + it.size + ']' : '') + (bOf(it) ? ' (' + bOf(it) + ')' : '') + ' – ' + it.qty + ' ' + it.unit; }
+function itemLine(it, i) { return (i + 1) + '. ' + liName(it) + ' – ' + it.qty + ' ' + it.unit; }
 function quoteText(e) {
   const c = calc(e), L = [];
   L.push('*QUOTATION' + (e.quoteNo ? ' ' + e.quoteNo : '') + '*' + (shop.name ? ' – ' + shop.name : ''));
@@ -902,14 +902,14 @@ async function quotePdf(e) {
   tot.push(['Total (Rs.)' + (shop.gstMode === 'incl' ? ' incl. GST' : ''), c.total, 1]);
   await docPdf({ title: 'QUOTATION', no: e.quoteNo, date: today(), gst: G, file: 'Quotation ' + e.quoteNo + ' ' + (e.customer || ''), note: shop.note,
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
-    rows: e.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : ''), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
+    rows: e.items.map(it => ({ d: liName(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
 }
 async function poPdf(o) {
   const v = getSup(o.sid) || {}, tot = poTotal(o);
   await docPdf({ title: 'PURCHASE ORDER', no: o.no, date: fmtD(o.orderDate), gst: false, file: 'Order ' + o.no + ' ' + (v.name || ''), note: [o.note && 'Note: ' + o.note, 'Deliver to: ' + [shop.name, shop.address || shop.place, shop.phone].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
     to: [v.name && 'To: ' + v.name + (v.person ? ' (' + v.person + ')' : ''), v.phone && 'Ph: ' + v.phone, o.expDate && 'Delivery needed by: ' + fmtD(o.expDate)].filter(Boolean),
-    rows: o.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : ''), qty: qtyTxt(it), rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot ? [['Approx. total (Rs.)', tot, 1]] : [] });
+    rows: o.items.map(it => ({ d: liName(it), qty: qtyTxt(it), rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot ? [['Approx. total (Rs.)', tot, 1]] : [] });
   if (o.status === 'draft') { o.status = 'sent'; save('o', o); } renderPo();
 }
 async function saveFile(name, blob) {
@@ -1356,6 +1356,12 @@ function scIndex() {
 }
 async function scLoad() { try { const d = await IDB.get('sinca'); if (d && d.length) { SC = d; scIndex(); renderScCard(); } } catch (e) { } }
 // brand printed on quotations, invoices, delivery notes: the brand of the SincA item the shop matched (what the shop is giving); else the list's brand; no brand → nothing
+// a line's name on quotations, invoices and orders: Brand Model Item Size – one space, no dots or brackets (13 Dec 2026)
+function liName(it) {
+  const b = bOf(it), n = String(it.name || '').replace(/\s*\[([^\]]+)\]/g, ' $1').replace(/\s*[•·]\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  const z = it.size && it.size !== '-' && !n.toLowerCase().includes(String(it.size).toLowerCase()) ? String(it.size) : '';
+  return [b && !n.toLowerCase().includes(b.toLowerCase()) ? b : '', n, z].filter(Boolean).join(' ');
+}
 function bOf(it) {
   try { const r = it && it.sc && typeof SCX !== 'undefined' ? SCX.get(String(it.sc)) : null, rb = r ? String(r.brand || '').trim() : '';
     if (rb && !/^(local|gen|general|others?|copper|na|n\/a|-|none)$/i.test(rb)) return rb.length <= 3 ? rb.toUpperCase() : rb.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()); } catch (er) { }
@@ -1463,7 +1469,7 @@ quotePdf = async function (e) {
   tot.push(['Net Total (Rs.)', c.total, 1]);
   await docPdf({ title: ord ? 'ORDER CONFIRMATION' : 'QUOTATION', no: e.quoteNo, date: today(), gst: false, file: (ord ? 'Order ' : 'Quotation ') + e.quoteNo + ' ' + (e.customer || ''), note: shop.note,
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
-    rows: e.items.map(it => ({ d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : ''), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
+    rows: e.items.map(it => ({ d: liName(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
 };
 
@@ -2778,7 +2784,7 @@ async function billPdf(e, k, opt) {
     const base = G && incl ? line / (1 + g / 100) : line, gst = G ? base * g / 100 : 0;
     taxable += base; tax += gst;
     const rate = G && incl ? num(it.price) / (1 + g / 100) : num(it.price);
-    return { d: it.name + (it.size ? '  ' + it.size : '') + (bOf(it) ? '  (' + bOf(it) + ')' : '') + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
+    return { d: liName(it) + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
   });
   if (G) {
     if (df) tot.push(["Discount", -r2((incl ? sub / (1 + num(shop.gst) / 100) : sub) - taxable)]);
@@ -4211,19 +4217,28 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const SO = enqKind(e) === 'order';   // a sales order is in the electrician's and the customer's name, not the shop's
     let y = 40, tx = 50; const lg = SO ? null : await ldImg(shop.logo);
     if (lg) { const h = 120, w = Math.min(360, lg.width * h / lg.height); g.drawImage(lg, 50, y, w, w * lg.height / lg.width); tx = 50 + w + 30; }
-    g.fillStyle = '#0f172a'; g.font = '900 34px sans-serif'; g.fillText(SO ? (e.from || e.customer || 'Sales Order') : (shop.name || 'Quotation'), tx, y + 38);
-    g.font = '500 22px sans-serif'; g.fillStyle = '#334155';
-    (SO ? [e.fromPhone ? 'Ph: ' + e.fromPhone : ''] : [shop.address || shop.place, shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin ? 'GSTIN: ' + shop.gstin : '']).filter(Boolean).forEach((t, k) => g.fillText(String(t).slice(0, W > 900 ? 48 : 34), tx, y + 74 + k * 28));
-    g.textAlign = 'right'; g.font = '900 34px sans-serif'; g.fillStyle = '#0f172a'; g.fillText(SO ? 'SALES ORDER' : 'QUOTATION', W - 50, y + 38);
-    g.font = '600 22px sans-serif'; g.fillStyle = '#334155'; [e.quoteNo, today()].filter(Boolean).forEach((t, k) => g.fillText(t, W - 50, y + 74 + k * 28)); g.textAlign = 'left';
-    y += 170; g.fillStyle = '#354CA7'; g.fillRect(50, y, W - 100, 4); g.fillStyle = '#EF2C3D'; g.fillRect(50, y + 4, W - 100, 2); y += 46;
+    // the title block on the right first; the shop's name and address then fit in the space left of it (never on top of it)
+    const ttl = SO ? 'SALES ORDER' : 'QUOTATION', rinfo = [e.quoteNo, today()].filter(Boolean);
+    g.font = '900 34px sans-serif'; let rw = g.measureText(ttl).width; g.font = '600 22px sans-serif'; rinfo.forEach(t => { rw = Math.max(rw, g.measureText(t).width); });
+    const room = Math.max(160, W - 50 - rw - 30 - tx);
+    const nameT = SO ? (e.from || e.customer || 'Sales Order') : (shop.name || 'Quotation');
+    let fs = 34; g.font = `900 ${fs}px sans-serif`; while (fs > 22 && g.measureText(nameT).width > room) { fs -= 2; g.font = `900 ${fs}px sans-serif`; }
+    const nameL = wrapT(nameT, room, `900 ${fs}px sans-serif`).slice(0, 2);
+    g.fillStyle = '#0f172a'; nameL.forEach((l, k) => g.fillText(l, tx, y + 38 + k * (fs + 6)));
+    let ly = y + 38 + (nameL.length - 1) * (fs + 6) + 36;
+    g.fillStyle = '#334155';
+    (SO ? [e.fromPhone ? 'Ph: ' + e.fromPhone : ''] : [shop.address || shop.place, shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin ? 'GSTIN: ' + shop.gstin : '']).filter(Boolean)
+      .forEach(t => wrapT(String(t), room, '500 22px sans-serif').slice(0, 2).forEach(l => { g.font = '500 22px sans-serif'; g.fillText(l, tx, ly); ly += 28; }));
+    g.textAlign = 'right'; g.font = '900 34px sans-serif'; g.fillStyle = '#0f172a'; g.fillText(ttl, W - 50, y + 38);
+    g.font = '600 22px sans-serif'; g.fillStyle = '#334155'; rinfo.forEach((t, k) => g.fillText(t, W - 50, y + 74 + k * 28)); g.textAlign = 'left';
+    y = Math.max(y + 170, ly + 10, lg ? y + 140 : 0); g.fillStyle = '#354CA7'; g.fillRect(50, y, W - 100, 4); g.fillStyle = '#EF2C3D'; g.fillRect(50, y + 4, W - 100, 2); y += 46;
     g.fillStyle = '#0f172a'; g.font = '700 24px sans-serif'; const to = [e.customer && (SO ? 'Customer: ' : 'To: ') + e.customer, e.site && 'Site: ' + e.site].filter(Boolean).join('   '); if (to) { g.fillText(to, 50, y); y += 42; }
     const hdr = [y - 34, y + 16]; g.fillStyle = '#eef2ff'; g.fillRect(50, y - 30, W - 100, 44); g.fillStyle = '#0f172a'; g.font = '800 21px sans-serif';
     g.fillText('#', 60, y); g.fillText('Item', 100, y); g.textAlign = 'right'; g.fillText('Qty', W - 380, y); g.fillText('Rate', W - 220, y); g.fillText('Amount', W - 60, y); g.textAlign = 'left'; y += 44;
     const NP = it => it.avail && it.price === '', ordI = e.items.filter(it => !NP(it)).concat(e.items.filter(NP));
     ordI.forEach((it, k) => {
       if (NP(it) && (k === 0 || !NP(ordI[k - 1]))) { y += 8; cuts.push(y - 30); g.fillStyle = '#fef3c7'; g.fillRect(50, y - 30, W - 100, 42); g.fillStyle = '#92400e'; g.font = '800 20px sans-serif'; g.fillText('Not priced – rate on request (not in the total)', 60, y - 2); y += 44; }
-      const nm = [it.name, it.size && it.size !== '-' ? it.size : '', bOf(it) ? '(' + bOf(it) + ')' : ''].filter(Boolean).join('  ') + (it.note ? ' ' + it.note : '');
+      const nm = liName(it) + (it.note ? ' ' + it.note : '');
       const ls = wrapT(nm, W - 560, '600 21px sans-serif'), h = ls.length * 28 + 14; cuts.push(y - 30);
       g.fillStyle = it.avail ? '#0f172a' : '#94a3b8'; g.font = '600 21px sans-serif'; g.fillText(String(k + 1), 60, y); ls.forEach((l, j) => g.fillText(l, 100, y + j * 28));
       g.textAlign = 'right'; g.fillText(num(it.qty) + ' ' + (it.unit || ''), W - 380, y);
