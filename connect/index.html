@@ -4616,6 +4616,415 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       if (JSON.stringify([it.name, it.size, it.brand]) !== b) { if (it.price === p0 && !it.manual) it.price = ''; delete it.sc; delete it.how; delete it.cost; it.matched = null; autoFill(e, false); save('e', e); renderEnq(); if (it.sc) toast('Matched again: ' + ((SC.find(x => String(x.id) === String(it.sc)) || {}).name || 'SincA item')); } } } catch (er) { }
     return r; }; }
 
+
+/* ===== Matching rules for the whole shop + mapping help on every list (13 Dec 2026) =====
+   1. Shop preferences: brand (+ item group) = series, and default brand per item group (Legrand switches = Allzy, L&T = Tripper …)
+   2. Brand names: LES = Elleys, LNT = L&T, Schnieder = Schneider …
+   3. General rules for every line (female / FT / BT socket = point socket, "PVC pipe socket" = PVC socket, mukkal = 3/4" …)
+   4. Shop words, preferences and brand names are kept in the shop's cloud: every phone of the shop matches the same way
+   5. On a list: "N items need mapping" with suggestions, brand chips, ✓ Correct, and 🤖 AI map (Claude) for the rest */
+(function () {
+  const low = x => String(x || '').toLowerCase().trim();
+  const sq = x => low(x).replace(/[^a-z0-9+]/g, '');   // + kept: A+ is a brand
+  const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wordRe = w => new RegExp('(^|[^a-z0-9&])' + reEsc(low(w)).replace(/\s+/g, '\\s*') + '(?=$|[^a-z0-9&])', 'g');
+
+  // ---------- item groups ----------
+  const GROUPS = {
+    switches: /\b(switch(es)?|sockets?|plates?|regulators?|dimmers?|bell\s*push|indicators?|usb|blank|modular|tv\s*(socket|outlet)|telephone|rj\s*45|data\s*(socket|outlet)|cover\s*plate|gang|module|fan\s*reg)/i,
+    switchgear: /\b(mcb|rccb|rcbo|isolator|mccb|elcb|changeover|distribution\s*board|db\b|spn|tpn|dpn|main\s*switch)/i,
+    fuses: /\bfuses?\b/i,
+    flex: /\bflex(ible)?\s*(conduit|pipe|hose)|\bflexi?\s*pipe/i,
+    jb: /\bjb\b|\bj\.\s*b\b|junction/i,
+    wires: /\b(wire|cable|flexible\s*wire|fr\b|frls|hffr)/i,
+    conduit: /\bconduit|\bpvc\s*(bend|box)|\bjb\b|junction/i,
+    cpvc: /\bcpvc\b/i, ppr: /\bppr\b/i, astm: /\bastm\b/i, upvc: /\bupvc\b/i, swr: /\bswr\b/i,
+    pvc: /\bpvc\b/i,
+    lights: /\b(led|light|lamp|bulb|panel|tube|batten|downlight|cob|strip)\b/i,
+    fans: /\bfans?\b/i,
+    sanitary: /\b(ewc|iwc|closet|basin|sink|tap|cock|shower|faucet|mixer|flush|urinal|health\s*faucet)\b/i
+  };
+  const NOT_SW = GROUPS.switchgear;
+  const GLABEL = { switches: 'Switches & sockets', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', flex: 'Flexible conduit', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'Sanitary & taps' };
+  function groupsOf(it) {
+    const t = [it.name, it.size].join(' '), g = [];
+    Object.keys(GROUPS).forEach(k => { if (GROUPS[k].test(t)) g.push(k); });
+    if (g.includes('switches') && (NOT_SW.test(t) || /\bpipe|elbow|tee\b|cpvc|ppr|upvc|swr/i.test(t))) g.splice(g.indexOf('switches'), 1);
+    if (g.includes('pvc') && (g.includes('cpvc') || g.includes('upvc'))) g.splice(g.indexOf('pvc'), 1);
+    if (g.includes('flex') && g.includes('wires') && !/wire|cable/i.test(t)) g.splice(g.indexOf('wires'), 1);
+    if (g.includes('flex') && g.includes('conduit')) { g.splice(g.indexOf('conduit'), 1); g.splice(g.indexOf('flex') + 1, 0, 'conduit'); }   // flex first
+    if (g.includes('jb')) { const c = g.indexOf('conduit'); if (c >= 0 && c < g.indexOf('jb')) { g.splice(c, 1); g.push('conduit'); } }   // JB first
+    return g;
+  }
+  // switch series that ListOut offers: a brand written with one of these already names its series
+  const KNOWN_SERIES = ['allzy', 'myrius', 'myrius next gen', 'arteor', 'arteor advance', 'lyncus', 'mylinc', 'britzy', 'roma', 'roma plus', 'penta', 'zen', 'ziva', 'woods', 'vision', 'regent', 'livia', 'opale', 'zencelo', 'unica', 'unica pure', 'miluz', 'lara', 'clipsal', 'neo', 'coral', 'fabio', 'athena', 'verona', 'magnus', 'g9', 'g10', 'casa viva', 'zurico', 'gx', 'levana', 'etira', 'akina', 'trivo', 'e square', 'esquare', 'gamma', 'air', 'curve', 'grazia', 'tripper', 'glassio'];
+
+  // ---------- the shop's rules (kept in the shop's cloud) ----------
+  const PREF_DEF = `# Brand (+ item group) = series given when the list names only the brand
+L&T = Tripper
+Elleys switches = E Square | Esquare
+Legrand switches = Allzy
+Schneider switches = Livia
+# Your price list codes: a list line with all these words is this item (-word: not when the line has it)
+code jb 1way 20mm -deep -led = JB1
+code jb 2way 20mm -deep -led = JB2
+code bend 20mm = B20
+# Preferred brands per item group are set with ⭐ Preferred brands below`;
+  const ALIAS_DEF = `les = Elleys
+l.e.s = Elleys
+ellys = Elleys
+elley = Elleys
+lnt = L&T
+l n t = L&T
+l and t = L&T
+l & t = L&T
+larsen = L&T
+schnieder = Schneider
+schneidar = Schneider
+schnider = Schneider
+snaider = Schneider
+legrande = Legrand
+lagrand = Legrand
+gm modular = GM
+goldmedal = Gold Medal
+a+ = Aplus
+a plus = Aplus`;
+  const GEN = [   // [what, = what] for every shop; both the list and the price list are read this way
+    [/\b(?:female|ft|f\.\s*t\.?|bt|b\.\s*t\.?|brass\s*threaded|female\s*threaded)\s+(socket|elbow|tee|coupler|coupling|bend)\b/g, ' point $1 ', 'female / FT / BT socket, elbow, tee = point socket, elbow, tee'],
+    [/\b(socket|elbow|tee|coupler)\s+(?:female|ft|bt)\b/g, ' point $1 ', 'socket female = point socket'],
+    [/\b(pvc|upvc|cpvc|ppr|astm|swr|gi)\s+pipes?\s+(socket|elbow|tee|coupler|coupling|bend|reducer|bush|union|cap|end\s*cap|mta|fta|valve|point)\b/g, ' $1 $2 ', '"PVC pipe socket" = "PVC socket" (the word pipe before a fitting is dropped)'],
+    [/\b(?:female|f)\s*(?:threaded|thread)?\s*(?:adapter|adaptor)\b/g, ' fta ', 'female (threaded) adapter = FTA'],
+    [/\b(?:male|m)\s*(?:threaded|thread)?\s*(?:adapter|adaptor)\b/g, ' mta ', 'male (threaded) adapter = MTA'],
+    [/\b(?:btmta|bt\s*mta|brass\s*threaded\s*mta|brass\s*mta|mta\s*brass)\b/g, ' mta brass ', 'BTMTA = brass threaded MTA = MTA brass'],
+    [/\bend\s*caps?\b/g, ' cap ', 'end cap = cap'],
+    [/\bflex(?:ible|i)?\s*(?:pvc\s*)?(?:conduit\s*)?(?:pipe|conduit|hose)\b/g, ' flex pipe ', 'flexible conduit / flexible pipe = flex pipe'],
+    [/\b(\d+)\s*-?\s*(way|gang|module|modules|pole|pin)\b/g, ' $1$2 ', '1 way = 1-way = 1way, 2 module = 2module, 3 pin = 3pin'],
+    [/\b(?:mukkal|mukal|three\s*fourth|3\s*by\s*4)\s*(?:inch|")?/g, ' 3/4" ', 'mukkal / three fourth = 3/4"'],
+    [/\b(?:half\s*inch|ara\s*inch|arainch|half\s*")/g, ' 1/2" ', 'half inch / ara inch = 1/2"'],
+    [/\b(?:one\s*inch|onnu\s*inch)\b/g, ' 1" ', 'one inch = 1"']
+  ];
+  const PB_DEF = { fuses: ['A+'], flex: ['GM'], jb: ['Polycab'] };   // Chakkingal, 13 Dec 2026
+  const DEF = () => ({ pref: PREF_DEF, words: 'ceramic fuse holder = fuse\nfuse holder = fuse', alias: ALIAS_DEF, pb: JSON.parse(JSON.stringify(PB_DEF)), ai: true, at: 0 });
+  let R = ld('lc_mrules', null);
+  if (!R) {   // first time: take over the shop words and brand series kept on this phone so far
+    R = DEF(); const ow = ld('lc_syn', null), os = ld('lc_series', null);
+    if (ow != null && ow.trim()) R.words = ow;
+    if (os && os.trim()) os.split('\n').forEach(l => { if (l.trim() && !R.pref.toLowerCase().includes(l.trim().toLowerCase())) R.pref += '\n' + l.trim(); });
+    R.at = 1; svl('lc_mrules', R);
+  }
+  if (!R.pb) { R.pb = JSON.parse(JSON.stringify(PB_DEF)); if (!/^\s*code /m.test(R.pref)) R.pref = R.pref.replace(/\n# Brand given when[\s\S]*$/, '') + '\n' + PREF_DEF.slice(PREF_DEF.indexOf('# Your price list codes')); svl('lc_mrules', R); }   // rules saved before preferred brands and codes
+  svl('lc_syn', ''); svl('lc_series', '');   // the older per-phone lists are now inside these rules
+
+  let PREF = [], DEFB = {}, ALIAS = [], WORDS = [], CODES = [];
+  function parse() {
+    PREF = []; DEFB = {}; ALIAS = []; WORDS = []; CODES = [];
+    String(R.pref || '').split('\n').forEach(l => {
+      l = l.replace(/#.*/, '').trim(); const a = l.split('='); if (a.length !== 2 || !a[0].trim() || !a[1].trim()) return;
+      const left = low(a[0]).split(/\s+/), alts = a[1].split('|').map(x => x.trim()).filter(Boolean);
+      if (left[0] === 'default' && left[1]) { DEFB[left.slice(1).join(' ')] = alts[0]; return; }
+      if (left[0] === 'code' && left[1]) { const w = left.slice(1); CODES.push({ need: w.filter(x => x[0] !== '-').map(x => stoks(x)).flat(), not: w.filter(x => x[0] === '-').map(x => x.slice(1)), code: sq(alts[0]), label: alts[0] }); return; }
+      let grp = ''; if (left.length > 1 && GROUPS[left[left.length - 1]]) grp = left.pop();
+      PREF.push({ brand: left.join(' '), grp, alts, ser: alts.map(sq).filter(x => x.length >= 3) });
+    });
+    String(R.alias || '').split('\n').forEach(l => { const a = l.split('='); if (a.length === 2 && a[0].trim() && a[1].trim()) ALIAS.push([wordRe(a[0].trim()), a[1].trim(), low(a[0])]); });
+    ALIAS.sort((x, y) => y[2].length - x[2].length);
+    String(R.words || '').split('\n').forEach(l => { const a = l.split('='); if (a.length === 2 && a[0].trim() && a[1].trim()) WORDS.push([wordRe(a[0].trim()), low(a[1])]); });
+    WORDS.sort((x, y) => y[0].source.length - x[0].source.length);
+    PREF.forEach(p => { p.brand = brandAlias(p.brand); });
+  }
+  function brandAlias(b) {   // what the list calls a brand → the brand's own name
+    let v = low(b); if (!v) return v;
+    for (const [re, to, from] of ALIAS) { re.lastIndex = 0; if (v === from || re.test(v)) { re.lastIndex = 0; v = v.replace(re, (m, p) => p + low(to)).trim(); break; } }
+    return v;
+  }
+  parse();
+
+  // every text (list lines and price list items) is read through: general rules → shop words → brand names
+  function pre(t) {
+    let v = ' ' + String(t || '').toLowerCase() + ' ';
+    GEN.forEach(([re, to]) => { re.lastIndex = 0; v = v.replace(re, to); });
+    WORDS.forEach(([re, to]) => { re.lastIndex = 0; v = v.replace(re, (m, p) => p + ' ' + to + ' '); });
+    ALIAS.forEach(([re, to]) => { re.lastIndex = 0; v = v.replace(re, (m, p) => p + ' ' + low(to) + ' '); });
+    return v.replace(/\s+/g, ' ').trim();
+  }
+  const _sn = snorm;
+  snorm = function (t) { return _sn(pre(t)); };
+  if (SC.length) scIndex();
+
+  // brands in the price list
+  let BR = null, brN = -1;
+  function brands() {
+    if (BR && brN === SC.length) return BR; BR = new Map(); brN = SC.length;
+    SC.forEach(r => { const b = String(r.brand || '').trim(); if (!b || /^(local|gen|general|others?|na|n\/a|-|none)$/i.test(b)) return; const k = sq(b); if (k && !BR.has(k)) BR.set(k, b); });
+    return BR;
+  }
+  const niceB = b => { b = String(b || '').trim(); return b.length <= 3 ? b.toUpperCase() : b.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()); };
+  // the price list's own spelling of a brand, or '' when the price list has no such brand
+  function scBrand(b) {
+    const k = sq(brandAlias(b)); if (!k) return ''; const m = brands();
+    if (m.has(k)) return m.get(k);
+    for (const [kk, v] of m) if (k.length >= 3 && (kk.startsWith(k) || k.startsWith(kk) && kk.length >= 3)) return v;
+    const tok = brandAlias(b).split(/\s+/)[0]; if (tok && tok.length >= 3 && SCT.get(sq(tok)) && SCT.get(sq(tok)).length) return tok;   // brand written inside item names only
+    return '';
+  }
+  const noBrand = b => { const v = low(b); return !v || v === '-' || /^non ?brand(ed)?$|^any$|^local$/.test(v); };
+  const brandMissing = it => !noBrand(it.brand) && SC.length > 0 && !scBrand(it.brand);
+
+  // the series the shop gives for this line (none when the line already names a series)
+  function prefFor(it) {
+    const b = brandAlias(it.brand), g = groupsOf(it); if (!b) return null;
+    const txt = low([it.name, it.size, it.brand].join(' '));
+    for (const p of PREF) {
+      if (!(b === p.brand || b.startsWith(p.brand + ' ') || sq(b) === sq(p.brand))) continue;
+      if (p.grp && !g.includes(p.grp)) continue;
+      const rest = b.slice(p.brand.length).trim();
+      if (rest && KNOWN_SERIES.some(s => rest.includes(s))) return null;          // "Legrand Myrius": the list names a series
+      if (KNOWN_SERIES.some(s => new RegExp('\\b' + reEsc(s) + '\\b').test(low([it.name, it.size].join(' '))) && !p.ser.includes(sq(s)))) return null;
+      if (p.ser.some(s => sq(txt).includes(s))) return null;                          // already the shop's series
+      return p;
+    }
+    return null;
+  }
+  // the shop's preferred brands for this kind of item (⭐ list first, then "default" lines); the first one is the default
+  function prefBrands(it) { const g = groupsOf(it), pb = R.pb || {}; for (const k of g) { const a = (pb[k] || []).concat(DEFB[k] ? [DEFB[k]] : []).filter((x, i, l) => x && l.findIndex(y => sq(y) === sq(x)) === i); if (a.length) return a; } return []; }
+  function defaultFor(it) { return prefBrands(it)[0] || ''; }
+  const codeFor = q => { const T = new Set(stoks(q)), L = low(q); return CODES.find(c => c.need.length && c.need.every(w => T.has(w)) && !c.not.some(w => new RegExp('\\b' + reEsc(w) + '\\b').test(L))); };
+
+  // ranking: brand names → shop series → default brand
+  const _rank = scRank;
+  scRank = function (q, n, brand) {
+    const b0 = brand, b1 = brandAlias(brand), scb = noBrand(b1) ? '' : (scBrand(b1) || b1);
+    const res = _rank(pre(q), Math.max(n || 20, 40), scb);   // the older checks (point, pipe, kind of fitting) read the text after the rules too
+    const li = { name: String(q || ''), size: '', brand: b0 || '' }, cd = codeFor(pre(q));
+    if (cd) {   // the shop's own code wins over everything else
+      const isCode = r => sq(r.code) === cd.code || low(r.name).split(/[^a-z0-9+]+/).map(sq).includes(cd.code);
+      let hit = false; res.forEach(x => { if (isCode(x.r)) { x.s += 2; hit = true; } });
+      if (!hit) SC.forEach(r => { if (isCode(r)) res.push({ r, s: 2.5 }); });
+      res.sort((x, y) => y.s - x.s);
+    }
+    const p = prefFor(li), d = noBrand(b0) ? defaultFor(li) : '';
+    if (p || d) {
+      const dS = sq(d), dB = d ? sq(scBrand(d.split(' ')[0]) || d.split(' ')[0]) : '';
+      res.forEach(x => {
+        const t = sq(String(x.r.name || '') + ' ' + String(x.r.brand || ''));
+        if (p) { if (p.ser.some(s => t.includes(s))) x.s += 0.3; else if (t.includes(sq(scBrand(p.brand) || p.brand))) x.s -= 0.1; }
+        if (d) { if (dB && t.includes(dB)) x.s += 0.25; if (dS && dS !== dB && t.includes(dS.slice(dB.length))) x.s += 0.1; }
+      });
+      res.sort((x, y) => y.s - x.s);
+    }
+    return res.slice(0, n || 20);
+  };
+  window.lcMap = { groupsOf, prefFor, defaultFor, brandAlias, scBrand, brandMissing, rules: () => R };
+
+  // ---------- keep the rules in the shop's cloud ----------
+  function push() {
+    if (typeof ACC === 'undefined' || !ACC || !LCFB || !LCFB.F) return;
+    try { if (!accCan('prices')) return; } catch (e) { return; }
+    const { F, db } = LCFB;
+    F.setDoc(F.doc(db, 'shops', ACC.code, 'mods', 'prices', 'docs', 'mr_rules'), { k: 'mr', d: JSON.stringify(R), t: F.serverTimestamp(), by: LCFB.uid }).catch(() => { });
+  }
+  function setRules(v, fromCloud) {
+    R = Object.assign(DEF(), v); svl('lc_mrules', R); parse(); BR = null;
+    if (SC.length) scIndex();
+    if (!fromCloud) push();
+  }
+  { const _ap = applyShared;
+    applyShared = function (key, data, del) {
+      if (key === 'mr_rules') { if (!del && data && num(data.at) > num(R.at)) { setRules(data, true); try { rulesCard(); } catch (e) { } } return; }
+      return _ap.apply(this, arguments);
+    }; }
+  // on sign-in: the newer of this phone's rules and the shop's cloud rules wins
+  async function sync() {
+    if (typeof ACC === 'undefined' || !ACC || !LCFB || !LCFB.F) return;
+    try { const { F, db } = LCFB, d = await F.getDoc(F.doc(db, 'shops', ACC.code, 'mods', 'prices', 'docs', 'mr_rules'));
+      const c = d.exists() ? JSON.parse(d.data().d) : null;
+      if (c && num(c.at) > num(R.at)) { setRules(c, true); try { rulesCard(); } catch (e) { } if (openId) renderEnq(); }
+      else if (!c || num(c.at) < num(R.at)) push();
+    } catch (e) { }
+  }
+  { const _as = accStart; accStart = async function () { const r = await _as.apply(this, arguments); if (r) setTimeout(sync, 2500); return r; }; }
+
+  // ---------- Prices tab: the rules card ----------
+  function rulesCard(force) {
+    const mc = $('map-card'); if (!mc) return;
+    mc.querySelectorAll('details').forEach(d => { if (d.querySelector('#map-syn,#map-ser')) d.remove(); });   // the older per-phone boxes
+    let c = $('lc-rules-card'); if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'lc-rules-card'; mc.after(c); }
+    if (!force && c.contains(document.activeElement) && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName)) return;
+    c.innerHTML = `<div class="h">⚙ Matching rules – your shop's preferences</div>
+     <div class="mu" style="margin:4px 0 8px">How lists from ListOut are matched to your price list. Saved for every phone and computer of the shop.</div>
+     <label for="lr-pref" style="margin-top:0">Brand series and default brands</label>
+     <textarea id="lr-pref" rows="8" style="width:100%;font-size:14px">${esc(R.pref)}</textarea>
+     <div class="mu" style="font-size:12.5px">One per line. <b>code jb 1way 20mm -deep = JB1</b>: a list line with all these words (and not "deep") is your item JB1. <b>Legrand switches = Allzy</b>: a switch, socket or plate with brand Legrand and no series is given Allzy. <b>L&amp;T = Tripper</b>: for every L&amp;T item. <b>default switches = Legrand Allzy</b>: switches with no brand. Groups: ${Object.keys(GROUPS).join(', ')}. A series can have other spellings after <b>|</b>.</div>
+     <div style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:12px">
+      <b>⭐ Preferred brands</b> <span class="mu" style="font-size:12.5px">– the brands you deal in, per item group. The first is given when a line has no brand; when a list asks for a brand you do not keep, these are suggested first.</span>
+      ${Object.keys(GROUPS).filter(k => (R.pb || {})[k] && R.pb[k].length).map(k => `<div style="margin-top:8px"><div class="mu" style="font-size:12.5px;font-weight:700">${esc(GLABEL[k] || k)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${R.pb[k].map((b, j) => `<span class="chipb" style="display:inline-flex;gap:6px;align-items:center">${j === 0 ? '⭐ ' : ''}${esc(b)}${j > 0 ? `<button type="button" data-pbup="${k}|${j}" title="Make default" style="all:unset;cursor:pointer;font-size:12px">⬆</button>` : ''}<button type="button" data-pbdel="${k}|${j}" aria-label="Remove ${esc(b)}" style="all:unset;cursor:pointer;font-weight:900">×</button></span>`).join('')}</div></div>`).join('') || '<div class="mu" style="margin-top:6px">None yet.</div>'}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:flex-end">
+       <div style="flex:1 1 150px"><label for="pb-g" style="margin-top:0">Item group</label><select id="pb-g">${Object.keys(GROUPS).map(k => `<option value="${k}">${esc(GLABEL[k] || k)}</option>`).join('')}</select></div>
+       <div style="flex:1 1 150px"><label for="pb-b" style="margin-top:0">Brand (and series)</label><input id="pb-b" list="pb-bl" placeholder="e.g. Polycab, Legrand Allzy" autocomplete="off"><datalist id="pb-bl">${[...brands().values()].sort().map(b => `<option value="${esc(niceB(b))}">`).join('')}</datalist></div>
+       <button class="btn bd bs" id="pb-add" style="flex:0 0 auto">+ Add</button></div></div>
+     <label for="lr-alias">Brand names (what lists write = the brand)</label>
+     <textarea id="lr-alias" rows="4" style="width:100%;font-size:14px">${esc(R.alias)}</textarea>
+     <label for="lr-words">Shop words (list name = your price list's name)</label>
+     <textarea id="lr-words" rows="3" style="width:100%;font-size:14px">${esc(R.words)}</textarea>
+     <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">General rules (built in, for every item)</summary>
+      <ul class="mu" style="font-size:12.5px;margin:6px 0 0 18px;padding:0">${GEN.map(g => `<li>${esc(g[2])}</li>`).join('')}<li>reducing tee / elbow = tee / elbow with two sizes; SCH 80 = SCH80; SDR 11 = SDR11</li></ul></details>
+     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="lr-ai" ${R.ai !== false ? 'checked' : ''} style="width:auto"> 🤖 AI maps the items that do not match by itself when a list opens (needs AI on)</label>
+     <div class="g2" style="margin-top:10px"><button class="btn bp" id="lr-save">Save rules</button><button class="btn bo" id="lr-reset">Put the starting rules back</button></div>`;
+  }
+  { const _rsc = renderScCard; renderScCard = function () { const r = _rsc.apply(this, arguments); try { rulesCard(); } catch (e) { } return r; }; }
+  try { rulesCard(); } catch (e) { }
+  document.addEventListener('click', ev => {
+    const pd = ev.target && ev.target.closest && ev.target.closest('[data-pbdel],[data-pbup]');
+    if (pd) { const [g, j] = (pd.dataset.pbdel || pd.dataset.pbup).split('|'), pb = JSON.parse(JSON.stringify(R.pb || {})), a = pb[g] || [];
+      if (pd.dataset.pbdel != null) a.splice(+j, 1); else a.unshift(a.splice(+j, 1)[0]);
+      pb[g] = a; setRules(Object.assign({}, R, { pb, at: Date.now() })); rulesCard(true); return; }
+    const t = ev.target; if (!t || !t.id) return;
+    if (t.id === 'lr-save') { setRules({ pb: R.pb, pref: $('lr-pref').value, alias: $('lr-alias').value, words: $('lr-words').value, ai: $('lr-ai').checked, at: Date.now() }); rulesCard(); toast('Rules saved for the whole shop. Open a list and tap 🔄 Reload to use them there.'); }
+    if (t.id === 'pb-add') { const g = $('pb-g').value, b = $('pb-b').value.trim(); if (!b) { toast('Type a brand'); return; } const pb = Object.assign({}, R.pb || {}); pb[g] = (pb[g] || []).filter(x => sq(x) !== sq(b)).concat([b]); setRules(Object.assign({}, R, { pb, at: Date.now() })); rulesCard(true); toast(b + ' added to ' + (GLABEL[g] || g)); }
+    if (t.id === 'lr-reset') { const d = DEF(); $('lr-pref').value = d.pref; $('lr-alias').value = d.alias; $('lr-words').value = d.words; toast('Starting rules put back – tap Save rules'); }
+  });
+
+  // ---------- on a list: mapping help ----------
+  const need = it => it.avail && !it.manual && !(it.how === 'rule') && !(it.matched && !it.sc && it.price !== '') && (!(it.sc && SCX.get(String(it.sc))) || it.how === 'check');
+  function sugFor(it) {
+    const q = [it.name, it.size, noBrand(it.brand) ? '' : it.brand].join(' ');
+    let r = scRank(q, 10, it.brand).filter(x => x.s > 0.3 && String(x.r.id) !== String(it.sc || '') && sameGroup(it, x.r));
+    if (brandMissing(it) || noBrand(it.brand)) {   // ⭐ the same item in the shop's preferred brands comes first
+      const nq = [it.name, it.size].join(' '), pf = [];
+      prefBrands(it).forEach(b => { const bk = sq(scBrand(b) || brandAlias(b)), x = scRank(nq, 3, b).find(x => x.s > 0.4 && sameGroup(it, x.r) && sq(String(x.r.name) + String(x.r.brand)).includes(bk)); if (x && !pf.some(y => y.r === x.r)) pf.push({ r: x.r, s: 8, star: 1 }); });
+      r = pf.concat(r.filter(x => !pf.some(y => y.r === x.r)));
+    }
+    if (it.aiAlt && SCX.get(String(it.aiAlt))) r = [{ r: SCX.get(String(it.aiAlt)), s: 9, ai: 1 }].concat(r.filter(x => String(x.r.id) !== String(it.aiAlt)));
+    return r.slice(0, 3);
+  }
+  // a suggestion must be the same kind of thing: a socket is not an MCB, a switch is not a wire
+  function sameGroup(it, r) {
+    const a = groupsOf(it).filter(g => !['pvc', 'lights'].includes(g)); if (!a.length) return true;
+    const b = groupsOf({ name: r.name + ' ' + (r.dept || ''), size: '' }); return !b.length || a.some(g => b.includes(g));
+  }
+  function brandChips(it) {
+    const out = [], seen = new Set(), d = defaultFor(it);
+    const add = (b, tag) => { const k = sq(b); if (!k || seen.has(k) || sq(brandAlias(it.brand)) === k) return; seen.add(k); out.push({ b: tag ? b : niceB(b), tag }); };
+    prefBrands(it).forEach(b => add(b, 'pref'));
+    scRank([it.name, it.size].join(' '), 40, '').forEach(x => { if (x.s < 0.3 || !sameGroup(it, x.r)) return; const b = String(x.r.brand || '').trim(); if (b && !/^(local|gen|general|others?|na|-|none|copper)$/i.test(b)) add(b); });
+    return out.slice(0, Math.max(6, out.filter(x => x.tag).length));
+  }
+  let fixOpen = false, bulk = null, aiBusy = false;
+  const fmt = r => esc(r.name) + (r.brand && !low(r.name).includes(low(r.brand)) ? ' · ' + esc(niceB(r.brand)) : '');
+  function panel() {
+    const e = getEnq(openId), body = $('ev-body'); if (!e || !body || !SC.length) return;
+    const old = body.querySelector('.lc-fix'); if (old) old.remove();
+    const rows = e.items.map((it, i) => ({ it, i })).filter(x => need(x.it));
+    const nm = rows.filter(x => !(x.it.sc && SCX.get(String(x.it.sc)))), ck = rows.filter(x => x.it.how === 'check' && x.it.sc);
+    if (!rows.length && !bulk) return;
+    rows.sort((a, b) => (a.it.how === 'check') - (b.it.how === 'check') || a.i - b.i);
+    const show = fixOpen ? rows : rows.slice(0, 6);
+    const line = ({ it, i }) => {
+      const r = it.sc ? SCX.get(String(it.sc)) : null, miss = brandMissing(it), p = prefFor(it), sg = sugFor(it), bc = (miss || !r || noBrand(it.brand)) ? brandChips(it) : [];
+      return `<div class="lc-fx" style="border-top:1px solid var(--line);padding:8px 0">
+        <div style="display:flex;gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><b>${i + 1}. ${esc(it.name)}</b>${it.size ? ' · ' + esc(it.size) : ''}${noBrand(it.brand) ? '' : ' · <b>' + esc(it.brand) + '</b>'}${it.brandWas ? ` <span class="mu" style="font-size:12px">(list said ${esc(it.brandWas)})</span>` : ''}</div>
+         <span class="badge ${r ? 'b-ai' : 'b-no'}" style="flex:0 0 auto">${r ? (it.ai ? 'AI · to check' : 'To check') : miss ? 'Brand not in price list' : 'Not matched'}</span></div>
+        ${r ? `<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span class="mu" style="flex:1;font-size:13px">→ ${fmt(r)} · <b>${esc(rs(it.sell))}</b></span><button class="btn bg bs" style="flex:0 0 auto" data-fxok="${i}">✓ Correct</button></div>` : ''}
+        ${p && !r ? `<div class="mu" style="font-size:12px;margin-top:2px">Shop rule: ${esc(niceB(p.brand))}${p.grp ? ' ' + esc(p.grp) : ''} = ${esc(p.alts[0])}</div>` : ''}
+        ${sg.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${sg.map(x => `<button class="chipb" style="text-align:left;max-width:100%" data-fxp="${i}" data-id="${esc(x.r.id)}">${x.ai ? '🤖 ' : x.star ? '⭐ ' : ''}${fmt(x.r)} · ${esc(rs(rnd(incl(num(x.r.sell), x.r))))}</button>`).join('')}</div>` : `<div class="mu" style="font-size:12.5px;margin-top:4px">Nothing close in your price list${miss ? ' for this brand' : ''}.</div>`}
+        ${bc.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><span class="mu" style="font-size:12px">${miss ? 'Give another brand:' : noBrand(it.brand) ? 'Brand:' : 'Other brand:'}</span>${bc.map(x => `<button class="chipb" data-fxb="${i}" data-b="${esc(x.b)}">${x.tag ? '⭐ ' : ''}${esc(x.b)}</button>`).join('')}</div>` : ''}
+        <div style="margin-top:6px"><button type="button" class="lc-sup" style="all:unset;cursor:pointer;font-size:12px;text-decoration:underline;color:var(--muted)" data-fxs="${i}">🔍 Search price list</button></div></div>`;
+    };
+    const box = document.createElement('div'); box.className = 'lc-fix';
+    box.style.cssText = 'border:1.5px solid #fde68a;background:#fffbeb;border-radius:12px;padding:10px 12px;margin-bottom:8px';
+    box.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:160px">🧩 ${rows.length ? rows.length + ' of ' + e.items.length + ' items need mapping' : 'Mapping'}</b>
+       ${nm.length ? `<button class="btn bd bs" style="flex:0 0 auto" data-fxai="1" ${SAMPLE && !aiBusy ? '' : 'disabled'} title="${SAMPLE ? '' : 'Needs AI: open inside Claude, or add a Claude API key in My shop'}">${aiBusy ? '🤖 Mapping…' : '🤖 AI map ' + nm.length}</button>` : ''}
+       ${ck.length > 1 ? `<button class="btn bo bs" style="flex:0 0 auto" data-fxallok="1">✓ All ${ck.length} correct</button>` : ''}
+       <button class="btn bo bs" style="flex:0 0 auto" data-fxrules="1">⚙ Rules</button></div>
+      <div class="mu" style="font-size:12.5px;margin-top:2px">${nm.length ? nm.length + ' not matched' : ''}${nm.length && ck.length ? ' · ' : ''}${ck.length ? ck.length + ' to check' : ''}. Tap a suggestion to use it – the shop remembers it for every list.</div>
+      ${bulk ? `<div style="margin-top:8px;padding:8px;border-radius:10px;background:#fff;border:1px solid #fde68a">Brand changed to <b>${esc(bulk.to)}</b>. ${bulk.idx.length} more ${esc(bulk.from)} ${bulk.idx.length === 1 ? 'line' : 'lines'} in this list${bulk.grp ? ' (' + esc(bulk.grp) + ')' : ''}. <div style="display:flex;gap:6px;margin-top:6px"><button class="btn bd bs" data-fxbulk="1">Change ${bulk.idx.length} to ${esc(bulk.to)}</button><button class="btn bo bs" data-fxbulk="0">No</button></div><div class="mu" style="font-size:12px;margin-top:4px">Check with the customer: the list asked for ${esc(bulk.from)}.</div></div>` : ''}
+      ${show.map(line).join('')}
+      ${rows.length > show.length ? `<button class="btn bo bs bb" style="margin-top:6px" data-fxmore="1">Show all ${rows.length}</button>` : ''}`;
+    const sum = body.querySelector('.lc-msum'); if (sum) sum.after(box); else { const t = body.querySelector('.lc-tools'); if (t) t.before(box); else body.prepend(box); }
+  }
+  function pick(e, i, id) {
+    const it = e.items[i], r = SCX.get(String(id)); if (!it || !r) return;
+    const f = guessF(it.unit, r), k = liKey(it); MAP[k] = { id: String(r.id), f, u: 1 }; saveMap();
+    e.items.forEach(x => { if (liKey(x) === k && !x.manual) { scApply(e, x, r.id, f, 'saved'); delete x.aiAlt; delete x.ai; } });
+  }
+  function setBrand(e, i, nb) {
+    const it = e.items[i]; if (!it) return;
+    if (!it.brandWas && !noBrand(it.brand)) it.brandWas = it.brand;
+    it.brand = nb; if (!it.manual) it.price = ''; delete it.sc; delete it.how; delete it.cost; delete it.aiAlt; delete it.ai; it.matched = null;
+  }
+  async function aiMap(e, quiet) {
+    if (!SAMPLE || aiBusy || !SC.length) return 0;
+    const todo = e.items.map((it, i) => ({ it, i })).filter(x => need(x.it) && !(x.it.sc && SCX.get(String(x.it.sc))));
+    if (!todo.length) { if (!quiet) toast('Every item already has a match'); return 0; }
+    aiBusy = true; panel(); let n = 0, alt = 0;
+    const rules = ['Shop preferences:', ...String(R.pref).split('\n').filter(l => l.trim() && !/^\s*#/.test(l)), 'Preferred brands: ' + Object.keys(R.pb || {}).filter(k => (R.pb[k] || []).length).map(k => (GLABEL[k] || k) + ' = ' + R.pb[k].join(', ')).join('; '), 'Brand names: ' + String(R.alias).split('\n').filter(Boolean).join('; '), 'Shop words: ' + String(R.words).split('\n').filter(Boolean).join('; '), 'General: ' + GEN.map(g => g[2]).join('; ')].join('\n');
+    try {
+      for (let s = 0; s < todo.length; s += 30) {
+        const part = todo.slice(s, s + 30).map(x => {
+          const q = [x.it.name, x.it.size].join(' '), seen = new Set(), opts = [];
+          const p = prefFor(x.it), d = defaultFor(x.it);
+          [scRank(q + ' ' + (noBrand(x.it.brand) ? '' : x.it.brand), 10, x.it.brand), scRank(q, 8, d || ''), scRank(q, 6, '')].forEach(a => a.forEach(o => { const id = String(o.r.id); if (!seen.has(id) && opts.length < 16) { seen.add(id); opts.push({ id, item: [o.r.name, o.r.brand, o.r.unit].filter(Boolean).join(' | ') }); } }));
+          return { i: x.i, line: [x.it.name, x.it.size, x.it.brand, num(x.it.qty) + ' ' + (x.it.unit || '')].filter(Boolean).join(' | '), shopSeries: p ? p.alts[0] : '', defaultBrand: d || '', preferredBrands: prefBrands(x.it), options: opts };
+        }).filter(r => r.options.length);
+        if (!part.length) continue;
+        const r = await ask(`You map material-list lines (from electricians and plumbers in Kerala, India) to the SAME product in an electrical / plumbing shop's price list (SincA). Choose only from the options given for that line, by id.
+Rules:
+- Same kind of item, same material (PVC / UPVC / CPVC / PPR / ASTM / GI), same size. Inch and mm names of the same nominal size are the same; a fitting with two sizes must have both.
+- Female / FT / BT (brass threaded) socket, elbow, tee = "point" socket, elbow, tee. MTA / FTA are adapters, not sockets.
+- Brand: if the line names a brand, "id" must be that brand. When the line names only the brand and shopSeries is given, choose that series. If that brand is not in the options, set id null and put in "alt" the closest same product of another brand (preferredBrands first, in that order).
+- No brand on the line: prefer defaultBrand when given.
+- If no option is the same product, id null and alt null. Do not guess.
+${rules}
+Reply JSON only: {"m":[{"i":0,"id":"option id or null","alt":"option id or null"}]}
+
+LINES:
+${JSON.stringify(part)}`);
+        (r.m || []).forEach(x => {
+          const it = e.items[x.i]; if (!it || !need(it)) return;
+          const rr = x.id != null ? SCX.get(String(x.id)) : null, ra = x.alt != null ? SCX.get(String(x.alt)) : null;
+          if (rr) { scApply(e, it, rr.id, guessF(it.unit, rr), 'check'); it.ai = 1; n++; }
+          else if (ra) { it.aiAlt = String(ra.id); alt++; }
+        });
+      }
+      e.aiDone = Date.now(); save('e', e);
+      if (!quiet || n || alt) toast(n || alt ? `🤖 AI mapped ${n} item(s)` + (alt ? ` · ${alt} with another brand to choose` : '') + '. Check each and tap ✓ Correct.' : 'AI found no sure matches');
+    } catch (err) { if (!quiet) aiErr(err); }
+    aiBusy = false; if (getEnq(openId) === e) renderEnq(); return n;
+  }
+  window.lcAiMap = aiMap;
+
+  const _re = renderEnq;
+  renderEnq = function () {
+    const r = _re.apply(this, arguments);
+    try { panel(); } catch (er) { console.warn('mapping panel', er); }
+    try {   // 🤖 once per list: AI maps what the rules and the item map could not
+      const e = getEnq(openId);
+      if (e && SAMPLE && R.ai !== false && !e.aiDone && !aiBusy && SC.length && e.items.some(it => need(it) && !(it.sc && SCX.get(String(it.sc))))) setTimeout(() => { if (getEnq(openId) === e && !e.aiDone) aiMap(e, true); }, 300);
+    } catch (er) { }
+    return r;
+  };
+  document.addEventListener('click', ev => {
+    const t = ev.target && ev.target.closest && ev.target.closest('[data-fxp],[data-fxb],[data-fxok],[data-fxai],[data-fxallok],[data-fxrules],[data-fxbulk],[data-fxmore],[data-fxs]'); if (!t) return;
+    ev.preventDefault(); const e = getEnq(openId); if (!e) return; const d = t.dataset;
+    if (d.fxp != null) { pick(e, +d.fxp, d.id); save('e', e); renderEnq(); toast('Saved – this item maps by itself from now on'); }
+    else if (d.fxok != null) { A.scOk(d.fxok); }
+    else if (d.fxallok) { e.items.forEach((it, i) => { if (it.how === 'check' && it.sc && SCX.get(String(it.sc)) && it.avail && !it.manual) { const k = liKey(it); MAP[k] = { id: String(it.sc), f: num(it.f) || 1, u: 1 }; it.how = 'saved'; delete it.ai; } }); saveMap(); save('e', e); renderEnq(); toast('All matches saved'); }
+    else if (d.fxb != null) {
+      const i = +d.fxb, it = e.items[i], from = it.brandWas || it.brand, g = groupsOf(it)[0] || '';
+      setBrand(e, i, d.b); autoFill(e, true); save('e', e);
+      const idx = noBrand(from) ? [] : e.items.map((x, j) => j).filter(j => j !== i && sq(brandAlias(e.items[j].brand)) === sq(brandAlias(from)) && (!g || groupsOf(e.items[j]).includes(g)));
+      bulk = idx.length ? { from, to: d.b, idx, grp: g } : null;
+      renderEnq(); toast(it.sc ? 'Brand changed and matched' : 'Brand changed – pick the item below');
+    }
+    else if (d.fxbulk != null) { if (d.fxbulk === '1' && bulk) { bulk.idx.forEach(j => setBrand(e, j, bulk.to)); autoFill(e, true); save('e', e); toast(bulk.idx.length + ' lines changed to ' + bulk.to); } bulk = null; renderEnq(); }
+    else if (d.fxai) aiMap(e, false);
+    else if (d.fxmore) { fixOpen = true; panel(); }
+    else if (d.fxs != null) A.scPick(d.fxs);
+    else if (d.fxrules) { A.tab('prices'); setTimeout(() => { const c = $('lc-rules-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); }
+  });
+  { const _o = openEnq; openEnq = function () { bulk = null; fixOpen = false; return _o.apply(this, arguments); }; }
+})();
+
 }
 
 </script>
