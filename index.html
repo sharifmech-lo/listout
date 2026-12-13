@@ -15784,17 +15784,9 @@ function lxStatusB(s) {
 })();
 </script>
 <script>
-// ===== Pipes always in whole Lengths: metres typed in the catalogue become Lengths, rounded up (13 Dec 2026) =====
+// ===== Catalogue quantities stay as typed: metres stay metres (no rounding to whole Lengths; that rule was taken out on 13 Dec 2026, owner) =====
 (function () {
- const PIPES = [[/^pvc conduit pipe/i, 3, 'Lengths'], [/^cpvc pipe/i, 3, 'Lengths'], [/^ppr pipe/i, 3, 'Lengths'], [/^astm (upvc )?pipe/i, 3, 'Lengths'], [/^(u)?pvc pipe/i, 5, 'Lengths (5m)']];
- const pipeOf = name => { const n = String(name || ''); const m = PIPES.find(x => x[0].test(n)); if (!m) return null; const f = (n.match(/\((\d+(?:\.\d+)?)\s*m\)/i) || [])[1]; return { meterFactor: +f || m[1], unit: f ? 'Lengths' : m[2] }; };
- function toLen(e, say) {
-  if (!e || !e.unit) return e; const it = pipeOf(e.name); if (!it) return e;
-  const q = parseFloat(e.qty) || 0; if (!(q > 0)) return e;
-  if (/^met(er|re)s?$/i.test(e.unit)) { const L = Math.ceil(q / it.meterFactor - 1e-9); if (say) toast(`${q} m → ${L} Length${L > 1 ? 's' : ''} (${it.meterFactor} m each)`); e.qty = L; e.unit = it.unit || 'Lengths'; }
-  else if (/^lengths?/i.test(e.unit) && q % 1) { e.qty = Math.ceil(q - 1e-9); }
-  return e;
- }
+ const toLen = e => e;
  // one M-Seal Plumber line per list (20 g by default): a second one from a calculator or template joins the first
  const oneLine = e => { if (!e || !/^m-seal plumber$/i.test(e.name || '')) return false; const c = (cart || []).find(x => /^m-seal plumber$/i.test(x.name || '')); if (!c) return false; c.qty = Math.max(parseFloat(c.qty) || 0, parseFloat(e.qty) || 0); return true; };
  if (typeof upsertCart === 'function') { const u0 = upsertCart; window.upsertCart = upsertCart = function (entry) { if (oneLine(entry)) return; return u0.call(this, toLen(entry, true)); }; }
