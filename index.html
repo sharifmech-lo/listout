@@ -16225,7 +16225,7 @@ function lxStatusB(s) {
   btn.textContent = last ? (ab ? '+ Add' : 'Done ✓') : 'Next ›';
   btn.style.background = last ? (ab ? '#ea580c' : '#475569') : '#16a34a';
   const vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-  btn.style.top = Math.max(70, bottom - 60) + 'px'; btn.style.display = 'block';
+  btn.style.top = Math.max(70, bottom - 54) + 'px'; btn.style.display = 'block';
  }
  function go() {
   const L = group(cur); if (!L) return;
