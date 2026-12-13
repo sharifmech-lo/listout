@@ -1106,7 +1106,7 @@ function bizSheet() {
    <div class="g2"><div><label for="bz-gst">GSTIN</label><input id="bz-gst" maxlength="15" value="${esc(biz.gstin)}"></div><div><label for="bz-upi">UPI ID</label><input id="bz-upi" value="${esc(biz.upi)}"></div></div>
    <label for="bz-gt">GST on bills</label><select id="bz-gt">${Object.keys(GSTT).map(k => `<option value="${k}"${gstT() === k ? ' selected' : ''}>${GSTT[k]}</option>`).join('')}</select>
    <div class="mu" id="bz-gtn"></div>
-   ${CLOUD && ME.role === 'owner' ? `<label class="tick"><input type="checkbox" id="bz-dir" ${biz.listed ? 'checked' : ''}> Show my business in LO Connect "Find vendors": shops see my name, place, WhatsApp number, item groups and brands (never rates), and can ask for my price list</label>` : ''}
+   ${CLOUD && ME.role === 'owner' ? `<label class="tick"><input type="checkbox" id="bz-dir" ${biz.listed !== false ? 'checked' : ''}> Show my business in LO Connect "Find vendors": shops see my name, place, WhatsApp number, item groups and brands (never rates), and can ask for my price list</label>` : ''}
    <label>Price levels (rate groups for shops)</label><div id="bz-lv">${levels().map(l => `<div class="row" style="margin-top:6px"><input data-lvn="${l.id}" value="${esc(l.name)}" style="flex:1" aria-label="Price level name"></div>`).join('')}</div><button class="btn bo" style="width:100%;margin-top:6px" data-a="lvAdd">Add price level</button><div class="mu">Clear a name to remove that level.</div>
    <label>Number prefixes and next numbers</label>${['invoice', 'quote', 'order', 'in', 'out'].map(k => `<div class="row" style="margin-top:6px"><span class="mu" style="width:96px">${{ invoice: 'Invoice', quote: 'Quotation', order: 'Order', in: 'Receipt', out: 'Payment' }[k]}</span><input data-pre="${k}" value="${esc(biz.pre[k])}" style="flex:1" aria-label="Prefix"><input data-nx="${k}" inputmode="numeric" value="${esc(biz.next[k])}" style="flex:1" aria-label="Next number"></div>`).join('')}
    <label for="bz-terms">Terms on bills</label><textarea id="bz-terms">${esc(biz.terms)}</textarea>
@@ -1580,10 +1580,11 @@ function cloudDel(k, id) {
 function cloudImg(key, data) { if (!CLOUD || !FB) return; const mod = /^shop_/.test(key) ? 'crm' : 'prices'; if (mod === 'prices' && !can('products')) return; if (data) cw(mod, 'img_' + key, 'img', data); else FB.F.deleteDoc(mref(mod, 'img_' + key)).catch(() => { }); }
 // Find vendors in LO Connect: a public card in vdir/CODE, only while the owner says so
 function vdirSync() {
-  if (!CLOUD || !FB || !ME || ME.role !== 'owner' || (!biz.listed && !biz.wasListed)) return;
+  const on = biz.listed !== false;   // listed unless the owner untick it
+  if (!CLOUD || !FB || !ME || ME.role !== 'owner' || (!on && !biz.wasListed)) return;
   const sup = biz.supply || {}, groups = Object.keys(sup).map(id => SUBS[id] ? SUBS[id].n : '').filter(Boolean), brands = [...new Set(Object.keys(sup).flatMap(id => supplyBrands(id)).concat(brandList()))].slice(0, 40);
-  const d = biz.listed ? { on: true, name: biz.name || CLOUD.name || '', place: biz.place || '', phone: ph10(biz.phone), groups: groups.slice(0, 30), brands, at: FB.F.serverTimestamp() } : { on: false, at: FB.F.serverTimestamp() };
-  FB.F.setDoc(FB.F.doc(FB.db, 'vdir', CLOUD.code), d).then(() => { if (biz.wasListed !== !!biz.listed) { biz.wasListed = !!biz.listed; putBiz(); } }).catch(e => { if (biz.listed) toast(/permission/.test(String(e && e.code)) ? 'Find vendors needs the new Firebase rules – ask ListOut' : 'Not listed yet – check the internet'); });
+  const d = on ? { on: true, name: biz.name || CLOUD.name || '', place: biz.place || '', phone: ph10(biz.phone), groups: groups.slice(0, 30), brands, at: FB.F.serverTimestamp() } : { on: false, at: FB.F.serverTimestamp() };
+  FB.F.setDoc(FB.F.doc(FB.db, 'vdir', CLOUD.code), d).then(() => { if (biz.wasListed !== on) { biz.wasListed = on; putBiz(); } }).catch(e => { if (on && biz.wasListed !== undefined) toast(/permission/.test(String(e && e.code)) ? 'Find vendors needs the new Firebase rules – ask ListOut' : 'Not listed yet – check the internet'); });
 }
 function cloudBiz() { if (!CLOUD || !FB || !can('settings')) return; const b = Object.assign({}, biz); delete b.next; cw('shop', 'biz', 'biz', b); }
 function cloudNext(kind) { const n = Math.max(num(CNT[kind]), num(biz.next[kind]) - 1, 0) + 1; CNT[kind] = n; sv(PFX + 'cnt', CNT); if (FB) cw('sales', 'counters', 'counters', CNT); return (biz.pre[kind] || kind.toUpperCase()) + '-' + n; }
@@ -1634,6 +1635,7 @@ async function cloudStart(code, quiet) {
   F.setDoc(F.doc(db, 'appusers', me), { app: 'vendors', name: ME.name, login: ME.login, role: ME.role, code, biz: CLOUD.name || biz.name || '', last: F.serverTimestamp(), v: 1 }, { merge: true }).catch(() => { });
   await cloudListen();
   if (!quiet) showApp(); else render();
+  if (ME.role === 'owner' && biz.listed !== false && !biz.wasListed) setTimeout(vdirSync, 2500);   // Find vendors: on by default
   return true;
 }
 async function cloudSignIn(code, u, p) {
@@ -1666,7 +1668,7 @@ async function cloudCreate(f) {
   if (keep) { KINDS.forEach(k => { if (k !== 'users') S[k] = keep.S[k]; }); biz = Object.assign({}, BIZ0, keep.biz); CNT = {}; Object.keys(biz.next || {}).forEach(k => { CNT[k] = num(biz.next[k]) - 1; }); }
   biz.name = f.biz; if (f.phone) biz.phone = ph10(f.phone); sv(PFX + 'biz', biz); KINDS.forEach(k => sv(PFX + k, S[k]));
   await cloudUpload(keep ? keep.img : {});
-  await cloudListen(); showApp();
+  await cloudListen(); showApp(); setTimeout(vdirSync, 2500);
   return code;
 }
 async function cloudUpload(imgs) {
@@ -2034,7 +2036,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v19';
+const APPV = 'v20';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
