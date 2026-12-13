@@ -4146,7 +4146,7 @@ function addItem(id) {
  }
  const boxMatEl = document.getElementById('boxmat-' + id);
  if (boxMatEl) {
- desc = `${item.name} [${boxMatEl.value}]`;
+ desc = /metal box/i.test(item.name) ? lxBoxName(boxMatEl.value) : `${item.name} [${boxMatEl.value}]`;
  }
  const thickEl = document.getElementById('thick-' + id);
  if (thickEl) {
@@ -5210,6 +5210,7 @@ function tpCollectLine(l, i, out) {
     return;
    }
    if (d.optAsName && c.opt) name = c.opt;
+   else if (d.name === 'Metal Box') name = lxBoxName(c.opt);
    else if (c.opt) name += ` [${c.opt}]`;
    if (c.opt2) name += ` [${c.opt2}]`;
    const brand = d.useSwitchBrand ? tpSwBrandLabel(c) : (c.brand || '');
@@ -6154,7 +6155,7 @@ async function renderListImages(mode) {
   const nameW = W - 40 - 60 - 170;
   const rows = pages[pi].map((c, k) => {
    const fmt = formatBrandAndItemForList(c.name, c.brand);
-   const main = `${fmt.displayName}${c.size && c.size !== '-' && !String(fmt.displayName).includes(c.size) ? ' • ' + c.size : ''}`;
+   const main = `${fmt.displayName}${c.size && c.size !== '-' && !String(fmt.displayName).includes(c.size) ? ' ' + c.size : ''}`;
    const lines = lxWrap(meas, main, nameW);
    const sub = [fmt.displayBrand, c.note ? 'Note: ' + c.note : ''].filter(Boolean).join('  •  ');
    return { n: pi * perPage + k + 1, lines, brand: sub, qty: `${c.qty} ${c.unit}`, h: lines.length * (fs + 8) + (sub ? fs : 0) + 22 };
@@ -6236,7 +6237,7 @@ function ivRender() {
  if (document.getElementById('iv-mat-on')?.checked) {
   if (!_iv.items.length) ivLoad();
   mb.innerHTML = _iv.items.length ? _iv.items.map((c, i) => `<div class="iv-mrow"><div class="iv-mname"></div><div class="iv-mq"></div><input type="number" class="lx-q" inputmode="decimal" min="0" placeholder="Rate" value="${c.rate || ''}" oninput="ivRate(${i}, this.value)"></div>`).join('') : '<div class="tp-note" style="color:var(--muted);">No saved list found with this customer name.</div>';
-  _iv.items.forEach((c, i) => { const r = mb.children[i]; if (!r || !r.querySelector) return; r.querySelector('.iv-mname').textContent = `${c.name}${c.size && c.size !== '-' ? ' • ' + c.size : ''}`; r.querySelector('.iv-mq').textContent = `${c.qty} ${c.unit}`; });
+  _iv.items.forEach((c, i) => { const r = mb.children[i]; if (!r || !r.querySelector) return; r.querySelector('.iv-mname').textContent = `${c.name}${c.size && c.size !== '-' ? ' ' + c.size : ''}`; r.querySelector('.iv-mq').textContent = `${c.qty} ${c.unit}`; });
  } else mb.innerHTML = '';
  ivTotals();
 }
@@ -6292,7 +6293,7 @@ async function ivCanvas(inv) {
  const logo = await lxLoadLogo();
  const W = 900, S = 2;
  const uName = localStorage.getItem('lo_user_name') || '', uPhone = localStorage.getItem('lo_user_phone') || '';
- const rows = [...inv.labRows.map(r => ({ d: r.desc, a: r.amt, sec: 'Labour' })), ...inv.mats.map(m => ({ d: `${m.name}${m.size && m.size !== '-' ? ' • ' + m.size : ''} — ${m.qty} ${m.unit} × ${ivFmt(m.rate)}`, a: m.qty * m.rate, sec: 'Materials' }))];
+ const rows = [...inv.labRows.map(r => ({ d: r.desc, a: r.amt, sec: 'Labour' })), ...inv.mats.map(m => ({ d: `${m.name}${m.size && m.size !== '-' ? ' ' + m.size : ''} — ${m.qty} ${m.unit} × ${ivFmt(m.rate)}`, a: m.qty * m.rate, sec: 'Materials' }))];
  const meas = document.createElement('canvas').getContext('2d'); meas.font = '600 22px sans-serif';
  rows.forEach(r => { r.lines = lxWrap(meas, r.d, W - 260); r.h = r.lines.length * 30 + 18; });
  const secCount = new Set(rows.map(r => r.sec)).size;
@@ -8148,7 +8149,7 @@ function renderMiniListTable() {
   }
   tbody.innerHTML = cart.map((c, i) => {
     const fmt = formatBrandAndItemForList(c.name, c.brand);
-    const sizePart = c.size ? ` (${c.size})` : '';
+    const sizePart = c.size && c.size !== '-' ? ` ${c.size}` : '';
     const brandPart = fmt.displayBrand ? ` • ${fmt.displayBrand}` : '';
     return `
     <tr>
@@ -8196,7 +8197,7 @@ function shareMiniList() {
  let txt = cName ? ('*' + cName + '*\n') : '';
  cart.forEach((c, i) => {
  const fmt = formatBrandAndItemForList(c.name, c.brand);
- const sizePart = c.size ? ` (${c.size})` : '';
+ const sizePart = c.size && c.size !== '-' ? ` ${c.size}` : '';
  const brandPart = fmt.displayBrand ? ` • ${fmt.displayBrand}` : '';
  txt += `${i + 1}. ${fmt.displayName}${sizePart}${brandPart} — *${c.qty} ${c.unit}*
 `;
@@ -8230,7 +8231,7 @@ function shareWhatsApp() {
  cart.forEach((c, i) => {
  const fmt = formatBrandAndItemForList(c.name, c.brand);
  const brandPart = fmt.displayBrand ? ` (${fmt.displayBrand})` : '';
- txt += `${i + 1}. ${fmt.displayName} [${c.size}]${brandPart} - *${c.qty} ${c.unit}*\n`;
+ txt += `${i + 1}. ${fmt.displayName}${c.size && c.size !== '-' ? ' ' + c.size : ''}${brandPart} - *${c.qty} ${c.unit}*\n`;
  });
  txt += `------------------------\n_Powered by ListOut – The BOQ Generator${lxUid()}_`;
  openExternal('https://wa.me/?text=' + encodeURIComponent(txt));
@@ -10890,7 +10891,7 @@ ivCanvas = async function (inv) {
  const W = 900, S = 2;
  const uName = localStorage.getItem('lo_user_name') || '', uPhone = localStorage.getItem('lo_user_phone') || '', uLic = localStorage.getItem('lo_user_license') || '', uAddr = localStorage.getItem('lo_user_extra') || '';
  const extra = v47InvoiceDetails();
- const rows = [...inv.labRows.map(r => ({ d: r.desc, a: r.amt, sec: 'Labour' })), ...inv.mats.map(m => ({ d: `${m.name}${m.size && m.size !== '-' ? ' • ' + m.size : ''} — ${m.qty} ${m.unit} × ${ivFmt(m.rate)}`, a: m.qty * m.rate, sec: 'Materials' }))];
+ const rows = [...inv.labRows.map(r => ({ d: r.desc, a: r.amt, sec: 'Labour' })), ...inv.mats.map(m => ({ d: `${m.name}${m.size && m.size !== '-' ? ' ' + m.size : ''} — ${m.qty} ${m.unit} × ${ivFmt(m.rate)}`, a: m.qty * m.rate, sec: 'Materials' }))];
  const meas = document.createElement('canvas').getContext('2d'); meas.font = '600 22px sans-serif';
  rows.forEach(r => { r.lines = lxWrap(meas, r.d, W - 260); r.h = r.lines.length * 30 + 18; });
  const secCount = new Set(rows.map(r => r.sec)).size;
@@ -10939,15 +10940,17 @@ const V47_TAG_MAP = { 'light (lms)': 'Light', 'light': 'Light', 'medium (mms)': 
 function v47Units(s) {
  return String(s || '').replace(/(\d)\s*sq\.?\s*mm\b/gi, '$1sqmm').replace(/(\d)\s+(mm|mA|A|ft|kg|g|ml|W|m|MD|SWG)\b/g, '$1$2').replace(/\s{2,}/g, ' ').trim();
 }
+// a metal box is named "Metal Box" (GI, the usual one) or "SS Metal Box"; size after it with a space (13 Dec 2026)
+function lxBoxName(mat) { return /^ss\b/i.test(String(mat || '').trim()) ? 'SS Metal Box' : 'Metal Box'; }
 function v47CompactEntry(c) {
  if (!c || c._v47c) return c;
  let name = String(c.name || '');
  const tags = []; name = name.replace(/\s*\[([^\]]+)\]/g, (m, t) => { tags.push(t.trim()); return ''; });
  const isConduit = /conduit/i.test(name), isMetalBox = /metal box/i.test(name);
  name = name.replace(/^PVC Conduit Pipe\s*\(3\s*m\)/i, 'Conduit').replace(/^PVC Conduit /i, 'Conduit ').replace(/\s*\(\d+(\.\d+)?\s*m\)(?=\s|$)/i, isConduit ? '' : '$&');
- if (isMetalBox) name = name.replace(/^Modular Metal Box/i, 'Metal Box');
+ if (isMetalBox) { name = name.replace(/^Modular Metal Box/i, 'Metal Box'); if (tags.some(t => /^SS$/i.test(t)) && !/^SS /i.test(name)) name = 'SS ' + name; }
  name = name.replace(/\s+[–—]\s+/g, ' ').replace(/\s+-\s+/g, ' ');
- const tg = tags.map(t => V47_TAG_MAP[t.toLowerCase()] || t).filter(t => !(isMetalBox && /^GI$/i.test(t)) && !(isConduit && /^Black$/i.test(t))).sort((a, b) => (/ISI/.test(b) ? 1 : 0) - (/ISI/.test(a) ? 1 : 0));
+ const tg = tags.map(t => V47_TAG_MAP[t.toLowerCase()] || t).filter(t => !(isMetalBox && /^(GI|SS)$/i.test(t)) && !(isConduit && /^Black$/i.test(t))).sort((a, b) => (/ISI/.test(b) ? 1 : 0) - (/ISI/.test(a) ? 1 : 0));
  const sz = String(c.size || '').trim();
  const size = (!sz || sz === '-' || /^standard$/i.test(sz) || name.toLowerCase().includes(sz.toLowerCase())) ? '' : sz;
  const b = String(c.brand || '').trim();
@@ -11416,7 +11419,7 @@ V47P.boxes = {
   { k: 'mb', name: 'Metal Box', sel: [ { k: 'mat', label: 'Material', opts: ['GI', 'SS'], def: 'GI' } ],
    brands: c => c.rs.sel.mat === 'SS' ? [] : ['GM', 'Gold Medal', 'Polycab', 'Legrand', 'Schneider'], defBrandFn: c => c.rs.sel.mat === 'SS' ? '' : 'GM', brandNone: false,
    tiles: ['1MD', '2MD', '3MD', '4MD', '6MD', '8MD', '12MD', '16MD', '18MD'], compact: true,
-   out: c => ({ name: `Modular Metal Box [${c.rs.sel.mat}]`, size: c.tile.v, brand: c.rs.sel.mat === 'SS' ? '' : c.brand, unit: 'Nos' }) },
+   out: c => ({ name: lxBoxName(c.rs.sel.mat), size: c.tile.v, brand: c.rs.sel.mat === 'SS' ? '' : c.brand, unit: 'Nos' }) },
   { k: 'cb', name: 'Co-Box', sel: [ { k: 'ty', label: 'Type', opts: ['Hole', 'Plain'] } ], brands: COBOX_BRANDS, tiles: ['3x3', '4x4', '6x3', '7x3.5', '8x6'], compact: true,
    out: c => ({ name: `Co-Box [${c.rs.sel.ty}]`, size: c.tile.v, unit: 'Nos' }) },
   { k: 'mba', name: 'Metal Box Adapter', noBrand: true, tiles: ['25 → 20 mm', '25 → 25 mm', '20 → 20 mm'], compact: true }
@@ -12602,7 +12605,7 @@ async function v48PageImages(mode) {
  const rows = cart.map((c, k) => {
   const f = formatBrandAndItemForList(c.name, c.brand);
   meas.font = `700 ${fs}px sans-serif`;
-  const main = `${f.displayName}${c.size && c.size !== '-' && !String(f.displayName).includes(c.size) ? ' • ' + c.size : ''}`;
+  const main = `${f.displayName}${c.size && c.size !== '-' && !String(f.displayName).includes(c.size) ? ' ' + c.size : ''}`;
   const lines = lxWrap(meas, main, nameW);
   const sub = [f.displayBrand, c.note ? 'Note: ' + c.note : ''].filter(Boolean).join('  •  ');
   return { n: k + 1, lines, sub, qty: `${c.qty} ${V42_UNIT_SHORT ? V42_UNIT_SHORT(c.unit) : c.unit}`, h: lines.length * lh + (sub ? fs - 2 : 0) + 16 };
