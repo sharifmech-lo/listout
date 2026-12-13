@@ -16431,6 +16431,8 @@ setTimeout(async () => {
   const big = v47Inch(sz) >= 2.5;
   let more = (V42_FIT['pvc-fit'].more || []).filter(f => !NO.test(f) && !main.includes(f) && !(big && BIG_NO.includes(f)) && !/Trap/.test(f) || (/Trap/.test(f) && sz === '4"' && !main.includes(f)));
   // Bend and Patta Clamp always; the last row of tiles is filled from More fittings (5 tiles a row)
+  // Multi Trap in place of Nahani Trap (shop's choice, 13 Dec 2026); Nahani Trap stays under More fittings
+  if (main.includes('Nahani Trap')) { main = main.map(f => f === 'Nahani Trap' ? 'Multi Trap' : f); more = [...more.filter(f => f !== 'Multi Trap' && f !== 'Nahani Trap'), 'Nahani Trap']; }
   main = [...main.filter(f => f !== 'Bend'), 'Bend', 'Patta Clamp']; more = more.filter(f => f !== 'Bend');
   const need = (5 - main.length % 5) % 5; main = [...main.slice(0, -1), ...more.slice(0, need), 'Patta Clamp']; more = more.slice(need);
   return main.map(f => ({ l: f, v: f })).concat(more.map(f => ({ l: f, v: f, more: true })));
