@@ -2195,8 +2195,8 @@ const CATALOG = [
  { id:'gen-chisel', cat:'General', secGroup:'🛠️ Tools', name:'Chisel', ml:'ഉളി', unit:'Nos', brands:['Non Brand','Taparia'], sizes:['Flat 1"','Pointed','Flat 3/4"'], defaultQty:0 },
  { id:'gen-screwdriver', cat:'General', secGroup:'🛠️ Tools', name:'Screwdriver', ml:'സ്ക്രൂഡ്രൈവർ', unit:'Nos', brands:['Non Brand','Taparia','Stanley'], sizes:['Flat','Star (Phillips)','Set'], defaultQty:0 },
  // PVC SECTION (Includes PVC Pipe, PVC Fitting, Ball Valve, Manhole & Clamps)
- { id:'pvc-pipe', cat:'PVC', secGroup:'PVC Pipes & Fittings', name:'PVC Pipe', ml:'പിവിസി പൈപ്പ്', unit:'Lengths (5m)', unitOptions:['Lengths (5m)','Meters'], meterFactor:5, brands:['Astral','Supreme','Finolex','Prince','Star'], sizes:['4"','2.5"','2"','3"','1.5"','1.25"','1"','3/4"','1/2"','6"'], gauges:['4 kg/cm²','6 kg/cm²','10 kg/cm²'], sizeGaugeMap:PVC_GAUGE_BY_SIZE, syncFittingId:'pvc-fit', syncValveId:'pvc-bv', syncClampIds:['sup-patta','sup-proj'], defaultQty:0 },
- { id:'pvc-fit', cat:'PVC', secGroup:'PVC Pipes & Fittings', name:'PVC Fitting', ml:'പിവിസി ഫിറ്റിംഗ്സ്', unit:'Nos', brands:['Astral','Supreme','Finolex','Prince'], sizes:['4"','2.5"','3"','2"','1.5"','1.25"','1"','3/4"','1/2"','6"'], fittings:['Elbow','45°','Door Elbow','Door Tee','Tee','SWR Elbow','SWR 45°','SWR Door Elbow','SWR Door Tee','SWR Tee','Plain Socket','Plain Tee','Plain Elbow 90°','Bend','Short Bend','Bend 45°','Coupler','MTA','FTA','Reducer','Reducing Bush','Reducing Tee','Reducing Elbow','End Cap','P-Trap 4"','Nahani Trap 4"','Multi Trap'], swrSeriesOptions:['Standard','SWR'], hasReducer3Below:true, autoNote:'4" & 2.5" drainage pipes support SWR fittings • Includes Elbow, 45°, Door Elbow, Door Tee & Tee with SWR option', defaultQty:0 },
+ { id:'pvc-pipe', cat:'PVC', secGroup:'PVC Pipes & Fittings', name:'PVC Pipe', ml:'പിവിസി പൈപ്പ്', unit:'Lengths (5m)', unitOptions:['Lengths (5m)','Meters'], meterFactor:5, brands:['Supreme','Astral','Finolex','Prince','Star'], sizes:['4"','2.5"','2"','3"','1.5"','1.25"','1"','3/4"','1/2"','6"'], gauges:['4 kg/cm²','6 kg/cm²','10 kg/cm²'], sizeGaugeMap:PVC_GAUGE_BY_SIZE, syncFittingId:'pvc-fit', syncValveId:'pvc-bv', syncClampIds:['sup-patta','sup-proj'], defaultQty:0 },
+ { id:'pvc-fit', cat:'PVC', secGroup:'PVC Pipes & Fittings', name:'PVC Fitting', ml:'പിവിസി ഫിറ്റിംഗ്സ്', unit:'Nos', brands:['Supreme','Astral','Finolex','Prince'], sizes:['4"','2.5"','3"','2"','1.5"','1.25"','1"','3/4"','1/2"','6"'], fittings:['Elbow','45°','Door Elbow','Door Tee','Tee','SWR Elbow','SWR 45°','SWR Door Elbow','SWR Door Tee','SWR Tee','Plain Socket','Plain Tee','Plain Elbow 90°','Bend','Short Bend','Bend 45°','Coupler','MTA','FTA','Reducer','Reducing Bush','Reducing Tee','Reducing Elbow','End Cap','P-Trap 4"','Nahani Trap 4"','Multi Trap'], swrSeriesOptions:['Standard','SWR'], hasReducer3Below:true, autoNote:'4" & 2.5" drainage pipes support SWR fittings • Includes Elbow, 45°, Door Elbow, Door Tee & Tee with SWR option', defaultQty:0 },
  { id:'pvc-bv', cat:'PVC', secGroup:'PVC Pipes & Fittings', name:'Ball Valve', ml:'ബോൾ വാൽവ് (PVC / Brass)', unit:'Nos', valveTypes:['PVC','Brass'], valveBrandsByType:{ 'PVC':['Apaxx','Runs','Star','Supreme','Astral','Prince','Finolex'], 'Brass':['Zoloto','Viking','Jaquar','Astral','Supreme','Leader','Sant','Kartar'] }, brands:['Apaxx','Runs','Star','Supreme','Astral','Prince','Finolex'], sizes:['1"','3/4"','1/2"','1.25"','1.5"','2"','2.5"'], autoNote:'Default Size: 1" • Types: PVC (Default: Apaxx) & Brass (Default: Zoloto, Viking, Jaquar, Astral, Supreme, Leader, Sant, Kartar)', defaultQty:0 },
      { id:'sup-patta', cat:'PVC', secGroup:'PVC Pipes & Fittings', name:'SS Clamp / Patta Clamp', ml:'എസ്.എസ് ക്ലാമ്പ് / പട്ട ക്ലാമ്പ്', unit:'Nos', brands:['SS','GI','PVC'], sizes:['4"','3"','2.5"','2"','1.5"','1.25"','1"','3/4"','1/2"'], clampType:'patta', autoNote:'SS Clamp / Patta Clamp • Auto-adds 2x SS Screw + 2x Wall Plug per clamp', defaultQty:0 },
   { id:'sup-proj', cat:'PVC', secGroup:'PVC Pipes & Fittings', name:'Project Clamp (PVC)', ml:'പ്രൊജക്റ്റ് ക്ലാമ്പ് (PVC)', unit:'Nos', brands:['Star','PVC','GI Heavy','SS 304'], sizes:['4"','3"','2.5"','2"','1.5"','1.25"','1"','3/4"','1/2"'], clampType:'project', autoNote:'Project Clamp (PVC) • Default Brand: Star • Auto-adds 2x SS Screw + 2x Wall Plug per clamp', defaultQty:0 },
@@ -2214,16 +2214,16 @@ const CATALOG = [
  { id:'mh-riser', cat:'Manhole', secGroup:'Manhole (Cover & Frame, Chamber, Riser)', name:'Manhole Riser', ml:'മാൻഹോൾ റൈസർ (ചെറിയ സിലിണ്ടർ)', unit:'Nos', brands:['Prince','Supreme','Star','Astral'], sizes:['315 mm (4" Pipe)','360 mm (6" Pipe)'], diagram:'riser-cylinder', autoNote:'Default Brand: Prince • Brands: Prince, Supreme, Star, Astral • Sizes: 315 mm (4" Pipe), 360 mm (6" Pipe) • Short Cylinder Riser', defaultQty:0 },
 
  // CPVC SECTION
- { id:'cpvc-pipe', cat:'CPVC', secGroup:'CPVC Pipes & Fittings', name:'CPVC Pipe', ml:'സിപിവിസി പൈപ്പ്', unit:'Lengths', unitOptions:['Lengths','Meters'], meterFactor:3, brands:['Astral','Supreme','Ashirvad','Prince'], sizes:['1"','3/4"','1/2"','1.25"','1.5"','2"'], gauges:['SDR 11','SDR 9','SDR 13.5'], syncFittingId:'cpvc-fit', syncClampIds:['sup-patta','sup-proj'], defaultQty:0 },
- { id:'cpvc-fit', cat:'CPVC', secGroup:'CPVC Pipes & Fittings', name:'CPVC Fitting', ml:'സിപിവിസി ഫിറ്റിംഗ്സ്', unit:'Nos', brands:['Astral','Supreme','Ashirvad','Prince'], sizes:['1.5"','2"','1"','3/4"','1/2"','1.25"'], fittings:['Elbow','Elbow 45°','Tee','Coupler','Point Elbow (BT Elbow)','Point Tee (BT Tee)','Point Socket (BT Socket)','BTMTA 3/4"x1/2"','BTMTA 1"x1/2"','BT Elbow 3/4"x1/2"','BT Elbow 1"x1/2"','MTA','FTA','Tank Connector','Reducer','Reducing Bush','Reducing Tee','Reducing Elbow','End Plug 1/2"','Concealed Valve'], hasReducer3Below:true, defaultQty:0 },
+ { id:'cpvc-pipe', cat:'CPVC', secGroup:'CPVC Pipes & Fittings', name:'CPVC Pipe', ml:'സിപിവിസി പൈപ്പ്', unit:'Lengths', unitOptions:['Lengths','Meters'], meterFactor:3, brands:['Supreme','Astral','Ashirvad','Prince'], sizes:['1"','3/4"','1/2"','1.25"','1.5"','2"'], gauges:['SDR 11','SDR 9','SDR 13.5'], syncFittingId:'cpvc-fit', syncClampIds:['sup-patta','sup-proj'], defaultQty:0 },
+ { id:'cpvc-fit', cat:'CPVC', secGroup:'CPVC Pipes & Fittings', name:'CPVC Fitting', ml:'സിപിവിസി ഫിറ്റിംഗ്സ്', unit:'Nos', brands:['Supreme','Astral','Ashirvad','Prince'], sizes:['1.5"','2"','1"','3/4"','1/2"','1.25"'], fittings:['Elbow','Elbow 45°','Tee','Coupler','Point Elbow (BT Elbow)','Point Tee (BT Tee)','Point Socket (BT Socket)','BTMTA 3/4"x1/2"','BTMTA 1"x1/2"','BT Elbow 3/4"x1/2"','BT Elbow 1"x1/2"','MTA','FTA','Tank Connector','Reducer','Reducing Bush','Reducing Tee','Reducing Elbow','End Plug 1/2"','Concealed Valve'], hasReducer3Below:true, defaultQty:0 },
 
  // PPR SECTION
  { id:'ppr-pipe', cat:'PPR', secGroup:'PPR Pipes & Fittings', name:'PPR Pipe', ml:'പിപിആർ പൈപ്പ്', unit:'Lengths', unitOptions:['Lengths','Meters'], meterFactor:3, brands:['Supreme','Prince','SFMC'], sizes:['32mm (1")','25mm (3/4")','20mm (1/2")','40mm (1.25")','50mm (1.5")'], gauges:['PN 20','PN 60','PN 16'], syncFittingId:'ppr-fit', syncClampIds:['sup-patta','sup-proj'], defaultQty:0 },
  { id:'ppr-fit', cat:'PPR', secGroup:'PPR Pipes & Fittings', name:'PPR Fitting', ml:'പിപിആർ ഫിറ്റിംഗ്സ്', unit:'Nos', brands:['Supreme','Prince','SFMC'], sizes:['32mm (1")','25mm (3/4")','20mm (1/2")','40mm (1.25")'], fittings:['Elbow','Elbow 45°','Tee','Coupler','BTMTA 3/4"x1/2"','BTMTA 1"x1/2"','BT Elbow','MTA','FTA','Union','Reducer','Reducing Bush','Reducing Tee','Reducing Elbow','End Cap'], hasReducer3Below:true, defaultQty:0 },
 
  // ASTM SECTION (Includes ASTM Pipe, ASTM Fitting, Line Filter & Water Tank)
- { id:'astm-pipe', cat:'ASTM', secGroup:'ASTM Pipes & Fittings', name:'ASTM UPVC Pipe (3m)', ml:'എ.എസ്.ടി.എം പൈപ്പ് (3m)', unit:'Lengths', unitOptions:['Lengths','Meters'], meterFactor:3, brands:['Astral','Supreme','Ashirvad','Finolex','Prince'], sizes:['1"','1.25"','1.5"','2"','3/4"','1/2"','2.5"','3"','4"'], gauges:['SCH 40','SCH 80'], syncFittingId:'astm-fit', syncClampIds:['sup-patta','sup-proj'], defaultQty:0 },
- { id:'astm-fit', cat:'ASTM', secGroup:'ASTM Pipes & Fittings', name:'ASTM UPVC Fitting', ml:'എ.എസ്.ടി.എം ഫിറ്റിംഗ്സ്', unit:'Nos', brands:['Astral','Supreme','Ashirvad','Finolex','Prince'], sizes:['1"','1.25"','1.5"','2"','3/4"','1/2"','2.5"','3"','4"'], gauges:['SCH 80','SCH 40'], fittings:['Elbow','Bend','Tee','Coupler','Union','MTA','FTA','Tank Connector','Reducer','Reducing Tee','Reducing Elbow','End Cap','NRV','Ball Valve'], hasReducer3Below:true, hasFitBallValveType:true, defaultQty:0 },
+ { id:'astm-pipe', cat:'ASTM', secGroup:'ASTM Pipes & Fittings', name:'ASTM UPVC Pipe (3m)', ml:'എ.എസ്.ടി.എം പൈപ്പ് (3m)', unit:'Lengths', unitOptions:['Lengths','Meters'], meterFactor:3, brands:['Supreme','Astral','Ashirvad','Finolex','Prince'], sizes:['1"','1.25"','1.5"','2"','3/4"','1/2"','2.5"','3"','4"'], gauges:['SCH 40','SCH 80'], syncFittingId:'astm-fit', syncClampIds:['sup-patta','sup-proj'], defaultQty:0 },
+ { id:'astm-fit', cat:'ASTM', secGroup:'ASTM Pipes & Fittings', name:'ASTM UPVC Fitting', ml:'എ.എസ്.ടി.എം ഫിറ്റിംഗ്സ്', unit:'Nos', brands:['Supreme','Astral','Ashirvad','Finolex','Prince'], sizes:['1"','1.25"','1.5"','2"','3/4"','1/2"','2.5"','3"','4"'], gauges:['SCH 80','SCH 40'], fittings:['Elbow','Bend','Tee','Coupler','Union','MTA','FTA','Tank Connector','Reducer','Reducing Tee','Reducing Elbow','End Cap','NRV','Ball Valve'], hasReducer3Below:true, hasFitBallValveType:true, defaultQty:0 },
  { id:'astm-filter', cat:'ASTM', secGroup:'ASTM Pipes & Fittings', name:'Line Filter (Y-Strainer)', ml:'ലൈൻ ഫിൽറ്റർ', unit:'Nos', brands:['Astral','Supreme','Apaxx','Prince'], sizes:['1"','1.25"','1.5"','2"','3/4"'], gauges:['SCH 80','SCH 40'], astmAdapterOption:true, autoNote:'Auto-adds 2x ASTM FTA or ASTM MTA matching size & schedule', defaultQty:0 },
 
 
@@ -16217,13 +16217,14 @@ function lxStatusB(s) {
  function group(el) {
   if (!el || !el.matches) return null;
   let box = null, sel = '';
+  if (el.matches('.v47p-tiles input.lx-q') && el.closest('.v47p-sec.lx-flow')) { const L = [...el.closest('.v47p-sec.lx-flow').querySelectorAll('.v47p-tiles input.lx-q')].filter(vis); return L.length ? L : null; }
   if (el.matches('.v47p-tiles input.lx-q')) { box = el.closest('.v47p-tiles'); sel = 'input.lx-q'; }
   else if (el.matches('input.batch-qty-inp')) { box = el.closest('.item-card'); sel = 'input.batch-qty-inp'; }
   if (!box) return null;
   const list = [...box.querySelectorAll(sel)].filter(vis);
   return list.length >= 2 && list.length <= MAX ? list : null;
  }
- function addBtn(el) { const row = el.closest('.v47p-row'); const b = row && row.querySelector('.v48-rowadd'); return b && vis(b) ? b : null; }
+ function addBtn(el) { const fl = el.closest('.v47p-sec.lx-flow'); if (fl) { const b = fl.querySelector('button[onclick^="vpAdd"]'); return b && vis(b) ? b : null; } const row = el.closest('.v47p-row'); const b = row && row.querySelector('.v48-rowadd'); return b && vis(b) ? b : null; }
  function place() {
   if (!cur || !cur.isConnected || document.activeElement !== cur) { btn.style.display = 'none'; return; }
   const L = group(cur); if (!L) { btn.style.display = 'none'; return; }
@@ -16412,6 +16413,64 @@ setTimeout(async () => {
   localStorage.setItem(k, String(Date.now()));
  } catch (e) { }
 }, 8000);
+</script>
+<script>
+/* PVC Pipes & Fittings by size (13 Dec 2026): one box per size – "4" PVC Pipe & Fittings".
+   Open a size: the pipe with its gauge (4 kg default, the gauges made in that size), then that size's fittings and clamps as tiles.
+   Next goes pipe → fittings → "+ Add"; Add saves, closes the size and opens the next one. */
+(function lxPvcBySize() {
+ const KEY = 'v50pPVC', P0 = V47P[KEY]; if (!P0) return;
+ const it = CATALOG.find(x => x.id === 'pvc-pipe') || { brands: ['Supreme'], gauges: ['4 kg/cm²', '6 kg/cm²', '10 kg/cm²'] };
+ const ORDER = ['4"', '3"', '2.5"', '2"', '1.5"', '1.25"', '1"', '3/4"', '1/2"', '6"'];
+ const gaugesOf = sz => (PVC_GAUGE_BY_SIZE[sz] || it.gauges || ['Standard']);
+ const NO = /Reduc|^Bend 45°$|^Bend$/;
+ const BIG_NO = ['MTA', 'FTA', 'Union', 'Elbow', '45° Elbow', 'Tee'];
+ function fitTiles(sz) {
+  let main = []; try { main = v47FitMain('pvc-fit', sz) || []; } catch (e) { main = ['Elbow', '45° Elbow', 'Tee', 'Coupler', 'End Cap']; }
+  main = main.filter(f => !NO.test(f));
+  const big = v47Inch(sz) >= 2.5;
+  let more = (V42_FIT['pvc-fit'].more || []).filter(f => !NO.test(f) && !main.includes(f) && !(big && BIG_NO.includes(f)) && !/Trap/.test(f) || (/Trap/.test(f) && sz === '4"' && !main.includes(f)));
+  return [...main, 'Patta Clamp', 'Clamp'].map(f => ({ l: f, v: f })).concat(more.map(f => ({ l: f, v: f, more: true })));
+ }
+ const secs = ORDER.map((sz, si) => {
+  const g = gaugesOf(sz), gdef = g.includes('4 kg/cm²') ? '4 kg/cm²' : g[0];
+  return { t: `${sz} PVC Pipe & Fittings`, addLabel: `${sz} Pipe & Fittings`, rows: [
+   { k: 'p' + si, name: `PVC Pipe ${sz}`, noBrand: true, noRowAdd: true, noSearch: true, units: it.unitOptions || ['Lengths (5m)', 'Meters'], compact: true,
+     sel: [{ k: 'g', label: 'Gauge', opts: g.map(v => ({ v, l: v.replace(/\/cm²/, '') })), def: gdef }],
+     tiles: [{ l: 'Pipe', v: sz }],
+     out: c => ({ name: `PVC Pipe (${c.rs.sel.g})`, size: sz, brand: c.s.shared.b, unit: c.unit }) },
+   { k: 'f' + si, name: `${sz} Fittings & Clamps`, unit: 'Nos', noBrand: true, noRowAdd: true, noSearch: true, compact: true,
+     tiles: () => fitTiles(sz).filter(t => !t.more), more: () => fitTiles(sz).filter(t => t.more).map(t => t.v),
+     out: c => {
+      const f = c.tile.v;
+      if (f === 'Patta Clamp') return { name: 'Patta Clamp', size: sz, brand: '', unit: 'Nos' };
+      if (f === 'Clamp') return { name: 'Project Clamp', size: sz, brand: '', unit: 'Nos' };
+      return { name: `PVC ${f}`, size: sz, brand: c.s.shared.b, unit: 'Nos' };
+     } }
+  ] };
+ });
+ V47P[KEY] = { title: 'PVC Pipes & Fittings', noAddAll: true,
+  shared: [{ k: 'b', label: 'Brand', opts: it.brands, select: true, pref: 'Pipe PVC' }],
+  note: 'Open a size, type the pipe and its fittings. Next › moves box to box; + Add saves the size and opens the next one.',
+  secs };
+ delete _vps[KEY];
+ const _va = vpAdd;
+ vpAdd = async function (key, si) {
+  const r = await _va.apply(this, arguments);
+  if (key === KEY && si >= 0) {
+   const s = vpState(KEY);
+   if (s.open === -1 && s.added[si]) {
+    s.open = si + 1 < secs.length ? si + 1 : -1; vpRerender(KEY);
+    const el = document.getElementById(`vps-${KEY}-${s.open >= 0 ? s.open : si}`);
+    if (el) setTimeout(() => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }), 60);
+   }
+  }
+  return r;
+ };
+ // mark the open size so the Next button walks through all its boxes and ends on its + Add
+ const _vr = vpRender;
+ vpRender = function (card, key) { const r = _vr.apply(this, arguments); if (key === KEY) { card.querySelectorAll('.v47p-sec.open').forEach(x => x.classList.add('lx-flow')); card.querySelectorAll('.v47p-more').forEach(x => { x.textContent = x.textContent.replace('More sizes', 'More fittings'); }); } return r; };
+})();
 </script>
 </body>
 </html>
