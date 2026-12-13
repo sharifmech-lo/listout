@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1730">
+<meta name="lo-build" content="20261213-1740">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3150,6 +3150,7 @@ A.skExport = async () => {
       try { const am = await authMods(); if (am.auth && am.auth.currentUser) { uid = am.auth.currentUser.uid; em = am.auth.currentUser.email || ''; } } catch (e) { }
       const acc = typeof ACC !== 'undefined' && ACC ? ACC : null;
       const o = { app: 'connect', name: (acc && acc.name) || shop.name || '', login: (acc && acc.login) || em || '', role: acc ? (acc.main ? 'owner' : acc.role || 'staff') : 'device', code: shop.code, biz: shop.name || '', phone: ph10(shop.phone || shop.call), place: shop.place || '', last: F.serverTimestamp(), v: 1 };
+      try { const ar = localStorage.getItem('lo_area'); if (ar) o.area = ar; } catch (e) { }
       if (!last) o.first = F.serverTimestamp();
       await F.setDoc(F.doc(db, 'appusers', uid), o, { merge: true });
       try { localStorage.setItem(k, String(Date.now())); } catch (e) { }
@@ -5129,6 +5130,26 @@ ${JSON.stringify(part)}`);
   });
   { const _o = openEnq; openEnq = function () { bulk = null; fixOpen = false; return _o.apply(this, arguments); }; }
 })();
+
+
+/* approximate area (13 Dec 2026): asked once, only with the user's OK; rounded to about 1 km; goes on this app's admin card */
+(function () {
+ const K = 'lo_area', KA = 'lo_area_ask';
+ const get = () => { try { return localStorage.getItem(K) || ''; } catch (e) { return ''; } };
+ window.loArea = get;
+ function grab() { return new Promise(ok => { if (!navigator.geolocation) return ok(''); navigator.geolocation.getCurrentPosition(p => ok(p.coords.latitude.toFixed(2) + ',' + p.coords.longitude.toFixed(2)), () => ok(''), { enableHighAccuracy: false, timeout: 15000, maximumAge: 864e5 }); }); }
+ async function refresh() { if (localStorage.getItem(KA) !== 'yes') return; const v = await grab(); if (v) { localStorage.setItem(K, v); if (window.loAreaSaved) window.loAreaSaved(v); } }
+ function ask() {
+  if (window.claude || localStorage.getItem(KA)) return;
+  const w = document.createElement('div'); w.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9000;background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:12px 14px;max-width:520px;margin:0 auto;font:14px system-ui,sans-serif;color:#0f172a';
+  w.innerHTML = '<b>📍 Share your area?</b><div style="font-size:12.5px;color:#475569;margin:4px 0 10px">Only your approximate area (about 1 km), not your exact place. It helps us bring ListOut and nearby shops to you. You can say no.</div><div style="display:flex;gap:8px"><button type="button" data-a="no" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #e2e8f0;background:#fff;font-weight:800">Not now</button><button type="button" data-a="yes" style="flex:1;padding:10px;border-radius:10px;border:0;background:#f97316;color:#fff;font-weight:900">Allow</button></div>';
+  document.body.appendChild(w);
+  w.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('[data-a]'); if (!a) return; localStorage.setItem(KA, a.dataset.a === 'yes' ? 'yes' : 'no'); w.remove(); if (a.dataset.a === 'yes') refresh(); });
+ }
+ setTimeout(() => { try { ask(); refresh(); } catch (e) { } }, 45000);
+})();
+
+window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_reg_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { } };
 
 }
 
