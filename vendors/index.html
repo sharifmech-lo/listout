@@ -337,10 +337,17 @@ const low = p => num(p.min) > 0 && num(p.stock) <= num(p.min);
 
 /* ================= documents (orders, quotes, invoices) ================= */
 const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: 'Invoice' };
+// GST type: regular (adds GST, tax invoice), comp (composition: bill of supply, no GST), none (not registered: no GST)
+const GSTT = { regular: 'Regular GST', comp: 'Composition scheme', none: 'No GST registration' };
+const gstT = () => GSTT[biz.gstType] ? biz.gstType : (biz.gstOn ? 'regular' : 'none');
+const gstReg = () => gstT() === 'regular';
+const docGt = d => d && GSTT[d.gt] ? d.gt : gstT();   // each bill keeps the GST type it was saved with
+const docTitle = x => x.kind === 'invoice' ? { regular: 'Tax invoice', comp: 'Bill of supply', none: 'Invoice' }[docGt(x)] : KN[x.kind];
+const COMP_NOTE = 'Composition taxable person, not eligible to collect tax on supplies';
 const lineAmt = it => r2(num(it.qty) * num(it.rate) * (1 - num(it.disc) / 100));
 function inter(d) { const s = get('shops', d.shopId) || {}, a = String(biz.gstin || '').slice(0, 2), b = String(s.gstin || '').slice(0, 2); return !!(a && b && a !== b); }
 function totals(d) {
-  let sub = 0, tax = 0; d.items.forEach(it => { const a = lineAmt(it); sub += a; if (biz.gstOn) tax += a * num(it.gst) / 100; });
+  let sub = 0, tax = 0; d.items.forEach(it => { const a = lineAmt(it); sub += a; if (docGt(d) === 'regular') tax += a * num(it.gst) / 100; });
   sub = r2(sub); tax = r2(tax); const raw = sub + tax, tot = Math.round(raw);
   return { sub, tax, round: r2(tot - raw), tot, inter: inter(d) };
 }
@@ -397,7 +404,7 @@ function readLP(t) {
 }
 const bizCard = () => ({ n: biz.name, p: ph10(biz.phone), g: biz.gstin || '', c: CLOUD ? CLOUD.code : '' });
 function lv1(d) { const o = d.kind === 'order' ? null : get('docs', d.fromOrder), dn = d.dnId && get('docs', d.dnId), inv = d.kind === 'invoice', del = d.kind === 'dn', x = totals(d);
-  return 'LV1:' + b64({ v: 1, k: inv ? 'invoice' : del ? 'delivery' : 'quote', po: d.poNo || (o && o.poNo) || '', n: d.no, dn: del ? d.no : dn ? dn.no : '', d: d.date, s: bizCard(), t: inv ? { sub: x.sub, tax: x.tax, round: x.round, tot: x.tot, igst: x.inter ? 1 : 0 } : undefined, i: d.items.map(it => [it.name, it.size || '', it.brand || '', num(it.qty) + ((inv || del) ? num(it.free) : 0), it.unit || 'Nos', (inv || del) && num(it.free) ? r2(lineAmt(it) / (num(it.qty) + num(it.free))) : num(it.rate), it.pid || '', num(it.gst), it.hsn || '']) }); }
+  return 'LV1:' + b64({ v: 1, k: inv ? 'invoice' : del ? 'delivery' : 'quote', po: d.poNo || (o && o.poNo) || '', n: d.no, dn: del ? d.no : dn ? dn.no : '', d: d.date, s: bizCard(), t: inv ? { sub: x.sub, tax: x.tax, round: x.round, tot: x.tot, igst: x.inter ? 1 : 0 } : undefined, i: d.items.map(it => [it.name, it.size || '', it.brand || '', num(it.qty) + ((inv || del) ? num(it.free) : 0), it.unit || 'Nos', (inv || del) && num(it.free) ? r2(lineAmt(it) / (num(it.qty) + num(it.free))) : num(it.rate), it.pid || '', docGt(d) === 'regular' ? num(it.gst) : 0, it.hsn || '']) }); }
 // LG1: goods-received note from LO Connect for one of our delivery notes
 function readLG(t) {
   const m = String(t || '').match(/LG1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
@@ -411,10 +418,10 @@ function readLG(t) {
 }
 function lf1(type, items, shop) { return 'LF1:' + b64({ v: 1, k: 'offer', t: type, d: today(), s: bizCard(), i: items.map(p => [p.name, p.size || '', p.brand || '', p.unit || 'Nos', priceFor(p, 1, today(), shop), schemeText(p, shop).join('; '), p.id]) }); }
 // LR1: the whole price list for one shop, at that shop's rates. LO Connect keeps it and orders from it.
-function lr1(shop, items) { return 'LR1:' + b64({ v: 1, k: 'prices', d: today(), s: bizCard(), to: { n: shop.name, p: ph10(shop.phone) }, i: items.map(p => { const br = baseRate(p, shop).r, sl = (p.slabs || []).filter(x => num(x.min) > 0 && num(x.rate) < br).map(x => [num(x.min), num(x.rate)]); return [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', priceFor(p, 1, today(), shop), num(p.mrp) || 0, num(p.gst), schemeText(p, shop).join('; '), p.cat || '', sl, p.free && num(p.free.buy) ? [num(p.free.buy), num(p.free.get)] : 0]; }) }); }
+function lr1(shop, items) { return 'LR1:' + b64({ v: 1, k: 'prices', d: today(), s: bizCard(), to: { n: shop.name, p: ph10(shop.phone) }, i: items.map(p => { const br = baseRate(p, shop).r, sl = (p.slabs || []).filter(x => num(x.min) > 0 && num(x.rate) < br).map(x => [num(x.min), num(x.rate)]); return [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', priceFor(p, 1, today(), shop), num(p.mrp) || 0, (gstReg() ? num(p.gst) : 0), schemeText(p, shop).join('; '), p.cat || '', sl, p.free && num(p.free.buy) ? [num(p.free.buy), num(p.free.get)] : 0]; }) }); }
 function docText(d) {
   const s = get('shops', d.shopId) || {}, t = totals(d), L = [];
-  L.push('*' + KN[d.kind].toUpperCase() + ' ' + d.no + '* – ' + biz.name);
+  L.push('*' + docTitle(d).toUpperCase() + ' ' + d.no + '* – ' + biz.name); if (d.kind === 'invoice' && docGt(d) === 'comp') L.push('_' + COMP_NOTE + '_');
   L.push('To: ' + (s.name || '') + (s.place ? ', ' + s.place : '')); L.push('Date: ' + fmtD(d.date) + (d.poNo ? ' · Your order ' + d.poNo : '')); L.push('');
   if (d.kind === 'dn') { d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + (num(it.qty) + num(it.free)) + ' ' + (it.unit || '') + (num(it.free) ? ' (incl. ' + num(it.free) + ' free)' : ''))); L.push(''); L.push('Please check the goods and tick what you received in LO Connect. The invoice follows for the received quantities.'); L.push(''); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : '')); L.push(''); L.push('LO Connect code (shops: paste this message in LO Connect):'); L.push(lv1(d)); return L.join('\n'); }
   d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + num(it.qty) + ' ' + (it.unit || '') + ' × ' + rs(it.rate) + (num(it.disc) ? ' less ' + num(it.disc) + '%' : '') + ' = ' + rs(lineAmt(it)) + (num(it.free) ? ' (+' + num(it.free) + ' free)' : '')));
@@ -512,7 +519,7 @@ $('f-login').addEventListener('submit', async ev => {
 $('f-setup').addEventListener('submit', async ev => {
   ev.preventDefault(); const login = $('s-u').value.trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,20}$/.test(login)) { $('s-err').textContent = 'Username: 3–20 letters or numbers, no spaces.'; return; }
-  biz.name = $('s-biz').value.trim(); biz.phone = ph10($('s-ph').value); putBiz();
+  biz.name = $('s-biz').value.trim(); biz.phone = ph10($('s-ph').value); if (!biz.gstType) { biz.gstType = biz.gstin ? 'regular' : 'none'; biz.gstOn = biz.gstType === 'regular'; } putBiz();
   const u = { id: uid(), name: $('s-name').value.trim(), login, role: 'owner', perms: [], active: true, added: today() };
   await setPw(u, $('s-p').value); put('users', u); startSession(u); setTimeout(() => supplySheet(true), 250);
 });
@@ -548,7 +555,7 @@ $('f-cnew').addEventListener('submit', async ev => {
   if (ph10($('cn-ph').value).length !== 10) { $('cn-err').textContent = 'WhatsApp number: 10 digits'; return; }
   b.disabled = true; b.textContent = 'Creating…';
   try { const code = await cloudCreate({ inv: ic, biz: $('cn-biz').value.trim(), phone: $('cn-ph').value, place: $('cn-place').value.trim(), name: $('cn-name').value.trim(), email: $('cn-em').value.trim().toLowerCase(), pw: $('cn-pw').value, upload: !$('cn-upw').hidden && $('cn-up').checked });
-    biz.inv = ic.label; putBiz(); sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
+    biz.inv = ic.label; if (!biz.gstType) { biz.gstType = biz.gstin ? 'regular' : 'none'; biz.gstOn = biz.gstType === 'regular'; } putBiz(); sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
   catch (e) { $('cn-err').textContent = authErr(e); }
   b.disabled = false; b.textContent = 'Create business account';
 });
@@ -611,6 +618,7 @@ function rHome() {
   delR.forEach(r => { const ids = new Set(S.shops.filter(s => s.routeId === r.id).map(s => s.id)); const n = S.docs.filter(d => ids.has(d.shopId) && ((d.kind === 'invoice' && !d.delivered && !d.dnId && d.status !== 'cancelled') || (d.kind === 'dn' && d.status === 'open') || (d.kind === 'order' && d.status === 'accepted'))).length; H.push(`<div class="day"><div class="m"><b>Delivery day · ${esc(r.name)}</b><div class="mu">${n} bills / orders to deliver</div></div><button class="btn" data-a="routeOpen" data-i="${r.id}">Route</button></div>`); });
   if (!ordR.length && !delR.length) H.push(`<div class="mu" style="margin-top:6px">${S.routes.length ? 'No route has an order or delivery day today.' : 'Add routes with order and delivery days in Shops → Routes.'}</div>`);
   H.push('</div>');
+  if (can('settings') && gstReg() && !biz.gstin) H.push(`<div class="card" style="border-left:5px solid #e0643a;margin-top:10px"><b>GST is added on your bills, but there is no GSTIN</b><div class="mu" style="margin:4px 0 8px">If you are not GST registered or are in the composition scheme, change it in Business details.</div><button class="btn bo" data-a="bizSheet">Business details</button></div>`);
   if (PWA_BTN()) H.push(`<div class="inst">${PWA_BTN()}</div>`);
   if (!S.products.length && can('products')) H.push(`<div class="card"><h3 style="font-size:19px">Set up your products</h3><div class="mu" style="margin:4px 0 10px">Pick what you supply from the electrical, plumbing and hardware catalogue, then add products in a few taps, or fill the Excel template with all your prices.</div><div class="g2"><button class="btn bp" data-a="supply">What I supply</button><button class="btn bo" data-a="xlSheet">Excel template</button></div></div>`);
   const qa = [];
@@ -787,7 +795,7 @@ function linesR() {
   const ro = D.status === 'cancelled';
   q('#de-lines').innerHTML = D.items.length ? D.items.map((it, i) => { const p = get('products', it.pid), short = ((D.kind === 'invoice' && !D.dnId) || D.kind === 'dn') && !get('docs', D.id) && p && num(p.stock) < num(it.qty) + num(it.free); return `<div class="ln"><div class="top"><b>${esc([it.name, it.size].filter(Boolean).join(' '))}<span class="mu" style="display:block;font-weight:400">${esc([it.brand, it.unit].filter(Boolean).join(' · '))}${p ? ' · stock ' + num(p.stock) + (it.auto ? ' · ' + baseRate(p, D.shopId).src : '') : ' · not in your products'}${it.asked && !it.pid ? '' : ''}</span>${short ? '<span class="tag r">Short of stock</span>' : ''}${!it.pid && D.kind === 'order' ? `<button class="btn bo" style="min-height:32px;font-size:12.5px;padding:2px 8px;margin-top:4px" data-a="lineMatch" data-i="${i}">Pick product</button>` : ''}</b>${ro ? '' : `<button class="x" data-a="lineDel" data-i="${i}" aria-label="Remove">×</button>`}</div>
    <div class="f">${D.kind === 'dn' ? `<div><span>Qty</span><input data-l="${i}" data-f="qty" inputmode="decimal" value="${esc(it.qty)}" ${ro ? 'disabled' : ''}></div><div><span>Free</span><input data-l="${i}" data-f="free" inputmode="decimal" value="${esc(it.free || '')}" ${ro ? 'disabled' : ''}></div><div><span>Received</span><input data-l="${i}" data-f="rcv" inputmode="decimal" placeholder="–" value="${esc(it.rcv ?? '')}" ${ro ? 'disabled' : ''}></div><div><span>Rate ₹</span><input data-l="${i}" data-f="rate" inputmode="decimal" value="${esc(it.rate)}" ${ro ? 'disabled' : ''}></div></div>` : `<div><span>Qty</span><input data-l="${i}" data-f="qty" inputmode="decimal" value="${esc(it.qty)}" ${ro ? 'disabled' : ''}></div><div><span>Rate ₹</span><input data-l="${i}" data-f="rate" inputmode="decimal" value="${esc(it.rate)}" ${ro ? 'disabled' : ''}></div><div><span>Disc %</span><input data-l="${i}" data-f="disc" inputmode="decimal" value="${esc(it.disc || '')}" ${ro ? 'disabled' : ''}></div><div><span>Free</span><input data-l="${i}" data-f="free" inputmode="decimal" value="${esc(it.free || '')}" ${ro ? 'disabled' : ''}></div></div>`}
-   <div class="row" style="justify-content:space-between;margin-top:4px"><span class="mu">${biz.gstOn ? 'GST ' + num(it.gst) + '%' : ''}</span><b class="amt" id="la-${i}">${rs(lineAmt(it))}</b></div></div>`; }).join('') : '<div class="card empty">No items yet. Search below to add.</div>';
+   <div class="row" style="justify-content:space-between;margin-top:4px"><span class="mu">${docGt(D) === 'regular' ? 'GST ' + num(it.gst) + '%' : ''}</span><b class="amt" id="la-${i}">${rs(lineAmt(it))}</b></div></div>`; }).join('') : '<div class="card empty">No items yet. Search below to add.</div>';
 }
 function totR() { const t = totals(D); q('#de-tot').innerHTML = `<div class="tot">${t.tax ? `<div><span>Amount</span><span>${rs(t.sub)}</span></div><div><span>${t.inter ? 'IGST' : 'CGST + SGST'}</span><span>${rs(t.tax)}</span></div>` : ''}${t.round ? `<div><span>Round off</span><span>${t.round > 0 ? '+' : ''}${t.round}</span></div>` : ''}<div class="big"><span>Total</span><span class="amt">${rs(t.tot)}</span></div></div>`; }
 function resR(s) {
@@ -819,7 +827,7 @@ function saveDoc() {
   if (!D.items.length) { toast('Add at least one item'); return false; }
   const old = get('docs', D.id); D.items.forEach(it => { it.qty = num(it.qty); it.rate = num(it.rate); it.disc = num(it.disc); it.free = num(it.free); });
   if (!D.no) D.no = nextNo(D.kind);
-  D.tot = totals(D).tot; D.by = D.by || ME.name; D.at = Date.now();
+  if (!GSTT[D.gt]) D.gt = gstT(); D.tot = totals(D).tot; D.by = D.by || ME.name; D.at = Date.now();
   if (D.kind === 'dn') { D.posted = old ? old.posted : []; postInvoice(D); }
   if (D.kind === 'invoice') {
     if (D.dnId && !old) { const dn = get('docs', D.dnId); if (dn && dn.status !== 'invoiced') { dn.status = 'invoiced'; postInvoice(dn); put('docs', dn); } const o = get('docs', dn && dn.fromOrder); if (o) { o.status = 'done'; put('docs', o); } }
@@ -1015,8 +1023,8 @@ function stockSheet() {
 function printDoc(x) {
   const s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax, dn = x.kind === 'dn';
   let el = $('print'); if (!el) { el = document.createElement('div'); el.id = 'print'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="ph"><div><h1>${esc(biz.name)}</h1><div>${esc([biz.address || biz.place, biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join(' · '))}</div></div><div style="text-align:right"><h2>${esc(KN[x.kind].toUpperCase())}</h2><div>${esc(x.no)} · ${esc(fmtD(x.date))}</div>${x.poNo ? `<div>Your order ${esc(x.poNo)}</div>` : ''}</div></div>
-   <p><b>To: ${esc(s.name || '')}</b><br>${esc([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join(' · '))}</p>
+  el.innerHTML = `<div class="ph"><div><h1>${esc(biz.name)}</h1><div>${esc([biz.address || biz.place, biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join(' · '))}</div></div><div style="text-align:right"><h2>${esc(docTitle(x).toUpperCase())}</h2><div>${esc(x.no)} · ${esc(fmtD(x.date))}</div>${x.poNo ? `<div>Your order ${esc(x.poNo)}</div>` : ''}</div></div>
+   ${x.kind === 'invoice' && docGt(x) === 'comp' ? `<p style="font-weight:600">${esc(COMP_NOTE)}</p>` : ''}<p><b>To: ${esc(s.name || '')}</b><br>${esc([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join(' · '))}</p>
    <table><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th>${dn ? '' : `<th class="n">Rate</th><th class="n">${G ? 'GST' : 'Disc'}</th><th class="n">Amount</th>`}</tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}${num(it.free) ? ` (+${num(it.free)} free)` : ''}</td><td>${esc(it.hsn || '')}</td><td class="n">${dn ? num(it.qty) + num(it.free) : num(it.qty)} ${esc(it.unit || '')}</td>${dn ? '' : `<td class="n">${money(it.rate)}</td><td class="n">${G ? num(it.gst) + '%' : num(it.disc) ? num(it.disc) + '%' : ''}</td><td class="n">${money(lineAmt(it))}</td>`}</tr>`).join('')}</table>
    ${dn ? '<p style="margin-top:30px">Received the above goods in good condition.<br><br>Signature: ____________________</p>' : `<table class="tt">${G ? `<tr><td>Amount</td><td class="n">${money(t.sub)}</td></tr>${t.inter ? `<tr><td>IGST</td><td class="n">${money(t.tax)}</td></tr>` : `<tr><td>CGST</td><td class="n">${money(t.tax / 2)}</td></tr><tr><td>SGST</td><td class="n">${money(t.tax / 2)}</td></tr>`}` : ''}${t.round ? `<tr><td>Round off</td><td class="n">${money(t.round)}</td></tr>` : ''}<tr><th>Total ₹</th><th class="n">${money(t.tot)}</th></tr></table>`}
    ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`;
@@ -1038,9 +1046,10 @@ function pdfHead(d, title, right) {
 async function savePdf(d, name) { try { await saveBlob(name, d.output('blob')); } catch (e) { toast('The PDF was not saved'); } }
 async function docPdf(x) {
   const J = await pdfLib(), d = new J({ unit: 'mm', format: 'a4' }), s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax;
-  pdfHead(d, KN[x.kind].toUpperCase(), x.no + '  ·  ' + fmtD(x.date));
+  pdfHead(d, docTitle(x).toUpperCase(), x.no + '  ·  ' + fmtD(x.date));
   let y = 38; d.setFont('helvetica', 'bold'); d.setFontSize(10); d.text('To: ' + (s.name || ''), 12, y); d.setFont('helvetica', 'normal'); d.setFontSize(9);
   y += 5; d.text([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join('  ·  '), 12, y);
+  if (x.kind === 'invoice' && docGt(x) === 'comp') { y += 5; d.setFont('helvetica', 'bold'); d.text(COMP_NOTE, 12, y); d.setFont('helvetica', 'normal'); }
   y += 8; const cols = [[12, '#'], [20, 'Item'], [108, 'HSN'], [126, 'Qty'], [146, 'Rate'], [166, G ? 'GST' : 'Disc'], [198, 'Amount']];
   const hdr = () => { d.setFillColor(234, 240, 255); d.rect(10, y - 4.5, 190, 7, 'F'); d.setFont('helvetica', 'bold'); cols.forEach((c, i) => d.text(c[1], c[0], y, i >= 3 ? { align: i === 6 ? 'right' : 'left' } : undefined)); d.setFont('helvetica', 'normal'); y += 7; };
   hdr();
@@ -1083,11 +1092,18 @@ function bizSheet() {
    <div class="g2"><div><label for="bz-ph">WhatsApp number</label><input id="bz-ph" type="tel" inputmode="numeric" maxlength="10" value="${esc(biz.phone)}"></div><div><label for="bz-place">Place</label><input id="bz-place" value="${esc(biz.place)}"></div></div>
    <label for="bz-addr">Address</label><input id="bz-addr" value="${esc(biz.address)}">
    <div class="g2"><div><label for="bz-gst">GSTIN</label><input id="bz-gst" maxlength="15" value="${esc(biz.gstin)}"></div><div><label for="bz-upi">UPI ID</label><input id="bz-upi" value="${esc(biz.upi)}"></div></div>
-   <label class="tick"><input type="checkbox" id="bz-gon" ${biz.gstOn ? 'checked' : ''}> Add GST on quotations and invoices (rates are without GST)</label>
+   <label for="bz-gt">GST on bills</label><select id="bz-gt">${Object.keys(GSTT).map(k => `<option value="${k}"${gstT() === k ? ' selected' : ''}>${GSTT[k]}</option>`).join('')}</select>
+   <div class="mu" id="bz-gtn"></div>
    <label>Price levels (rate groups for shops)</label><div id="bz-lv">${levels().map(l => `<div class="row" style="margin-top:6px"><input data-lvn="${l.id}" value="${esc(l.name)}" style="flex:1" aria-label="Price level name"></div>`).join('')}</div><button class="btn bo" style="width:100%;margin-top:6px" data-a="lvAdd">Add price level</button><div class="mu">Clear a name to remove that level.</div>
    <label>Number prefixes and next numbers</label>${['invoice', 'quote', 'order', 'in', 'out'].map(k => `<div class="row" style="margin-top:6px"><span class="mu" style="width:96px">${{ invoice: 'Invoice', quote: 'Quotation', order: 'Order', in: 'Receipt', out: 'Payment' }[k]}</span><input data-pre="${k}" value="${esc(biz.pre[k])}" style="flex:1" aria-label="Prefix"><input data-nx="${k}" inputmode="numeric" value="${esc(biz.next[k])}" style="flex:1" aria-label="Next number"></div>`).join('')}
    <label for="bz-terms">Terms on bills</label><textarea id="bz-terms">${esc(biz.terms)}</textarea>
    <button class="btn bp" style="width:100%;margin-top:12px" data-a="bizSave">Save</button>`;
+  const gtn = () => { const t = b.querySelector('#bz-gt').value, g = b.querySelector('#bz-gst').value.trim();
+    b.querySelector('#bz-gtn').innerHTML = t === 'regular' ? (g ? 'Bills are <b>Tax invoices</b>. GST is added to the rates.' : '<span class="red">Regular GST needs your GSTIN.</span>')
+      : t === 'comp' ? 'Bills are <b>Bills of supply</b> with no GST, marked "' + COMP_NOTE + '". Your rate is the final price.'
+      : 'Bills are plain <b>Invoices</b> with no GST. Your rate is the final price.'; };
+  b.querySelector('#bz-gst').addEventListener('input', e => { const g = e.target.value.trim(), sel = b.querySelector('#bz-gt'); if (g.length === 15 && sel.value === 'none') sel.value = 'regular'; gtn(); });
+  b.querySelector('#bz-gt').addEventListener('change', gtn); gtn();
 }
 async function usersSheet() {
   if (CLOUD) { const b = sheet('Logins & roles'); b.innerHTML = '<div class="mu">Loading…</div>'; let L = []; try { L = await cloudMembers(); } catch (e) { b.innerHTML = '<div class="mu red">Needs internet.</div>'; return; } UL = L;
@@ -1187,7 +1203,7 @@ function tallyXml(f, t) {
 const TL0 = { sales: 'Sales', cgst: 'Output CGST', sgst: 'Output SGST', igst: 'Output IGST', round: 'Round Off', cash: 'Cash', bank: 'Bank' };
 function exportData(kind, f, t) {
   if (kind === 'tally') { const r = tallyXml(f, t); return { name: 'Tally import ' + f + ' to ' + t + '.xml', type: 'application/xml', text: r.xml, n: r.n }; }
-  if (kind === 'inv') { const R = [['Invoice no', 'Date', 'Shop', 'Shop GSTIN', 'Item', 'Size', 'Brand', 'HSN', 'Qty', 'Free', 'Unit', 'Rate', 'Disc %', 'Amount', 'GST %', 'GST amount', 'Invoice total', 'Status']]; S.docs.filter(d => d.kind === 'invoice' && inRange(d.date, f, t)).forEach(d => { const s = get('shops', d.shopId) || {}; d.items.forEach(it => { const a = lineAmt(it); R.push([d.no, d.date, s.name, s.gstin || '', it.name, it.size, it.brand, it.hsn || '', num(it.qty), num(it.free), it.unit, num(it.rate), num(it.disc), a, biz.gstOn ? num(it.gst) : 0, biz.gstOn ? r2(a * num(it.gst) / 100) : 0, num(d.tot), d.status]); }); }); return { name: 'Invoices ' + f + ' to ' + t + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
+  if (kind === 'inv') { const R = [['Invoice no', 'Date', 'Shop', 'Shop GSTIN', 'Item', 'Size', 'Brand', 'HSN', 'Qty', 'Free', 'Unit', 'Rate', 'Disc %', 'Amount', 'GST %', 'GST amount', 'Invoice total', 'Status']]; S.docs.filter(d => d.kind === 'invoice' && inRange(d.date, f, t)).forEach(d => { const s = get('shops', d.shopId) || {}; d.items.forEach(it => { const a = lineAmt(it); R.push([d.no, d.date, s.name, s.gstin || '', it.name, it.size, it.brand, it.hsn || '', num(it.qty), num(it.free), it.unit, num(it.rate), num(it.disc), a, docGt(d) === 'regular' ? num(it.gst) : 0, docGt(d) === 'regular' ? r2(a * num(it.gst) / 100) : 0, num(d.tot), d.status]); }); }); return { name: 'Invoices ' + f + ' to ' + t + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
   if (kind === 'money') { const R = [['No', 'Date', 'In / out', 'Shop or party', 'Head', 'Mode', 'Reference', 'Amount', 'Note', 'By']]; S.money.filter(m => inRange(m.date, f, t)).forEach(m => R.push([m.no, m.date, m.k === 'in' ? 'Collection' : 'Payment', m.k === 'in' ? (get('shops', m.shopId) || {}).name : m.party, m.head || '', m.mode, m.ref || '', num(m.amt), m.note || '', m.by || ''])); return { name: 'Collections and payments ' + f + ' to ' + t + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
   if (kind === 'prod') { const c = can('cost'), R = [['Item code', 'Item name', 'Size', 'Brand', 'Category', 'Unit', 'Rate', 'MRP'].concat(c ? ['Cost'] : []).concat(['GST %', 'HSN', 'Stock', 'Min stock', 'Schemes'])]; R[0].splice(7, 0, ...levels().map(l => l.name + ' rate')); S.products.forEach(p => R.push([p.code || '', p.name, p.size || '', p.brand || '', p.cat || '', p.unit, num(p.rate), ...levels().map(l => num((p.lv || {})[l.id]) || ''), num(p.mrp)].concat(c ? [num(p.cost)] : []).concat([num(p.gst), p.hsn || '', num(p.stock), num(p.min), schemeText(p).join('; ')]))); return { name: 'Products and stock ' + today() + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
   if (kind === 'shops') { const R = [['Shop', 'Contact', 'WhatsApp', 'Place', 'Address', 'GSTIN', 'Route', 'Latitude', 'Longitude', 'Credit limit', 'Credit days', 'Balance']]; S.shops.forEach(s => R.push([s.name, s.person || '', s.phone || '', s.place || '', s.address || '', s.gstin || '', (get('routes', s.routeId) || {}).name || '', s.lat || '', s.lng || '', num(s.limit), num(s.days), shopBal(s.id)])); return { name: 'Shops ' + today() + '.csv', type: 'text/csv', text: toCsv(R), n: R.length - 1 }; }
@@ -1860,7 +1876,7 @@ const A = {
   exCopy(k) { const r = exportData(k, val('ex-f'), val('ex-t')); if (!r.n) { toast('Nothing in these dates'); return; } navigator.clipboard.writeText(r.text).then(() => toast(r.n + ' records copied'), () => toast('Copy is blocked here')); },
   tlSave() { biz.tally = {}; top().querySelectorAll('[data-tl]').forEach(e => { if (e.value.trim()) biz.tally[e.dataset.tl] = e.value.trim(); }); putBiz(); toast('Ledger names saved'); },
   bizSheet, users: usersSheet, backup: backupSheet, myPw: pwSheet,
-  bizSave() { Object.assign(biz, { name: val('bz-name'), phone: ph10(val('bz-ph')), place: val('bz-place'), address: val('bz-addr'), gstin: val('bz-gst').toUpperCase(), upi: val('bz-upi'), gstOn: q('#bz-gon').checked, terms: q('#bz-terms').value.trim() }); biz.levels = [...top().querySelectorAll('[data-lvn]')].filter(e => e.value.trim()).map(e => ({ id: e.dataset.lvn, name: e.value.trim() })); top().querySelectorAll('[data-pre]').forEach(e => { biz.pre[e.dataset.pre] = e.value.trim() || biz.pre[e.dataset.pre]; }); top().querySelectorAll('[data-nx]').forEach(e => { biz.next[e.dataset.nx] = Math.max(1, num(e.value)); }); putBiz(); closeAll(); render(); toast('Saved'); },
+  bizSave() { if (val('bz-gt') === 'regular' && !val('bz-gst')) { toast('Type your GSTIN, or choose No GST registration'); $('bz-gst').focus(); return; } if (val('bz-gt') !== gstT()) { const was = gstT(); S.docs.forEach(d => { if (!GSTT[d.gt] && d.kind !== 'order') { d.gt = was; put('docs', d); } }); } Object.assign(biz, { name: val('bz-name'), phone: ph10(val('bz-ph')), place: val('bz-place'), address: val('bz-addr'), gstin: val('bz-gst').toUpperCase(), upi: val('bz-upi'), gstType: val('bz-gt'), gstOn: val('bz-gt') === 'regular', terms: q('#bz-terms').value.trim() }); biz.levels = [...top().querySelectorAll('[data-lvn]')].filter(e => e.value.trim()).map(e => ({ id: e.dataset.lvn, name: e.value.trim() })); top().querySelectorAll('[data-pre]').forEach(e => { biz.pre[e.dataset.pre] = e.value.trim() || biz.pre[e.dataset.pre]; }); top().querySelectorAll('[data-nx]').forEach(e => { biz.next[e.dataset.nx] = Math.max(1, num(e.value)); }); putBiz(); closeAll(); render(); toast('Saved'); },
   userOpen(id) { userSheet(id ? (CLOUD ? UL.find(u => u.id === id) : get('users', id)) : null); },
   async userSave() {
     if (CLOUD) { const name = val('ue-name'), login = (val('ue-login') || UE.login).toLowerCase(), pw = q('#ue-pw').value, isNewU = !UE.id || !UL.some(u => u.id === UE.id);
