@@ -399,7 +399,9 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const fmtD = s => { const d = parseD(s); return d ? DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + d.toLocaleString('en-IN', { month: 'short' }) : ''; };
 const today = () => new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
-const wa = (ph, text) => { const t = ph10(ph); return 'https://wa.me/' + (t.length === 10 ? '91' + t : '') + (text ? '?text=' + encodeURIComponent(text) : ''); };
+// the long LO Connect code is not sent in WhatsApp messages (14 Dec 2026): when the other side is on the app it reaches them through the app
+const noCode = t => String(t || '').replace(/\n*LO Connect code[^\n]*:[ \t]*\n?L[A-Z]\d:[A-Za-z0-9+\/=_-]+\s*/g, '\n').trim();
+const wa = (ph, text) => { const t = ph10(ph); text = noCode(text); return 'https://wa.me/' + (t.length === 10 ? '91' + t : '') + (text ? '?text=' + encodeURIComponent(text) : ''); };
 function b64(o) { const bytes = new TextEncoder().encode(JSON.stringify(o)); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin); }
 function unb64(c) { c = c.replace(/-/g, '+').replace(/_/g, '/'); while (c.length % 4) c += '='; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c), ch => ch.charCodeAt(0)))); }
 
@@ -916,7 +918,7 @@ async function saveFile(name, blob) {
   if (DL) { try { await DL.save({ filename: name, data: blob }); toast('Saved ' + name); return; } catch (err) { if (err && /declin|cancel/i.test(err.code || err.message || '')) { toast('Not saved'); return; } } }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Downloading ' + name); } catch (err) { toast('Could not save the file here'); }
 }
-function copy(t, msg) { if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast(msg || 'Copied'), () => toast('Could not copy')); else toast('Copy not supported here'); }
+function copy(t, msg) { if (/^L[A-Z]\d:/.test(String(t))) { } else t = noCode(t); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast(msg || 'Copied'), () => toast('Could not copy')); else toast('Copy not supported here'); }
 
 /* ---------- draft (review before saving) ---------- */
 let draft = null;

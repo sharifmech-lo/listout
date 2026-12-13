@@ -256,7 +256,9 @@ const pd = s => { const [y, m, d] = String(s || '').split('-').map(Number); retu
 const fmtD = s => s ? pd(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const daysSince = s => Math.floor((pd(today()) - pd(s)) / 864e5);
 const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
-const wa = (p, t) => { p = ph10(p); return 'https://wa.me/' + (p.length === 10 ? '91' + p : '') + '?text=' + encodeURIComponent(t || ''); };
+// the long LO Connect code is not sent in WhatsApp messages (14 Dec 2026): when the shop is on LO Connect it reaches them through the app
+const noCode = t => String(t || '').replace(/\n*LO Connect code[^\n]*:[ \t]*\n?L[A-Z]\d:[A-Za-z0-9+\/=_-]+\s*/g, '\n').trim();
+const wa = (p, t) => { p = ph10(p); return 'https://wa.me/' + (p.length === 10 ? '91' + p : '') + '?text=' + encodeURIComponent(noCode(t)); };
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const UNITS = ['Nos', 'Mtr', 'Coil', 'Roll', 'Box', 'Pkt', 'Set', 'Length', 'Kg', 'Ltr', 'Pair', 'Bundle'];
 function b64(o) { const bytes = new TextEncoder().encode(JSON.stringify(o)); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin); }
@@ -1841,7 +1843,7 @@ const A = {
   lineMatch(i) { const it = D.items[+i]; const t = q('#de-q'); t.value = [it.name, it.size].join(' '); resR(t.value); t.scrollIntoView({ block: 'center' }); D._replace = +i; toast('Pick the product for "' + it.name + '"'); },
   docSave() { if (D._replace != null) delete D._replace; if (!saveDoc()) return; const d = get('docs', D.id); closeSheet(); docSheet(d); render(); toast(KN[d.kind] + ' ' + d.no + ' saved'); },
   docSent() { const d = get('docs', D.id); if (d.kind === 'quote' && d.status === 'draft') { d.status = 'sent'; put('docs', d); D.status = 'sent'; render(); } alsoApp(get('shops', d.shopId), lv1(d), () => { d.appAt = Date.now(); put('docs', d); }); },
-  docCopy() { const d = get('docs', D.id); navigator.clipboard.writeText(docText(d)).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  docCopy() { const d = get('docs', D.id); navigator.clipboard.writeText(noCode(docText(d))).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
   docPdf() { docPdf(get('docs', D.id)).catch(() => toast('PDF needs internet the first time')); },
   orderAccept() { const d = get('docs', D.id); if (d.status === 'new') d.status = 'accepted'; d.confAt = Date.now(); put('docs', d); alsoApp(get('shops', d.shopId), lv1(d)); setTimeout(() => { if (top()) { closeSheet(); docSheet(d); } render(); }, 600); toast('Order accepted – confirmation sent'); },
   convert(kind) {
