@@ -2422,6 +2422,32 @@ async function renderSuggest() {
 A.sugOk = async id => { const { F, db } = await authMods(), r = F.doc(db, 'suggest', id), d = await F.getDoc(r); if (d.exists()) await F.setDoc(r, Object.assign({}, d.data(), { ok: true })); renderSuggest(); };
 A.sugNo = async id => { const { F, db } = await authMods(); await F.deleteDoc(F.doc(db, 'suggest', id)); renderSuggest(); };
 { const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); renderSuggest(); return r; }; }
+/* ---- ListOut admin summary: only for the admin's own login ---- */
+async function renderAdm() {
+  let c = $('adm-card'); const em = AU && AU.auth.currentUser && AU.auth.currentUser.email;
+  if (!em || !LX_ADMIN.includes(em.toLowerCase())) { if (c) c.remove(); return; }
+  if (!c) { $('tab-shop').insertAdjacentHTML('beforeend', '<div class="card" id="adm-card"></div>'); c = $('adm-card'); }
+  const head = '<div class="h">🛡️ ListOut admin</div>', open = `<button class="btn bd" style="width:100%;margin-top:8px" data-a="admOpen">Open full admin page</button>`;
+  c.innerHTML = head + '<div class="mu">Loading…</div>';
+  try {
+    const { F, db } = await authMods();
+    const [iv, us, sh] = await Promise.all([F.getDocs(F.collection(db, 'invites')), F.getDocs(F.collection(db, 'appusers')), F.getDocs(F.collection(db, 'shops'))]);
+    const codes = iv.docs.map(d => Object.assign({ id: d.id }, d.data())), users = us.docs.map(d => d.data()), shops = sh.docs.map(d => d.data());
+    const n = a => users.filter(u => u.app === a).length, used = codes.filter(x => x.usedBy).length, given = codes.filter(x => !x.usedBy && x.status === 'given').length;
+    const vend = shops.filter(x => x.kind === 'vendor').length;
+    const box = (v, l) => `<div style="flex:1;min-width:70px;background:#f8fafc;border-radius:10px;padding:8px;text-align:center"><b style="font-size:18px">${v}</b><div class="mu" style="font-size:11px">${l}</div></div>`;
+    const recent = users.slice().sort((a, b) => tms(b.last) - tms(a.last)).slice(0, 8);
+    const app = { listout: 'ListOut', connect: 'LO Connect', vendors: 'Vendors' };
+    c.innerHTML = head + `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${box(used + '/' + codes.length, 'codes used')}${box(given, 'given, not used')}${box(vend, 'vendors')}${box(shops.length - vend, 'shops')}${box(n('listout'), 'ListOut users')}</div>` +
+      `<div class="mu" style="margin:6px 0 2px">Access codes</div>` +
+      (codes.sort((a, b) => (b.usedBy ? 2 : b.status === 'given' ? 1 : 0) - (a.usedBy ? 2 : a.status === 'given' ? 1 : 0)).map(x => `<div class="biz-row"><div class="t"><b>${esc(String(x.id).replace(/^(LV)(\w{4})(\w{4})$/, "$1-$2-$3"))}</b><small>${esc(x.name || 'No vendor name yet')} · ${x.usedBy ? '<b style="color:#15803d">used</b> by ' + esc(x.usedName || x.usedBy) + (x.usedAt ? ' · ' + esc(ago(tms(x.usedAt))) : '') : x.status === 'stopped' ? 'stopped' : x.status === 'given' ? 'given, not used yet' : 'not given'}</small></div></div>`).join('') || '<div class="mu">No codes added yet. Open the full admin page and press Add codes.</div>') +
+      `<div class="mu" style="margin:8px 0 2px">Last used</div>` +
+      (recent.map(u => `<div class="biz-row"><div class="t"><b>${esc(u.name || u.biz || 'No name')}</b><small>${esc(app[u.app] || u.app || '')}${u.biz && u.name ? ' · ' + esc(u.biz) : ''}${u.place ? ' · ' + esc(u.place) : ''} · ${esc(ago(tms(u.last) || Date.now()))}</small></div></div>`).join('') || '<div class="mu">Nobody yet. People show here after they open the new version of an app.</div>') + open;
+  } catch (e) { c.innerHTML = head + '<div class="mu">Could not load. Publish the new Firestore rules in Firebase first.</div>' + open; }
+}
+A.admOpen = () => { window.open(LISTOUT_URL + 'admin/', '_blank'); };
+{ const _rb = renderAcct; renderAcct = function () { const r = _rb.apply(this, arguments); renderAdm(); return r; }; }
+
 /* ---- one SincA price list for the whole shop: uploaded once, the same on every device ---- */
 // shops/{code}/sinca/meta + sinca/c0..cN (no buying cost) and sincacost/c0..cN (cost, only for people allowed to see it)
 let _scUnsub = null, _scBusy = false;
