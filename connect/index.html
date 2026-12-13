@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1635">
+<meta name="lo-build" content="20261213-1730">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2418,13 +2418,33 @@ async function renderSuggest() {
   try {
     const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'suggest'));
     const rows = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => tms(b.at) - tms(a.at));
-    c.innerHTML = `<div class="h">💡 ListOut suggestions (${rows.length})</div><div class="mu" style="margin-bottom:6px">New items and brands people added in ListOut. Approve the ones to put in everybody's list in the next version.</div>` +
+    c.innerHTML = `<div class="h">💡 ListOut suggestions (${rows.length})</div><div class="mu" style="margin-bottom:6px">New items and brands people added in ListOut. Approve one and it shows in that section for everybody (without the name of who added it).</div>` +
       (rows.map(x => `<div class="biz-row"><div class="t"><b>${x.cat === 'Brand' ? '<span style="background:#ede9fe;color:#5b21b6;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:4px">Brand</span>' + esc(x.name) : esc(x.name) + (x.size ? ' · ' + esc(x.size) : '')}</b><small>${x.cat === 'Brand' ? 'for ' + esc(x.nearName || x.near || '') : esc(x.unit || '') + ' · near ' + esc(x.nearName || x.near || '')}${x.fn ? ' · by ' + esc(x.fn) : ''} · ${esc(ago(tms(x.at) || Date.now()))}${x.ok ? ' · <b style="color:#15803d">approved</b>' : ''}</small></div><div class="act">${x.ok ? '' : `<button class="btn bd bs" data-a="sugOk" data-i="${esc(x.id)}">Approve</button>`}<button class="btn bo bs" data-a="sugNo" data-i="${esc(x.id)}">${x.ok ? 'Remove' : 'Reject'}</button></div></div>`).join('') || '<div class="mu">No suggestions yet.</div>');
   } catch (e) { c.innerHTML = '<div class="h">💡 ListOut suggestions</div><div class="mu">Could not load (publish the new Firestore rules).</div>'; }
 }
-A.sugOk = async id => { const { F, db } = await authMods(), r = F.doc(db, 'suggest', id), d = await F.getDoc(r); if (d.exists()) await F.setDoc(r, Object.assign({}, d.data(), { ok: true })); renderSuggest(); };
-A.sugNo = async id => { const { F, db } = await authMods(); await F.deleteDoc(F.doc(db, 'suggest', id)); renderSuggest(); };
-{ const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); renderSuggest(); return r; }; }
+// Approve: the item / brand goes into catadd, which every ListOut phone reads – it then shows in that section for everybody (no name of who added it)
+A.sugOk = async id => { const { F, db } = await authMods(), r = F.doc(db, 'suggest', id), d = await F.getDoc(r); if (!d.exists()) return; const x = d.data();
+  await F.setDoc(r, Object.assign({}, x, { ok: true }));
+  try { await F.setDoc(F.doc(db, 'catadd', id), { name: String(x.name || '').slice(0, 80), size: String(x.size || '').slice(0, 30), unit: String(x.unit || '').slice(0, 20), near: String(x.near || '').slice(0, 80), nearName: String(x.nearName || '').slice(0, 80), cat: String(x.cat || '').slice(0, 30), at: F.serverTimestamp() }); toast('Approved – it shows in everybody\'s ListOut'); }
+  catch (e) { toast('Approved here – publish the new Firestore rules so it reaches everybody'); }
+  renderSuggest(); sugBadge(); };
+A.sugNo = async id => { const { F, db } = await authMods(); await F.deleteDoc(F.doc(db, 'suggest', id)); try { await F.deleteDoc(F.doc(db, 'catadd', id)); } catch (e) { } renderSuggest(); sugBadge(); };
+// admin: a small line on the Inbox when new ListOut suggestions are waiting (and a phone notification if turned on)
+let sugSeen = +(localStorage.getItem('lc_sug_seen') || 0);
+async function sugBadge() {
+  const em = AU && AU.auth.currentUser && AU.auth.currentUser.email; let b = $('sug-bar');
+  if (!em || !LX_ADMIN.includes(em.toLowerCase())) { if (b) b.remove(); return; }
+  try { const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'suggest')), wait = q.docs.map(d => d.data()).filter(x => !x.ok);
+    if (!wait.length) { if (b) b.remove(); return; }
+    if (!b) { $('tab-inbox').insertAdjacentHTML('afterbegin', '<div class="card" id="sug-bar" style="display:flex;gap:8px;align-items:center;border:1.5px solid #c4b5fd;background:#f5f3ff;padding:10px 12px"></div>'); b = $('sug-bar'); }
+    b.innerHTML = `<span style="flex:1;font-weight:800;color:#5b21b6">💡 ${wait.length} new ListOut item${wait.length > 1 ? 's / brands' : ' / brand'} to approve</span><button class="btn bd bs" data-a="sugGo" style="flex:0 0 auto">Review</button>`;
+    const newest = Math.max(...wait.map(x => tms(x.at) || 0));
+    if (newest > sugSeen) { if (window.Notification && Notification.permission === 'granted' && document.hidden) try { new Notification('ListOut suggestions', { body: wait.length + ' new item(s) / brand(s) to approve' }); } catch (e) { } sugSeen = newest; try { localStorage.setItem('lc_sug_seen', String(newest)); } catch (e) { } }
+  } catch (e) { }
+}
+A.sugGo = () => { A.tab('shop'); setTimeout(() => { const c = $('sug-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300); };
+setTimeout(sugBadge, 4000); setInterval(sugBadge, 5 * 60 * 1000);
+{ const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); renderSuggest(); setTimeout(sugBadge, 500); return r; }; }
 /* ---- ListOut admin summary: only for the admin's own login ---- */
 async function renderAdm() {
   let c = $('adm-card'); const em = AU && AU.auth.currentUser && AU.auth.currentUser.email;
