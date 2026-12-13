@@ -2620,7 +2620,28 @@ const LX_ACCESS = [
  { h:'y5ievv7fy2', n:20, name:'', ph:'' },
  { h:'241nn28pjfj', n:1, name:'', ph:'' }, { h:'14g8cez6l3n', n:2, name:'', ph:'' }, { h:'4jhp2vzras', n:3, name:'', ph:'' }, { h:'vx0pzg3ifj', n:4, name:'', ph:'' }, { h:'1bpemunmt6s', n:5, name:'', ph:'' },
  { h:'fqhssecljl', n:6, name:'', ph:'' }, { h:'xeychorio3', n:7, name:'', ph:'' }, { h:'1mjznstacgu', n:8, name:'', ph:'' }, { h:'dmqrpgjj7x', n:9, name:'', ph:'' }, { h:'lzptzbu4ga', n:10, name:'', ph:'' },
- { h:'2gbc6wx3uux', n:11, name:'', ph:'' }, { h:'1bxbtvvdlje', n:12, name:'', ph:'' }, { h:'37ymrbyg2a', n:13, name:'', ph:'' }, { h:'1tz7kfv9og9', n:14, name:'', ph:'' }, { h:'1f7cbz96as9', n:15, name:'', ph:'' }
+ { h:'2gbc6wx3uux', n:11, name:'', ph:'' }, { h:'1bxbtvvdlje', n:12, name:'', ph:'' }, { h:'37ymrbyg2a', n:13, name:'', ph:'' }, { h:'1tz7kfv9og9', n:14, name:'', ph:'' }, { h:'1f7cbz96as9', n:15, name:'', ph:'' },
+ // customer codes (Owner / Contractor / Builder) – role 'cust' opens the simple customer screen
+ { h:'1s6d2lr4p62', n:'C1', name:'', ph:'', role:'cust' },
+ { h:'1i5wmrtsy3h', n:'C2', name:'', ph:'', role:'cust' },
+ { h:'1rg98ex48sy', n:'C3', name:'', ph:'', role:'cust' },
+ { h:'1w2qq9w47aw', n:'C4', name:'', ph:'', role:'cust' },
+ { h:'21eniohxfvh', n:'C5', name:'', ph:'', role:'cust' },
+ { h:'1lch2k3tnno', n:'C6', name:'', ph:'', role:'cust' },
+ { h:'hezsyqmmpt', n:'C7', name:'', ph:'', role:'cust' },
+ { h:'1lci87qecec', n:'C8', name:'', ph:'', role:'cust' },
+ { h:'1eqocf8kcu2', n:'C9', name:'', ph:'', role:'cust' },
+ { h:'1rd0758o4w0', n:'C10', name:'', ph:'', role:'cust' },
+ { h:'16hdsnsn42e', n:'C11', name:'', ph:'', role:'cust' },
+ { h:'1ikw7y1rnlh', n:'C12', name:'', ph:'', role:'cust' },
+ { h:'wf0yewbb2i', n:'C13', name:'', ph:'', role:'cust' },
+ { h:'25e1adzzdm4', n:'C14', name:'', ph:'', role:'cust' },
+ { h:'txtokko8jd', n:'C15', name:'', ph:'', role:'cust' },
+ { h:'1jnig50rrjm', n:'C16', name:'', ph:'', role:'cust' },
+ { h:'3kbaltgisj', n:'C17', name:'', ph:'', role:'cust' },
+ { h:'140mg803ljb', n:'C18', name:'', ph:'', role:'cust' },
+ { h:'2bbowwa3z9l', n:'C19', name:'', ph:'', role:'cust' },
+ { h:'19bpge273yd', n:'C20', name:'', ph:'', role:'cust' }
 ];
 function lxHash(str, seed) { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); }
 function lxCodeEntry(code) {
@@ -2646,7 +2667,7 @@ function submitLogin() {
  const codeEl = document.getElementById('login-code');
  const acc = lxCodeEntry(codeEl ? codeEl.value : '');
  if (!acc && LX_CODE_REQUIRED) { toast('Enter a valid Access Code'); codeEl && codeEl.focus(); return; }
- if (acc) { try { localStorage.setItem('lo_access', acc.h); } catch (e) {} }
+ if (acc) { try { localStorage.setItem('lo_access', acc.h); localStorage.setItem('lo_role', acc.role === 'cust' ? 'customer' : ''); } catch (e) {} }
  if (acc && acc.name && !document.getElementById('login-name').value.trim()) document.getElementById('login-name').value = acc.name;
  if (!document.getElementById('login-name').value.trim()) { toast('Please enter your name'); return; }
  const name = document.getElementById('login-name').value.trim();
@@ -2666,6 +2687,7 @@ function submitLogin() {
  updateUserHeader(name, phone, lic, extra, whatsapp);
  document.getElementById('login-modal').classList.remove('open');
  toast('Welcome, ' + name);
+ try { if (typeof lxCustBoot === 'function') setTimeout(lxCustBoot, 300); } catch (e) {}
 }
 
 function saveProfile() {
@@ -15594,6 +15616,7 @@ function lxStatusB(s) {
 })();
 </script>
 <script id="lo-whatsnew" type="application/json">[
+ {"b":"20261213-1300","t":"Customer mode","d":"Owners, contractors and builders can log in with a customer code. They see a simple screen: lists, quotations, estimates, invoices, statement, returns and Send quotation enquiry – with a switch for Full ListOut mode.","go":""},
  {"b":"20261213-1245","t":"Search shows every size","d":"Search an item (e.g. SS screw) – all its sizes show as buttons right under it (1\", 1.25\", 1.5\"…). Tap the size you want.","go":""},
  {"b":"20261213-1230","t":"Foot Lamp","d":"Foot Lamp now has its own row in Switches and in Electrical Accessories: 2MD, 3MD, 4MD – With Plate (Savic, Tiso, Kona) or Without Plate (modular, your switch brand).","go":""},
  {"b":"20261213-1140","t":"Nylon Connection","d":"Wall mounted wash basin now adds a Rack Bolt Set (table top does not). Sanitary template adds 1 silicone sealant for each bathroom. Nylon connections are now also in Sanitary Fittings. Bathroom template: wash basin in every bathroom with a 2 ft nylon connection, 1 nylon connection for every WC, 2 × 1.5 ft hot water nylon with a heater. Nylon Connection: 1 ft, 1.5 ft, 2 ft, 1 m, 1.5 m. Hot Water Nylon Connection: 1 ft, 1.5 ft, 2 ft. Both: brands Watertec, Runs, Supreme (add your own brand too). In Plumbing → Connections, Traps & Hoses, or search nylon.","go":""},
@@ -15738,6 +15761,103 @@ function lxStatusB(s) {
  if (typeof lxReplaceEntry === 'function') { const r0 = lxReplaceEntry; window.lxReplaceEntry = lxReplaceEntry = function (entry) { if (oneLine(entry)) return; return r0.call(this, toLen(entry, false)); }; }
  function fixCart() { try { let ch = false; const ms = (cart || []).map((c, i) => [c, i]).filter(([c]) => /^m-seal plumber$/i.test(c.name || '')); if (ms.length > 1) { const k = ms.find(([c]) => /^20\s*g$/i.test(c.size || '')) || ms[0]; k[0].qty = Math.max(...ms.map(([c]) => parseFloat(c.qty) || 0)); ms.filter(x => x !== k).map(x => x[1]).sort((a, b) => b - a).forEach(i => cart.splice(i, 1)); ch = true; } (cart || []).forEach(c => { const u = c.unit, q = c.qty; toLen(c, false); if (c.unit !== u || c.qty !== q) ch = true; }); if (ch) { if (typeof updateCartUI === 'function') updateCartUI(); if (typeof autoSaveListSnapshot === 'function') autoSaveListSnapshot(); } } catch (e) { } }
  setTimeout(fixCart, 2500); setInterval(fixCart, 4000);
+})();
+</script>
+<script>
+// ===== Customer mode: a simple screen for Owner / Contractor / Builder (code with role "customer"); Full ListOut mode on a switch =====
+(function () {
+ const K = { role: 'lo_role', full: 'lo_cust_full', type: 'lo_cust_type', shop: 'lo_cust_shop', proj: 'lo_cust_projects', pcur: 'lo_cust_proj' };
+ const g = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, s = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+ const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+ const isCust = () => g(K.role) === 'customer';
+ const quotes = () => { try { return JSON.parse(localStorage.getItem('lo_quotes') || '[]'); } catch (e) { return []; } };
+ const kindOf = q => q.kd === 'msg' ? 'msg' : q.kd === 'bill' ? (/estimat|proforma/i.test(q.bt || '') ? 'est' : /return/i.test(q.bt || '') ? 'ret' : 'inv') : 'quo';
+ const projs = () => { try { return JSON.parse(g(K.proj) || '[]'); } catch (e) { return []; } };
+ const btn = 'border:0;border-radius:12px;font:800 14px system-ui,sans-serif;padding:10px 14px;';
+ function pill(on) {
+  let p = document.getElementById('lx-cust-pill');
+  if (!on) { if (p) p.remove(); return; }
+  if (p) return; p = document.createElement('button'); p.type = 'button'; p.id = 'lx-cust-pill';
+  p.style.cssText = 'position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 76px);z-index:99960;border:0;border-radius:999px;background:#0f172a;color:#fff;font:800 13px system-ui,sans-serif;padding:8px 14px;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+  p.textContent = '← Customer home'; p.onclick = () => { s(K.full, ''); open(); }; document.body.appendChild(p);
+ }
+ function close(keepPill) { const o = document.getElementById('lx-cust'); if (o) o.remove(); document.documentElement.style.overflow = ''; pill(!!keepPill && isCust()); }
+ function sheet(o, html) { const w = document.createElement('div'); w.style.cssText = 'position:absolute;inset:0;z-index:3;background:rgba(15,23,42,.5);display:flex;align-items:flex-end';
+  w.innerHTML = `<div style="background:#fff;width:100%;max-height:85%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px)">${html}</div>`; w.onclick = e => { if (e.target === w || (e.target.closest && e.target.closest('[data-x]'))) w.remove(); }; o.appendChild(w); return w; }
+ function open() {
+  close(); pill(false);
+  const name = g('lo_user_name') || 'Customer', type = g(K.type) || 'Owner', shops = (typeof getShops === 'function' ? getShops() : []) || [], shop = g(K.shop), P = projs(), pc = g(K.pcur);
+  const Q = quotes().filter(q => !shop || (q.sh || '') === shop), cnt = k => Q.filter(q => kindOf(q) === k).length, unread = k => Q.filter(q => kindOf(q) === k && q.unread).length;
+  const lists = typeof lsLists === 'function' ? lsLists() : [];
+  const inv = Q.filter(q => kindOf(q) === 'inv'), due = inv.reduce((a, q) => a + (Number(q.t) || 0), 0);
+  const o = document.createElement('div'); o.id = 'lx-cust';
+  o.style.cssText = 'position:fixed;inset:0;z-index:99970;background:#f8fafc;display:flex;flex-direction:column;font:14px system-ui,sans-serif;color:#0f172a';
+  const tile = (k, ic, t, sub, n) => `<button type="button" data-t="${k}" style="all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px;position:relative"><div style="font-size:22px">${ic}</div><b style="display:block;font-size:15px;margin-top:4px">${t}</b><span style="font-size:12px;color:#64748b">${sub}</span>${n ? `<span style="position:absolute;top:8px;right:8px;background:#dc2626;color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;font-weight:800">${n} new</span>` : ''}</button>`;
+  o.innerHTML = `<div style="flex:none;background:#ea580c;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;display:flex;align-items:center;gap:10px">
+   <div style="width:38px;height:38px;border-radius:50%;background:#fff7ed;color:#9a3412;display:flex;align-items:center;justify-content:center;font-weight:900">${esc(name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</div>
+   <div style="flex:1;min-width:0"><b style="display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)}</b><span style="font-size:12.5px;color:#ffedd5">Customer · ${esc(type)}</span></div>
+   <button type="button" data-a="type" style="${btn}background:#fff7ed;color:#9a3412;padding:7px 10px;font-size:12px">Change</button></div>
+  <div style="flex:1;overflow:auto;padding:14px">
+   <label style="font-size:12px;font-weight:800;color:#475569">Shop</label>
+   <div style="display:flex;gap:6px;margin:4px 0 10px"><select id="cu-shop" style="flex:1;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px;font:600 14px system-ui;background:#fff"><option value="">All shops</option>${shops.map(x => `<option ${x.name === shop ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><button type="button" data-a="addshop" style="${btn}background:#fff;border:1.5px solid #cbd5e1;color:#334155;padding:8px 10px">＋ Shop</button></div>
+   <label style="font-size:12px;font-weight:800;color:#475569">Project</label>
+   <div style="display:flex;gap:6px;margin:4px 0 12px"><select id="cu-proj" style="flex:1;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px;font:600 14px system-ui;background:#fff">${P.length ? P.map(x => `<option ${x === pc ? 'selected' : ''}>${esc(x)}</option>`).join('') : '<option value="">No project yet</option>'}</select><button type="button" data-a="addproj" style="${btn}background:#fff;border:1.5px solid #cbd5e1;color:#334155;padding:8px 10px">＋ New</button></div>
+   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+    ${tile('lists', '📋', 'Lists', lists.length ? lists.length + ' lists' : 'From your electrician', 0)}
+    ${tile('quo', '🧾', 'Quotations', cnt('quo') + ' from shops', unread('quo'))}
+    ${tile('est', '🧮', 'Estimates', cnt('est') + '', unread('est'))}
+    ${tile('inv', '📄', 'Invoices', cnt('inv') + '', unread('inv'))}
+    ${tile('stm', '📊', 'Statement', inv.length ? 'Invoices Rs. ' + due.toLocaleString('en-IN') : 'Account with the shop', 0)}
+    ${tile('ret', '↩️', 'Returns', 'Sales return', unread('ret'))}
+   </div>
+   <button type="button" data-a="enq" style="${btn}width:100%;margin-top:12px;background:#ea580c;color:#fff;padding:13px;font-size:15px">📨 Send quotation enquiry</button>
+   ${cnt('msg') ? `<button type="button" data-t="msg" style="${btn}width:100%;margin-top:8px;background:#fff;border:1.5px solid #cbd5e1;color:#334155">💬 Messages from shops (${cnt('msg')})</button>` : ''}
+   <div style="display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0">
+    <div style="flex:1"><b style="display:block;font-size:14.5px">Full ListOut mode</b><span style="font-size:12px;color:#64748b">Make your own material lists with the whole app</span></div>
+    <button type="button" data-a="full" aria-label="Full ListOut mode" style="all:unset;cursor:pointer;width:46px;height:26px;border-radius:13px;background:#cbd5e1;position:relative"><span style="position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff"></span></button></div>
+   <div style="font-size:11.5px;color:#94a3b8;margin-top:14px">Quotations, estimates and invoices come here when a shop sends them to your number from LO Connect. Statement and returns grow with the shop's accounts.</div>
+  </div>`;
+  document.body.appendChild(o); document.documentElement.style.overflow = 'hidden';
+  o.querySelector('#cu-shop').onchange = e => { s(K.shop, e.target.value); open(); };
+  o.querySelector('#cu-proj').onchange = e => { s(K.pcur, e.target.value); };
+  o.addEventListener('click', e => {
+   const a = e.target.closest && e.target.closest('[data-a]'), t = e.target.closest && e.target.closest('[data-t]');
+   if (a) { const v = a.dataset.a;
+    if (v === 'full') { s(K.full, '1'); close(true); if (typeof toast === 'function') toast('Full ListOut mode on – tap “Customer home” to come back'); return; }
+    if (v === 'enq') { close(true); try { lxNewList(); } catch (er) { } return; }
+    if (v === 'type') { const w = sheet(o, `<b style="font-size:17px;display:block;margin-bottom:10px">I am the</b>${['Owner', 'Contractor', 'Builder'].map(x => `<button type="button" data-ty="${x}" style="${btn}width:100%;margin-bottom:8px;background:${x === type ? '#ea580c' : '#fff'};color:${x === type ? '#fff' : '#0f172a'};border:1.5px solid ${x === type ? '#ea580c' : '#e2e8f0'}">${x}</button>`).join('')}`);
+     w.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { s(K.type, b.dataset.ty); open(); }); return; }
+    if (v === 'addproj') { const n = (prompt('Project name (e.g. House at Mukkam):') || '').trim(); if (!n) return; const L = projs(); if (!L.includes(n)) L.push(n); s(K.proj, JSON.stringify(L)); s(K.pcur, n); open(); return; }
+    if (v === 'addshop') { const n = (prompt('Shop name:') || '').trim(); if (!n) return; const ph = (prompt('Shop mobile number (10 digits):') || '').replace(/\D/g, '').slice(-10); const all = getShops(); all.push({ id: 'sh_' + Date.now(), name: n, phone: ph, place: '', type: 'Electrical' }); lsSet('lo_shops', all); s(K.shop, n); open(); return; }
+   }
+   if (t) { const k = t.dataset.t;
+    if (k === 'lists') { const L = typeof lsLists === 'function' ? lsLists() : [];
+     const w = sheet(o, `<div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:17px">📋 Lists</b><button type="button" data-x style="${btn}background:#f1f5f9;color:#334155;padding:7px 11px">Close</button></div>
+      ${L.length ? L.map((x, i) => `<button type="button" data-li="${i}" style="all:unset;box-sizing:border-box;display:block;width:100%;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer"><b>${esc(x.title)}</b><span style="display:block;font-size:12px;color:#64748b">${(x.items || []).length} items</span></button>`).join('') : '<div style="color:#64748b">No lists yet.</div>'}
+      <div style="font-size:12px;color:#64748b;margin-top:6px">Lists your electrician shares with you will come here too (coming next).</div>`);
+     w.querySelectorAll('[data-li]').forEach(b => b.onclick = () => { close(true); try { mlOpen(+b.dataset.li); } catch (er) { } }); return; }
+    if (k === 'stm' && !inv.length) { sheet(o, `<b style="font-size:17px;display:block;margin-bottom:6px">📊 Statement</b><div style="color:#475569;line-height:1.5">Your account with each shop – invoices, payments, returns and balance – will show here when the shop keeps accounts in LO Connect.</div><button type="button" data-x style="${btn}width:100%;margin-top:12px;background:#f1f5f9;color:#334155">OK</button>`); return; }
+    const want = k === 'stm' ? ['inv', 'ret'] : [k], R = Q.filter(q => want.includes(kindOf(q)));
+    const title = { quo: '🧾 Quotations', est: '🧮 Estimates', inv: '📄 Invoices', stm: '📊 Statement', ret: '↩️ Returns', msg: '💬 Messages' }[k];
+    const w = sheet(o, `<div style="display:flex;align-items:center;margin-bottom:8px"><b style="flex:1;font-size:17px">${title}</b><button type="button" data-x style="${btn}background:#f1f5f9;color:#334155;padding:7px 11px">Close</button></div>
+     ${R.length ? R.map((q, i) => `<button type="button" data-q="${i}" style="all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;width:100%;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer"><span style="flex:1;min-width:0"><b style="display:block">${esc(q.sh || 'Shop')}${q.unread ? ' <span style="background:#dc2626;color:#fff;border-radius:99px;padding:0 6px;font-size:11px">new</span>' : ''}</b><span style="font-size:12px;color:#64748b">${esc(q.bt || (q.kd === 'msg' ? 'Message' : 'Quotation'))} · ${new Date(q.at || Date.now()).toLocaleDateString()}</span></span>${q.kd === 'msg' ? '' : `<b style="color:#ea580c;white-space:nowrap">Rs. ${(Number(q.t) || 0).toLocaleString('en-IN')}</b>`}</button>`).join('') + (k === 'stm' ? `<div style="text-align:right;font-weight:900;margin-top:4px">Invoices total Rs. ${due.toLocaleString('en-IN')}</div>` : '') : `<div style="color:#64748b">Nothing yet${shop ? ' from ' + esc(shop) : ''}.</div>`}`);
+    w.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { w.remove(); try { lcQuoteShow(R[+b.dataset.q]); } catch (er) { } });
+   }
+  });
+ }
+ window.lxCustHome = open;
+ window.lxCustOff = () => { s(K.role, ''); s(K.full, ''); close(); };
+ function boot() {
+  if (!isCust()) { pill(false); return; }
+  const lm = document.getElementById('login-modal'); if (lm && lm.classList.contains('open')) return;
+  if (typeof lxAccessOk === 'function' && !lxAccessOk()) return;
+  if (g(K.full) === '1') pill(true); else if (!document.getElementById('lx-cust')) open();
+ }
+ window.lxCustBoot = boot;
+ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 900)); else setTimeout(boot, 900);
+ // owner: preview the customer screen from Tools
+ setTimeout(() => { try { if (localStorage.getItem('lo_owner') !== LX_OWNER_H) return; const tl = document.getElementById('lx-terms-tools') || document.getElementById('lx-wn-tools'); if (!tl || document.getElementById('lx-cust-prev')) return;
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'lx-cust-prev'; b.className = 'btn btn-outline btn-block'; b.style.marginTop = '6px'; b.textContent = '👁 Customer screen (preview, owner only)'; b.onclick = () => open(); tl.after(b); } catch (e) { } }, 4500);
 })();
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
