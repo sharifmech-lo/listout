@@ -10946,7 +10946,7 @@ function v47CompactEntry(c) {
  if (!c || c._v47c) return c;
  let name = String(c.name || '');
  const tags = []; name = name.replace(/\s*\[([^\]]+)\]/g, (m, t) => { tags.push(t.trim()); return ''; });
- const isConduit = /conduit|wiring pipe/i.test(name), isMetalBox = /metal box/i.test(name), isPlate = /plate|switch|socket|bell push|dimmer|regulator|usb charger|bulb/i.test(name);   // white is understood for switches, sockets, plates, bulbs
+ const isConduit = /conduit|wiring pipe/i.test(name), isMetalBox = /metal box/i.test(name), isPlate = /plate|switch|socket|bell push|dimmer|regulator|usb charger|bulb|tube/i.test(name);   // white is understood for switches, sockets, plates, bulbs, LED tubes
  name = name.replace(/^PVC Conduit Pipe\s*\(3\s*m\)/i, 'Conduit').replace(/^PVC Conduit /i, 'Conduit ').replace(/\s*\(\d+(\.\d+)?\s*m\)(?=\s|$)/i, isConduit ? '' : '$&');
  if (isMetalBox) { name = name.replace(/^Modular Metal Box/i, 'Metal Box'); if (tags.some(t => /^SS$/i.test(t)) && !/^SS /i.test(name)) name = 'SS ' + name; }
  name = name.replace(/\s+[–—]\s+/g, ' ').replace(/\s+-\s+/g, ' ');
