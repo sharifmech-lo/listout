@@ -3685,7 +3685,8 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     n = n.replace(/\s*\[([^\]]+)\]/g, (m, t) => { tags.push(t.trim()); return ''; }).replace(/\s*[•·]\s*/g, ' ');
     const b = String(p.brand || '').trim(), brand = !b || /^(standard|non ?brand|custom|-|none)$/i.test(b) || n.toLowerCase().includes(b.toLowerCase()) ? '' : b;
     const z = String(p.size || '').trim(), size = !z || z === '-' || /^standard$/i.test(z) || n.toLowerCase().includes(z.toLowerCase()) ? '' : z;
-    const tg = tags.filter(t => !(/metal box/i.test(n) && /^GI$/i.test(t)));
+    // understood, so not written: GI metal box, black wiring pipe, white plate
+    const tg = tags.filter(t => !(/metal box/i.test(n) && /^GI$/i.test(t)) && !(/conduit|wiring pipe/i.test(n) && /^black$/i.test(t)) && !(/plate/i.test(n) && /^white$/i.test(t)));
     if (/metal box/i.test(n) && tg.some(t => /^SS$/i.test(t))) { n = 'SS ' + n.replace(/^modular /i, ''); tg.splice(tg.findIndex(t => /^SS$/i.test(t)), 1); }
     n = n.replace(/\s*\(\d+(\.\d+)?\s*m\)/i, '');   // a length note such as (3 m) is not part of the name
     return [brand, n.replace(/^modular metal box/i, 'Metal Box'), size, ...tg, p.vr || ''].filter(Boolean).join(' ').replace(/[()]/g, ' ').replace(/\s{2,}/g, ' ').trim().toUpperCase();

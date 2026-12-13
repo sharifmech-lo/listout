@@ -10946,11 +10946,11 @@ function v47CompactEntry(c) {
  if (!c || c._v47c) return c;
  let name = String(c.name || '');
  const tags = []; name = name.replace(/\s*\[([^\]]+)\]/g, (m, t) => { tags.push(t.trim()); return ''; });
- const isConduit = /conduit/i.test(name), isMetalBox = /metal box/i.test(name);
+ const isConduit = /conduit|wiring pipe/i.test(name), isMetalBox = /metal box/i.test(name), isPlate = /plate/i.test(name);
  name = name.replace(/^PVC Conduit Pipe\s*\(3\s*m\)/i, 'Conduit').replace(/^PVC Conduit /i, 'Conduit ').replace(/\s*\(\d+(\.\d+)?\s*m\)(?=\s|$)/i, isConduit ? '' : '$&');
  if (isMetalBox) { name = name.replace(/^Modular Metal Box/i, 'Metal Box'); if (tags.some(t => /^SS$/i.test(t)) && !/^SS /i.test(name)) name = 'SS ' + name; }
  name = name.replace(/\s+[–—]\s+/g, ' ').replace(/\s+-\s+/g, ' ');
- const tg = tags.map(t => V47_TAG_MAP[t.toLowerCase()] || t).filter(t => !(isMetalBox && /^(GI|SS)$/i.test(t)) && !(isConduit && /^Black$/i.test(t))).sort((a, b) => (/ISI/.test(b) ? 1 : 0) - (/ISI/.test(a) ? 1 : 0));
+ const tg = tags.map(t => V47_TAG_MAP[t.toLowerCase()] || t).filter(t => !(isMetalBox && /^(GI|SS)$/i.test(t)) && !(isConduit && /^Black$/i.test(t)) && !(isPlate && /^White$/i.test(t)))   // understood: GI box, black pipe, white plate.sort((a, b) => (/ISI/.test(b) ? 1 : 0) - (/ISI/.test(a) ? 1 : 0));
  const sz = String(c.size || '').trim();
  const size = (!sz || sz === '-' || /^standard$/i.test(sz) || name.toLowerCase().includes(sz.toLowerCase())) ? '' : sz;
  const b = String(c.brand || '').trim();
