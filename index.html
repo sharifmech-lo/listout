@@ -7780,10 +7780,32 @@ function vcfParse(t) {
  return { name, tel: tel || '' };
 }
 function ph10x(v) { const d = String(v || '').replace(/\D/g, ''); return d.length > 10 ? d.slice(-10) : d; }
-function phoneContact() {
+function phoneContact(fileOnly) {
  return new Promise(async (res) => {
-  if ('contacts' in navigator && 'ContactsManager' in window) {
+  if (!fileOnly && 'contacts' in navigator && 'ContactsManager' in window) {
    try { const c = await navigator.contacts.select(['name', 'tel'], { multiple: false }); if (c && c[0]) return res({ name: (c[0].name || [])[0] || '', tel: ph10x((c[0].tel || [])[0]) }); return res(null); } catch (e) { return res(null); }
+  }
+  // Android without the contact list (Samsung Internet, or the app added from it): a plain file box would open Camera / Gallery, so offer the ways that work instead (13 Dec 2026)
+  if (!fileOnly && /Android/i.test(navigator.userAgent)) {
+   const ov = document.createElement('div');
+   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:flex-end;justify-content:center';
+   const isChrome = /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR|Firefox|wv\)/.test(navigator.userAgent);
+   ov.innerHTML = `<div style="background:var(--card,#fff);color:var(--text,#111);width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:18px 16px 22px;font-size:15px;line-height:1.45">
+    <div style="font-weight:800;font-size:17px;margin-bottom:6px">📇 Contacts</div>
+    <div style="opacity:.8;margin-bottom:12px">${isChrome ? 'This phone does not let the app open the contact list here.' : 'The contact list opens only in <b>Google Chrome</b>. Open ListOut in Chrome to pick from Contacts.'}</div>
+    ${isChrome ? '' : '<button type="button" data-k="chrome" class="btn btn-primary" style="width:100%;margin-bottom:8px">Open ListOut in Chrome</button>'}
+    <button type="button" data-k="paste" class="btn btn-outline" style="width:100%;margin-bottom:8px">📋 Paste a copied number</button>
+    <button type="button" data-k="vcf" class="btn btn-outline" style="width:100%;margin-bottom:8px">Pick a contact file (.vcf)</button>
+    <button type="button" data-k="x" class="btn btn-sm" style="width:100%">Cancel</button></div>`;
+   ov.addEventListener('click', async (ev) => {
+    const k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-k'); if (!k && ev.target !== ov) return;
+    ov.remove();
+    if (k === 'chrome') { location.href = 'intent://' + location.host + location.pathname + location.search + location.hash + '#Intent;scheme=https;package=com.android.chrome;end'; return res(null); }
+    if (k === 'paste') { try { const t = await navigator.clipboard.readText(); const d = ph10x(t); if (d.length >= 10) return res({ name: '', tel: d }); } catch (e) { } try { (window.toast || (() => { }))('Copy the number in Contacts first, then tap Paste'); } catch (e) { } return res(null); }
+    if (k === 'vcf') return phoneContact(true).then(res);
+    res(null);
+   });
+   document.body.appendChild(ov); return;
   }
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.vcf,text/vcard,text/x-vcard'; inp.style.display = 'none';
   inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return res(null); const r = new FileReader(); r.onload = () => { const v = vcfParse(r.result); res(v.name || v.tel ? { name: v.name, tel: ph10x(v.tel) } : null); inp.remove(); }; r.readAsText(f); };
