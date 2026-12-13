@@ -3066,7 +3066,7 @@ A.skExport = async () => {
     try {
       if (/^LV1:/.test(t)) {
         const r = readLV(t); if (!r) return; renderAll(); if (openPo === r.o.id) renderPo();
-        vNotify(who + ': ' + (r.k === 'invoice' ? 'invoice ' + (r.o.pinv && r.o.pinv.no || '') + ' for ' + r.o.no : r.k === 'delivery' ? 'goods on the way for ' + r.o.no + ' – tick them when they arrive' : 'rates for ' + r.o.no));
+        vNotify(who + ': ' + (r.k === 'invoice' ? 'invoice ' + (r.o.pinv && r.o.pinv.no || '') + ' for ' + r.o.no : r.k === 'delivery' ? 'goods on the way for ' + r.o.no + ' – tick them when they arrive' : 'confirmed ' + r.o.no + ' with rates'));
       } else { const r = lrApply(t, true); if (r && r.v) vNotify(who + ': ' + r.msg + ' – open Orders to order'); }
     } catch (e) { }
   };
@@ -3078,13 +3078,18 @@ A.skExport = async () => {
   const canApp = v => !!(v && v.lc && shop.code && !inClaude);
   A.poSendApp = async (_, btn) => { const o = getPo(openPo), v = getSup(o.sid); if (!canApp(v)) return; try { if (btn) btn.disabled = true; await inboxSend(v.lc, lp1(o)); if (['draft'].includes(o.status)) o.status = 'sent'; o.appAt = Date.now(); save('o', o); renderPo(); renderOrders(); toast('Order sent to ' + v.name + ' in the app'); } catch (e) { toast('Not sent – check the internet'); if (btn) btn.disabled = false; } };
   A.grnSendApp = async (_, btn) => { const o = getPo(openPo), v = getSup(o.sid); if (!canApp(v)) return; try { if (btn) btn.disabled = true; await inboxSend(v.lc, lg1(o)); o.grnAt = Date.now(); save('o', o); renderPo(); toast('Goods received sent to ' + v.name); } catch (e) { toast('Not sent – check the internet'); if (btn) btn.disabled = false; } };
+  // WhatsApp stays the way to talk; when the vendor is on ListOut Vendors the same tap also puts it in their app
+  const _poSent = A.poSent;
+  A.poSent = function () { if (_poSent) _poSent.apply(this, arguments); const o = getPo(openPo), v = o && getSup(o.sid); if (!canApp(v)) return; inboxSend(v.lc, lp1(o)).then(() => { o.appAt = Date.now(); save('o', o); toast('Also delivered to ' + v.name + ' in the app'); }).catch(() => { }); };
+  const _grnSent = A.grnSent;
+  A.grnSent = function () { const o = getPo(openPo), v = o && getSup(o.sid); if (canApp(v)) inboxSend(v.lc, lg1(o)).then(() => toast('Also delivered to ' + v.name + ' in the app')).catch(() => { }); if (_grnSent) _grnSent.apply(this, arguments); };
   const _rp2 = renderPo;
   renderPo = function () {
     _rp2.apply(this, arguments);
     const o = getPo(openPo); if (!o) return; const v = getSup(o.sid);
-    if (canApp(v) && !o.dn && !o.pinv && o.items.length) $('pv-body').insertAdjacentHTML('afterbegin', `<div class="card" style="border-left:5px solid var(--y)"><div class="row"><div style="flex:1"><div class="h">${o.appAt ? 'Sent to ' + esc(v.name) + ' in the app' : esc(v.name) + ' uses ListOut Vendors'}</div><div class="mu">${o.appAt ? esc(new Date(o.appAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + ' · send again after changes' : 'Send this order straight to their app, no WhatsApp needed.'}</div></div><button class="btn bp bs" style="flex:0 0 auto" data-a="poSendApp">${o.appAt ? 'Send again' : 'Send in app'}</button></div></div>`);
-    const g = document.getElementById('grn-wa');
-    if (g && canApp(v)) g.insertAdjacentHTML('afterend', '<button class="btn bp" data-a="grnSendApp">Send in app</button>');
+    if (canApp(v) && !o.dn && !o.pinv && o.items.length) $('pv-body').insertAdjacentHTML('afterbegin', `<div class="card" style="border-left:5px solid var(--y)"><div class="h">${esc(v.name)} uses ListOut Vendors</div><div class="mu">${o.appAt ? 'Delivered to their app ' + esc(new Date(o.appAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + '. ' : ''}WhatsApp below sends the order and also puts it straight in their app.</div></div>`);
+    const w = document.querySelector('#pv-sum a[data-a=poSent]'); if (w && canApp(v)) w.textContent = 'WhatsApp + app';
+    const g = document.getElementById('grn-wa'); if (g && canApp(v)) g.textContent = 'Send goods-received (WhatsApp + app)';
   };
   // orders tab: vendor price lists + purchase invoices
   $('po-list').insertAdjacentHTML('beforebegin', '<div id="vpl"></div>');
