@@ -341,8 +341,10 @@ const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: '
 const GSTT = { regular: 'Regular GST', comp: 'Composition scheme', none: 'No GST registration' };
 const gstT = () => GSTT[biz.gstType] ? biz.gstType : (biz.gstOn ? 'regular' : 'none');
 const gstReg = () => gstT() === 'regular';
-const docGt = d => d && GSTT[d.gt] ? d.gt : gstT();   // each bill keeps the GST type it was saved with
-const docTitle = x => x.kind === 'invoice' ? { regular: 'Tax invoice', comp: 'Bill of supply', none: 'Invoice' }[docGt(x)] : KN[x.kind];
+const docGt = d => d && (d.bt === 'nogst' || d.bt === 'est') ? 'none' : d && GSTT[d.gt] ? d.gt : gstT();   // each bill keeps the GST type it was saved with
+// bill type of one invoice or quotation: gst (as the business is set), nogst (no GST on this bill), est (estimate: no GST, no business name or details)
+const isEst = d => !!d && d.bt === 'est';
+const docTitle = x => isEst(x) ? 'Estimate' : x.kind === 'invoice' ? { regular: 'Tax invoice', comp: 'Bill of supply', none: 'Invoice' }[docGt(x)] : KN[x.kind];
 const COMP_NOTE = 'Composition taxable person, not eligible to collect tax on supplies';
 const lineAmt = it => r2(num(it.qty) * num(it.rate) * (1 - num(it.disc) / 100));
 function inter(d) { const s = get('shops', d.shopId) || {}, a = String(biz.gstin || '').slice(0, 2), b = String(s.gstin || '').slice(0, 2); return !!(a && b && a !== b); }
@@ -429,16 +431,16 @@ function lf1(type, items, shop) { return 'LF1:' + b64({ v: 1, k: 'offer', t: typ
 function lr1(shop, items) { return 'LR1:' + b64({ v: 1, k: 'prices', d: today(), s: bizCard(), to: { n: shop.name, p: ph10(shop.phone) }, i: items.map(p => { const br = baseRate(p, shop).r, sl = (p.slabs || []).filter(x => num(x.min) > 0 && num(x.rate) < br).map(x => [num(x.min), num(x.rate)]); return [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', priceFor(p, 1, today(), shop), num(p.mrp) || 0, (gstReg() ? num(p.gst) : 0), schemeText(p, shop).join('; '), p.cat || '', sl, p.free && num(p.free.buy) ? [num(p.free.buy), num(p.free.get)] : 0]; }) }); }
 function docText(d) {
   const s = get('shops', d.shopId) || {}, t = totals(d), L = [];
-  L.push('*' + docTitle(d).toUpperCase() + ' ' + d.no + '* – ' + biz.name); if (d.kind === 'invoice' && docGt(d) === 'comp') L.push('_' + COMP_NOTE + '_');
+  L.push('*' + docTitle(d).toUpperCase() + ' ' + d.no + '*' + (isEst(d) ? '' : ' – ' + biz.name)); if (d.kind === 'invoice' && docGt(d) === 'comp') L.push('_' + COMP_NOTE + '_');
   L.push('To: ' + (s.name || '') + (s.place ? ', ' + s.place : '')); L.push('Date: ' + fmtD(d.date) + (d.poNo ? ' · Your order ' + d.poNo : '')); L.push('');
   if (d.kind === 'dn') { d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + (num(it.qty) + num(it.free)) + ' ' + (it.unit || '') + (num(it.free) ? ' (incl. ' + num(it.free) + ' free)' : ''))); L.push(''); L.push('Please check the goods and tick what you received in LO Connect. The invoice follows for the received quantities.'); L.push(''); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : '')); L.push(''); L.push('LO Connect code (shops: paste this message in LO Connect):'); L.push(lv1(d)); return L.join('\n'); }
   d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + num(it.qty) + ' ' + (it.unit || '') + ' × ' + rs(it.rate) + (num(it.disc) ? ' less ' + num(it.disc) + '%' : '') + ' = ' + rs(lineAmt(it)) + (num(it.free) ? ' (+' + num(it.free) + ' free)' : '')));
   L.push(''); if (t.tax) { L.push('Amount: ' + rs(t.sub)); L.push('GST: ' + rs(t.tax)); }
   L.push('*Total: ' + rs(t.tot) + '*');
   if (d.kind === 'invoice' && d.shopId) L.push('Your balance now: ' + rs(shopBal(d.shopId)));
-  if (biz.upi && d.kind === 'invoice') L.push('UPI: ' + biz.upi);
+  if (biz.upi && d.kind === 'invoice' && !isEst(d)) L.push('UPI: ' + biz.upi);
   if (d.note) { L.push(''); L.push('Note: ' + d.note); }
-  L.push(''); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : ''));
+  if (!isEst(d)) { L.push(''); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : '')); }
   L.push(''); L.push('LO Connect code (shops: paste this message in LO Connect):'); L.push(lv1(d));
   return L.join('\n');
 }
@@ -785,6 +787,7 @@ function docSheet(d) {
   const shops = S.shops.slice().sort((a, b) => a.name.localeCompare(b.name));
   const locked = D.status === 'cancelled';
   b.innerHTML = `<div class="g2"><div><label for="de-shop">Shop</label><select id="de-shop" ${locked ? 'disabled' : ''}><option value="">Choose shop</option>${shops.map(s => `<option value="${s.id}"${s.id === D.shopId ? ' selected' : ''}>${esc(s.name)}${s.place ? ' – ' + esc(s.place) : ''}</option>`).join('')}</select></div><div><label for="de-date">Date</label><input id="de-date" type="date" value="${esc(D.date)}"></div></div>
+   ${(D.kind === 'invoice' || D.kind === 'quote') ? `<label for="de-bt">Bill type</label><select id="de-bt" ${get('docs', D.id) ? 'disabled' : ''}><option value="gst"${!D.bt || D.bt === 'gst' ? ' selected' : ''}>${esc(gstReg() ? 'With GST (' + (D.kind === 'invoice' ? 'tax invoice' : 'quotation') + ')' : gstT() === 'comp' ? 'Bill of supply' : 'Invoice')}</option>${gstReg() ? `<option value="nogst"${D.bt === 'nogst' ? ' selected' : ''}>Without GST</option>` : ''}<option value="est"${D.bt === 'est' ? ' selected' : ''}>Estimate (no GST, no business name)</option></select>${get('docs', D.id) ? '<div class="mu">The bill type is fixed once the bill is saved.</div>' : ''}` : ''}
    <div id="de-info" class="mu" style="margin-top:4px"></div>
    ${D.kind === 'order' && D.poNo ? `<div class="mu">Shop's order no. ${esc(D.poNo)}${D.need ? ' · needed by ' + esc(fmtD(D.need)) : ''}</div>` : ''}
    <div id="de-lines"></div>
@@ -798,7 +801,7 @@ function docSheet(d) {
     if (t.id === 'de-q') resR(t.value);
     if (t.id === 'de-note') D.note = t.value;
   });
-  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'de-shop') { D.shopId = t.value; D.items.forEach(it => { const p = get('products', it.pid); if (p && it.auto) it.rate = priceFor(p, num(it.qty), D.date, D.shopId); }); linesR(); infoR(); totR(); } if (t.id === 'de-date') D.date = t.value; });
+  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'de-shop') { D.shopId = t.value; D.items.forEach(it => { const p = get('products', it.pid); if (p && it.auto) it.rate = priceFor(p, num(it.qty), D.date, D.shopId); }); linesR(); infoR(); totR(); } if (t.id === 'de-date') D.date = t.value; if (t.id === 'de-bt') { D.bt = t.value; linesR(); totR(); } });
 }
 function infoR() { const e = q('#de-info'); if (!e) return; const s = get('shops', D.shopId); e.textContent = s ? [s.phone, s.gstin ? 'GSTIN ' + s.gstin : '', can('accounts') ? 'Balance ' + rs(shopBal(s.id)) : ''].filter(Boolean).join(' · ') : ''; }
 function linesR() {
@@ -836,7 +839,7 @@ function saveDoc() {
   if (!D.shopId) { toast('Choose the shop first'); return false; }
   if (!D.items.length) { toast('Add at least one item'); return false; }
   const old = get('docs', D.id); D.items.forEach(it => { it.qty = num(it.qty); it.rate = num(it.rate); it.disc = num(it.disc); it.free = num(it.free); });
-  if (!D.no) D.no = nextNo(D.kind);
+  if (!D.no) D.no = nextNo(isEst(D) ? 'est' : D.kind);
   if (!GSTT[D.gt]) D.gt = gstT(); D.tot = totals(D).tot; D.by = D.by || ME.name; D.at = Date.now();
   if (D.kind === 'dn') { D.posted = old ? old.posted : []; postInvoice(D); }
   if (D.kind === 'invoice') {
@@ -1035,11 +1038,12 @@ function stockSheet() {
 function printDoc(x) {
   const s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax, dn = x.kind === 'dn';
   let el = $('print'); if (!el) { el = document.createElement('div'); el.id = 'print'; document.body.appendChild(el); }
-  el.innerHTML = `<div class="ph"><div><h1>${esc(biz.name)}</h1><div>${esc([biz.address || biz.place, biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join(' · '))}</div></div><div style="text-align:right"><h2>${esc(docTitle(x).toUpperCase())}</h2><div>${esc(x.no)} · ${esc(fmtD(x.date))}</div>${x.poNo ? `<div>Your order ${esc(x.poNo)}</div>` : ''}</div></div>
+  const E = isEst(x);
+  el.innerHTML = `<div class="ph"><div>${E ? '' : `<h1>${esc(biz.name)}</h1><div>${esc([biz.address || biz.place, biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join(' · '))}</div>`}</div><div style="text-align:right"><h2>${esc(docTitle(x).toUpperCase())}</h2><div>${esc(x.no)} · ${esc(fmtD(x.date))}</div>${x.poNo ? `<div>Your order ${esc(x.poNo)}</div>` : ''}</div></div>
    ${x.kind === 'invoice' && docGt(x) === 'comp' ? `<p style="font-weight:600">${esc(COMP_NOTE)}</p>` : ''}<p><b>To: ${esc(s.name || '')}</b><br>${esc([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join(' · '))}</p>
    <table><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th>${dn ? '' : `<th class="n">Rate</th><th class="n">${G ? 'GST' : 'Disc'}</th><th class="n">Amount</th>`}</tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}${num(it.free) ? ` (+${num(it.free)} free)` : ''}</td><td>${esc(it.hsn || '')}</td><td class="n">${dn ? num(it.qty) + num(it.free) : num(it.qty)} ${esc(it.unit || '')}</td>${dn ? '' : `<td class="n">${money(it.rate)}</td><td class="n">${G ? num(it.gst) + '%' : num(it.disc) ? num(it.disc) + '%' : ''}</td><td class="n">${money(lineAmt(it))}</td>`}</tr>`).join('')}</table>
    ${dn ? '<p style="margin-top:30px">Received the above goods in good condition.<br><br>Signature: ____________________</p>' : `<table class="tt">${G ? `<tr><td>Amount</td><td class="n">${money(t.sub)}</td></tr>${t.inter ? `<tr><td>IGST</td><td class="n">${money(t.tax)}</td></tr>` : `<tr><td>CGST</td><td class="n">${money(t.tax / 2)}</td></tr><tr><td>SGST</td><td class="n">${money(t.tax / 2)}</td></tr>`}` : ''}${t.round ? `<tr><td>Round off</td><td class="n">${money(t.round)}</td></tr>` : ''}<tr><th>Total ₹</th><th class="n">${money(t.tot)}</th></tr></table>`}
-   ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`;
+   ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${E ? '<p>This is an estimate, not a tax invoice.</p>' : `${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`}`;
   document.body.classList.add('printing');
   DESK.window.print().catch(() => toast('Printing is busy – click in the window and try again')).finally(() => document.body.classList.remove('printing'));
 }
@@ -1048,17 +1052,17 @@ function printDoc(x) {
 let jsp = null;
 async function pdfLib() { if (jsp) return jsp; await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); jsp = window.jspdf.jsPDF; return jsp; }
 const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-function pdfHead(d, title, right) {
-  const W = 210; d.setFillColor(30, 68, 176); d.rect(0, 0, W, 28, 'F'); d.setFillColor(223, 100, 56); d.rect(0, 28, W, 1.6, 'F');
-  d.setTextColor(255, 255, 255); d.setFont('helvetica', 'bold'); d.setFontSize(16); d.text(biz.name || '', 12, 12);
-  d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text([biz.address || biz.place, [biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join('  ·  ')].filter(Boolean), 12, 18);
+function pdfHead(d, title, right, plain) {
+  const W = 210; if (plain) { d.setFillColor(90, 98, 120); d.rect(0, 0, W, 28, 'F'); } else { d.setFillColor(30, 68, 176); d.rect(0, 0, W, 28, 'F'); d.setFillColor(223, 100, 56); d.rect(0, 28, W, 1.6, 'F'); }
+  d.setTextColor(255, 255, 255); d.setFont('helvetica', 'bold'); d.setFontSize(16); if (!plain) d.text(biz.name || '', 12, 12);
+  d.setFont('helvetica', 'normal'); d.setFontSize(9); if (!plain) d.text([biz.address || biz.place, [biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join('  ·  ')].filter(Boolean), 12, 18);
   d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(title, W - 12, 12, { align: 'right' }); d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text(right, W - 12, 18, { align: 'right' });
   d.setTextColor(20, 26, 46);
 }
 async function savePdf(d, name) { try { await saveBlob(name, d.output('blob')); } catch (e) { toast('The PDF was not saved'); } }
 async function docPdf(x) {
   const J = await pdfLib(), d = new J({ unit: 'mm', format: 'a4' }), s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax;
-  pdfHead(d, docTitle(x).toUpperCase(), x.no + '  ·  ' + fmtD(x.date));
+  pdfHead(d, docTitle(x).toUpperCase(), x.no + '  ·  ' + fmtD(x.date), isEst(x));
   let y = 38; d.setFont('helvetica', 'bold'); d.setFontSize(10); d.text('To: ' + (s.name || ''), 12, y); d.setFont('helvetica', 'normal'); d.setFontSize(9);
   y += 5; d.text([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join('  ·  '), 12, y);
   if (x.kind === 'invoice' && docGt(x) === 'comp') { y += 5; d.setFont('helvetica', 'bold'); d.text(COMP_NOTE, 12, y); d.setFont('helvetica', 'normal'); }
@@ -1070,9 +1074,9 @@ async function docPdf(x) {
   const tl = (a, b, bold) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.text(a, 140, y); d.text(b, 198, y, { align: 'right' }); y += 5.5; };
   if (G) { tl('Amount', money(t.sub)); if (t.inter) tl('IGST', money(t.tax)); else { tl('CGST', money(t.tax / 2)); tl('SGST', money(t.tax / 2)); } }
   if (t.round) tl('Round off', money(t.round)); d.setFontSize(11); tl('Total ₹', money(t.tot), 1); d.setFontSize(9); d.setFont('helvetica', 'normal');
-  y += 4; if (x.note) { d.text('Note: ' + x.note, 12, y); y += 6; } if (biz.upi && x.kind === 'invoice') { d.text('UPI: ' + biz.upi, 12, y); y += 6; }
-  if (biz.terms) d.text(d.splitTextToSize(biz.terms, 120), 12, y);
-  d.text('For ' + biz.name, 198, 282, { align: 'right' });
+  y += 4; if (x.note) { d.text('Note: ' + x.note, 12, y); y += 6; } if (biz.upi && x.kind === 'invoice' && !isEst(x)) { d.text('UPI: ' + biz.upi, 12, y); y += 6; }
+  if (isEst(x)) d.text('This is an estimate, not a tax invoice.', 12, y);
+  else { if (biz.terms) d.text(d.splitTextToSize(biz.terms, 120), 12, y); d.text('For ' + biz.name, 198, 282, { align: 'right' }); }
   await savePdf(d, x.no + ' ' + (s.name || '') + '.pdf');
 }
 async function stmtPdf() {
@@ -2036,7 +2040,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v20';
+const APPV = 'v21';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
