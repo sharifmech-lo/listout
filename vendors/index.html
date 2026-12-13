@@ -416,6 +416,14 @@ function readLG(t) {
   dn.items.forEach(it => { const r = (g.i || []).find(r => (r[5] && r[5] === it.pid) || (norm(r[0]) === norm(it.name) && norm(r[1]) === norm(it.size))); it.rcv = r ? num(r[3]) : 0; });
   if (dn.status === 'open') dn.status = 'received'; dn.rcvDate = g.d || today(); dn.rcvNote = g.n || ''; put('docs', dn); return dn;
 }
+// LQ1: a shop in LO Connect asks for our price list (from Find vendors)
+function readLQ(t) {
+  const m = String(t || '').match(/LQ1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
+  const q = unb64(m[1]), sd = q.s || {};
+  let sh = (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+  if (!sh) { sh = { id: uid(), name: sd.n || 'New shop', phone: ph10(sd.p), place: sd.a || '', days: 30, added: today() }; }
+  if (sd.c) sh.lc = String(sd.c); sh.ask = q.d || today(); put('shops', sh); return sh;
+}
 function lf1(type, items, shop) { return 'LF1:' + b64({ v: 1, k: 'offer', t: type, d: today(), s: bizCard(), i: items.map(p => [p.name, p.size || '', p.brand || '', p.unit || 'Nos', priceFor(p, 1, today(), shop), schemeText(p, shop).join('; '), p.id]) }); }
 // LR1: the whole price list for one shop, at that shop's rates. LO Connect keeps it and orders from it.
 function lr1(shop, items) { return 'LR1:' + b64({ v: 1, k: 'prices', d: today(), s: bizCard(), to: { n: shop.name, p: ph10(shop.phone) }, i: items.map(p => { const br = baseRate(p, shop).r, sl = (p.slabs || []).filter(x => num(x.min) > 0 && num(x.rate) < br).map(x => [num(x.min), num(x.rate)]); return [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', priceFor(p, 1, today(), shop), num(p.mrp) || 0, (gstReg() ? num(p.gst) : 0), schemeText(p, shop).join('; '), p.cat || '', sl, p.free && num(p.free.buy) ? [num(p.free.buy), num(p.free.get)] : 0]; }) }); }
@@ -632,6 +640,8 @@ function rHome() {
   if (can('invoices')) st.push(['Sales today', rs(sale), 'sales', 'invoices']); if (can('collect') || can('accounts')) st.push(['Collected today', rs(col), 'money', 'in']);
   if (can('accounts')) st.push(['Due from shops', rs(out), 'money', 'dues']); st.push(['Low stock', lw + (lw === 1 ? ' item' : ' items'), 'prod', 'low']);
   H.push(`<div class="stats">${st.map(s => `<button class="stat" data-a="tab" data-i="${s[2]}" data-s="${s[3]}"><span>${s[0]}</span><b>${s[1]}</b></button>`).join('')}</div>`);
+  const asks = S.shops.filter(x => x.ask);
+  if (asks.length && can('notify')) H.push(`<div class="sh"><h2>Asking for your price list</h2><span class="tag">${asks.length}</span></div>` + asks.map(x => `<div class="card li"><div class="m"><b>${esc(x.name)}</b><span class="mu">${esc([x.place, fmtD(x.ask)].filter(Boolean).join(' · '))} · from LO Connect</span></div><button class="btn bp" style="flex:none" data-a="notify" data-i="prices:" data-s="${x.id}">Send price list</button></div>`).join(''));
   const newO = S.docs.filter(d => d.kind === 'order' && d.status === 'new');
   if (can('orders')) { H.push(`<div class="sh"><h2>New orders</h2>${newO.length ? `<span class="tag">${newO.length}</span>` : ''}</div>`); H.push(newO.length ? newO.map(docRow).join('') : '<div class="card empty">No new orders. Orders from LO Connect arrive as a WhatsApp message: tap Paste order.</div>'); }
   const fresh = S.products.filter(p => p.active !== false && isNew(p));
@@ -967,7 +977,7 @@ function notifySheet(kind, shopId) {
    <div class="mu" style="margin-top:10px">Each message opens WhatsApp for one shop: send it, come back, tap the next. Messages carry an LF1 code so LO Connect can list the items for the shop.</div>`;
   if (rid && !shopId) b.querySelector('#nt-to').value = rid;
   ntBody();
-  b.addEventListener('click', ev => { const t = ev.target.closest('[data-nt]'); if (t) { NT.type = t.dataset.nt; NT.pids = null; b.querySelectorAll('[data-nt]').forEach(x => x.classList.toggle('on', x === t)); ntBody(); } const s = ev.target.closest('[data-sent]'); if (s) { const sid = s.dataset.sent, sh = get('shops', sid); NT.sent[sid] = 1; if (NT.type !== 'text' && !(NT.app && NT.app[sid])) alsoApp(sh, codeOf(ntMsg(sh)), () => { NT.app = NT.app || {}; NT.app[sid] = 1; }); setTimeout(ntSend, 300); } });
+  b.addEventListener('click', ev => { const t = ev.target.closest('[data-nt]'); if (t) { NT.type = t.dataset.nt; NT.pids = null; b.querySelectorAll('[data-nt]').forEach(x => x.classList.toggle('on', x === t)); ntBody(); } const s = ev.target.closest('[data-sent]'); if (s) { const sid = s.dataset.sent, sh = get('shops', sid); NT.sent[sid] = 1; if (NT.type === 'prices' && sh && sh.ask) { sh.ask = ''; put('shops', sh); } if (NT.type !== 'text' && !(NT.app && NT.app[sid])) alsoApp(sh, codeOf(ntMsg(sh)), () => { NT.app = NT.app || {}; NT.app[sid] = 1; }); setTimeout(ntSend, 300); } });
   b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'nt-to') ntSend(); if (t.id === 'nt-br') { NT.brand = t.value; ntSend(); } if (t.dataset.np) { NT.pids = [...b.querySelectorAll('[data-np]:checked')].map(x => x.dataset.np); ntSend(); } });
   b.addEventListener('input', ev => { if (ev.target.id === 'nt-txt') { NT.text = ev.target.value; ntSendLater(); } });
 }
@@ -1096,6 +1106,7 @@ function bizSheet() {
    <div class="g2"><div><label for="bz-gst">GSTIN</label><input id="bz-gst" maxlength="15" value="${esc(biz.gstin)}"></div><div><label for="bz-upi">UPI ID</label><input id="bz-upi" value="${esc(biz.upi)}"></div></div>
    <label for="bz-gt">GST on bills</label><select id="bz-gt">${Object.keys(GSTT).map(k => `<option value="${k}"${gstT() === k ? ' selected' : ''}>${GSTT[k]}</option>`).join('')}</select>
    <div class="mu" id="bz-gtn"></div>
+   ${CLOUD && ME.role === 'owner' ? `<label class="tick"><input type="checkbox" id="bz-dir" ${biz.listed ? 'checked' : ''}> Show my business in LO Connect "Find vendors": shops see my name, place, WhatsApp number, item groups and brands (never rates), and can ask for my price list</label>` : ''}
    <label>Price levels (rate groups for shops)</label><div id="bz-lv">${levels().map(l => `<div class="row" style="margin-top:6px"><input data-lvn="${l.id}" value="${esc(l.name)}" style="flex:1" aria-label="Price level name"></div>`).join('')}</div><button class="btn bo" style="width:100%;margin-top:6px" data-a="lvAdd">Add price level</button><div class="mu">Clear a name to remove that level.</div>
    <label>Number prefixes and next numbers</label>${['invoice', 'quote', 'order', 'in', 'out'].map(k => `<div class="row" style="margin-top:6px"><span class="mu" style="width:96px">${{ invoice: 'Invoice', quote: 'Quotation', order: 'Order', in: 'Receipt', out: 'Payment' }[k]}</span><input data-pre="${k}" value="${esc(biz.pre[k])}" style="flex:1" aria-label="Prefix"><input data-nx="${k}" inputmode="numeric" value="${esc(biz.next[k])}" style="flex:1" aria-label="Next number"></div>`).join('')}
    <label for="bz-terms">Terms on bills</label><textarea id="bz-terms">${esc(biz.terms)}</textarea>
@@ -1567,6 +1578,13 @@ function cloudDel(k, id) {
   if (MODK[k]) D_(mref(MODK[k], k + '_' + id));
 }
 function cloudImg(key, data) { if (!CLOUD || !FB) return; const mod = /^shop_/.test(key) ? 'crm' : 'prices'; if (mod === 'prices' && !can('products')) return; if (data) cw(mod, 'img_' + key, 'img', data); else FB.F.deleteDoc(mref(mod, 'img_' + key)).catch(() => { }); }
+// Find vendors in LO Connect: a public card in vdir/CODE, only while the owner says so
+function vdirSync() {
+  if (!CLOUD || !FB || !ME || ME.role !== 'owner' || (!biz.listed && !biz.wasListed)) return;
+  const sup = biz.supply || {}, groups = Object.keys(sup).map(id => SUBS[id] ? SUBS[id].n : '').filter(Boolean), brands = [...new Set(Object.keys(sup).flatMap(id => supplyBrands(id)).concat(brandList()))].slice(0, 40);
+  const d = biz.listed ? { on: true, name: biz.name || CLOUD.name || '', place: biz.place || '', phone: ph10(biz.phone), groups: groups.slice(0, 30), brands, at: FB.F.serverTimestamp() } : { on: false, at: FB.F.serverTimestamp() };
+  FB.F.setDoc(FB.F.doc(FB.db, 'vdir', CLOUD.code), d).then(() => { if (biz.wasListed !== !!biz.listed) { biz.wasListed = !!biz.listed; putBiz(); } }).catch(e => { if (biz.listed) toast(/permission/.test(String(e && e.code)) ? 'Find vendors needs the new Firebase rules – ask ListOut' : 'Not listed yet – check the internet'); });
+}
 function cloudBiz() { if (!CLOUD || !FB || !can('settings')) return; const b = Object.assign({}, biz); delete b.next; cw('shop', 'biz', 'biz', b); }
 function cloudNext(kind) { const n = Math.max(num(CNT[kind]), num(biz.next[kind]) - 1, 0) + 1; CNT[kind] = n; sv(PFX + 'cnt', CNT); if (FB) cw('sales', 'counters', 'counters', CNT); return (biz.pre[kind] || kind.toUpperCase()) + '-' + n; }
 
@@ -1715,6 +1733,7 @@ function listenInbox() {
 function inboxIn(v) {
   const t = String(v.p || ''), who = v.fn || 'A shop';
   try {
+    if (/^LQ1:/.test(t)) { const sh = readLQ(t); render(); if (sh) vNotify(sh.name + ' asks for your price list – open the shop and tap Send price list'); return; }
     if (/^LP1:/.test(t)) { const r = readLP(t); if (!r) return; render(); if (!r.dup) vNotify('New order ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – open it and Accept & confirm'); }
     else if (/^LG1:/.test(t)) { const dn = readLG(t); render(); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; vNotify(who + ' received ' + dn.no + (sh ? ' – ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : ' in full') + '. Make the invoice.'); }
   } catch (e) { }
@@ -1807,7 +1826,7 @@ const A = {
   dnRecv() { const d = get('docs', D.id); d.items.forEach(it => { it.rcv = num(it.qty) + num(it.free); }); d.status = 'received'; d.rcvDate = today(); put('docs', d); closeSheet(); docSheet(d); render(); toast('Marked received – make the invoice'); },
   docDel() { confirmBox('Delete ' + D.no + '?', () => { del('docs', D.id); closeSheet(); render(); }, 'Delete'); },
   pasteOrder() { closeAll(); orderPasteSheet(); },
-  opRead() { try { const tx = val('op-t'); if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { toast('No LO Connect order code (LP1) in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
+  opRead() { try { const tx = val('op-t'); if (/LQ1:/.test(tx)) { const sh = readLQ(tx); closeAll(); render(); shopView(sh); toast(sh.name + ' asks for your price list – tap Send price list'); return; } if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { toast('No LO Connect order code (LP1) in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
   /* shops */
   shopNew() { shopSheet({ id: uid(), name: '', days: 30 }); },
   shopOpen(id) { const s = get('shops', id); if (s) shopView(s); },
@@ -1857,7 +1876,7 @@ const A = {
     try { await inboxSend(lc, lv1(d)); d.appAt = Date.now(); if (d.kind === 'quote' && d.status === 'draft') d.status = 'sent'; put('docs', d); D.appAt = d.appAt; D.status = d.status; actR(); render(); toast(KN[d.kind] + ' ' + d.no + ' sent to ' + s.name + ' in LO Connect'); } catch (e) { toast('Not sent – check the internet'); if (btn) btn.disabled = false; } },
   async ntApp(sid, btn) { const s = get('shops', sid), m = ntMsg(s), c = codeOf(m); if (!c) return; if (btn) btn.disabled = true; try { const lc = await shopLc(s, true); if (!lc) { toast(s.name + ' is not on LO Connect online'); return; } await inboxSend(lc, c); NT.app = NT.app || {}; NT.app[sid] = 1; ntSend(); } catch (e) { toast('Not sent – check the internet'); } finally { if (btn) btn.disabled = false; } },
   async ntAppAll(_, btn) { if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; } NT.app = NT.app || {}; let ok = 0, no = 0;
-    for (const s of ntTargets()) { if (NT.app[s.id]) continue; const c = codeOf(ntMsg(s)); if (!c) continue; const lc = await shopLc(s); if (!lc) { no++; continue; } try { await inboxSend(lc, c); NT.app[s.id] = 1; ok++; } catch (e) { no++; } }
+    for (const s of ntTargets()) { if (NT.app[s.id]) continue; const c = codeOf(ntMsg(s)); if (!c) continue; const lc = await shopLc(s); if (!lc) { no++; continue; } try { await inboxSend(lc, c); NT.app[s.id] = 1; ok++; if (NT.type === 'prices' && s.ask) { s.ask = ''; put('shops', s); } } catch (e) { no++; } }
     if (ok && !NT.logged) { NT.logged = 1; put('notes', { id: uid(), date: today(), type: NT.type, to: val('nt-to') || 'all', by: ME.name, app: ok }); }
     ntSend(); toast(ok ? 'Sent in the app to ' + ok + (ok === 1 ? ' shop' : ' shops') + (no ? '; ' + no + ' are not on LO Connect – use WhatsApp for them' : '') : 'No shop here uses LO Connect online yet – use WhatsApp'); },
   async notifOn() { if (!window.Notification) { toast('Notifications are not available here'); return; } const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Notifications on: new orders and goods received' : 'Notifications are off for this app'); closeAll(); },
@@ -1866,7 +1885,7 @@ const A = {
   goCloud() { closeAll(); confirmBox('Make an online account for this business? Everything on this phone moves into it, and staff can then sign in on their own phones.', () => { ME = null; NAV = []; try { sessionStorage.removeItem('lv_me'); } catch (e) { } sv('lv_keep', null); showGate('new', false); }, 'Continue'); },
   showCode() { codeSheet(CLOUD.code); },
   supply() { closeAll(); supplySheet(false); },
-  supSave() { biz.supply = SUP; Object.keys(SUP).forEach(sid => SUP[sid].forEach(n => { if (!S.brands.find(b => b.name.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); })); putBiz(); closeAll(); render(); const n = Object.keys(SUP).length; toast(n ? n + ' product groups saved' : 'Saved'); if (n && !S.products.length) setTimeout(() => quickSheet(), 300); },
+  supSave() { setTimeout(vdirSync, 300); biz.supply = SUP; Object.keys(SUP).forEach(sid => SUP[sid].forEach(n => { if (!S.brands.find(b => b.name.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); })); putBiz(); closeAll(); render(); const n = Object.keys(SUP).length; toast(n ? n + ' product groups saved' : 'Saved'); if (n && !S.products.length) setTimeout(() => quickSheet(), 300); },
   prodAdd() { const b = sheet('Add product'); b.innerHTML = `<button class="btn bp" style="width:100%;justify-content:flex-start;margin-top:4px" data-a="prodQuick">From the catalogue – many sizes and brands at once</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="prodNew1">One product, typed in</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="xlSheet">From Excel – with all prices</button>`; },
   prodQuick() { closeAll(); quickSheet(); },
   prodNew1() { closeAll(); A.prodNew(); },
@@ -1889,7 +1908,7 @@ const A = {
   exCopy(k) { const r = exportData(k, val('ex-f'), val('ex-t')); if (!r.n) { toast('Nothing in these dates'); return; } navigator.clipboard.writeText(r.text).then(() => toast(r.n + ' records copied'), () => toast('Copy is blocked here')); },
   tlSave() { biz.tally = {}; top().querySelectorAll('[data-tl]').forEach(e => { if (e.value.trim()) biz.tally[e.dataset.tl] = e.value.trim(); }); putBiz(); toast('Ledger names saved'); },
   bizSheet, users: usersSheet, backup: backupSheet, myPw: pwSheet,
-  bizSave() { if (val('bz-gt') === 'regular' && !val('bz-gst')) { toast('Type your GSTIN, or choose No GST registration'); $('bz-gst').focus(); return; } if (val('bz-gt') !== gstT()) { const was = gstT(); S.docs.forEach(d => { if (!GSTT[d.gt] && d.kind !== 'order') { d.gt = was; put('docs', d); } }); } Object.assign(biz, { name: val('bz-name'), phone: ph10(val('bz-ph')), place: val('bz-place'), address: val('bz-addr'), gstin: val('bz-gst').toUpperCase(), upi: val('bz-upi'), gstType: val('bz-gt'), gstOn: val('bz-gt') === 'regular', terms: q('#bz-terms').value.trim() }); biz.levels = [...top().querySelectorAll('[data-lvn]')].filter(e => e.value.trim()).map(e => ({ id: e.dataset.lvn, name: e.value.trim() })); top().querySelectorAll('[data-pre]').forEach(e => { biz.pre[e.dataset.pre] = e.value.trim() || biz.pre[e.dataset.pre]; }); top().querySelectorAll('[data-nx]').forEach(e => { biz.next[e.dataset.nx] = Math.max(1, num(e.value)); }); putBiz(); closeAll(); render(); toast('Saved'); },
+  bizSave() { if (val('bz-gt') === 'regular' && !val('bz-gst')) { toast('Type your GSTIN, or choose No GST registration'); $('bz-gst').focus(); return; } if (val('bz-gt') !== gstT()) { const was = gstT(); S.docs.forEach(d => { if (!GSTT[d.gt] && d.kind !== 'order') { d.gt = was; put('docs', d); } }); } Object.assign(biz, { name: val('bz-name'), phone: ph10(val('bz-ph')), place: val('bz-place'), address: val('bz-addr'), gstin: val('bz-gst').toUpperCase(), upi: val('bz-upi'), gstType: val('bz-gt'), gstOn: val('bz-gt') === 'regular', listed: q('#bz-dir') ? q('#bz-dir').checked : biz.listed, terms: q('#bz-terms').value.trim() }); biz.levels = [...top().querySelectorAll('[data-lvn]')].filter(e => e.value.trim()).map(e => ({ id: e.dataset.lvn, name: e.value.trim() })); top().querySelectorAll('[data-pre]').forEach(e => { biz.pre[e.dataset.pre] = e.value.trim() || biz.pre[e.dataset.pre]; }); top().querySelectorAll('[data-nx]').forEach(e => { biz.next[e.dataset.nx] = Math.max(1, num(e.value)); }); putBiz(); vdirSync(); closeAll(); render(); toast('Saved'); },
   userOpen(id) { userSheet(id ? (CLOUD ? UL.find(u => u.id === id) : get('users', id)) : null); },
   async userSave() {
     if (CLOUD) { const name = val('ue-name'), login = (val('ue-login') || UE.login).toLowerCase(), pw = q('#ue-pw').value, isNewU = !UE.id || !UL.some(u => u.id === UE.id);
@@ -2015,7 +2034,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v18';
+const APPV = 'v19';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

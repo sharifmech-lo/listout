@@ -3176,7 +3176,7 @@ A.skExport = async () => {
   renderOrders = function () {
     _ro.apply(this, arguments);
     const V = S.v.filter(v => v.pl && v.pl.i && v.pl.i.length), P = S.o.filter(o => o.pinv).sort((a, b) => (b.pinv.date || '').localeCompare(a.pinv.date || '')).slice(0, 8);
-    $('vpl').innerHTML = (V.length ? `<div class="card"><div class="h">Order from vendor price lists</div>${V.map(v => `<button class="sug" data-a="plOpen" data-i="${esc(v.id)}"><b>${esc(v.name)}</b><br><span class="mu">${v.pl.i.length} items · your rates of ${esc(fmtD(v.pl.d))}</span></button>`).join('')}</div>` : '<div class="card"><div class="mu">Vendors on ListOut Vendors can send you their price list with your rates. Paste it in <b>Supplier reply</b> below, then order from it here.</div></div>')
+    $('vpl').innerHTML = (V.length ? `<div class="card"><div class="h">Order from vendor price lists</div>${V.map(v => `<button class="sug" data-a="plOpen" data-i="${esc(v.id)}"><b>${esc(v.name)}</b><br><span class="mu">${v.pl.i.length} items · your rates of ${esc(fmtD(v.pl.d))}</span></button>`).join('')}</div>` : '<div class="card"><div class="mu">Vendors on ListOut Vendors can send you their price list with your rates. Paste it in <b>Supplier reply</b> below, then order from it here.</div></div>') + '<button class="btn bo" style="width:100%;margin:2px 0 10px" data-a="fvOpen">🔎 Find vendors on ListOut Vendors</button>'
       + (P.length ? `<div class="card"><div class="row"><div class="h" style="flex:1">Purchase invoices</div><button class="btn bo bs" style="flex:0 0 auto" data-a="peOpen">Export for accounts</button></div>${P.map(o => `<button class="sug" data-a="openPo" data-i="${esc(o.id)}"><b>${esc(o.pinv.no)}</b> · ${esc((getSup(o.sid) || {}).name || '')}<br><span class="mu">${esc(fmtD(o.pinv.date))} · ${esc(rs(o.pinv.t ? o.pinv.t.tot : poTotal(o)))} · ${esc(o.no)}</span></button>`).join('')}</div>` : '');
   };
   /* ---------- purchase invoices out to the shop's accounting software (Tally XML, CSV) ---------- */
@@ -3225,6 +3225,40 @@ A.skExport = async () => {
   A.peSave = function (k) { const f = $('pe-f').value || '2000-01-01', to = $('pe-t').value || todayISO(), L = peCount(); if (!L.length) { toast('No purchase invoices in these dates'); return; }
     if (k === 'tally') saveFile('Tally purchases ' + f + ' to ' + to + '.xml', new Blob([peTally(L)], { type: 'application/xml' }));
     else saveFile('Purchase invoices ' + f + ' to ' + to + '.csv', new Blob(['﻿' + peCsv(L)], { type: 'text/csv' })); };
+  /* ---------- Find vendors: ListOut Vendors businesses that chose to be listed (vdir/CODE) ---------- */
+  let FV = [];
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="fv-modal"><div class="sheet"><div class="ttl">Find vendors</div>
+   <div class="mu">Distributors and wholesalers on ListOut Vendors. Ask one for its price list: it comes to you with your rates, and you order from it in Orders.</div>
+   <input type="search" id="fv-q" placeholder="Search name, place, brand, item group" style="margin-top:8px">
+   <div id="fv-l" style="margin-top:8px"></div>
+   <button class="btn bo bb" style="margin-top:8px" data-a="closeModal" data-i="fv-modal">Close</button></div></div>`);
+  $('fv-modal').addEventListener('click', ev => { if (ev.target.id === 'fv-modal') ev.target.classList.remove('open'); });
+  $('fv-q').addEventListener('input', () => fvDraw());
+  function fvDraw() {
+    const q = String($('fv-q').value || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const L = FV.filter(v => q.every(w => [v.name, v.place, (v.brands || []).join(' '), (v.groups || []).join(' ')].join(' ').toLowerCase().includes(w)));
+    const mine = new Set(S.v.map(v => ph10(v.phone)).filter(Boolean));
+    $('fv-l').innerHTML = L.length ? L.map(v => `<div class="card" style="margin:8px 0"><b>${esc(v.name)}</b>${mine.has(ph10(v.phone)) ? ' <span class="mu">· your supplier</span>' : ''}<div class="mu">${esc([v.place, ph10(v.phone)].filter(Boolean).join(' · '))}</div>
+      ${(v.groups || []).length ? `<div class="mu" style="margin-top:4px">${esc(v.groups.slice(0, 8).join(', '))}</div>` : ''}${(v.brands || []).length ? `<div style="margin-top:4px;font-size:13px"><b>Brands:</b> ${esc(v.brands.slice(0, 16).join(', '))}</div>` : ''}
+      <div class="row" style="margin-top:8px;gap:6px"><button class="btn bp bs" style="flex:1" data-a="fvAsk" data-i="${esc(v.code)}">Ask for price list</button><a class="btn bo bs" style="flex:1" target="_blank" rel="noopener" href="https://wa.me/91${esc(ph10(v.phone))}?text=${encodeURIComponent(fvText(v))}">WhatsApp</a></div></div>`).join('')
+      : `<div class="mu" style="padding:14px 0">${FV.length ? 'No vendor matches.' : 'No vendors are listed yet.'}</div>`;
+  }
+  // LQ1: a shop asks a vendor for its price list (shop → ListOut Vendors)
+  const lq1 = () => 'LQ1:' + b64({ v: 1, k: 'ask', d: new Date().toISOString().slice(0, 10), s: { n: shop.name || '', p: ph10(shop.phone), c: shop.code || '', a: shop.place || '' } });
+  const fvText = v => `Hello ${v.name}, this is ${shop.name || 'our shop'}${shop.place ? ', ' + shop.place : ''}. Please send us your price list with our rates in LO Connect.\n\nListOut Vendors code (paste in Paste order):\n${lq1()}`;
+  A.fvOpen = async function () {
+    $('fv-l').innerHTML = '<div class="mu">Loading…</div>'; $('fv-modal').classList.add('open');
+    try { const { F, db } = await lcFb(); const q = await F.getDocs(F.query(F.collection(db, 'vdir'), F.where('on', '==', true), F.limit(300)));
+      FV = q.docs.map(d => Object.assign({ code: d.id }, d.data())).sort((a, b) => String(a.name).localeCompare(String(b.name))); fvDraw(); }
+    catch (e) { $('fv-l').innerHTML = '<div class="mu">Could not load the list. Check the internet and try again.</div>'; }
+  };
+  A.fvAsk = async function (code, el) {
+    const v = FV.find(x => x.code === code); if (!v) return;
+    if (!shop.code) { toast('Your shop is not online yet – use WhatsApp'); return; }
+    if (el) el.disabled = true;
+    try { await inboxSend(code, lq1()); toast('Asked ' + v.name + ' – the price list comes to Orders'); if (el) el.textContent = 'Asked ✓'; }
+    catch (e) { toast('Not sent – use WhatsApp'); if (el) el.disabled = false; }
+  };
   // supplier view: open its price list
   const _os = openSupV;
   openSupV = function (id) { _os.apply(this, arguments); const v = id && getSup(id); if (v && v.pl && v.pl.i.length) $('sv-orders').insertAdjacentHTML('afterbegin', `<div class="card"><div class="row"><div style="flex:1"><div class="h">Price list</div><div class="mu">${v.pl.i.length} items · rates of ${esc(fmtD(v.pl.d))}</div></div><button class="btn bp bs" style="flex:0 0 auto" data-a="plOpen" data-i="${esc(id)}">Order from list</button></div></div>`); };
