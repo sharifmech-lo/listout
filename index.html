@@ -23,6 +23,8 @@
 #v42-gen::before, #btn-gen-final-sanitary-list::before, button[onclick="v50OdGen()"]::before, button[onclick="v50FsGen()"]::before { content:'⚡ '; }
 #v42-gen::after, #btn-gen-final-sanitary-list::after, button[onclick="v50OdGen()"]::after, button[onclick="v50FsGen()"]::after {
  content:'Tap to make the list from the settings above'; display:block; font-size:12px; font-weight:700; color:#dcfce7; margin-top:3px; }
+.v48-cloudcode{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
+.v48-cloudcode .v48-cc-in{background:#fff;border-radius:14px;padding:16px;max-width:380px;width:100%}
 </style>
 <title>ListOut — MEP Material List Maker</title><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ListOut">
 <style>
@@ -12423,13 +12425,22 @@ function v48ProfMore() {
  const bk = document.createElement('div'); bk.style.marginTop = '12px';
  bk.innerHTML = `<div class="v47-h">Backup</div><div class="v47-muted" style="margin-bottom:6px;">Save all your lists, customers, shops and diary to a file. Use Restore on a new phone or the new app link.</div>
   <div class="grid-2" style="gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="v48Backup()">⬇️ Backup</button><button type="button" class="btn btn-outline btn-sm" onclick="v48Q('v48-restore-f').click()">⬆️ Restore</button></div>
-  <input type="file" id="v48-restore-f" accept=".json,application/json" style="display:none;" onchange="v48Restore(this.files[0]); this.value=''">`;
- body.appendChild(bk);
+  <input type="file" id="v48-restore-f" accept=".json,application/json" style="display:none;" onchange="v48Restore(this.files[0]); this.value=''"><div id="v48-cloud"></div>`;
+ body.appendChild(bk); lxCloudShow();
 }
 function v48ProfMoreT() { const b = v48Q('v48-prof-more-b'); const h = document.querySelector('#v48-prof-more .v48-more-h span'); const open = b.style.display === 'none'; b.style.display = open ? '' : 'none'; if (h) h.textContent = (open ? '▾' : '▸') + ' More Details'; if (open) setTimeout(() => v48ScrollTop(v48Q('v48-prof-more')), 40); }
+// everything kept only on this phone: lo_* settings and lists, and the site surveys (IndexedDB lx_survey)
+async function lxBakSurveys() {
+ try { const d = await new Promise((ok, no) => { const r = indexedDB.open('lx_survey', 1); r.onupgradeneeded = () => r.result.createObjectStore('s', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  return await new Promise((ok, no) => { const q = d.transaction('s').objectStore('s').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => no(q.error); }); } catch (e) { return []; }
+}
+async function lxBakPayload() {
+ const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^lo_/.test(k) && !['lo_access', 'lo_cloud_code', 'lo_cloud_last', 'lo_cloud_hash'].includes(k)) data[k] = localStorage.getItem(k); }
+ return { app: 'ListOut', v: LX_APP_VERSION, ts: Date.now(), data, surveys: await lxBakSurveys() };
+}
 async function v48Backup() {
- const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^lo_/.test(k) && k !== 'lo_access') data[k] = localStorage.getItem(k); }
- const blob = new Blob([JSON.stringify({ app: 'ListOut', v: LX_APP_VERSION, ts: Date.now(), data }, null, 1)], { type: 'application/json' });
+ const blob = new Blob([JSON.stringify(await lxBakPayload(), null, 1)], { type: 'application/json' });
+ const data = JSON.parse(await blob.text()).data;
  const d = new Date(); const nm = `ListOut Backup ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
  try { await saveOrShareFiles([{ blob, name: nm }]); } catch (e) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm; a.click(); }
  toast(`Backup ready: ${Object.keys(data).length} records`);
@@ -12437,8 +12448,11 @@ async function v48Backup() {
 async function v48Restore(file) {
  if (!file) return;
  let j; try { j = JSON.parse(await file.text()); } catch (e) { toast('This is not a ListOut backup file'); return; }
+ return v48Apply(j);
+}
+async function v48Apply(j, from) {
  if (!j || j.app !== 'ListOut' || !j.data) { toast('This is not a ListOut backup file'); return; }
- const n = Object.keys(j.data).length;
+ const n = Object.keys(j.data).length + (j.surveys || []).length;
  const k = await lxChoice(`Restore ${n} records from this backup?`, [ { label: 'Merge (keep what is on this phone)', cls: 'btn-primary' }, { label: 'Replace everything' }, { label: 'Cancel' } ]);
  if (k === 2 || k === -1) return;
  const mergeArr = (key, a, b, idf) => { const out = [...b]; a.forEach(x => { if (!out.some(y => idf(y) === idf(x))) out.push(x); }); return out; };
@@ -12449,8 +12463,122 @@ async function v48Restore(file) {
    if (Array.isArray(a) && Array.isArray(b)) localStorage.setItem(key, JSON.stringify(mergeArr(key, a, b, x => JSON.stringify([x && (x.id || x.title || x.name || x.phone), x && (x.ts || x.date)]))));
   } catch (e) {}
  });
+ if (j.surveys && j.surveys.length) {   // site surveys back into IndexedDB (a survey already on this phone is kept when merging)
+  try { const d = await new Promise((ok, no) => { const r = indexedDB.open('lx_survey', 1); r.onupgradeneeded = () => r.result.createObjectStore('s', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+   const have = new Set((await lxBakSurveys()).map(x => x.id));
+   await new Promise((ok, no) => { const tx = d.transaction('s', 'readwrite'), st = tx.objectStore('s'); j.surveys.forEach(x => { if (k === 1 || !have.has(x.id)) st.put(x); }); tx.oncomplete = ok; tx.onerror = () => no(tx.error); });
+  } catch (e) {}
+ }
+ if (from === 'cloud') localStorage.setItem('lo_cloud_last', String(Date.now()));
  toast('Restored – reloading'); setTimeout(() => location.reload(), 700);
 }
+
+/* ---- cloud backup (13 Dec 2026) ----
+ * The phone makes a backup code (6 groups of 4). Everything is encrypted on the phone with a key made from the code
+ * (AES-GCM) and kept in Firestore under a name made from the code (SHA-256), in pieces under 900 KB.
+ * Nobody can read it without the code – not even ListOut. On a new phone: "Restore from cloud" and type the code.
+ * After it is switched on, the phone saves on its own (when the app opens, every 10 minutes while open, and when it
+ * goes to the background), only when something changed.
+ */
+const LXC = { busy: false };
+function lxCloudCode() { return localStorage.getItem('lo_cloud_code') || ''; }
+function lxCodeNew() { return lxId(24).match(/.{4}/g).join('-'); }
+const lxCodeNorm = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+async function lxSha(t) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join(''); }
+async function lxCodeKey(code) {
+ const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('listout-backup-key|' + lxCodeNorm(code)));
+ return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+const lxDocId = code => lxSha('listout-backup-id|' + lxCodeNorm(code));
+async function lxZip(bytes, back) {
+ if (typeof CompressionStream === 'undefined') return bytes;
+ const s = new Blob([bytes]).stream().pipeThrough(back ? new DecompressionStream('gzip') : new CompressionStream('gzip'));
+ return new Uint8Array(await new Response(s).arrayBuffer());
+}
+const lxB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const lxUnB64 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+async function lxCloudSave(force) {
+ const code = lxCloudCode(); if (!code || LXC.busy || !navigator.onLine) return false;
+ LXC.busy = true;
+ try {
+  const pl = await lxBakPayload(); const plain = JSON.stringify({ ...pl, ts: 0 });
+  const h = await lxSha(plain);
+  if (!force && h === localStorage.getItem('lo_cloud_hash')) return false;   // nothing changed
+  const zipped = typeof CompressionStream !== 'undefined';
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await lxCodeKey(code), await lxZip(new TextEncoder().encode(JSON.stringify(pl)))));
+  const b = lxB64(ct), parts = []; for (let i = 0; i < b.length; i += 900000) parts.push(b.slice(i, i + 900000));
+  if (parts.length > 20) { toast('Backup too big for the cloud – save a backup file instead'); return false; }
+  const { db, F } = await lxFb(); const id = await lxDocId(code);
+  for (let i = 0; i < parts.length; i++) await F.setDoc(F.doc(db, 'lxbak', id, 'c', String(i)), { d: parts[i] });
+  await F.setDoc(F.doc(db, 'lxbak', id), { n: parts.length, iv: lxB64(iv), z: zipped ? 1 : 0, v: LX_APP_VERSION, at: F.serverTimestamp() });
+  localStorage.setItem('lo_cloud_hash', h); localStorage.setItem('lo_cloud_last', String(Date.now()));
+  lxCloudShow(); return true;
+ } catch (e) { console.warn('cloud backup', e); return false; }
+ finally { LXC.busy = false; }
+}
+async function lxCloudLoad(code) {
+ const { db, F } = await lxFb(); const id = await lxDocId(code);
+ const m = await F.getDoc(F.doc(db, 'lxbak', id));
+ if (!m.exists()) throw new Error('No cloud backup for this code');
+ const meta = m.data(); let b = '';
+ for (let i = 0; i < meta.n; i++) { const c = await F.getDoc(F.doc(db, 'lxbak', id, 'c', String(i))); if (!c.exists()) throw new Error('Backup is not complete'); b += c.data().d; }
+ let plain; try { plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: lxUnB64(meta.iv) }, await lxCodeKey(code), lxUnB64(b))); } catch (e) { throw new Error('Wrong code'); }
+ if (meta.z) plain = await lxZip(plain, true);
+ return JSON.parse(new TextDecoder().decode(plain));
+}
+async function lxCloudOn() {
+ const code = lxCodeNew(); localStorage.setItem('lo_cloud_code', code); localStorage.removeItem('lo_cloud_hash');
+ toast('Saving to the cloud…');
+ const ok = await lxCloudSave(true);
+ if (!ok) { localStorage.removeItem('lo_cloud_code'); toast('Could not save – check the internet and try again'); lxCloudShow(); return; }
+ lxCloudShow(); lxCloudCodeShow(true);
+}
+async function lxCloudOff() {
+ const k = await lxChoice('Stop cloud backup on this phone? The last backup stays in the cloud; your backup code still opens it.', [{ label: 'Stop', cls: 'btn-primary' }, { label: 'Cancel' }]);
+ if (k !== 0) return;
+ ['lo_cloud_code', 'lo_cloud_hash'].forEach(x => localStorage.removeItem(x)); lxCloudShow();
+}
+function lxCloudCodeShow(first) {
+ const code = lxCloudCode(); if (!code) return;
+ const msg = `ListOut backup code: ${code}\nKeep this safe. On a new phone: ListOut → Profile → More Details → Backup → Restore from cloud.`;
+ const w = document.createElement('div'); w.className = 'v48-cloudcode';
+ w.innerHTML = `<div class="v48-cc-in"><div style="font-weight:900;margin-bottom:6px;">${first ? '☁️ Cloud backup is on' : '☁️ Your backup code'}</div>
+  <div class="v47-muted" style="margin-bottom:8px;">Save this code. It is the only way to open your backup on a new phone – nobody else (not even ListOut) can open it.</div>
+  <div style="font:700 17px/1.4 monospace;letter-spacing:1px;background:#f5f0e4;border-radius:8px;padding:10px;text-align:center;user-select:all;">${code}</div>
+  <div class="grid-2" style="gap:8px;margin-top:10px;"><a class="btn btn-sm btn-primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Send to my WhatsApp</a>
+  <button type="button" class="btn btn-sm btn-outline" onclick="navigator.clipboard && navigator.clipboard.writeText('${code}').then(()=>toast('Copied'))">Copy</button></div>
+  <button type="button" class="btn btn-sm btn-outline" style="width:100%;margin-top:8px;" onclick="this.closest('.v48-cloudcode').remove()">Done</button></div>`;
+ document.body.appendChild(w);
+}
+async function lxCloudRestore() {
+ const code = await lxPrompt('Type your ListOut backup code (24 letters and numbers):', '');
+ if (!code) return;
+ if (lxCodeNorm(code).length !== 24) { toast('The code has 24 letters and numbers'); return; }
+ toast('Opening the backup…');
+ let j; try { j = await lxCloudLoad(code); } catch (e) { toast(e.message || 'Could not open the backup'); return; }
+ const keep = await lxChoice('Keep saving this phone to the same cloud backup from now on?', [{ label: 'Yes, keep backing up', cls: 'btn-primary' }, { label: 'No' }]);
+ if (keep === 0) { localStorage.setItem('lo_cloud_code', lxCodeNorm(code).match(/.{4}/g).join('-')); localStorage.removeItem('lo_cloud_hash'); }
+ await v48Apply(j, 'cloud');
+}
+function lxCloudShow() {
+ const el = document.getElementById('v48-cloud'); if (!el) return;
+ const on = !!lxCloudCode(), last = Number(localStorage.getItem('lo_cloud_last') || 0);
+ const when = last ? new Date(last).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never';
+ el.innerHTML = on
+  ? `<div class="v47-muted" style="margin:8px 0 6px;">☁️ <b>Cloud backup on</b> – saves by itself when something changes. Last saved: ${when}.</div>
+    <div class="grid-2" style="gap:8px;"><button type="button" class="btn btn-outline btn-sm" onclick="lxCloudSave(true).then(ok=>toast(ok?'Saved to the cloud':'Not saved – check the internet'))">☁️ Save now</button><button type="button" class="btn btn-outline btn-sm" onclick="lxCloudCodeShow()">🔑 Backup code</button></div>
+    <button type="button" class="btn btn-outline btn-sm" style="width:100%;margin-top:6px;" onclick="lxCloudOff()">Stop cloud backup</button>`
+  : `<div class="v47-muted" style="margin:8px 0 6px;">☁️ Cloud backup keeps a copy of everything (encrypted, only you have the code) and saves by itself.</div>
+    <div class="grid-2" style="gap:8px;"><button type="button" class="btn btn-primary btn-sm" onclick="lxCloudOn()">☁️ Turn on</button><button type="button" class="btn btn-outline btn-sm" onclick="lxCloudRestore()">Restore from cloud</button></div>`;
+}
+// save by itself: on open, every 10 minutes, and when the app goes to the background
+(function lxCloudAuto() {
+ const go = () => { if (lxCloudCode()) lxCloudSave(false); };
+ setTimeout(go, 8000); setInterval(go, 10 * 60 * 1000);
+ document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') go(); });
+ window.addEventListener('online', go);
+})();
 
 // ---- 219: list image as A4 / A5 pages ----
 function v48Paper() { return localStorage.getItem('lo_paper') === 'A5' ? 'A5' : 'A4'; }
