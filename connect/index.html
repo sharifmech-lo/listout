@@ -808,7 +808,7 @@ function renderPo() {
   $('pv-sum').innerHTML = `<div class="in"><div class="tl big"><span>${o.items.length} items</span><span class="amt">${tot ? esc(rs(tot)) : ''}</span></div>
    <div class="g3"><a class="btn bg" href="${esc(wa(v.phone, poText(o)))}" target="_blank" rel="noopener" data-a="poSent">WhatsApp</a><button class="btn bd" data-a="poPdf">PDF</button><button class="btn bo" data-a="poCopy">Copy</button></div></div>`;
 }
-function lpShop(o) { const v = getSup(o.sid) || {}, to = (v.pl && v.pl.to) || {}; return { n: shop.name || to.n || '', p: ph10(shop.phone) || ph10(to.p), g: shop.gstin, a: shop.address || shop.place }; }
+function lpShop(o) { const v = getSup(o.sid) || {}, to = (v.pl && v.pl.to) || {}; return { n: shop.name || to.n || '', p: ph10(shop.phone) || ph10(to.p), g: shop.gstin, a: shop.address || shop.place, c: shop.code || '' }; }
 function lp1(o) {
   return 'LP1:' + b64({ v: 1, k: 'po', no: o.no, d: o.orderDate, x: o.expDate, n: o.note || '', s: lpShop(o), i: o.items.map(it => [it.name, it.size || '', bOf(it), num(it.qty), it.unit || 'Nos', it.vid || '']) });
 }
@@ -854,6 +854,7 @@ function readLV(t) {
 function supFromCode(sd) {
   let v = (ph10(sd.p).length === 10 && S.v.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.v.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
   if (!v) { v = { id: uid(), name: sd.n || 'Supplier', person: '', phone: ph10(sd.p), place: '', gstin: sd.g || '', cats: '', brands: '', days: [], lead: '', credit: '', deliv: '', note: '' }; S.v.push(v); save('v', v); }
+  if (sd.c && v.lc !== sd.c) { v.lc = String(sd.c); save('v', v); }       // the vendor's ListOut Vendors business code
   return v;
 }
 
@@ -1074,7 +1075,7 @@ function micToggle() {
 
 /* ---------- actions ---------- */
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { await fn(); } finally { if (btn) btn.disabled = false; } }
-let lrApply = () => false;
+let lrApply = () => false, vendorIn = () => { };
 function lvApply(t) { try { if (/L[RF]1:/.test(t) && !/LV1:/.test(t)) return lrApply(t); const r = readLV(t); if (!r) return false; renderAll(); openPoV(r.o.id); toast((r.k === 'invoice' ? 'Purchase invoice ' + r.o.pinv.no + ' added to ' : r.k === 'delivery' ? 'Delivery note on the way for ' : 'Supplier reply added to ') + r.o.no + (r.k === 'delivery' ? ' – tick items when they arrive' : r.costs ? ' · ' + r.costs + ' costs updated' : '')); return true; } catch (e) { toast('This supplier code is not valid'); return true; } }
 const A = {
   tab(n) { ['inbox', 'add', 'orders', 'contacts', 'prices', 'shop'].forEach(x => { $('tab-' + x).classList.toggle('on', x === n); const b = $('nv-' + x); if (b) b.classList.toggle('on', x === n); }); ['enq-view', 'po-view', 'sup-view'].forEach(v => $(v).classList.remove('open')); openId = null; openPo = null; window.scrollTo(0, 0); },
@@ -2126,6 +2127,7 @@ startInbox = async function () {
       const ref = ch.doc.ref, id = ch.doc.id;
       F.runTransaction(db, async tx => { const d = await tx.get(ref); if (!d.exists()) return null; tx.delete(ref); return d.data(); }).then(v => {
         if (!v) return;
+        if (/^L[VRF]1:/.test(String(v.p || ''))) { vendorIn(v); return; }   // from ListOut Vendors
         try {
           if (S.e.some(x => x.id === 'x' + id)) return;
           const had = new Set(S.e.map(x => x.id)), dd = v2ToDraft(JSON.parse(v.p)), e = addEnquiry(dd, 'direct');
@@ -2937,18 +2939,19 @@ A.skExport = async () => {
   const PLR = (it, q) => { let r = num(it.rate); (it.sl || []).forEach(([m, x]) => { if (num(q) >= num(m) && num(x) > 0) r = Math.min(r, num(x)); }); return r; };
   const PLF = (it, q) => it.fr && num(it.fr[0]) > 0 ? Math.floor(num(q) / num(it.fr[0])) * num(it.fr[1]) : 0;
   let PL = null; // { vid, q: {id: qty}, br: '', only: list of ids (offer) }
-  lrApply = function (t) {
+  lrApply = function (t, quiet) {
     const m = String(t || '').match(/(L[RF]1):([A-Za-z0-9+\/=_-]{8,})/); if (!m) return false;
     const d = unb64(m[2]), v = supFromCode(d.s || {});
     if (m[1] === 'LR1') {
       v.pl = { d: d.d || todayISO(), at: Date.now(), to: d.to || null, i: (d.i || []).map(r => ({ id: r[0], name: r[1], size: r[2] || '', brand: r[3] || '', unit: normUnit(r[4]), rate: num(r[5]), mrp: num(r[6]), gst: num(r[7]), sch: r[8] || '', cat: r[9] || '', sl: r[10] || [], fr: r[11] || 0 })) };
-      save('v', v); renderAll(); openPl(v.id); toast(v.name + ': ' + v.pl.i.length + ' rates saved'); return true;
+      save('v', v); renderAll(); if (quiet) return { v, msg: 'price list, ' + v.pl.i.length + ' items' }; openPl(v.id); toast(v.name + ': ' + v.pl.i.length + ' rates saved'); return true;
     }
     // LF1: new products / offers / order-day list. Rates update the saved list; the order screen opens with these items.
     const items = (d.i || []).map(r => ({ id: r[6] || (r[0] + '|' + (r[1] || '') + '|' + (r[2] || '')), name: r[0], size: r[1] || '', brand: r[2] || '', unit: normUnit(r[3]), rate: num(r[4]), sch: r[5] || '', sl: [], fr: 0 }));
     v.pl = v.pl || { d: d.d || todayISO(), at: Date.now(), i: [] };
     items.forEach(n => { const o = v.pl.i.find(x => x.id === n.id || (x.name === n.name && x.size === n.size && x.brand === n.brand)); if (o) { o.rate = n.rate; o.sch = n.sch; n.id = o.id; n.sl = o.sl; n.fr = o.fr; } else v.pl.i.push(n); });
-    save('v', v); renderAll(); openPl(v.id, items.map(x => x.id)); toast(v.name + ': ' + ({ new: 'new products', offer: 'offers', order: 'order day list' }[d.t] || 'offer list')); return true;
+    v.news = { at: Date.now(), t: d.t, ids: items.map(x => x.id) }; save('v', v); renderAll(); const what = ({ new: 'new products', offer: 'offers', order: 'order day list' }[d.t] || 'offer list');
+    if (quiet) return { v, msg: what + ', ' + items.length + ' items' }; openPl(v.id, items.map(x => x.id)); toast(v.name + ': ' + what); return true;
   };
   document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="pl-modal"><div class="sheet">
    <div class="ttl" id="pl-title"></div><div class="mu" id="pl-sub"></div>
@@ -2996,7 +2999,7 @@ A.skExport = async () => {
     if (!ids.length) { toast('Type a quantity for at least one item'); return; }
     const items = ids.map(id => { const x = v.pl.i.find(y => y.id === id); const q = num(PL.q[id]); return x && { name: x.name, size: x.size, brand: x.brand, qty: q, unit: x.unit, price: PLR(x, q), recv: '', vid: x.id, gst: x.gst, free: PLF(x, q) }; }).filter(Boolean);
     const o = newPo(v.id, items); o.fromPl = v.pl.d; save('o', o);
-    PL.q = {}; $('pl-modal').classList.remove('open'); A.tab('orders'); renderAll(); openPoV(o.id); toast('Order ' + o.no + ' ready – send it on WhatsApp');
+    PL.q = {}; $('pl-modal').classList.remove('open'); A.tab('orders'); renderAll(); openPoV(o.id); toast('Order ' + o.no + ' ready – ' + (canApp(v) ? 'tap Send in app' : 'send it on WhatsApp'));
   };
   // goods received (LG1) back to the vendor
   function lg1(o) { return 'LG1:' + b64({ v: 1, k: 'grn', po: o.no, dn: (o.dn || {}).no || '', d: o.deliv.date || todayISO(), n: o.deliv.note || '', s: { n: shop.name, p: ph10(shop.phone) }, i: o.items.filter(it => it.dq != null || it.recv !== '').map(it => [it.name, it.size || '', it.brand || '', num(it.recv), it.unit || 'Nos', it.vid || '']) }); }
@@ -3036,6 +3039,41 @@ A.skExport = async () => {
        ${diff.length ? `<div style="color:var(--rd);margin-top:6px"><b>Billed more than received:</b> ${diff.map(it => esc(it.name + ' ' + (it.size || '') + ': billed ' + it.bq + ', received ' + num(it.recv))).join('; ')}</div>` : '<div class="mu" style="margin-top:6px">Billed quantities match what you received.</div>'}</div>`);
     }
     if (H.length) $('pv-body').insertAdjacentHTML('afterbegin', H.join(''));
+  };
+
+  /* ---------- v11: vendor documents straight through the inbox, no WhatsApp step ---------- */
+  function vNotify(body) {
+    toast('📦 ' + body); try { beep(); } catch (e) { } try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
+    if (window.Notification && Notification.permission === 'granted' && document.hidden) {
+      const opt = { body, icon: 'icons/icon-192.png', tag: 'lo-vendor' };
+      if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('LO Connect', opt) : new Notification('LO Connect', opt)).catch(() => { });
+      else try { new Notification('LO Connect', opt); } catch (e) { }
+    }
+  }
+  vendorIn = function (x) {
+    const t = String(x.p || ''), who = x.fn || 'Vendor';
+    try {
+      if (/^LV1:/.test(t)) {
+        const r = readLV(t); if (!r) return; renderAll(); if (openPo === r.o.id) renderPo();
+        vNotify(who + ': ' + (r.k === 'invoice' ? 'invoice ' + (r.o.pinv && r.o.pinv.no || '') + ' for ' + r.o.no : r.k === 'delivery' ? 'goods on the way for ' + r.o.no + ' – tick them when they arrive' : 'rates for ' + r.o.no));
+      } else { const r = lrApply(t, true); if (r && r.v) vNotify(who + ': ' + r.msg + ' – open Orders to order'); }
+    } catch (e) { }
+  };
+  async function inboxSend(to, p) {
+    const fb = await lcFb(), { F, db } = fb; let by = fb.uid;
+    try { const am = await authMods(); if (am.auth && am.auth.currentUser) by = am.auth.currentUser.uid; } catch (e) { }
+    await F.setDoc(F.doc(db, 'inbox', shortId(20)), { to, by, p, at: F.serverTimestamp(), fn: shop.name || '' });
+  }
+  const canApp = v => !!(v && v.lc && shop.code && !inClaude);
+  A.poSendApp = async (_, btn) => { const o = getPo(openPo), v = getSup(o.sid); if (!canApp(v)) return; try { if (btn) btn.disabled = true; await inboxSend(v.lc, lp1(o)); if (['draft'].includes(o.status)) o.status = 'sent'; o.appAt = Date.now(); save('o', o); renderPo(); renderOrders(); toast('Order sent to ' + v.name + ' in the app'); } catch (e) { toast('Not sent – check the internet'); if (btn) btn.disabled = false; } };
+  A.grnSendApp = async (_, btn) => { const o = getPo(openPo), v = getSup(o.sid); if (!canApp(v)) return; try { if (btn) btn.disabled = true; await inboxSend(v.lc, lg1(o)); o.grnAt = Date.now(); save('o', o); renderPo(); toast('Goods received sent to ' + v.name); } catch (e) { toast('Not sent – check the internet'); if (btn) btn.disabled = false; } };
+  const _rp2 = renderPo;
+  renderPo = function () {
+    _rp2.apply(this, arguments);
+    const o = getPo(openPo); if (!o) return; const v = getSup(o.sid);
+    if (canApp(v) && !o.dn && !o.pinv && o.items.length) $('pv-body').insertAdjacentHTML('afterbegin', `<div class="card" style="border-left:5px solid var(--y)"><div class="row"><div style="flex:1"><div class="h">${o.appAt ? 'Sent to ' + esc(v.name) + ' in the app' : esc(v.name) + ' uses ListOut Vendors'}</div><div class="mu">${o.appAt ? esc(new Date(o.appAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + ' · send again after changes' : 'Send this order straight to their app, no WhatsApp needed.'}</div></div><button class="btn bp bs" style="flex:0 0 auto" data-a="poSendApp">${o.appAt ? 'Send again' : 'Send in app'}</button></div></div>`);
+    const g = document.getElementById('grn-wa');
+    if (g && canApp(v)) g.insertAdjacentHTML('afterend', '<button class="btn bp" data-a="grnSendApp">Send in app</button>');
   };
   // orders tab: vendor price lists + purchase invoices
   $('po-list').insertAdjacentHTML('beforebegin', '<div id="vpl"></div>');

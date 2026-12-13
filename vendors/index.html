@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="lo-build" content="20261213-0010">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ListOut Vendors</title>
 <meta name="claude:search" content="ListOut Vendors is a phone app for distributors and wholesalers who supply electrical and plumbing shops. It keeps products, brands, pictures, rates, quantity schemes and stock; makes quotations and invoices; tracks shop accounts, collections, payments and dues; plans routes with order and delivery days; and sends offers and order reminders to shops on WhatsApp. An electrical, plumbing and hardware catalogue with brands for quick product setup, an Excel import template with every price, normal, level and per-shop special rates, with price lists shops can order from in LO Connect. Imports item lists from other billing software and exports bills to Tally and CSV. Cobalt blue with an orange-red and yellow logo, online business accounts with owner and staff logins on any phone. Installs on Android and iPhone as a phone app with its own icon and works offline.">
@@ -336,7 +335,7 @@ const isNew = p => p.added && daysSince(p.added) <= 15;
 const low = p => num(p.min) > 0 && num(p.stock) <= num(p.min);
 
 /* ================= documents (orders, quotes, invoices) ================= */
-const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: 'Invoice', ret: 'Return' };
+const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: 'Invoice' };
 const lineAmt = it => r2(num(it.qty) * num(it.rate) * (1 - num(it.disc) / 100));
 function inter(d) { const s = get('shops', d.shopId) || {}, a = String(biz.gstin || '').slice(0, 2), b = String(s.gstin || '').slice(0, 2); return !!(a && b && a !== b); }
 function totals(d) {
@@ -388,13 +387,14 @@ function readLP(t) {
   const d = unb64(m[1]), sd = d.s || {};
   let s = (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
   if (!s) { s = { id: uid(), name: sd.n || 'New shop', phone: ph10(sd.p), gstin: sd.g || '', address: sd.a || '', place: '', added: today() }; put('shops', s); }
+  if (sd.c && s.lc !== sd.c) { s.lc = String(sd.c); put('shops', s); }
   const dup = S.docs.find(x => x.kind === 'order' && x.shopId === s.id && d.no && x.poNo === d.no);
   if (dup) return { o: dup, dup: true };
   const o = { id: uid(), kind: 'order', no: nextNo('order'), poNo: d.no || '', date: today(), need: d.x || '', shopId: s.id, note: d.n || '', status: 'new', src: 'LO Connect', items: [], by: ME.name };
   (d.i || []).forEach(r => { const p = (r[5] && get('products', r[5])) || matchProduct(r[0], r[1], r[2]); const it = p ? lineFrom(p, num(r[3]), o.date, s.id) : { pid: '', name: r[0], size: r[1] || '', brand: r[2] || '', unit: r[4] || 'Nos', qty: num(r[3]), free: 0, rate: 0, disc: 0, gst: 18 }; it.asked = [r[0], r[1], r[2]].filter(Boolean).join(' '); o.items.push(it); });
   o.tot = totals(o).tot; put('docs', o); return { o };
 }
-const bizCard = () => ({ n: biz.name, p: ph10(biz.phone), g: biz.gstin || '' });
+const bizCard = () => ({ n: biz.name, p: ph10(biz.phone), g: biz.gstin || '', c: CLOUD ? CLOUD.code : '' });
 function lv1(d) { const o = d.kind === 'order' ? null : get('docs', d.fromOrder), dn = d.dnId && get('docs', d.dnId), inv = d.kind === 'invoice', del = d.kind === 'dn', x = totals(d);
   return 'LV1:' + b64({ v: 1, k: inv ? 'invoice' : del ? 'delivery' : 'quote', po: d.poNo || (o && o.poNo) || '', n: d.no, dn: del ? d.no : dn ? dn.no : '', d: d.date, s: bizCard(), t: inv ? { sub: x.sub, tax: x.tax, round: x.round, tot: x.tot, igst: x.inter ? 1 : 0 } : undefined, i: d.items.map(it => [it.name, it.size || '', it.brand || '', num(it.qty) + ((inv || del) ? num(it.free) : 0), it.unit || 'Nos', (inv || del) && num(it.free) ? r2(lineAmt(it) / (num(it.qty) + num(it.free))) : num(it.rate), it.pid || '', num(it.gst), it.hsn || '']) }); }
 // LG1: goods-received note from LO Connect for one of our delivery notes
@@ -402,6 +402,7 @@ function readLG(t) {
   const m = String(t || '').match(/LG1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
   const g = unb64(m[1]), sd = g.s || {};
   const sh = (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+  if (sh && sd.c && sh.lc !== sd.c) { sh.lc = String(sd.c); put('shops', sh); }
   const dn = S.docs.find(x => x.kind === 'dn' && x.no === g.dn && (!sh || x.shopId === sh.id));
   if (!dn) throw new Error('nodn');
   dn.items.forEach(it => { const r = (g.i || []).find(r => (r[5] && r[5] === it.pid) || (norm(r[0]) === norm(it.name) && norm(r[1]) === norm(it.size))); it.rcv = r ? num(r[3]) : 0; });
@@ -624,13 +625,13 @@ function docRow(d) {
   return `<div class="card li${d.kind === 'order' && d.status === 'new' ? ' ord' : ''}" data-a="docOpen" data-i="${d.id}"><div class="m"><b>${esc(s.name || 'No shop')}</b><span class="mu">${esc(d.no)} · ${esc(fmtD(d.date))} · ${d.items.length} items${d.src ? ' · ' + esc(d.src) : ''}</span></div><div class="r"><b class="amt">${num(d.tot) ? rs(d.tot) : ''}</b><span class="tag ${sv_[1]}">${esc(sv_[0])}</span></div></div>`;
 }
 function rSales() {
-  const segs = [['orders', 'Orders', 'orders'], ['dns', 'Delivery notes', 'dn'], ['invoices', 'Invoices', 'invoices'], ['quotes', 'Quotations', 'quotes'], ['returns', 'Returns', 'orders']].filter(s => can(s[2]));
+  const segs = [['orders', 'Orders', 'orders'], ['dns', 'Delivery notes', 'dn'], ['invoices', 'Invoices', 'invoices'], ['quotes', 'Quotations', 'quotes']].filter(s => can(s[2]));
   if (!segs.find(s => s[0] === SEG.sales)) SEG.sales = segs[0][0];
-  const kind = { orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn', returns: 'ret' }[SEG.sales];
+  const kind = { orders: 'order', quotes: 'quote', invoices: 'invoice', dns: 'dn' }[SEG.sales];
   let L = S.docs.filter(d => d.kind === kind).sort((a, b) => (b.date + b.no).localeCompare(a.date + a.no));
   if (DF) { const f = DF.toLowerCase(); L = L.filter(d => (d.no + ' ' + ((get('shops', d.shopId) || {}).name || '')).toLowerCase().includes(f)); }
   $('tab-sales').innerHTML = `<div class="seg" style="margin-top:10px">${segs.map(s => `<button class="${s[0] === SEG.sales ? 'on' : ''}" data-a="seg" data-i="sales" data-s="${s[0]}">${s[1]}</button>`).join('')}</div>
-   <div class="row">${kind === 'order' || kind === 'dn' || kind === 'ret' ? `<button class="btn bb" data-a="pasteOrder">${kind === 'dn' ? 'Paste goods-received from LO Connect' : kind === 'ret' ? 'Paste return from LO Connect' : 'Paste order from LO Connect'}</button>` : ''}<input type="search" id="d-q" placeholder="Search number or shop" value="${esc(DF)}" aria-label="Search"></div>
+   <div class="row">${kind === 'order' || kind === 'dn' ? `<button class="btn bb" data-a="pasteOrder">${kind === 'dn' ? 'Paste goods-received from LO Connect' : 'Paste order from LO Connect'}</button>` : ''}<input type="search" id="d-q" placeholder="Search number or shop" value="${esc(DF)}" aria-label="Search"></div>
    ${L.length ? L.slice(0, 200).map(docRow).join('') : `<div class="card empty">No ${KN[kind].toLowerCase()}s yet.</div>`}`;
 }
 
@@ -785,6 +786,7 @@ function actR() {
   A_.push(`<button class="btn bp" data-a="docSave">${D.kind === 'invoice' && !D.dnId ? (saved ? 'Save invoice' : 'Save invoice & take stock out') : D.kind === 'dn' && !saved ? 'Save & take stock out' : 'Save'}</button>`);
   if (saved && D.shopId) {
     A_.push(`<a class="btn bg" href="${esc(wa(s && s.phone, docText(get('docs', id))))}" target="_blank" rel="noopener" data-a="docSent">WhatsApp</a>`);
+    if (CLOUD && D.kind !== 'order') A_.push(`<button class="btn bb" data-a="docApp">${D.appAt ? 'Sent in app ✓ · again' : 'Send in app'}</button>`);
     A_.push(`<button class="btn bo" data-a="docCopy">Copy</button>`);
     if (canSave()) A_.push(`<button class="btn bo" data-a="docPdf">PDF</button>`);
     if (DESK && DESK.window) A_.push(`<button class="btn bo" data-a="docPrint">Print</button>`);
@@ -818,8 +820,7 @@ function shopSheet(s) {
   const b = sheet(s.name || 'New shop'), x = s;
   b.innerHTML = `<label class="pic" for="se-file" style="aspect-ratio:16/7" id="se-pic">${IMG['shop_' + x.id] ? `<img src="${esc(IMG['shop_' + x.id])}" alt="">` : 'Shop photo (optional)'}</label><input type="file" id="se-file" accept="image/*" hidden>
    <label for="se-name">Shop name</label><input id="se-name" value="${esc(x.name)}">
-   <button type="button" class="btn bs" id="se-pick" style="margin:6px 0 0;background:var(--soft);color:var(--b);font-weight:800">📇 Fill from phone contacts</button>
-   <div class="g2"><div><label for="se-person">Owner / contact</label><input id="se-person" autocomplete="name" value="${esc(x.person)}"></div><div><label for="se-phone">WhatsApp number</label><input id="se-phone" type="tel" autocomplete="tel-national" inputmode="numeric" maxlength="10" value="${esc(x.phone)}"></div></div>
+   <div class="g2"><div><label for="se-person">Owner / contact</label><input id="se-person" value="${esc(x.person)}"></div><div><label for="se-phone">WhatsApp number</label><input id="se-phone" type="tel" inputmode="numeric" maxlength="10" value="${esc(x.phone)}"></div></div>
    <div class="g2"><div><label for="se-place">Place</label><input id="se-place" value="${esc(x.place)}"></div><div><label for="se-route">Route</label><select id="se-route"><option value="">No route</option>${S.routes.map(r => `<option value="${r.id}"${r.id === x.routeId ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>
    <label for="se-level">Rates for this shop</label><select id="se-level"><option value="">Normal rate</option>${levels().map(l => `<option value="${l.id}"${l.id === x.level ? ' selected' : ''}>${esc(l.name)} rate</option>`).join('')}</select>
    <div class="mu">Rates set only for this shop (Shop → Special rates) come first.</div>
@@ -838,7 +839,7 @@ function shopView(s) {
   const r = get('routes', s.routeId), bal = shopBal(s.id), L = S.docs.filter(d => d.shopId === s.id).sort((a, b) => (b.date + b.no).localeCompare(a.date + a.no)).slice(0, 8);
   const b = sheet(s.name);
   b.innerHTML = `${IMG['shop_' + s.id] ? `<div class="pic" style="aspect-ratio:16/7;cursor:default;border:0"><img src="${esc(IMG['shop_' + s.id])}" alt=""></div>` : ''}
-   <div class="card"><div class="mu">${esc([s.person, s.place, r && r.name ? 'Route ' + r.name : ''].filter(Boolean).join(' · '))}</div><div>${esc(s.address || '')}</div><div class="mu">${esc(s.phone || 'No phone')}${s.gstin ? ' · GSTIN ' + esc(s.gstin) : ''}</div><div class="mu">Gets: ${esc(s.level && levels().find(l => l.id === s.level) ? levels().find(l => l.id === s.level).name + ' rate' : 'Normal rate')}${s.rates && Object.keys(s.rates).length ? ' + ' + Object.keys(s.rates).length + ' special rates' : ''}</div>
+   <div class="card"><div class="mu">${esc([s.person, s.place, r && r.name ? 'Route ' + r.name : ''].filter(Boolean).join(' · '))}</div><div>${esc(s.address || '')}</div><div class="mu">${esc(s.phone || 'No phone')}${s.gstin ? ' · GSTIN ' + esc(s.gstin) : ''}</div>${CLOUD ? `<div class="mu">${s.lc ? 'On LO Connect online – documents go straight to their app' : 'Not on LO Connect online (WhatsApp only)'}</div>` : ''}<div class="mu">Gets: ${esc(s.level && levels().find(l => l.id === s.level) ? levels().find(l => l.id === s.level).name + ' rate' : 'Normal rate')}${s.rates && Object.keys(s.rates).length ? ' + ' + Object.keys(s.rates).length + ' special rates' : ''}</div>
    ${can('accounts') ? `<div class="row" style="justify-content:space-between;margin-top:8px"><span>Balance</span><b class="ttl ${bal > 0 ? 'amt' : 'grn'}" style="font-size:24px">${rs(bal)}</b></div>${num(s.limit) && bal > num(s.limit) ? '<span class="tag r">Over credit limit</span>' : ''}` : ''}</div>
    <div class="g3"><a class="btn bg" href="${esc(wa(s.phone, ''))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn bo" href="tel:${esc(ph10(s.phone))}">Call</a><a class="btn bo" href="${esc(mapUrl(s))}" target="_blank" rel="noopener">Map</a></div>
    <div class="g2" style="margin-top:8px">${can('invoices') ? `<button class="btn bp" data-a="newDoc" data-i="invoice" data-s="${s.id}">New invoice</button>` : ''}${can('quotes') ? `<button class="btn bb" data-a="newDoc" data-i="quote" data-s="${s.id}">Quotation</button>` : ''}${can('collect') ? `<button class="btn bb" data-a="newMoney" data-i="in" data-s="${s.id}">Collect</button>` : ''}${can('accounts') ? `<button class="btn bo" data-a="stmt" data-i="${s.id}">Statement</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="order:" data-s="${s.id}">Ask for order</button>` : ''}${can('products') ? `<button class="btn bo" data-a="shopRates" data-i="${s.id}">Special rates${s.rates && Object.keys(s.rates).length ? ' (' + Object.keys(s.rates).length + ')' : ''}</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="prices:" data-s="${s.id}">Send price list</button>` : ''}${can('shops') ? `<button class="btn bo" data-a="shopEdit" data-i="${s.id}">Edit shop</button>` : ''}</div>
@@ -982,7 +983,8 @@ function ntSend() {
   e.innerHTML = `${sample ? `<label>Message preview (${esc(sample.s.name)})</label><div class="code">${esc(sample.m)}</div>` : '<div class="card empty">Nothing to send. Choose products or write a message.</div>'}
    ${sample && sample.m.length > 60000 ? '<div class="card red">This message is too long for WhatsApp. Choose one brand at a time.</div>' : ''}
    <div class="sh"><h2 style="font-size:18px">Send · ${done} of ${ok.length} sent</h2></div>
-   ${rows.map(r => { const okk = r.m && ph10(r.s.phone).length === 10; return `<div class="ln row"><b style="flex:1">${esc(r.s.name)}<span class="mu" style="display:block;font-weight:400">${esc(r.s.place || '')}${ph10(r.s.phone).length !== 10 ? ' · no WhatsApp number' : ''}</span></b>${okk ? `<a class="btn ${NT.sent[r.s.id] ? 'bo' : 'bg'}" style="flex:none;min-height:38px" target="_blank" rel="noopener" href="${esc(wa(r.s.phone, r.m))}" data-sent="${r.s.id}">${NT.sent[r.s.id] ? 'Sent ✓' : 'Send'}</a>` : ''}</div>`; }).join('')}`;
+   ${CLOUD && NT.type !== 'text' && sample ? `<button class="btn bb" style="width:100%;margin-bottom:6px" data-a="ntAppAll">Send in the app to every shop on LO Connect</button><div class="mu" style="margin-bottom:6px">Shops whose LO Connect is online get it straight in their app. The rest: WhatsApp below.</div>` : ''}
+   ${rows.map(r => { const okk = r.m && ph10(r.s.phone).length === 10; return `<div class="ln row"><b style="flex:1">${esc(r.s.name)}<span class="mu" style="display:block;font-weight:400">${esc(r.s.place || '')}${ph10(r.s.phone).length !== 10 ? ' · no WhatsApp number' : ''}</span></b>${NT.app && NT.app[r.s.id] ? '<span class="tag g">In app ✓</span>' : ''}${CLOUD && r.m && r.s.lc && NT.type !== 'text' && !(NT.app && NT.app[r.s.id]) ? `<button class="btn bb" style="flex:none;min-height:38px" data-a="ntApp" data-i="${r.s.id}">In app</button>` : ''}${okk ? `<a class="btn ${NT.sent[r.s.id] ? 'bo' : 'bg'}" style="flex:none;min-height:38px" target="_blank" rel="noopener" href="${esc(wa(r.s.phone, r.m))}" data-sent="${r.s.id}">${NT.sent[r.s.id] ? 'Sent ✓' : 'Send'}</a>` : ''}</div>`; }).join('')}`;
   if (done && !NT.logged) { NT.logged = 1; put('notes', { id: uid(), date: today(), type: NT.type, to: val('nt-to') || 'all', by: ME.name }); }
 }
 
@@ -1055,6 +1057,7 @@ function menuSheet() {
   items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
   if (can('products')) items.push(['supply', 'Item catalogue: what I supply']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
   if (can('users')) items.push(['users', 'Logins & roles']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
+  if (CLOUD && window.Notification && Notification.permission !== 'granted') items.unshift(['notifOn', 'Turn on notifications: new orders, goods received']);
   if (CLOUD) items.unshift(['showCode', 'Business code: ' + CLOUD.code]); else if (cloudOK() && ME.role === 'owner') items.unshift(['goCloud', 'Put this business online – staff on their own phones']);
   items.push(['myPw', 'Change my password']);
   b.innerHTML = (PWA_BTN() ? `<div class="inst">${PWA_BTN()}</div>` : '') + (DESK && DESK.notification ? '<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="deskNotif">Windows reminders: order days, new orders, low stock</button>' : '') + items.map(i => `<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="${i[0]}" data-i="${i[2] || ''}"${i[3] ? ` data-s="${i[3]}"` : ''}>${esc(i[1])}</button>`).join('') + '<button class="btn bp" style="width:100%;margin-top:16px" data-a="logout">Log out</button><div class="mu" style="margin-top:10px">' + (CLOUD ? 'Online business ' + CLOUD.code + ': every change reaches the other phones; a copy stays on this phone for offline use.' : 'Data is kept on this phone' + (COL ? ' and synced to your Claude account' : '') + '. Take a backup now and then.') + '</div>';
@@ -1541,6 +1544,7 @@ function applyDoc(mod, id, x, removed) {
 function cloudListen() {
   UNSUB.forEach(u => { try { u(); } catch (e) { } }); UNSUB = []; DENIED = 0;
   const { F, db } = FB, mods = ['shop', 'prices', 'crm', 'sales', 'stock'].concat(can('cost') ? ['costs'] : []);
+  listenInbox();
   return Promise.all(mods.map(mod => new Promise(res => {
     let first = true; const done = () => { if (first) { first = false; res(); } };
     UNSUB.push(F.onSnapshot(F.collection(db, 'shops', CLOUD.code, 'mods', mod, 'docs'), snap => {
@@ -1643,6 +1647,43 @@ async function cloudUserSave(u, isNew, pw) {
 }
 async function cloudUserDel(u) { const { F, db } = FB; await F.deleteDoc(F.doc(db, 'shops', CLOUD.code, 'members', u.id)); if (!/@/.test(u.login)) await F.deleteDoc(F.doc(db, 'shops', CLOUD.code, 'logins', u.login)).catch(() => { }); }
 async function cloudMyPw(oldPw, newPw) { const { Au, auth } = FB; const u = auth.currentUser; await Au.reauthenticateWithCredential(u, Au.EmailAuthProvider.credential(u.email, oldPw)); await Au.updatePassword(u, newPw); }
+
+
+/* ================= STRAIGHT TO LO CONNECT: documents through the shared inbox (no WhatsApp step) ================= */
+function vNotify(body) {
+  toast(body); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
+  try { if (window.Notification && Notification.permission === 'granted' && document.hidden) { const opt = { body, icon: 'icons/icon-192.png', tag: 'lo-vendors' }; if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('ListOut Vendors', opt) : new Notification('ListOut Vendors', opt)).catch(() => { }); else new Notification('ListOut Vendors', opt); } } catch (e) { }
+}
+function listenInbox() {
+  const { F, db } = FB;
+  UNSUB.push(F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', CLOUD.code)), snap => {
+    snap.docChanges().forEach(ch => {
+      if (ch.type === 'removed') return; const ref = ch.doc.ref;
+      F.runTransaction(db, async tx => { const d = await tx.get(ref); if (!d.exists()) return null; tx.delete(ref); return d.data(); }).then(v => { if (v) inboxIn(v); }).catch(() => { });
+    });
+  }, () => { }));
+}
+function inboxIn(v) {
+  const t = String(v.p || ''), who = v.fn || 'A shop';
+  try {
+    if (/^LP1:/.test(t)) { const r = readLP(t); if (!r) return; render(); if (!r.dup) vNotify('New order ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who)); }
+    else if (/^LG1:/.test(t)) { const dn = readLG(t); render(); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; vNotify(who + ' received ' + dn.no + (sh ? ' – ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : ' in full') + '. Make the invoice.'); }
+  } catch (e) { }
+}
+async function shopLc(s, force) {
+  if (!CLOUD || !FB || !s) return '';
+  if (s.lc) return s.lc;
+  const ph = ph10(s.phone); if (ph.length !== 10 || (!force && s.lcTry === today())) return '';
+  try {
+    const { F, db } = FB, q = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('phone', '==', ph), F.limit(5)));
+    const ms = d => { const t = d.data().at; return !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000; };
+    const c = q.docs.filter(d => d.id !== CLOUD.code).sort((a, b) => ms(b) - ms(a))[0];
+    if (c) { s.lc = c.id; delete s.lcTry; } else s.lcTry = today();
+    put('shops', s); return s.lc || '';
+  } catch (e) { return ''; }
+}
+async function inboxSend(to, p) { const { F, db, auth } = FB; await F.setDoc(F.doc(db, 'inbox', shortId(20)), { to, by: auth.currentUser.uid, p, at: F.serverTimestamp(), fn: biz.name || CLOUD.name || '' }); }
+const codeOf = m => (String(m || '').match(/(L[RFV]1:[A-Za-z0-9+\/=_-]+)/) || [])[1] || '';
 
 /* ================= actions ================= */
 const A = {
@@ -1753,6 +1794,14 @@ const A = {
   notify(i, el) { closeAll(); notifySheet(i || 'new', el && el.dataset.s); },
   /* settings, users */
   connect: connectSheet, impRun,
+  async docApp(_, btn) { const d = get('docs', D.id), s = get('shops', d.shopId); if (btn) btn.disabled = true; const lc = await shopLc(s, true); if (!lc) { toast(s.name + ' does not use LO Connect online yet – send it on WhatsApp'); if (btn) btn.disabled = false; return; }
+    try { await inboxSend(lc, lv1(d)); d.appAt = Date.now(); if (d.kind === 'quote' && d.status === 'draft') d.status = 'sent'; put('docs', d); D.appAt = d.appAt; D.status = d.status; actR(); render(); toast(KN[d.kind] + ' ' + d.no + ' sent to ' + s.name + ' in LO Connect'); } catch (e) { toast('Not sent – check the internet'); if (btn) btn.disabled = false; } },
+  async ntApp(sid, btn) { const s = get('shops', sid), m = ntMsg(s), c = codeOf(m); if (!c) return; if (btn) btn.disabled = true; try { const lc = await shopLc(s, true); if (!lc) { toast(s.name + ' is not on LO Connect online'); return; } await inboxSend(lc, c); NT.app = NT.app || {}; NT.app[sid] = 1; ntSend(); } catch (e) { toast('Not sent – check the internet'); } finally { if (btn) btn.disabled = false; } },
+  async ntAppAll(_, btn) { if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; } NT.app = NT.app || {}; let ok = 0, no = 0;
+    for (const s of ntTargets()) { if (NT.app[s.id]) continue; const c = codeOf(ntMsg(s)); if (!c) continue; const lc = await shopLc(s); if (!lc) { no++; continue; } try { await inboxSend(lc, c); NT.app[s.id] = 1; ok++; } catch (e) { no++; } }
+    if (ok && !NT.logged) { NT.logged = 1; put('notes', { id: uid(), date: today(), type: NT.type, to: val('nt-to') || 'all', by: ME.name, app: ok }); }
+    ntSend(); toast(ok ? 'Sent in the app to ' + ok + (ok === 1 ? ' shop' : ' shops') + (no ? '; ' + no + ' are not on LO Connect – use WhatsApp for them' : '') : 'No shop here uses LO Connect online yet – use WhatsApp'); },
+  async notifOn() { if (!window.Notification) { toast('Notifications are not available here'); return; } const r = await Notification.requestPermission(); toast(r === 'granted' ? 'Notifications on: new orders and goods received' : 'Notifications are off for this app'); closeAll(); },
   copyCode(c) { navigator.clipboard.writeText(c).then(() => toast('Code copied'), () => toast(c)); },
   supplyFirst() { closeAll(); supplySheet(true); },
   goCloud() { closeAll(); confirmBox('Make an online account for this business? Everything on this phone moves into it, and staff can then sign in on their own phones.', () => { ME = null; NAV = []; try { sessionStorage.removeItem('lv_me'); } catch (e) { } sv('lv_keep', null); showGate('new', false); }, 'Continue'); },
@@ -1909,107 +1958,7 @@ function pwaInit() {
 /* ================= start ================= */
 (() => { if (cloudResume()) return; let id = (() => { try { return sessionStorage.getItem('lv_me'); } catch (e) { return null; } })(); const k = ld('lv_keep', null); if (!id && k && k.until > Date.now()) id = k.id; const u = id && get('users', id); if (u && u.active !== false) startSession(u, !!(k && k.id === id)); else showGate(); })();
 loadImgs(); initDb(); initDesk(); pwaInit();
-
-/* ---- shops connected through LO Connect (their purchase orders came in as LP1 codes) in green ---- */
-{ const _sr = shopRow; shopRow = function (s) {
-  let h = _sr.apply(this, arguments);
-  try { const on = S.docs.some(d => d.shopId === s.id && d.src === 'LO Connect');
-    const b = on ? '<span style="display:inline-block;background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:999px;font-size:11px;font-weight:800;padding:1px 8px;margin-left:6px">● Connected · LO Connect</span>' : '<span style="display:inline-block;background:#f1f5f9;color:#64748b;border-radius:999px;font-size:11px;font-weight:700;padding:1px 8px;margin-left:6px">○ Not connected</span>';
-    h = h.replace(`<b>${esc(s.name)}</b>`, `<b>${esc(s.name)}${b}</b>`); } catch (e) { }
-  return h;
-}; }
-/* ===== Returns from shops: LO Connect sends LP1 with k 'ret'; accept = stock back in + credit (balance goes down) ===== */
-ST.credited = ['Credited', 'g'];
-{ const _rl = readLP; readLP = function (t) {
-  const m = String(t || '').match(/LP1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
-  const d = unb64(m[1]); if (d.k !== 'ret') return _rl.apply(this, arguments);
-  const sd = d.s || {};
-  let s = (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
-  if (!s) { s = { id: uid(), name: sd.n || 'New shop', phone: ph10(sd.p), gstin: sd.g || '', address: sd.a || '', place: '', added: today() }; put('shops', s); }
-  const dup = S.docs.find(x => x.kind === 'ret' && x.shopId === s.id && d.no && x.retNo === d.no);
-  if (dup) return { o: dup, dup: true };
-  const o = { id: uid(), kind: 'ret', no: nextNo('ret'), retNo: d.no || '', poNo: d.po || '', date: today(), shopId: s.id, note: d.n || '', status: 'new', src: 'LO Connect', items: [], by: (ME && ME.name) || '' };
-  (d.i || []).forEach(r => { const p = (r[5] && get('products', r[5])) || matchProduct(r[0], r[1], r[2]);
-    const it = p ? lineFrom(p, num(r[3]), o.date, s.id) : { pid: '', name: r[0], size: r[1] || '', brand: r[2] || '', unit: r[4] || 'Nos', qty: num(r[3]), free: 0, rate: 0, disc: 0, gst: 18 };
-    it.free = 0; if (r[6] !== '' && r[6] != null && num(r[6]) > 0) { it.rate = num(r[6]); it.auto = 0; } o.items.push(it); });
-  o.tot = totals(o).tot; put('docs', o); return { o };
-}; }
-{ const _sb = shopBal; shopBal = function (sid) { let b = _sb.apply(this, arguments); S.docs.forEach(d => { if (d.kind === 'ret' && d.shopId === sid && d.status === 'credited') b -= num(d.tot); }); return r2(b); }; }
-{ const _ar = actR; actR = function () {
-  _ar.apply(this, arguments);
-  try {
-    if (D.kind !== 'ret') return; const saved = get('docs', D.id), box = q('#de-act'); if (!box || !saved) return;
-    const g = box.querySelector('.g2');
-    if (D.status === 'credited') box.insertAdjacentHTML('afterbegin', '<div class="card"><b class="green">Credited.</b> Stock is back in and the shop\'s balance is lower by ' + rs(D.tot) + '.</div>');
-    else if (g && can('invoices')) g.insertAdjacentHTML('afterbegin', '<button class="btn bb" data-a="retAccept">Accept return &amp; credit</button>');
-  } catch (e) { }
-}; }
-{ const _dt = docText; docText = function (d) {
-  const t = _dt.apply(this, arguments); if (!d || d.kind !== 'ret') return t;
-  const L = t.split('\n'); const k = L.findIndex(x => /^LO Connect code/.test(x)); if (k > 0) L.splice(k - 1);
-  L[0] = L[0].replace('*RETURN ', '*CREDIT NOTE – RETURN ');
-  if (d.retNo) L.splice(2, 0, 'Your return ' + d.retNo);
-  if (d.status === 'credited' && d.shopId) L.push('Your balance now: ' + rs(shopBal(d.shopId)));
-  return L.join('\n');
-}; }
-A.retAccept = function () {
-  if (!saveDoc()) return; const d = get('docs', D.id); if (!d || d.status === 'credited') return;
-  d.items.forEach(it => { if (it.pid) adjStock(it.pid, num(it.qty) + num(it.free), 'Return ' + d.no, d.id); });
-  d.status = 'credited'; d.tot = totals(d).tot; put('docs', d); closeSheet(); docSheet(d); render(); toast('Return credited – stock back in');
-};
-
 }
-</script>
-<script>
-// ===== Update check: a newer version on the server shows "Update now" on the home page =====
-(function () {
- const mine = (document.querySelector('meta[name=lo-build]') || {}).content || '';
- async function check(manual) {
-  try { const t = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/<meta name="lo-build" content="([^"]+)"/), srv = m ? m[1] : '';
-   if (srv && srv !== mine) show(); else if (manual) alert('You have the latest version (' + mine + ').'); } catch (e) { if (manual) alert('Could not check – no internet?'); }
- }
- function show() {
-  if (document.getElementById('lo-upd-home')) return; const host = document.getElementById('tab-home'); if (!host) return;
-  const c = document.createElement('div'); c.id = 'lo-upd-home';
-  c.style.cssText = 'margin:10px 0 12px;background:linear-gradient(135deg,#fff7ed,#ffedd5);border:2px solid #f97316;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;font:600 14px system-ui,sans-serif;color:#7c2d12';
-  c.innerHTML = '<span style="font-size:28px">🆕</span><span style="flex:1"><b style="font-size:16px;display:block">A new version is ready</b><span style="font-size:12.5px;font-weight:600">Tap Update now to get the latest changes</span></span><button type="button" style="border:0;border-radius:12px;background:#f97316;color:#fff;font-weight:900;font-size:15px;padding:12px 16px">Update now</button>';
-  c.querySelector('button').onclick = () => window.loUpdateNow(); host.parentNode.insertBefore(c, host);
- }
- window.loUpdateNow = async function () {
-  try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } catch (e) { }
-  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { }
-  location.replace(location.pathname + '?v=' + Date.now() + location.hash);
- };
- window.loCheckUpdate = () => check(true);
- setTimeout(() => check(false), 3000); setInterval(() => { if (!document.hidden) check(false); }, 600000);
- document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
- if (/[?&]v=\d+/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
-})();
-</script>
-<script>// 📇 a contact from the phone: Android Chrome opens the phone's contact list; where that is not possible (iPhone, computer) a contact card (.vcf) can be picked – iPhone: Contacts → contact → Share Contact → Save to Files
-function vcfParse(t) {
- const un = String(t || '').replace(/\r?\n[ \t]/g, ''), fn = (un.match(/^FN(?:;[^:]*)?:(.*)$/mi) || [])[1], n = (un.match(/^N(?:;[^:]*)?:(.*)$/mi) || [])[1];
- const tel = (un.match(/^(?:item\d+\.)?TEL(?:;[^:]*)?:(.*)$/mi) || [])[1];
- const name = (fn || (n ? n.split(';').slice(0, 2).reverse().join(' ') : '')).replace(/\\,/g, ',').trim();
- return { name, tel: tel || '' };
-}
-function ph10x(v) { const d = String(v || '').replace(/\D/g, ''); return d.length > 10 ? d.slice(-10) : d; }
-function phoneContact() {
- return new Promise(async (res) => {
-  if ('contacts' in navigator && 'ContactsManager' in window) {
-   try { const c = await navigator.contacts.select(['name', 'tel'], { multiple: false }); if (c && c[0]) return res({ name: (c[0].name || [])[0] || '', tel: ph10x((c[0].tel || [])[0]) }); return res(null); } catch (e) { return res(null); }
-  }
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.vcf,text/vcard,text/x-vcard'; inp.style.display = 'none';
-  inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return res(null); const r = new FileReader(); r.onload = () => { const v = vcfParse(r.result); res(v.name || v.tel ? { name: v.name, tel: ph10x(v.tel) } : null); inp.remove(); }; r.readAsText(f); };
-  document.body.appendChild(inp);
-  try { (window.toast || (() => { }))('Pick a contact card (.vcf). iPhone: Contacts → the contact → Share Contact → Save to Files.'); } catch (e) { }
-  inp.click();
- });
-}
-
-document.addEventListener('click', async ev => { if (!ev.target || ev.target.id !== 'se-pick') return; const k = await phoneContact(); if (!k) return;
- const n = document.getElementById('se-person'), t = document.getElementById('se-phone'), sn = document.getElementById('se-name');
- if (k.name && n) n.value = k.name; if (k.name && sn && !sn.value.trim()) sn.value = k.name; if (k.tel && t) t.value = k.tel; });
 </script>
 </body>
 </html>
