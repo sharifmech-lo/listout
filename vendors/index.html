@@ -344,6 +344,13 @@ const gstReg = () => gstT() === 'regular';
 const docGt = d => d && (d.bt === 'nogst' || d.bt === 'est') ? 'none' : d && GSTT[d.gt] ? d.gt : gstT();   // each bill keeps the GST type it was saved with
 // bill type of one invoice or quotation: gst (as the business is set), nogst (no GST on this bill), est (estimate: no GST, no business name or details)
 const isEst = d => !!d && d.bt === 'est';
+// a tax invoice of a GST-registered business always carries the shop's details; any other bill may leave them out
+const sdLock = d => !!d && d.kind === 'invoice' && gstReg() && docGt(d) === 'regular';
+const showSd = d => sdLock(d) || !d || d.sd !== false;
+const showBal = d => !!d && d.kind === 'invoice' && !!d.shopId && d.sb !== false;
+// balance before this bill: kept when the bill is first saved, so a reprint later shows the same figures
+const prevBal = d => d.pb != null ? num(d.pb) : r2(shopBal(d.shopId) - (get('docs', d.id) && d.status !== 'cancelled' ? num(d.tot) : 0));
+const balRows = d => { const p = prevBal(d), t = num(d.tot != null ? d.tot : totals(d).tot); return [['Previous balance', p], ['This bill', t], ['Total balance', r2(p + t)]]; };
 const docTitle = x => isEst(x) ? 'Estimate' : x.kind === 'invoice' ? { regular: 'Tax invoice', comp: 'Bill of supply', none: 'Invoice' }[docGt(x)] : KN[x.kind];
 const COMP_NOTE = 'Composition taxable person, not eligible to collect tax on supplies';
 const lineAmt = it => r2(num(it.qty) * num(it.rate) * (1 - num(it.disc) / 100));
@@ -432,12 +439,12 @@ function lr1(shop, items) { return 'LR1:' + b64({ v: 1, k: 'prices', d: today(),
 function docText(d) {
   const s = get('shops', d.shopId) || {}, t = totals(d), L = [];
   L.push('*' + docTitle(d).toUpperCase() + ' ' + d.no + '*' + (isEst(d) ? '' : ' – ' + biz.name)); if (d.kind === 'invoice' && docGt(d) === 'comp') L.push('_' + COMP_NOTE + '_');
-  L.push('To: ' + (s.name || '') + (s.place ? ', ' + s.place : '')); L.push('Date: ' + fmtD(d.date) + (d.poNo ? ' · Your order ' + d.poNo : '')); L.push('');
+  if (showSd(d)) L.push('To: ' + (s.name || '') + (s.place ? ', ' + s.place : '')); L.push('Date: ' + fmtD(d.date) + (d.poNo ? ' · Your order ' + d.poNo : '')); L.push('');
   if (d.kind === 'dn') { d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + (num(it.qty) + num(it.free)) + ' ' + (it.unit || '') + (num(it.free) ? ' (incl. ' + num(it.free) + ' free)' : ''))); L.push(''); L.push('Please check the goods and tick what you received in LO Connect. The invoice follows for the received quantities.'); L.push(''); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : '')); L.push(''); L.push('LO Connect code (shops: paste this message in LO Connect):'); L.push(lv1(d)); return L.join('\n'); }
   d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + num(it.qty) + ' ' + (it.unit || '') + ' × ' + rs(it.rate) + (num(it.disc) ? ' less ' + num(it.disc) + '%' : '') + ' = ' + rs(lineAmt(it)) + (num(it.free) ? ' (+' + num(it.free) + ' free)' : '')));
   L.push(''); if (t.tax) { L.push('Amount: ' + rs(t.sub)); L.push('GST: ' + rs(t.tax)); }
   L.push('*Total: ' + rs(t.tot) + '*');
-  if (d.kind === 'invoice' && d.shopId) L.push('Your balance now: ' + rs(shopBal(d.shopId)));
+  if (showBal(d)) { L.push(''); balRows(d).forEach(([a, v], i) => L.push((i === 2 ? '*' : '') + a + ': ' + rs(v) + (i === 2 ? '*' : ''))); }
   if (biz.upi && d.kind === 'invoice' && !isEst(d)) L.push('UPI: ' + biz.upi);
   if (d.note) { L.push(''); L.push('Note: ' + d.note); }
   if (!isEst(d)) { L.push(''); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : '')); }
@@ -789,19 +796,25 @@ function docSheet(d) {
   b.innerHTML = `<div class="g2"><div><label for="de-shop">Shop</label><select id="de-shop" ${locked ? 'disabled' : ''}><option value="">Choose shop</option>${shops.map(s => `<option value="${s.id}"${s.id === D.shopId ? ' selected' : ''}>${esc(s.name)}${s.place ? ' – ' + esc(s.place) : ''}</option>`).join('')}</select></div><div><label for="de-date">Date</label><input id="de-date" type="date" value="${esc(D.date)}"></div></div>
    ${(D.kind === 'invoice' || D.kind === 'quote') ? `<label for="de-bt">Bill type</label><select id="de-bt" ${get('docs', D.id) ? 'disabled' : ''}><option value="gst"${!D.bt || D.bt === 'gst' ? ' selected' : ''}>${esc(gstReg() ? 'With GST (' + (D.kind === 'invoice' ? 'tax invoice' : 'quotation') + ')' : gstT() === 'comp' ? 'Bill of supply' : 'Invoice')}</option>${gstReg() ? `<option value="nogst"${D.bt === 'nogst' ? ' selected' : ''}>Without GST</option>` : ''}<option value="est"${D.bt === 'est' ? ' selected' : ''}>Estimate (no GST, no business name)</option></select>${get('docs', D.id) ? '<div class="mu">The bill type is fixed once the bill is saved.</div>' : ''}` : ''}
    <div id="de-info" class="mu" style="margin-top:4px"></div>
+   ${(D.kind === 'invoice' || D.kind === 'quote') ? `<div id="de-opt"></div>` : ''}
    ${D.kind === 'order' && D.poNo ? `<div class="mu">Shop's order no. ${esc(D.poNo)}${D.need ? ' · needed by ' + esc(fmtD(D.need)) : ''}</div>` : ''}
    <div id="de-lines"></div>
    ${locked ? '' : `<label for="de-q">Add item</label><input type="search" id="de-q" placeholder="Type name, size or brand" autocomplete="off"><div id="de-res"></div>`}
    <label for="de-note">Note</label><input id="de-note" value="${esc(D.note)}">
    <div id="de-tot"></div><div id="de-act"></div>`;
-  linesR(); totR(); actR(); infoR();
+  linesR(); totR(); actR(); infoR(); optR();
   b.addEventListener('input', ev => {
     const t = ev.target;
     if (t.dataset.l != null) { const it = D.items[+t.dataset.l], f = t.dataset.f; it[f] = t.value; if (f === 'rate') it.auto = 0; if (f === 'qty') { const p = get('products', it.pid); if (p) { if (it.auto) { it.rate = priceFor(p, num(it.qty), D.date, D.shopId); const r = q(`[data-l="${t.dataset.l}"][data-f="rate"]`); if (r) r.value = it.rate; } it.free = freeFor(p, num(it.qty)); const fr = q(`[data-l="${t.dataset.l}"][data-f="free"]`); if (fr) fr.value = it.free || ''; } } const a = q('#la-' + t.dataset.l); if (a) a.textContent = rs(lineAmt(it)); totR(); return; }
     if (t.id === 'de-q') resR(t.value);
     if (t.id === 'de-note') D.note = t.value;
   });
-  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'de-shop') { D.shopId = t.value; D.items.forEach(it => { const p = get('products', it.pid); if (p && it.auto) it.rate = priceFor(p, num(it.qty), D.date, D.shopId); }); linesR(); infoR(); totR(); } if (t.id === 'de-date') D.date = t.value; if (t.id === 'de-bt') { D.bt = t.value; linesR(); totR(); } });
+  b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'de-shop') { D.shopId = t.value; D.items.forEach(it => { const p = get('products', it.pid); if (p && it.auto) it.rate = priceFor(p, num(it.qty), D.date, D.shopId); }); linesR(); infoR(); totR(); } if (t.id === 'de-date') D.date = t.value; if (t.id === 'de-bt') { D.bt = t.value; linesR(); totR(); optR(); } if (t.id === 'de-sd') D.sd = t.checked; if (t.id === 'de-sb') D.sb = t.checked; });
+}
+function optR() {
+  const e = q('#de-opt'); if (!e) return; const L = sdLock(D), ro = D.status === 'cancelled' ? ' disabled' : '';
+  e.innerHTML = `<label class="row" style="gap:8px;margin-top:8px;font-weight:500"><input type="checkbox" id="de-sd"${showSd(D) ? ' checked' : ''}${L ? ' disabled' : ro}> Show shop details on the bill</label>${L ? '<div class="mu">A tax invoice always carries the shop\'s details.</div>' : ''}
+   ${D.kind === 'invoice' ? `<label class="row" style="gap:8px;margin-top:6px;font-weight:500"><input type="checkbox" id="de-sb"${D.sb !== false ? ' checked' : ''}${ro}> Show the shop's balance on the bill</label>` : ''}`;
 }
 function infoR() { const e = q('#de-info'); if (!e) return; const s = get('shops', D.shopId); e.textContent = s ? [s.phone, s.gstin ? 'GSTIN ' + s.gstin : '', can('accounts') ? 'Balance ' + rs(shopBal(s.id)) : ''].filter(Boolean).join(' · ') : ''; }
 function linesR() {
@@ -840,7 +853,7 @@ function saveDoc() {
   if (!D.items.length) { toast('Add at least one item'); return false; }
   const old = get('docs', D.id); D.items.forEach(it => { it.qty = num(it.qty); it.rate = num(it.rate); it.disc = num(it.disc); it.free = num(it.free); });
   if (!D.no) D.no = nextNo(isEst(D) ? 'est' : D.kind);
-  if (!GSTT[D.gt]) D.gt = gstT(); D.tot = totals(D).tot; D.by = D.by || ME.name; D.at = Date.now();
+  if (!GSTT[D.gt]) D.gt = gstT(); if (D.kind === 'invoice' && (!old || old.shopId !== D.shopId)) D.pb = r2(shopBal(D.shopId) - (old && old.status !== 'cancelled' && old.shopId === D.shopId ? num(old.tot) : 0)); D.tot = totals(D).tot; D.by = D.by || ME.name; D.at = Date.now();
   if (D.kind === 'dn') { D.posted = old ? old.posted : []; postInvoice(D); }
   if (D.kind === 'invoice') {
     if (D.dnId && !old) { const dn = get('docs', D.dnId); if (dn && dn.status !== 'invoiced') { dn.status = 'invoiced'; postInvoice(dn); put('docs', dn); } const o = get('docs', dn && dn.fromOrder); if (o) { o.status = 'done'; put('docs', o); } }
@@ -1040,9 +1053,9 @@ function printDoc(x) {
   let el = $('print'); if (!el) { el = document.createElement('div'); el.id = 'print'; document.body.appendChild(el); }
   const E = isEst(x);
   el.innerHTML = `<div class="ph"><div>${E ? '' : `<h1>${esc(biz.name)}</h1><div>${esc([biz.address || biz.place, biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join(' · '))}</div>`}</div><div style="text-align:right"><h2>${esc(docTitle(x).toUpperCase())}</h2><div>${esc(x.no)} · ${esc(fmtD(x.date))}</div>${x.poNo ? `<div>Your order ${esc(x.poNo)}</div>` : ''}</div></div>
-   ${x.kind === 'invoice' && docGt(x) === 'comp' ? `<p style="font-weight:600">${esc(COMP_NOTE)}</p>` : ''}<p><b>To: ${esc(s.name || '')}</b><br>${esc([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join(' · '))}</p>
+   ${x.kind === 'invoice' && docGt(x) === 'comp' ? `<p style="font-weight:600">${esc(COMP_NOTE)}</p>` : ''}${showSd(x) ? `<p><b>To: ${esc(s.name || '')}</b><br>${esc([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join(' · '))}</p>` : ''}
    <table><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th>${dn ? '' : `<th class="n">Rate</th><th class="n">${G ? 'GST' : 'Disc'}</th><th class="n">Amount</th>`}</tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}${num(it.free) ? ` (+${num(it.free)} free)` : ''}</td><td>${esc(it.hsn || '')}</td><td class="n">${dn ? num(it.qty) + num(it.free) : num(it.qty)} ${esc(it.unit || '')}</td>${dn ? '' : `<td class="n">${money(it.rate)}</td><td class="n">${G ? num(it.gst) + '%' : num(it.disc) ? num(it.disc) + '%' : ''}</td><td class="n">${money(lineAmt(it))}</td>`}</tr>`).join('')}</table>
-   ${dn ? '<p style="margin-top:30px">Received the above goods in good condition.<br><br>Signature: ____________________</p>' : `<table class="tt">${G ? `<tr><td>Amount</td><td class="n">${money(t.sub)}</td></tr>${t.inter ? `<tr><td>IGST</td><td class="n">${money(t.tax)}</td></tr>` : `<tr><td>CGST</td><td class="n">${money(t.tax / 2)}</td></tr><tr><td>SGST</td><td class="n">${money(t.tax / 2)}</td></tr>`}` : ''}${t.round ? `<tr><td>Round off</td><td class="n">${money(t.round)}</td></tr>` : ''}<tr><th>Total ₹</th><th class="n">${money(t.tot)}</th></tr></table>`}
+   ${dn ? '<p style="margin-top:30px">Received the above goods in good condition.<br><br>Signature: ____________________</p>' : `<table class="tt">${G ? `<tr><td>Amount</td><td class="n">${money(t.sub)}</td></tr>${t.inter ? `<tr><td>IGST</td><td class="n">${money(t.tax)}</td></tr>` : `<tr><td>CGST</td><td class="n">${money(t.tax / 2)}</td></tr><tr><td>SGST</td><td class="n">${money(t.tax / 2)}</td></tr>`}` : ''}${t.round ? `<tr><td>Round off</td><td class="n">${money(t.round)}</td></tr>` : ''}<tr><th>Total ₹</th><th class="n">${money(t.tot)}</th></tr>${showBal(x) ? balRows(x).map(([a, v], i) => `<tr>${i === 2 ? `<th>${a} ₹</th><th class="n">${money(v)}</th>` : `<td>${a}</td><td class="n">${money(v)}</td>`}</tr>`).join('') : ''}</table>`}
    ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${E ? '<p>This is an estimate, not a tax invoice.</p>' : `${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`}`;
   document.body.classList.add('printing');
   DESK.window.print().catch(() => toast('Printing is busy – click in the window and try again')).finally(() => document.body.classList.remove('printing'));
@@ -1063,8 +1076,9 @@ async function savePdf(d, name) { try { await saveBlob(name, d.output('blob')); 
 async function docPdf(x) {
   const J = await pdfLib(), d = new J({ unit: 'mm', format: 'a4' }), s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax;
   pdfHead(d, docTitle(x).toUpperCase(), x.no + '  ·  ' + fmtD(x.date), isEst(x));
-  let y = 38; d.setFont('helvetica', 'bold'); d.setFontSize(10); d.text('To: ' + (s.name || ''), 12, y); d.setFont('helvetica', 'normal'); d.setFontSize(9);
-  y += 5; d.text([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join('  ·  '), 12, y);
+  let y = 38; d.setFontSize(9);
+  if (showSd(x)) { d.setFont('helvetica', 'bold'); d.setFontSize(10); d.text('To: ' + (s.name || ''), 12, y); d.setFont('helvetica', 'normal'); d.setFontSize(9);
+  y += 5; d.text([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join('  ·  '), 12, y); } else y -= 5;
   if (x.kind === 'invoice' && docGt(x) === 'comp') { y += 5; d.setFont('helvetica', 'bold'); d.text(COMP_NOTE, 12, y); d.setFont('helvetica', 'normal'); }
   y += 8; const cols = [[12, '#'], [20, 'Item'], [108, 'HSN'], [126, 'Qty'], [146, 'Rate'], [166, G ? 'GST' : 'Disc'], [198, 'Amount']];
   const hdr = () => { d.setFillColor(234, 240, 255); d.rect(10, y - 4.5, 190, 7, 'F'); d.setFont('helvetica', 'bold'); cols.forEach((c, i) => d.text(c[1], c[0], y, i >= 3 ? { align: i === 6 ? 'right' : 'left' } : undefined)); d.setFont('helvetica', 'normal'); y += 7; };
@@ -1073,7 +1087,8 @@ async function docPdf(x) {
   y += 2; d.line(120, y, 200, y); y += 5;
   const tl = (a, b, bold) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.text(a, 140, y); d.text(b, 198, y, { align: 'right' }); y += 5.5; };
   if (G) { tl('Amount', money(t.sub)); if (t.inter) tl('IGST', money(t.tax)); else { tl('CGST', money(t.tax / 2)); tl('SGST', money(t.tax / 2)); } }
-  if (t.round) tl('Round off', money(t.round)); d.setFontSize(11); tl('Total ₹', money(t.tot), 1); d.setFontSize(9); d.setFont('helvetica', 'normal');
+  if (t.round) tl('Round off', money(t.round)); d.setFontSize(11); tl('Total Rs.', money(t.tot), 1); d.setFontSize(9); d.setFont('helvetica', 'normal');
+  if (showBal(x)) { y += 1; d.line(120, y - 3.5, 200, y - 3.5); balRows(x).forEach(([a, v], i) => tl(a + (i === 2 ? ' Rs.' : ''), money(v), i === 2)); d.setFont('helvetica', 'normal'); }
   y += 4; if (x.note) { d.text('Note: ' + x.note, 12, y); y += 6; } if (biz.upi && x.kind === 'invoice' && !isEst(x)) { d.text('UPI: ' + biz.upi, 12, y); y += 6; }
   if (isEst(x)) d.text('This is an estimate, not a tax invoice.', 12, y);
   else { if (biz.terms) d.text(d.splitTextToSize(biz.terms, 120), 12, y); d.text('For ' + biz.name, 198, 282, { align: 'right' }); }
@@ -2040,7 +2055,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v21';
+const APPV = 'v22';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
