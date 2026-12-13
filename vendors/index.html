@@ -2014,6 +2014,18 @@ function pwaInit() {
   if (isIOS() && !standalone()) { const g = $('g-inst'); g.innerHTML = PWA_BTN(); g.hidden = false; g.className = 'inst'; }
 }
 
+/* ================= new version: the page checks the copy online and offers to reload ================= */
+const APPV = 'v18';
+async function checkNew() {
+  if (!onWeb() || document.hidden || $('nv-upd')) return;
+  try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
+    if (m && m[1] !== APPV) { const b = document.createElement('div'); b.id = 'nv-upd'; b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);z-index:70;background:#131a2e;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.35);font-weight:600';
+      b.innerHTML = '<span style="flex:1">A new version of ListOut Vendors is ready</span><button class="btn bp" style="flex:none;min-height:38px">Update now</button>';
+      b.querySelector('button').onclick = async () => { try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.update().catch(() => { }))); } catch (e) { } location.reload(); };
+      document.body.appendChild(b); } } catch (e) { }
+}
+setTimeout(checkNew, 4000); setInterval(checkNew, 300000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNew(); });
+
 /* ================= start ================= */
 (() => { if (cloudResume()) return; let id = (() => { try { return sessionStorage.getItem('lv_me'); } catch (e) { return null; } })(); const k = ld('lv_keep', null); if (!id && k && k.until > Date.now()) id = k.id; const u = id && get('users', id); if (u && u.active !== false) startSession(u, !!(k && k.id === id)); else showGate(); })();
 loadImgs(); initDb(); initDesk(); pwaInit();
