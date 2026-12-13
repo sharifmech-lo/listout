@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1135">
+<meta name="lo-build" content="20261213-1150">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3617,7 +3617,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     e.items.forEach((it, i) => { if (it.how !== 'rule') return; const inp = $('r' + i), card = inp && inp.closest('.card'); const bd = card && [...card.querySelectorAll('.badge.b-c')].find(b => /saved match/i.test(b.textContent)); if (bd) { bd.textContent = 'Shop rule'; bd.className = 'badge b-q'; } });
   }
   // ⚠ NOT PRICED: shown in the inbox card and at the top of the list; no quotation (Send / WhatsApp / PDF / Copy) goes out while an item has no rate
-  const unpricedN = e => (e && e.items || []).filter(it => it.avail && it.price === '').length;
+  const unpricedN = e => e && e.npOk ? 0 : (e && e.items || []).filter(it => it.avail && it.price === '').length;
   window.lcUnpriced = unpricedN;
   { const _ec = enqCard; enqCard = function (e) { let h = _ec.apply(this, arguments); const n = unpricedN(e); if (n) { h = h.replace(/(\d+) priced/, `$1 priced · <b style="color:var(--rd)">⚠ ${n} not priced</b>`).replace('<div class="amt" style="margin-top:6px">', `<div style="margin-top:4px"><span class="badge b-no">${n} NOT PRICED</span></div><div class="amt" style="margin-top:4px;opacity:.55">`); } return h; }; }
   function blockIfUnpriced(ev) {
@@ -3630,7 +3630,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   document.addEventListener('click', ev => { const t = ev.target && ev.target.closest && ev.target.closest('#ev-sum [data-a="sent"], #ev-sum [data-a="pdf"], #ev-sum [data-a="copyQ"], #lc-send-btn'); if (t) blockIfUnpriced(ev); }, true);
 
   // 📲 Send to ListOut: the quotation goes straight into the electrician's ListOut app (rates, line amounts, discount, net total). Check cost and discount first.
-  function sendTotals(e) { const c = calc(e), fac = c.sub ? c.total / c.sub : 1; let cost = 0; e.items.forEach(it => { if (it.avail && it.price !== '' && it.sc) cost += num(it.cost) * num(it.qty); }); return { c, cost: r2(cost), pr: r2(c.total - cost), unp: e.items.filter(it => it.avail && it.price === '').length }; }
+  function sendTotals(e) { const c = calc(e), fac = c.sub ? c.total / c.sub : 1; let cost = 0; e.items.forEach(it => { if (it.avail && it.price !== '' && it.sc) cost += num(it.cost) * num(it.qty); }); return { c, cost: r2(cost), pr: r2(c.total - cost), unp: e.npOk ? 0 : e.items.filter(it => it.avail && it.price === '').length }; }
   const sendOpt = { app: true, wa: true, to: 'from' };
   function sendSheet() {
     const e = getEnq(openId); if (!e) return; const old = $('lc-send'); if (old) old.remove();
@@ -3775,7 +3775,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     b.innerHTML = costBox(e, r2(id === 'e-dpct' ? sub * (1 - Math.min(100, v) / 100) : id === 'e-damt' ? Math.max(0, sub - v) : v));
   });
   const gateOn = new Set();
-  const probs = e => (e.items || []).map((it, i) => ({ it, i })).filter(x => x.it.avail && (x.it.price === '' || x.it.how === 'check'));
+  const probs = e => (e.items || []).map((it, i) => ({ it, i })).filter(x => x.it.avail && ((x.it.price === '' && !e.npOk) || (x.it.price !== '' && x.it.how === 'check')));
   const whyP = it => it.price === '' ? (it.sc ? 'No rate' : 'Not matched · no rate') : 'Match not confirmed';
   function goProb(e, x) {
     document.querySelectorAll('.lc-fixme').forEach(n => n.remove()); document.querySelectorAll('.lc-fixcard').forEach(n => { n.classList.remove('lc-fixcard'); n.style.outline = ''; });
@@ -3799,9 +3799,10 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       <div class="h" style="font-size:18px;color:var(--rd)">⚠ ${list.length} item${list.length > 1 ? 's are' : ' is'} not ready</div>
       <div class="mu" style="margin:4px 0 8px">${[np && np + ' not priced', nc && nc + ' match not confirmed'].filter(Boolean).join(' · ')}. Fix ${list.length > 1 ? 'them' : 'it'} before the preview – the quotation can't go out like this.</div>
       <div style="max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${list.slice(0, 30).map(x => `<div style="padding:7px 10px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center"><span style="flex:1;font-size:13.5px">${x.i + 1}. ${esc([x.it.name, x.it.size, x.it.brand].filter(v => v && v !== '-').join(' · '))}</span><span class="badge b-no" style="flex:0 0 auto">${esc(whyP(x.it))}</span></div>`).join('')}</div>
+      ${np ? `<button class="btn bo bb" id="lcg-np" style="margin-top:10px;white-space:normal;text-align:left;display:block;width:100%">📋 Send without rates for the ${np} not-priced item${np > 1 ? 's' : ''} <span class="mu" style="display:block;font-size:12px;font-weight:400">They go at the bottom of the quotation under “Not priced – rate on request”, not in the total.</span></button>` : ''}
       <div class="g2" style="margin-top:12px"><button class="btn bo" id="lcg-x">Close</button><button class="btn bp" id="lcg-go">Go to item ${list[0].i + 1} →</button></div></div>`;
     document.body.appendChild(w);
-    w.addEventListener('click', ev => { if (ev.target === w || ev.target.id === 'lcg-x') w.remove(); if (ev.target.id === 'lcg-go') { w.remove(); goProb(e, list[0]); } });
+    w.addEventListener('click', ev => { const t = ev.target.closest ? ev.target.closest('button') || ev.target : ev.target; if (ev.target === w || t.id === 'lcg-x') w.remove(); if (t.id === 'lcg-go') { w.remove(); goProb(e, list[0]); } if (t.id === 'lcg-np') { e.npOk = true; save('e', e); w.remove(); renderEnq(); previewQ(); } });
   }
   async function previewQ() {
     const e = getEnq(openId); if (!e) return; const list = probs(e);
@@ -3893,12 +3894,14 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     g.fillStyle = '#0f172a'; g.font = '700 24px sans-serif'; const to = [e.customer && (SO ? 'Customer: ' : 'To: ') + e.customer, e.site && 'Site: ' + e.site].filter(Boolean).join('   '); if (to) { g.fillText(to, 50, y); y += 42; }
     const hdr = [y - 34, y + 16]; g.fillStyle = '#eef2ff'; g.fillRect(50, y - 30, W - 100, 44); g.fillStyle = '#0f172a'; g.font = '800 21px sans-serif';
     g.fillText('#', 60, y); g.fillText('Item', 100, y); g.textAlign = 'right'; g.fillText('Qty', W - 380, y); g.fillText('Rate', W - 220, y); g.fillText('Amount', W - 60, y); g.textAlign = 'left'; y += 44;
-    e.items.forEach((it, k) => {
+    const NP = it => it.avail && it.price === '', ordI = e.items.filter(it => !NP(it)).concat(e.items.filter(NP));
+    ordI.forEach((it, k) => {
+      if (NP(it) && (k === 0 || !NP(ordI[k - 1]))) { y += 8; cuts.push(y - 30); g.fillStyle = '#fef3c7'; g.fillRect(50, y - 30, W - 100, 42); g.fillStyle = '#92400e'; g.font = '800 20px sans-serif'; g.fillText('Not priced – rate on request (not in the total)', 60, y - 2); y += 44; }
       const nm = [it.name, it.size && it.size !== '-' ? it.size : '', bOf(it) ? '(' + bOf(it) + ')' : ''].filter(Boolean).join('  ') + (it.note ? ' ' + it.note : '');
       const ls = wrapT(nm, W - 560, '600 21px sans-serif'), h = ls.length * 28 + 14; cuts.push(y - 30);
       g.fillStyle = it.avail ? '#0f172a' : '#94a3b8'; g.font = '600 21px sans-serif'; g.fillText(String(k + 1), 60, y); ls.forEach((l, j) => g.fillText(l, 100, y + j * 28));
       g.textAlign = 'right'; g.fillText(num(it.qty) + ' ' + (it.unit || ''), W - 380, y);
-      if (!it.avail) g.fillText('Not supplying', W - 60, y); else { g.fillText(money(it.price), W - 220, y); g.font = '800 21px sans-serif'; g.fillText(money(num(it.price) * num(it.qty)), W - 60, y); }
+      if (!it.avail) g.fillText('Not supplying', W - 60, y); else if (it.price === '') { g.fillStyle = '#92400e'; g.fillText('Rate on request', W - 60, y); } else { g.fillText(money(it.price), W - 220, y); g.font = '800 21px sans-serif'; g.fillText(money(num(it.price) * num(it.qty)), W - 60, y); }
       g.textAlign = 'left'; g.fillStyle = '#e2e8f0'; g.fillRect(50, y + h - 24, W - 100, 1); y += h;
     });
     y += 16; cuts.push(y - 30); const tl = (a, b, big) => { g.fillStyle = '#0f172a'; g.font = (big ? '900 30px' : '600 23px') + ' sans-serif'; g.textAlign = 'right'; g.fillText(a, W - 280, y); g.fillText(b, W - 60, y); g.textAlign = 'left'; y += big ? 48 : 36; };
@@ -4407,6 +4410,15 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   { const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); try { fmCard(); } catch (er) { } return r; }; }
   try { fmCard(); } catch (er) { }
 })();
+
+
+// edited item name / size / brand: match it with SincA again (13 Dec 2026)
+{ const _is = A.itemSave; A.itemSave = function () {
+    const e = itemCtx === 'e' ? getEnq(openId) : null, k = e ? editItem : -1, b = e && k >= 0 ? JSON.stringify([e.items[k].name, e.items[k].size, e.items[k].brand]) : null, p0 = e && k >= 0 ? e.items[k].price : null;
+    const r = _is.apply(this, arguments);
+    try { if (e && k >= 0 && e.items[k]) { const it = e.items[k];
+      if (JSON.stringify([it.name, it.size, it.brand]) !== b) { if (it.price === p0 && !it.manual) it.price = ''; delete it.sc; delete it.how; delete it.cost; it.matched = null; autoFill(e, false); save('e', e); renderEnq(); if (it.sc) toast('Matched again: ' + ((SC.find(x => String(x.id) === String(it.sc)) || {}).name || 'SincA item')); } } } catch (er) { }
+    return r; }; }
 
 }
 
