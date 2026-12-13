@@ -15794,7 +15794,7 @@ function lxStatusB(s) {
 </script>
 <script id="lo-whatsnew" type="application/json">[
  {"b":"20261213-1730","t":"Add your own items in any section","d":"At the end of each card: + Add my item here. Several sizes at once, with brand. It stays on your phone; once ListOut approves it, it shows for everybody.","go":""},
- {"b":"20261213-1700","t":"Next button for sizes","d":"When a set has up to 8 sizes, a Next button above the keyboard moves to the next size box. On the last box it adds the item.","go":""},
+ {"b":"20261213-1700","t":"Next button for sizes","d":"When a set has up to 10 sizes, a Next button above the keyboard moves to the next size box. On the last box it adds the item.","go":""},
  {"b":"20261213-1530","t":"Fewer taps to make a list","d":"Recent customers show as buttons – one tap fills the details. No “How do you want to start?” unless you have templates. Electrical or Plumbing opens as you used last. The box you type in comes up to the middle of the screen. Every open section has a ✓ Done button, and a section closes itself after Add.","go":""},
  {"b":"20261213-1440","t":"Concealed plumbing: choose diverter, stop cock and tank","d":"In the Concealed Works smart calculator you can now pick the brand and type of the diverter (2/3/4-way, high or low flow), the stop cock (Jaquar by default) and the concealed flush tank (Half Frame by default, Full Frame or Without Frame). Your choice stays for next time.","go":""},
  {"b":"20261213-1320","t":"Share a list with your customer","d":"My Lists → 👤 Share with customer: the list goes to the customer’s ListOut (customer screen → Lists), so they can see it and ask shops for quotations.","go":""},
@@ -16161,10 +16161,10 @@ function lxStatusB(s) {
 })();
 </script>
 <script>
-/* Next button: in a set of 2–8 sizes, a button just above the keyboard moves to the next size box, so the thumb stays in one place.
+/* Next button: in a set of 2–10 sizes, a button just above the keyboard moves to the next size box, so the thumb stays in one place.
    On the last box it becomes "+ Add" (when the row has an Add button) or "Done". */
 (function lxNext() {
- const MAX = 8;
+ const MAX = 10;
  const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'lx-next';
  btn.style.cssText = 'position:fixed;right:12px;z-index:9998;display:none;border:0;border-radius:14px;background:#16a34a;color:#fff;font:900 16px system-ui,sans-serif;padding:12px 20px;box-shadow:0 6px 18px rgba(0,0,0,.25)';
  let cur = null;
