@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1150">
+<meta name="lo-build" content="20261213-1600">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3465,6 +3465,10 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       if (!new RegExp('\\b' + qk + '\\b', 'i').test(nm)) x.s -= rk && !same(rk) ? 0.45 : 0.3;
       if (qm && rm && rm !== qm) x.s -= 0.45; else if (qm && qm !== 'pvc' && !rm) x.s -= 0.1;
       if (qp !== /\bpoint\b/i.test(nm)) x.s -= 0.3; });
+    // a ceramic fuse holder (kit kat / rewirable fuse) is not an HRC fuse link or a black fuse
+    if (/ceramic|porcelain|kit\s*-?\s*kat|rewir|fuse\s*holder/i.test(q) && !/\bhrc\b|black\s*fuse|fuse\s*link/i.test(q)) res.forEach(x => { const nm = String(x.r.name || '');
+      if (/\bhrc\b|black\s*fuse|fuse\s*link|cylindrical|bolted|cartridge|\bdin\b|\bmcb\b|switch\s*fuse|sfu\b|fuse\s*unit|\bbase\b/i.test(nm)) x.s -= 0.6;
+      if (/kit\s*-?\s*kat|ceramic|porcelain|rewir/i.test(nm)) x.s += 0.3; });
     // a pipe is a pipe: not a bush / MTA / bend of the same size, and the material must agree
     if (!qk && /\bpipe\b/i.test(q)) res.forEach(x => { const nm = String(x.r.name || ''), rm = MAT(nm + ' ' + String(x.r.brand || ''));
       if (!/\bpipe\b/i.test(nm)) x.s -= 0.3; if (KIND.test(nm) || /\b(clamp|clip|saddle|step over)\b/i.test(nm)) x.s -= 0.45; if (qm && rm && rm !== qm) x.s -= 0.45; });
