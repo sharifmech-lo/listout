@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-0745">
+<meta name="lo-build" content="20261213-1120">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3422,6 +3422,8 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       pick: it => { const n = reN(szNum(it.size)); return find(new RegExp('^WALL PLUG\\s*' + n + '\\s*MM', 'i'), /rose/i) || find(new RegExp('WALL PLUG.*\\bWP' + n + '(?![\\d])', 'i')); } },
     { test: it => /cable\s*tie/i.test(it.name) && szNum(it.size),   // cable tie by length; packets of 100 → per piece when the list is in Nos
       pick: it => { const n = reN(szNum(it.size)), bl = /black/i.test(it.brand || ''); return (bl && find(new RegExp('^CABLE TIE BLACK\\s*' + n + '\\s*MM', 'i'))) || find(new RegExp('^CABLE TIE\\s*' + n + '\\s*MM', 'i')) || find(new RegExp('^CABLE TIE.*\\bCT' + n + '\\b', 'i')); } },
+    { test: it => /holder|batten/i.test(it.name + ' ' + it.size) && /angle/i.test(it.name + ' ' + it.size) && (/glass?io/i.test(it.size || '') || /gold\s*medal/i.test(it.brand || '')),   // Gold Medal Glassio 4x4 angle batten
+      pick: it => find(/GLASS?IO/i) || find(/GOLD\s*MEDAL.*ANGLE/i) },
     { test: it => /holder|batten/i.test(it.name + ' ' + it.size) && /pendant|pendent|angle/i.test(it.name + ' ' + it.size) && (!it.brand || /^(savic|-)$/i.test(String(it.brand).trim())),   // holders: Savic by default
       pick: it => /pendant|pendent/i.test(it.name + ' ' + it.size) ? find(/SAVIC PENDENT HOLDER/i) : (find(/SAVIC ANGLE BATTEN NORMAL/i) || find(/SAVIC ANGLE BATTEN/i)) },
     { test: it => /patta\s*clamp|ss\s*clamp/i.test(it.name) && !/pvc|astm|gi/i.test(it.brand || '') && PC[inchOf(it.size)],     // SS patta clamp: 1/2" = PC20, 3/4" = PC25, 1" = PC32 …
