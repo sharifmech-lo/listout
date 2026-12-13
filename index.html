@@ -11418,9 +11418,10 @@ V47P.boxes = {
  title: 'Metal Boxes & Co-Boxes',
  secs: [ { t: 'Metal Boxes & Co-Boxes', rows: [
   { k: 'mb', name: 'Metal Box', sel: [ { k: 'mat', label: 'Material', opts: ['GI', 'SS'], def: 'GI' } ],
-   brands: c => c.rs.sel.mat === 'SS' ? [] : ['GM', 'Gold Medal', 'Polycab', 'Legrand', 'Schneider'], defBrandFn: c => c.rs.sel.mat === 'SS' ? '' : 'GM', brandNone: false,
+   // SS: no brand unless one is picked (then it goes first: GM SS Metal Box 2MD)
+   brands: c => ['GM', 'Gold Medal', 'Polycab', 'Legrand', 'Schneider'], defBrandFn: c => c.rs.sel.mat === 'SS' ? '' : 'GM',
    tiles: ['1MD', '2MD', '3MD', '4MD', '6MD', '8MD', '12MD', '16MD', '18MD'], compact: true,
-   out: c => ({ name: lxBoxName(c.rs.sel.mat), size: c.tile.v, brand: c.rs.sel.mat === 'SS' ? '' : c.brand, unit: 'Nos' }) },
+   out: c => ({ name: lxBoxName(c.rs.sel.mat), size: c.tile.v, brand: c.brand || '', unit: 'Nos' }) },
   { k: 'cb', name: 'Co-Box', sel: [ { k: 'ty', label: 'Type', opts: ['Hole', 'Plain'] } ], brands: COBOX_BRANDS, tiles: ['3x3', '4x4', '6x3', '7x3.5', '8x6'], compact: true,
    out: c => ({ name: `Co-Box [${c.rs.sel.ty}]`, size: c.tile.v, unit: 'Nos' }) },
   { k: 'mba', name: 'Metal Box Adapter', noBrand: true, tiles: ['25 → 20 mm', '25 → 25 mm', '20 → 20 mm'], compact: true }
