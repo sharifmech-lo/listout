@@ -164,8 +164,8 @@ main{padding:12px;max-width:680px;margin:0 auto}
  <div id="po-list"></div>
  <div class="card">
   <div class="h">Supplier reply</div>
-  <div class="mu">Paste a quote or invoice message from LO Vendors (with its LV1 code). Rates and deliveries update the order and your costs.</div>
-  <textarea id="lv-box" style="min-height:80px;margin-top:8px" placeholder="LV1:..."></textarea>
+  <div class="mu">Paste a price list, offer, quotation, delivery note or invoice message from ListOut Vendors. Price lists open for ordering; delivery notes are ticked when goods arrive; invoices become purchase invoices.</div>
+  <textarea id="lv-box" style="min-height:80px;margin-top:8px" placeholder="LR1:... LV1:..."></textarea>
   <button class="btn bd bb" style="margin-top:8px" data-a="readLV">Read supplier reply</button>
  </div>
 </section>
@@ -727,8 +727,8 @@ function markQuoted(e) { ensureQNo(e); if (e.status === 'new') e.status = 'quote
 
 /* ---------- supplier orders (purchase orders) ---------- */
 let openPo = null, poF = 'open', pickCb = null;
-const PST = { draft: ['DRAFT', 'b-l', 'Draft'], sent: ['SENT', 'b-new', 'Sent to supplier'], confirmed: ['CONFIRMED', 'b-q', 'Confirmed by supplier'], partial: ['PART RECEIVED', 'b-ai', 'Part received'], delivered: ['RECEIVED', 'b-c', 'Fully received'], cancelled: ['CANCELLED', 'b-no', 'Cancelled'] };
-const poOpen = o => ['draft', 'sent', 'confirmed', 'partial'].includes(o.status);
+const PST = { draft: ['DRAFT', 'b-l', 'Draft'], sent: ['SENT', 'b-new', 'Sent to supplier'], confirmed: ['CONFIRMED', 'b-q', 'Confirmed by supplier'], dispatched: ['ON THE WAY', 'b-new', 'Delivery note received'], partial: ['PART RECEIVED', 'b-ai', 'Part received'], delivered: ['RECEIVED', 'b-c', 'Fully received'], cancelled: ['CANCELLED', 'b-no', 'Cancelled'] };
+const poOpen = o => ['draft', 'sent', 'confirmed', 'dispatched', 'partial'].includes(o.status);
 const poTotal = o => o.items.reduce((s, it) => s + (it.price === '' ? 0 : num(it.price) * num(it.qty)), 0);
 function nextOrderDay(v) { const d = v.days || []; if (!d.length) return ''; for (let i = 0; i < 7; i++) { const s = addDays(todayISO(), i); if (d.includes(parseD(s).getDay())) return s; } return ''; }
 function newPo(sid, items) {
@@ -808,8 +808,9 @@ function renderPo() {
   $('pv-sum').innerHTML = `<div class="in"><div class="tl big"><span>${o.items.length} items</span><span class="amt">${tot ? esc(rs(tot)) : ''}</span></div>
    <div class="g3"><a class="btn bg" href="${esc(wa(v.phone, poText(o)))}" target="_blank" rel="noopener" data-a="poSent">WhatsApp</a><button class="btn bd" data-a="poPdf">PDF</button><button class="btn bo" data-a="poCopy">Copy</button></div></div>`;
 }
+function lpShop(o) { const v = getSup(o.sid) || {}, to = (v.pl && v.pl.to) || {}; return { n: shop.name || to.n || '', p: ph10(shop.phone) || ph10(to.p), g: shop.gstin, a: shop.address || shop.place }; }
 function lp1(o) {
-  return 'LP1:' + b64({ v: 1, k: 'po', no: o.no, d: o.orderDate, x: o.expDate, n: o.note || '', s: { n: shop.name, p: ph10(shop.phone), g: shop.gstin, a: shop.address || shop.place }, i: o.items.map(it => [it.name, it.size || '', bOf(it), num(it.qty), it.unit || 'Nos']) });
+  return 'LP1:' + b64({ v: 1, k: 'po', no: o.no, d: o.orderDate, x: o.expDate, n: o.note || '', s: lpShop(o), i: o.items.map(it => [it.name, it.size || '', bOf(it), num(it.qty), it.unit || 'Nos', it.vid || '']) });
 }
 function poText(o) {
   const v = getSup(o.sid) || {}, L = [], tot = poTotal(o);
@@ -820,28 +821,40 @@ function poText(o) {
   if (tot) { L.push(''); L.push('Approx. total: ' + rs(tot)); }
   if (o.note) { L.push(''); L.push('Note: ' + o.note); }
   L.push(''); L.push('Deliver to: ' + [shop.name, shop.address || shop.place, shop.phone].filter(Boolean).join(', '));
-  L.push(''); L.push('LO Connect code (suppliers: paste this message in LO Vendors):'); L.push(lp1(o));
+  L.push(''); L.push('LO Connect code (suppliers: paste this message in ListOut Vendors):'); L.push(lp1(o));
   return L.join('\n');
 }
 function readLV(t) {
   const m = String(t || '').match(/LV1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
   const d = unb64(m[1]), sd = d.s || {};
-  let v = (ph10(sd.p).length === 10 && S.v.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.v.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
-  if (!v) { v = { id: uid(), name: sd.n || 'Supplier', person: '', phone: ph10(sd.p), place: '', gstin: sd.g || '', cats: '', brands: '', days: [], lead: '', credit: '', deliv: '', note: '' }; S.v.push(v); save('v', v); }
-  let o = S.o.find(x => d.po && x.no === d.po);
+  const v = supFromCode(sd);
+  let o = S.o.find(x => d.po && x.no === d.po && x.sid === v.id) || S.o.find(x => d.po && x.no === d.po) || (d.dn && S.o.find(x => x.dn && x.dn.no === d.dn && x.sid === v.id));
   if (!o) { o = newPo(v.id, []); o.status = 'confirmed'; }
+  const inv = d.k === 'invoice', del = d.k === 'delivery', ticked = o.items.some(x => x.recv !== '');
   (d.i || []).forEach(r => {
     const row = { name: r[0], size: r[1] || '', brand: r[2] || '', qty: num(r[3]), unit: normUnit(r[4]) };
-    let it = o.items.find(x => x.name.toLowerCase() === String(row.name).toLowerCase() && nsz(x.size) === nsz(row.size));
+    let it = (r[6] && o.items.find(x => x.vid === r[6])) || o.items.find(x => x.name.toLowerCase() === String(row.name).toLowerCase() && nsz(x.size) === nsz(row.size));
     if (!it) { it = Object.assign(row, { price: '', recv: '' }); o.items.push(it); }
+    if (r[6]) it.vid = r[6];
     if (r[5] != null && r[5] !== '') it.price = num(r[5]);
-    if (d.k === 'invoice') it.recv = num(r[3]);
+    if (r[7] != null && r[7] !== '') it.gst = num(r[7]);
+    if (del) it.dq = num(r[3]);
+    if (inv) { it.bq = num(r[3]); if (!ticked) it.recv = num(r[3]); }
   });
-  if (d.k === 'invoice') { o.deliv.invoice = d.n || o.deliv.invoice || ''; o.deliv.date = d.d || todayISO(); o.status = o.items.every(x => num(x.recv) >= num(x.qty)) ? 'delivered' : 'partial'; }
+  if (inv) {
+    o.pinv = { no: d.n || '', date: d.d || todayISO(), dn: d.dn || '', t: d.t || null, at: Date.now() };
+    o.deliv.invoice = d.n || o.deliv.invoice || ''; if (!o.deliv.date) o.deliv.date = d.d || todayISO();
+    o.status = o.items.every(x => num(x.recv) >= num(x.qty)) ? 'delivered' : 'partial';
+  } else if (del) { o.dn = { no: d.dn || d.n || '', date: d.d || todayISO() }; if (['draft', 'sent', 'confirmed'].includes(o.status)) o.status = 'dispatched'; }
   else if (['draft', 'sent'].includes(o.status)) o.status = 'confirmed';
   let costs = 0;
   o.items.forEach(it => { if (it.price === '') return; const p = bestMatch(it); if (p) { p.cost = num(it.price); p.sid = v.id; save('p', p); costs++; } });
-  save('o', o); return { o, costs };
+  save('o', o); return { o, costs, k: d.k };
+}
+function supFromCode(sd) {
+  let v = (ph10(sd.p).length === 10 && S.v.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.v.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+  if (!v) { v = { id: uid(), name: sd.n || 'Supplier', person: '', phone: ph10(sd.p), place: '', gstin: sd.g || '', cats: '', brands: '', days: [], lead: '', credit: '', deliv: '', note: '' }; S.v.push(v); save('v', v); }
+  return v;
 }
 
 /* ---------- PDF (quotes and orders) ---------- */
@@ -1061,7 +1074,8 @@ function micToggle() {
 
 /* ---------- actions ---------- */
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { await fn(); } finally { if (btn) btn.disabled = false; } }
-function lvApply(t) { try { const r = readLV(t); if (!r) return false; renderAll(); openPoV(r.o.id); toast('Supplier reply added to ' + r.o.no + (r.costs ? ' · ' + r.costs + ' costs updated' : '')); return true; } catch (e) { toast('This supplier code is not valid'); return true; } }
+let lrApply = () => false;
+function lvApply(t) { try { if (/L[RF]1:/.test(t) && !/LV1:/.test(t)) return lrApply(t); const r = readLV(t); if (!r) return false; renderAll(); openPoV(r.o.id); toast((r.k === 'invoice' ? 'Purchase invoice ' + r.o.pinv.no + ' added to ' : r.k === 'delivery' ? 'Delivery note on the way for ' : 'Supplier reply added to ') + r.o.no + (r.k === 'delivery' ? ' – tick items when they arrive' : r.costs ? ' · ' + r.costs + ' costs updated' : '')); return true; } catch (e) { toast('This supplier code is not valid'); return true; } }
 const A = {
   tab(n) { ['inbox', 'add', 'orders', 'contacts', 'prices', 'shop'].forEach(x => { $('tab-' + x).classList.toggle('on', x === n); const b = $('nv-' + x); if (b) b.classList.toggle('on', x === n); }); ['enq-view', 'po-view', 'sup-view'].forEach(v => $(v).classList.remove('open')); openId = null; openPo = null; window.scrollTo(0, 0); },
   pane(n) { ['text', 'file', 'voice'].forEach(x => $('pane-' + x).classList.toggle('on', x === n)); document.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', t.dataset.i === n)); },
@@ -1069,7 +1083,7 @@ const A = {
   filter(s) { fStatus = s; renderEnqs(); },
   readText() {
     const t = $('t-box').value.trim(); if (!t) { toast('Paste a list first'); return; }
-    if (/LV1:/.test(t)) { lvApply(t); $('t-box').value = ''; return; }
+    if (/L[VRF]1:/.test(t)) { lvApply(t); $('t-box').value = ''; return; }
     try { const lo = decodeLO(t); if (lo && lo.items.length) { openDraft(lo, 'listout'); return; } } catch (e) { }
     if (/enq=|^[A-Za-z0-9_\-+/=]{40,}$/.test(t)) { try { openDraft(decodeCode(t), 'link'); return; } catch (e) { } }
     const a = parseListOut(t); if (a.items.length) { openDraft(a, 'listout'); return; }
@@ -1168,7 +1182,7 @@ const A = {
   poReceived() { const o = getPo(openPo); o.items.forEach(it => { if (it.recv === '') it.recv = num(it.qty); }); if (!o.deliv.date) o.deliv.date = todayISO(); o.status = o.items.every(x => num(x.recv) >= num(x.qty)) ? 'delivered' : 'partial'; save('o', o); renderPo(); toast(o.status === 'delivered' ? 'Marked as received' : 'Some items are still pending'); },
   poDup() { const s = getPo(openPo), o = newPo(s.sid, s.items.map(it => ({ name: it.name, size: it.size, brand: it.brand, qty: it.qty, unit: it.unit, price: it.price, recv: '' }))); openPoV(o.id); toast('New order ' + o.no); },
   poDel() { confirmBox('Delete this order?', 'The supplier order will be removed.', 'Delete', () => { remove('o', openPo); A.closePo(); toast('Deleted'); }); },
-  readLV() { const t = $('lv-box').value.trim(); if (!t) { toast('Paste the supplier message first'); return; } if (!lvApply(t)) toast('No LV1 code found in this message'); else $('lv-box').value = ''; },
+  readLV() { const t = $('lv-box').value.trim(); if (!t) { toast('Paste the supplier message first'); return; } if (!lvApply(t)) toast('No ListOut Vendors code in this message'); else $('lv-box').value = ''; },
   /* contacts */
   cSeg(s) { cSeg = s; renderContacts(); },
   conNew() { if (cSeg === 'su') openSupV(null); else openCon(null); },
@@ -1255,7 +1269,7 @@ document.addEventListener('change', ev => {
         if (k === 'recv') it.recv = el.value === '' ? '' : Math.max(0, num(el.value));
         if (k === 'avail') { it.avail = el.value === '1'; it.availSet = 1; }
         if (k === 'price') { it.price = el.value === '' ? '' : Math.max(0, num(el.value)); if (!isPo && it.matched) { const m = S.p.find(p => p.id === it.matched); if (!m || m.price !== it.price) it.matched = null; } }
-        if (isPo && k === 'recv' && obj.items.some(x => x.recv !== '') && ['draft', 'sent', 'confirmed'].includes(obj.status)) obj.status = 'partial';
+        if (isPo && k === 'recv' && obj.items.some(x => x.recv !== '') && ['draft', 'sent', 'confirmed', 'dispatched'].includes(obj.status)) obj.status = 'partial';
         save(isPo ? 'o' : 'e', obj); isPo ? renderPo() : renderEnq();
       } else if (isPo) {
         if (k.startsWith('deliv.')) obj.deliv[k.slice(6)] = el.value.trim(); else obj[k] = el.value.trim();
@@ -2917,6 +2931,126 @@ A.skExport = async () => {
   saveFile('Stock ' + todayISO() + '.xlsx', new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
 };
 
+
+/* ================= LO Connect v9: vendor price lists, order from them, delivery notes, goods received, purchase invoices ================= */
+(function () {
+  const PLR = (it, q) => { let r = num(it.rate); (it.sl || []).forEach(([m, x]) => { if (num(q) >= num(m) && num(x) > 0) r = Math.min(r, num(x)); }); return r; };
+  const PLF = (it, q) => it.fr && num(it.fr[0]) > 0 ? Math.floor(num(q) / num(it.fr[0])) * num(it.fr[1]) : 0;
+  let PL = null; // { vid, q: {id: qty}, br: '', only: list of ids (offer) }
+  lrApply = function (t) {
+    const m = String(t || '').match(/(L[RF]1):([A-Za-z0-9+\/=_-]{8,})/); if (!m) return false;
+    const d = unb64(m[2]), v = supFromCode(d.s || {});
+    if (m[1] === 'LR1') {
+      v.pl = { d: d.d || todayISO(), at: Date.now(), to: d.to || null, i: (d.i || []).map(r => ({ id: r[0], name: r[1], size: r[2] || '', brand: r[3] || '', unit: normUnit(r[4]), rate: num(r[5]), mrp: num(r[6]), gst: num(r[7]), sch: r[8] || '', cat: r[9] || '', sl: r[10] || [], fr: r[11] || 0 })) };
+      save('v', v); renderAll(); openPl(v.id); toast(v.name + ': ' + v.pl.i.length + ' rates saved'); return true;
+    }
+    // LF1: new products / offers / order-day list. Rates update the saved list; the order screen opens with these items.
+    const items = (d.i || []).map(r => ({ id: r[6] || (r[0] + '|' + (r[1] || '') + '|' + (r[2] || '')), name: r[0], size: r[1] || '', brand: r[2] || '', unit: normUnit(r[3]), rate: num(r[4]), sch: r[5] || '', sl: [], fr: 0 }));
+    v.pl = v.pl || { d: d.d || todayISO(), at: Date.now(), i: [] };
+    items.forEach(n => { const o = v.pl.i.find(x => x.id === n.id || (x.name === n.name && x.size === n.size && x.brand === n.brand)); if (o) { o.rate = n.rate; o.sch = n.sch; n.id = o.id; n.sl = o.sl; n.fr = o.fr; } else v.pl.i.push(n); });
+    save('v', v); renderAll(); openPl(v.id, items.map(x => x.id)); toast(v.name + ': ' + ({ new: 'new products', offer: 'offers', order: 'order day list' }[d.t] || 'offer list')); return true;
+  };
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="pl-modal"><div class="sheet">
+   <div class="ttl" id="pl-title"></div><div class="mu" id="pl-sub"></div>
+   <input type="search" id="pl-q" placeholder="Search item, size, brand" aria-label="Search price list" style="margin-top:8px">
+   <div class="filters" id="pl-br" style="margin-top:8px;overflow-x:auto;flex-wrap:nowrap"></div>
+   <div id="pl-list" style="margin-top:6px"></div>
+   <div style="position:sticky;bottom:-16px;background:var(--card);padding:10px 0 4px;border-top:2px solid var(--y)"><div class="row"><div style="flex:1"><b id="pl-sum">No items yet</b><div class="mu" id="pl-sum2"></div></div><button class="btn bp" style="flex:0 0 auto" data-a="plOrder">Make order</button></div>
+   <button class="btn bo bb" style="margin-top:8px" data-a="closeModal" data-i="pl-modal">Close</button></div>
+  </div></div>`);
+  $('pl-modal').addEventListener('click', ev => { if (ev.target.id === 'pl-modal') ev.target.classList.remove('open'); });
+  function openPl(vid, only) {
+    const v = getSup(vid); if (!v || !v.pl) return;
+    PL = { vid, q: (PL && PL.vid === vid) ? PL.q : {}, br: '', only: only || null };
+    $('pl-title').textContent = v.name; $('pl-q').value = '';
+    $('pl-sub').textContent = (only ? only.length + ' items from the latest message · ' : v.pl.i.length + ' items · ') + 'rates of ' + fmtD(v.pl.d);
+    drawPl(); $('pl-modal').classList.add('open');
+  }
+  function drawPl() {
+    const v = getSup(PL.vid); if (!v) return; const all = v.pl.i, f = $('pl-q').value.toLowerCase().split(/\s+/).filter(Boolean);
+    const brands = [...new Set(all.map(x => x.brand).filter(Boolean))].sort();
+    $('pl-br').innerHTML = (PL.only ? `<button class="on" data-a="plBr" data-i="!only">This message</button><button data-a="plBr" data-i="">Full list</button>` : `<button class="${!PL.br ? 'on' : ''}" data-a="plBr" data-i="">All</button>`) + (PL.only ? '' : brands.map(b => `<button class="${PL.br === b ? 'on' : ''}" data-a="plBr" data-i="${esc(b)}">${esc(b)}</button>`).join('')) + `<button class="${PL.br === '!cart' ? 'on' : ''}" data-a="plBr" data-i="!cart">In order</button>`;
+    let L = all.filter(x => (!PL.only || PL.only.includes(x.id)) && (!PL.br || (PL.br === '!cart' ? num(PL.q[x.id]) > 0 : x.brand === PL.br)) && f.every(w => [x.name, x.size, x.brand, x.cat].join(' ').toLowerCase().includes(w)));
+    L = L.slice(0, 150);
+    $('pl-list').innerHTML = L.length ? L.map(x => { const q = num(PL.q[x.id]), r = PLR(x, q || 1), fr = PLF(x, q); return `<div class="card" style="margin:6px 0;padding:10px"><div class="row" style="align-items:flex-start"><div style="flex:1"><div class="h">${esc([x.name, x.size].filter(Boolean).join(' '))}</div><div class="mu">${esc([x.brand, x.unit].filter(Boolean).join(' · '))}${x.mrp ? ' · MRP ' + esc(rs(x.mrp)) : ''}</div>${x.sch ? `<div class="mu" style="color:var(--rr)">${esc(x.sch)}</div>` : ''}</div><div style="text-align:right;flex:0 0 auto"><div class="h amt">${esc(rs(r))}</div><div class="mu">per ${esc(x.unit)}</div></div></div>
+      <div class="row" style="margin-top:6px"><button class="btn bo bs" style="flex:0 0 44px" data-a="plStep" data-i="${esc(x.id)}" data-d="-1" aria-label="Less">−</button><input type="number" inputmode="decimal" min="0" data-plq="${esc(x.id)}" value="${q || ''}" placeholder="Qty" aria-label="Quantity of ${esc(x.name)}" style="text-align:center"><button class="btn bo bs" style="flex:0 0 44px" data-a="plStep" data-i="${esc(x.id)}" data-d="1" aria-label="More">+</button><div class="num" style="flex:0 0 96px;text-align:right">${q ? esc(rs(r * q)) + (fr ? `<div class="mu">+${fr} free</div>` : '') : ''}</div></div></div>`; }).join('') : '<div class="empty">Nothing matches.</div>';
+    sumPl();
+  }
+  function sumPl() {
+    const v = getSup(PL.vid), ids = Object.keys(PL.q).filter(id => num(PL.q[id]) > 0); let t = 0;
+    ids.forEach(id => { const x = v.pl.i.find(y => y.id === id); if (x) t += PLR(x, PL.q[id]) * num(PL.q[id]); });
+    $('pl-sum').textContent = ids.length ? ids.length + ' items · ' + rs(t) : 'No items yet'; $('pl-sum2').textContent = ids.length ? 'Before GST' : 'Type a quantity to add an item';
+  }
+  document.addEventListener('input', ev => {
+    const t = ev.target;
+    if (t.id === 'pl-q') { clearTimeout(t._t); t._t = setTimeout(drawPl, 200); }
+    if (t.dataset && t.dataset.plq) { PL.q[t.dataset.plq] = num(t.value); sumPl(); }
+  });
+  document.addEventListener('change', ev => { const t = ev.target; if (t.dataset && t.dataset.plq) drawPlKeep(t.dataset.plq); });
+  function drawPlKeep(id) { const y = $('pl-modal').querySelector('.sheet').scrollTop; drawPl(); $('pl-modal').querySelector('.sheet').scrollTop = y; }
+  A.plOpen = id => openPl(id);
+  A.plBr = b => { if (b === '!only') return; if (PL.only && b !== '!cart') PL.only = null; PL.br = b; drawPl(); };
+  A.plStep = (id, el) => { PL.q[id] = Math.max(0, num(PL.q[id]) + num(el.dataset.d)); drawPlKeep(id); };
+  A.plOrder = () => {
+    const v = getSup(PL.vid), ids = Object.keys(PL.q).filter(id => num(PL.q[id]) > 0);
+    if (!ids.length) { toast('Type a quantity for at least one item'); return; }
+    const items = ids.map(id => { const x = v.pl.i.find(y => y.id === id); const q = num(PL.q[id]); return x && { name: x.name, size: x.size, brand: x.brand, qty: q, unit: x.unit, price: PLR(x, q), recv: '', vid: x.id, gst: x.gst, free: PLF(x, q) }; }).filter(Boolean);
+    const o = newPo(v.id, items); o.fromPl = v.pl.d; save('o', o);
+    PL.q = {}; $('pl-modal').classList.remove('open'); A.tab('orders'); renderAll(); openPoV(o.id); toast('Order ' + o.no + ' ready – send it on WhatsApp');
+  };
+  // goods received (LG1) back to the vendor
+  function lg1(o) { return 'LG1:' + b64({ v: 1, k: 'grn', po: o.no, dn: (o.dn || {}).no || '', d: o.deliv.date || todayISO(), n: o.deliv.note || '', s: { n: shop.name, p: ph10(shop.phone) }, i: o.items.filter(it => it.dq != null || it.recv !== '').map(it => [it.name, it.size || '', it.brand || '', num(it.recv), it.unit || 'Nos', it.vid || '']) }); }
+  function grnText(o) {
+    const v = getSup(o.sid) || {}, L = ['*GOODS RECEIVED – ' + o.no + '*' + (shop.name ? ' – ' + shop.name : '')];
+    if (o.dn) L.push('Against delivery note ' + o.dn.no + (v.name ? ' of ' + v.name : '')); L.push('Received on ' + fmtD(o.deliv.date || todayISO())); L.push('');
+    o.items.forEach((it, i) => { const exp = it.dq != null ? num(it.dq) : num(it.qty); L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + num(it.recv) + ' ' + it.unit + (num(it.recv) < exp ? ' (of ' + exp + ', *' + (exp - num(it.recv)) + ' short*)' : ' ✓')); });
+    if (o.deliv.note) { L.push(''); L.push('Note: ' + o.deliv.note); }
+    L.push(''); L.push('Please bill for the received quantities.'); L.push(''); L.push('LO Connect code (suppliers: paste this message in ListOut Vendors):'); L.push(lg1(o));
+    return L.join('\n');
+  }
+  function setRecvStatus(o) { if (!o.deliv.date) o.deliv.date = todayISO(); if (o.items.some(x => x.recv !== '')) o.status = o.items.every(x => num(x.recv) >= num(x.qty)) ? 'delivered' : 'partial'; }
+  A.grnAll = () => { const o = getPo(openPo); o.items.forEach(it => { it.recv = it.dq != null ? num(it.dq) : num(it.qty); }); setRecvStatus(o); save('o', o); renderPo(); renderOrders(); toast('All ticked as received'); };
+  A.grnSent = () => { const o = getPo(openPo); o.grnAt = Date.now(); save('o', o); setTimeout(renderPo, 400); };
+  document.addEventListener('change', ev => {
+    const t = ev.target; if (!t.dataset || t.dataset.grn == null) return;
+    const o = getPo(openPo), it = o && o.items[+t.dataset.grn]; if (!it) return;
+    it.recv = t.checked ? (it.dq != null ? num(it.dq) : num(it.qty)) : 0; setRecvStatus(o); save('o', o); renderPo(); renderOrders();
+  });
+  document.addEventListener('pointerdown', ev => { const a = ev.target.closest && ev.target.closest('#grn-wa'); if (a) { const o = getPo(openPo), v = getSup(o.sid) || {}; a.href = wa(v.phone, grnText(o)); } }, true);
+  document.addEventListener('focusin', ev => { if (ev.target.id === 'grn-wa') { const o = getPo(openPo), v = getSup(o.sid) || {}; ev.target.href = wa(v.phone, grnText(o)); } });
+  // order view: delivery note ticking + purchase invoice
+  const _rp = renderPo;
+  renderPo = function () {
+    _rp.apply(this, arguments);
+    const o = getPo(openPo); if (!o) return; const v = getSup(o.sid) || {}, H = [];
+    if (o.dn) {
+      H.push(`<div class="card alert"><div class="h">Delivery note ${esc(o.dn.no)} · ${esc(fmtD(o.dn.date))}</div><div class="mu" style="margin:2px 0 6px">Tick each item when it arrives. Type a smaller number in Received below for a short supply.</div>
+       ${o.items.map((it, i) => it.dq == null ? '' : `<label class="tick" style="display:flex;gap:10px;align-items:center;padding:6px 0"><input type="checkbox" data-grn="${i}" ${it.recv !== '' && num(it.recv) >= num(it.dq) ? 'checked' : ''} style="width:22px;height:22px"><span style="flex:1">${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))} – ${esc(it.dq)} ${esc(it.unit)}${it.recv !== '' && num(it.recv) < num(it.dq) ? ` <b style="color:var(--rd)">(got ${esc(num(it.recv))})</b>` : ''}</span></label>`).join('')}
+       <div class="g2" style="margin-top:8px"><button class="btn bo" data-a="grnAll">All arrived</button><a class="btn bg" id="grn-wa" href="${esc(wa(v.phone, grnText(o)))}" target="_blank" rel="noopener" data-a="grnSent">Send goods-received</a></div>
+       ${o.grnAt ? `<div class="mu" style="margin-top:6px">Goods-received sent ${esc(new Date(o.grnAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}. The invoice comes next.</div>` : ''}</div>`);
+    }
+    if (o.pinv) {
+      const t = o.pinv.t, tot = t ? t.tot : poTotal(o), diff = o.items.filter(it => it.bq != null && num(it.bq) > num(it.recv));
+      H.push(`<div class="card" style="border-left:5px solid var(--y)"><div class="row"><div style="flex:1"><div class="h">Purchase invoice ${esc(o.pinv.no)}</div><div class="mu">${esc(v.name || '')} · ${esc(fmtD(o.pinv.date))}${o.pinv.dn ? ' · for ' + esc(o.pinv.dn) : ''}</div></div><div class="h amt">${esc(rs(tot))}</div></div>
+       ${t && t.tax ? `<div class="mu">Amount ${esc(rs(t.sub))} · ${t.igst ? 'IGST' : 'CGST + SGST'} ${esc(rs(t.tax))}${t.round ? ' · round off ' + esc(t.round) : ''}</div>` : ''}
+       ${diff.length ? `<div style="color:var(--rd);margin-top:6px"><b>Billed more than received:</b> ${diff.map(it => esc(it.name + ' ' + (it.size || '') + ': billed ' + it.bq + ', received ' + num(it.recv))).join('; ')}</div>` : '<div class="mu" style="margin-top:6px">Billed quantities match what you received.</div>'}</div>`);
+    }
+    if (H.length) $('pv-body').insertAdjacentHTML('afterbegin', H.join(''));
+  };
+  // orders tab: vendor price lists + purchase invoices
+  $('po-list').insertAdjacentHTML('beforebegin', '<div id="vpl"></div>');
+  const _ro = renderOrders;
+  renderOrders = function () {
+    _ro.apply(this, arguments);
+    const V = S.v.filter(v => v.pl && v.pl.i && v.pl.i.length), P = S.o.filter(o => o.pinv).sort((a, b) => (b.pinv.date || '').localeCompare(a.pinv.date || '')).slice(0, 8);
+    $('vpl').innerHTML = (V.length ? `<div class="card"><div class="h">Order from vendor price lists</div>${V.map(v => `<button class="sug" data-a="plOpen" data-i="${esc(v.id)}"><b>${esc(v.name)}</b><br><span class="mu">${v.pl.i.length} items · your rates of ${esc(fmtD(v.pl.d))}</span></button>`).join('')}</div>` : '<div class="card"><div class="mu">Vendors on ListOut Vendors can send you their price list with your rates. Paste it in <b>Supplier reply</b> below, then order from it here.</div></div>')
+      + (P.length ? `<div class="card"><div class="h">Purchase invoices</div>${P.map(o => `<button class="sug" data-a="openPo" data-i="${esc(o.id)}"><b>${esc(o.pinv.no)}</b> · ${esc((getSup(o.sid) || {}).name || '')}<br><span class="mu">${esc(fmtD(o.pinv.date))} · ${esc(rs(o.pinv.t ? o.pinv.t.tot : poTotal(o)))} · ${esc(o.no)}</span></button>`).join('')}</div>` : '');
+  };
+  // supplier view: open its price list
+  const _os = openSupV;
+  openSupV = function (id) { _os.apply(this, arguments); const v = id && getSup(id); if (v && v.pl && v.pl.i.length) $('sv-orders').insertAdjacentHTML('afterbegin', `<div class="card"><div class="row"><div style="flex:1"><div class="h">Price list</div><div class="mu">${v.pl.i.length} items · rates of ${esc(fmtD(v.pl.d))}</div></div><button class="btn bp bs" style="flex:0 0 auto" data-a="plOpen" data-i="${esc(id)}">Order from list</button></div></div>`); };
+})();
+
 linkAll(); renderAll(); aiNote(); fromHash(); initCaps(); initDb();
 
 /* ---- check the link with ListOut: is this device on the code ListOut sends to? ---- */
@@ -3031,7 +3165,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     L.push('Date: ' + fmtD(todayISO()) + (o.deliv && o.deliv.invoice ? ' · Your invoice: ' + o.deliv.invoice : '')); L.push('');
     o.items.filter(it => num(it.ret) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, bOf(it)].filter(Boolean).join(' ')} – ${num(it.ret)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
     if (o.retNote) { L.push(''); L.push('Reason: ' + o.retNote); }
-    L.push(''); L.push('Please send a credit note.'); L.push(''); L.push('LO Connect code (suppliers: paste this message in LO Vendors):'); L.push(pretCode(o));
+    L.push(''); L.push('Please send a credit note.'); L.push(''); L.push('LO Connect code (suppliers: paste this message in ListOut Vendors):'); L.push(pretCode(o));
     return L.join('\n');
   }
   function pretStock(o) {
