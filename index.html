@@ -10985,11 +10985,14 @@ function v47CompactEntry(c) {
  // a ceramic fuse holder is just "Fuse" with its ampere, Fybros when no brand was picked (shop rule, 13 Dec 2026): Fybros Fuse 32A
  const isCFuse = /\bceramic fuse holder\b/i.test(name) || (/^fuse holder\b/i.test(name.trim()) && tags.some(t => /^ceramic$/i.test(t)));
  if (isCFuse) { name = 'Fuse'; for (let k = tags.length - 1; k >= 0; k--) if (/^(ceramic|carrier \+ base)$/i.test(tags[k])) tags.splice(k, 1); }
+ // a bakelite fuse holder is called "Black Fuse" in the shop (13 Dec 2026): L&T Black Fuse 32A
+ const isBFuse = /\bbakelite fuse holder\b/i.test(name) || (/^fuse holder\b/i.test(name.trim()) && tags.some(t => /^bakelite$/i.test(t)));
+ if (isBFuse) { name = 'Black Fuse'; for (let k = tags.length - 1; k >= 0; k--) if (/^(bakelite|carrier \+ base)$/i.test(tags[k])) tags.splice(k, 1); }
  if (isMetalBox) { name = name.replace(/^Modular Metal Box/i, 'Metal Box'); if (tags.some(t => /^SS$/i.test(t)) && !/^SS /i.test(name)) name = 'SS ' + name; }
  name = name.replace(/\s+[–—]\s+/g, ' ').replace(/\s+-\s+/g, ' ');
  const tg = tags.map(t => V47_TAG_MAP[t.toLowerCase()] || t).filter(t => !(isMetalBox && /^(GI|SS)$/i.test(t)) && !(isConduit && /^Black$/i.test(t)) && !(isPlate && /^White$/i.test(t)))   // understood: GI box, black pipe, white plate.sort((a, b) => (/ISI/.test(b) ? 1 : 0) - (/ISI/.test(a) ? 1 : 0));
  const sz = String(c.size || '').trim();
- const size = (!sz || sz === '-' || /^standard$/i.test(sz) || (isPlate && /^white$/i.test(sz)) || name.toLowerCase().includes(sz.toLowerCase())) ? '' : (isCFuse ? sz.replace(/(\d)\s+A\b/i, '$1A') : sz);
+ const size = (!sz || sz === '-' || /^standard$/i.test(sz) || (isPlate && /^white$/i.test(sz)) || name.toLowerCase().includes(sz.toLowerCase())) ? '' : (isCFuse || isBFuse ? sz.replace(/(\d)\s+A\b/i, '$1A') : sz);
  const b = String(c.brand || '').trim() || (isCFuse ? 'Fybros' : '');
  const brand = (!b || ['standard', 'non brand', 'custom', '-', 'none'].includes(b.toLowerCase()) || name.toLowerCase().includes(b.toLowerCase())) ? '' : b;
  // ListOut's naming rule (13 Dec 2026): Brand Model Item Size Gauge / type – one space between, no dots or brackets (GM Metal Box 2MD)
