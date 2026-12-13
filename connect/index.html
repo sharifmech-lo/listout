@@ -4677,16 +4677,24 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   const KNOWN_SERIES = ['allzy', 'myrius', 'myrius next gen', 'arteor', 'arteor advance', 'lyncus', 'mylinc', 'britzy', 'roma', 'roma plus', 'penta', 'zen', 'ziva', 'woods', 'vision', 'regent', 'livia', 'opale', 'zencelo', 'unica', 'unica pure', 'miluz', 'lara', 'clipsal', 'neo', 'coral', 'fabio', 'athena', 'verona', 'magnus', 'g9', 'g10', 'casa viva', 'zurico', 'gx', 'levana', 'etira', 'akina', 'trivo', 'e square', 'esquare', 'gamma', 'air', 'curve', 'grazia', 'tripper', 'glassio'];
 
   // ---------- the shop's rules (kept in the shop's cloud) ----------
-  const PREF_DEF = `# Brand (+ item group) = series given when the list names only the brand
+  // every shop starts with no shop rules of its own: it adds its series, codes and brands here
+  const PREF_GEN = `# Brand (+ item group) = series given when the list names only the brand, e.g.
+# Legrand switches = Allzy
+# Your price list codes: a list line with all these words (in any order) is this item; -word: not when the line has it, e.g.
+# code jb 2way 20mm -deep -led = JB2
+# Preferred brands per item group are set with ⭐ Preferred brands below`;
+  // Chakkingal Traders' own rules (owner, 13 Dec 2026): only for that shop
+  const PREF_CHAK = `# Brand (+ item group) = series given when the list names only the brand
 L&T = Tripper
 Elleys switches = E Square | Esquare
 Legrand switches = Allzy
 Schneider switches = Livia
-# Your price list codes: a list line with all these words is this item (-word: not when the line has it)
+# Your price list codes: a list line with all these words (in any order) is this item (-word: not when the line has it)
 code jb 1way 20mm -deep -led = JB1
 code jb 2way 20mm -deep -led = JB2
 code bend 20mm = B20
 # Preferred brands per item group are set with ⭐ Preferred brands below`;
+  const PREF_DEF = PREF_CHAK;
   const ALIAS_DEF = `les = Elleys
 l.e.s = Elleys
 ellys = Elleys
@@ -4720,16 +4728,25 @@ a plus = Aplus`;
     [/\b(?:half\s*inch|ara\s*inch|arainch|half\s*")/g, ' 1/2" ', 'half inch / ara inch = 1/2"'],
     [/\b(?:one\s*inch|onnu\s*inch)\b/g, ' 1" ', 'one inch = 1"']
   ];
-  const PB_DEF = { fuses: ['A+'], flex: ['GM'], jb: ['Polycab'] };   // Chakkingal, 13 Dec 2026
-  const DEF = () => ({ pref: PREF_DEF, words: 'ceramic fuse holder = fuse\nfuse holder = fuse', alias: ALIAS_DEF, pb: JSON.parse(JSON.stringify(PB_DEF)), ai: true, at: 0 });
+  const PB_CHAK = { fuses: ['A+'], flex: ['GM'], jb: ['Polycab'] };
+  const isChak = () => { try { return /chakk?ingal/i.test([shop && shop.name, typeof ACC !== 'undefined' && ACC && ACC.name].join(' ')); } catch (e) { return false; } };
+  // starting rules: brand names are for everyone; series, codes, preferred brands and shop words belong to one shop
+  const DEF = () => isChak()
+    ? { pref: PREF_CHAK, words: 'ceramic fuse holder = fuse\nfuse holder = fuse', alias: ALIAS_DEF, pb: JSON.parse(JSON.stringify(PB_CHAK)), ai: true, auto: 'chak', at: 2 }
+    : { pref: PREF_GEN, words: '', alias: ALIAS_DEF, pb: {}, ai: true, auto: 'gen', at: 2 };
   let R = ld('lc_mrules', null);
-  if (!R) {   // first time: take over the shop words and brand series kept on this phone so far
-    R = DEF(); const ow = ld('lc_syn', null), os = ld('lc_series', null);
-    if (ow != null && ow.trim()) R.words = ow;
-    if (os && os.trim()) os.split('\n').forEach(l => { if (l.trim() && !R.pref.toLowerCase().includes(l.trim().toLowerCase())) R.pref += '\n' + l.trim(); });
-    R.at = 1; svl('lc_mrules', R);
+  // rules nobody has saved yet (the first build gave every shop Chakkingal's) follow the shop: Chakkingal's own, or empty
+  if (!R || R.auto || num(R.at) <= 1) {
+    const ow = R ? '' : ld('lc_syn', null), os = R ? '' : ld('lc_series', null);
+    R = DEF();
+    if (ow != null && ow.trim()) R.words = ow;   // shop words / brand series this phone had before
+    if (os && os.trim() && os.trim() !== 'L&T = Tripper') os.split('\n').forEach(l => { if (l.trim() && !R.pref.toLowerCase().includes(l.trim().toLowerCase())) R.pref += '\n' + l.trim(); });
+    svl('lc_mrules', R);
   }
-  if (!R.pb) { R.pb = JSON.parse(JSON.stringify(PB_DEF)); if (!/^\s*code /m.test(R.pref)) R.pref = R.pref.replace(/\n# Brand given when[\s\S]*$/, '') + '\n' + PREF_DEF.slice(PREF_DEF.indexOf('# Your price list codes')); svl('lc_mrules', R); }   // rules saved before preferred brands and codes
+  function followShop() {   // the shop's name becomes known after sign-in: starting rules follow it
+    if (!R.auto || R.auto === (isChak() ? 'chak' : 'gen')) return false;
+    setRules(DEF(), true); try { rulesCard(true); } catch (e) { } return true;
+  }
   svl('lc_syn', ''); svl('lc_series', '');   // the older per-phone lists are now inside these rules
 
   let PREF = [], DEFB = {}, ALIAS = [], WORDS = [], CODES = [];
@@ -4841,22 +4858,24 @@ a plus = Aplus`;
     F.setDoc(F.doc(db, 'shops', ACC.code, 'mods', 'prices', 'docs', 'mr_rules'), { k: 'mr', d: JSON.stringify(R), t: F.serverTimestamp(), by: LCFB.uid }).catch(() => { });
   }
   function setRules(v, fromCloud) {
-    R = Object.assign(DEF(), v); svl('lc_mrules', R); parse(); BR = null;
+    R = Object.assign(DEF(), v); if (!v.auto) R.auto = false; svl('lc_mrules', R); parse(); BR = null;
     if (SC.length) scIndex();
     if (!fromCloud) push();
   }
   { const _ap = applyShared;
     applyShared = function (key, data, del) {
-      if (key === 'mr_rules') { if (!del && data && num(data.at) > num(R.at)) { setRules(data, true); try { rulesCard(); } catch (e) { } } return; }
+      if (key === 'mr_rules') { if (!del && data && !data.auto && num(data.at) > 2 && (R.auto || num(data.at) > num(R.at))) { setRules(data, true); try { rulesCard(); } catch (e) { } } return; }
       return _ap.apply(this, arguments);
     }; }
   // on sign-in: the newer of this phone's rules and the shop's cloud rules wins
   async function sync() {
     if (typeof ACC === 'undefined' || !ACC || !LCFB || !LCFB.F) return;
     try { const { F, db } = LCFB, d = await F.getDoc(F.doc(db, 'shops', ACC.code, 'mods', 'prices', 'docs', 'mr_rules'));
-      const c = d.exists() ? JSON.parse(d.data().d) : null;
-      if (c && num(c.at) > num(R.at)) { setRules(c, true); try { rulesCard(); } catch (e) { } if (openId) renderEnq(); }
-      else if (!c || num(c.at) < num(R.at)) push();
+      followShop();
+      const c = d.exists() ? JSON.parse(d.data().d) : null, cOwn = c && !c.auto && num(c.at) > 2;
+      if (cOwn && (R.auto || num(c.at) > num(R.at))) { setRules(c, true); try { rulesCard(); } catch (e) { } if (openId) renderEnq(); }
+      else if (!R.auto && (!c || c.auto || num(c.at) < num(R.at))) push();
+      else if (c && (c.auto || num(c.at) <= 2) && R.auto) F.deleteDoc(F.doc(db, 'shops', ACC.code, 'mods', 'prices', 'docs', 'mr_rules')).catch(() => { });   // starting rules pushed by the first build: not the shop's own
     } catch (e) { }
   }
   { const _as = accStart; accStart = async function () { const r = await _as.apply(this, arguments); if (r) setTimeout(sync, 2500); return r; }; }
@@ -4868,7 +4887,7 @@ a plus = Aplus`;
     let c = $('lc-rules-card'); if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'lc-rules-card'; mc.after(c); }
     if (!force && c.contains(document.activeElement) && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName)) return;
     c.innerHTML = `<div class="h">⚙ Matching rules – your shop's preferences</div>
-     <div class="mu" style="margin:4px 0 8px">How lists from ListOut are matched to your price list. Saved for every phone and computer of the shop.</div>
+     <div class="mu" style="margin:4px 0 8px">How lists from ListOut are matched to <b>your</b> price list: your own series, codes and brands, only for your shop. Saved for every phone and computer of the shop.${R.auto ? ' <b>Not saved yet</b> – these are the starting rules.' : ''}</div>
      <label for="lr-pref" style="margin-top:0">Brand series and default brands</label>
      <textarea id="lr-pref" rows="8" style="width:100%;font-size:14px">${esc(R.pref)}</textarea>
      <div class="mu" style="font-size:12.5px">One per line. <b>code jb 1way 20mm -deep = JB1</b>: a list line with all these words (and not "deep") is your item JB1. <b>Legrand switches = Allzy</b>: a switch, socket or plate with brand Legrand and no series is given Allzy. <b>L&amp;T = Tripper</b>: for every L&amp;T item. <b>default switches = Legrand Allzy</b>: switches with no brand. Groups: ${Object.keys(GROUPS).join(', ')}. A series can have other spellings after <b>|</b>.</div>
@@ -4894,11 +4913,11 @@ a plus = Aplus`;
     const pd = ev.target && ev.target.closest && ev.target.closest('[data-pbdel],[data-pbup]');
     if (pd) { const [g, j] = (pd.dataset.pbdel || pd.dataset.pbup).split('|'), pb = JSON.parse(JSON.stringify(R.pb || {})), a = pb[g] || [];
       if (pd.dataset.pbdel != null) a.splice(+j, 1); else a.unshift(a.splice(+j, 1)[0]);
-      pb[g] = a; setRules(Object.assign({}, R, { pb, at: Date.now() })); rulesCard(true); return; }
+      pb[g] = a; setRules(Object.assign({}, R, { pb, auto: false, at: Date.now() })); rulesCard(true); return; }
     const t = ev.target; if (!t || !t.id) return;
-    if (t.id === 'lr-save') { setRules({ pb: R.pb, pref: $('lr-pref').value, alias: $('lr-alias').value, words: $('lr-words').value, ai: $('lr-ai').checked, at: Date.now() }); rulesCard(); toast('Rules saved for the whole shop. Open a list and tap 🔄 Reload to use them there.'); }
-    if (t.id === 'pb-add') { const g = $('pb-g').value, b = $('pb-b').value.trim(); if (!b) { toast('Type a brand'); return; } const pb = Object.assign({}, R.pb || {}); pb[g] = (pb[g] || []).filter(x => sq(x) !== sq(b)).concat([b]); setRules(Object.assign({}, R, { pb, at: Date.now() })); rulesCard(true); toast(b + ' added to ' + (GLABEL[g] || g)); }
-    if (t.id === 'lr-reset') { const d = DEF(); $('lr-pref').value = d.pref; $('lr-alias').value = d.alias; $('lr-words').value = d.words; toast('Starting rules put back – tap Save rules'); }
+    if (t.id === 'lr-save') { setRules({ auto: false, pb: R.pb, pref: $('lr-pref').value, alias: $('lr-alias').value, words: $('lr-words').value, ai: $('lr-ai').checked, at: Date.now() }); rulesCard(); toast('Rules saved for the whole shop. Open a list and tap 🔄 Reload to use them there.'); }
+    if (t.id === 'pb-add') { const g = $('pb-g').value, b = $('pb-b').value.trim(); if (!b) { toast('Type a brand'); return; } const pb = Object.assign({}, R.pb || {}); pb[g] = (pb[g] || []).filter(x => sq(x) !== sq(b)).concat([b]); setRules(Object.assign({}, R, { pb, auto: false, at: Date.now() })); rulesCard(true); toast(b + ' added to ' + (GLABEL[g] || g)); }
+    if (t.id === 'lr-reset') { const d = DEF(); R.pb = d.pb; $('lr-pref').value = d.pref; $('lr-alias').value = d.alias; $('lr-words').value = d.words; toast('Starting rules put back – tap Save rules'); }
   });
 
   // ---------- on a list: mapping help ----------
@@ -5010,6 +5029,7 @@ ${JSON.stringify(part)}`);
   }
   window.lcAiMap = aiMap;
 
+  { const _ra = renderAll; renderAll = function () { try { followShop(); } catch (e) { } return _ra.apply(this, arguments); }; }
   const _re = renderEnq;
   renderEnq = function () {
     const r = _re.apply(this, arguments);
