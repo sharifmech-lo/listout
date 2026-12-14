@@ -1363,7 +1363,13 @@ function snorm(s) {
 function stoks(s) { return snorm(s).split(/[^a-z0-9."\/]+/).map(t => t.replace(/^\.+|\.+$/g, '').replace(/(\d)"+$/, '$1')).filter(t => t && t !== 'x' && !STOP.has(t)); }   // 3/4" = 3/4 (SincA writes both); the x of 1 x 3/4 is not a word
 const isSize = t => /\d/.test(t);
 const U = u => { const s = String(u || '').toUpperCase().replace(/[^A-Z]/g, ''); return ({ NOS: 'Nos', NO: 'Nos', PCS: 'Nos', PC: 'Nos', MTR: 'Mtr', M: 'Mtr', MTRS: 'Mtr', ROL: 'Roll', ROLL: 'Roll', ROLLS: 'Roll', LENGTH: 'Length', LEN: 'Length', KGS: 'Kg', KG: 'Kg', SET: 'Set', PAC: 'Pkt', PKT: 'Pkt', BOX: 'Box', LTR: 'Ltr' })[s] || (u ? String(u) : 'Nos'); };
-const costOf = r => { const a = num(r.avg), p = num(r.pur); return a > 0 ? Math.max(a, p) : p; };
+// which cost to use (15 Dec 2026, a rule each shop sets in Prices): average cost, last purchase price, the higher of the two,
+// or the average unless the last purchase is more than N% above it (default: 4%) – a wrong average (minus stock, billing slips) then does not spoil the cost
+const costRule = () => Object.assign({ mode: 'gap', pct: 4 }, (typeof shop !== 'undefined' && shop && shop.costRule) || {});
+const costOf = r => { const a = num(r.avg), p = num(r.pur), c = costRule();
+  if (!(a > 0)) return p; if (!(p > 0)) return a;
+  if (c.mode === 'avg') return a; if (c.mode === 'pur') return p; if (c.mode === 'max') return Math.max(a, p);
+  return p > a * (1 + num(c.pct) / 100) ? p : a; };
 function scIndex() {
   SCX = new Map(); SCT = new Map();
   SC.forEach(r => { r.t = new Set(stoks(r.name + ' ' + (r.brand || ''))); SCX.set(String(r.id), r); r.t.forEach(t => { let a = SCT.get(t); if (!a) SCT.set(t, a = []); a.push(r); }); });
@@ -1557,6 +1563,8 @@ function renderScCard() {
   c.innerHTML = `<div class="h">Price list${scMeta && scMeta.src && scMeta.src !== 'Excel' ? ' <span class="mu" style="font-weight:700">· ' + esc(scMeta.src) + '</span>' : ''}</div>
    <div class="mu" style="margin:4px 0 8px">${SC.length ? `<b>${SC.length.toLocaleString('en-IN')}</b> items · imported ${esc(scMeta ? new Date(scMeta.at).toLocaleDateString('en-IN') : '')}${scMeta && scMeta.file ? ' · ' + esc(scMeta.file) : ''} · ${Object.keys(MAP).length} saved matches` : 'Import your item / price list from your billing software: SincA, Tally (XML), Busy, Marg, Vyapar or any Excel / CSV with item name and rate.'}</div>
    <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">Import price list<input type="file" id="sc-in" accept=".xlsx,.xls,.csv,.xml" hidden></label><button class="btn bo" data-a="scBrowse" ${SC.length ? '' : 'disabled'}>Search price list</button></div>
+   ${plSwBox()}
+   ${(() => { try { return accCan('costs'); } catch (e) { return true; } })() ? plCostBox() : ''}
    <div class="prog" id="sc-prog"></div>`;
 }
 async function xlsxLib() { if (!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); return window.XLSX; }
@@ -1575,7 +1583,7 @@ async function scImport(file) {
     const noId = ci.id < 0; if (noId) ci.id = ci.code >= 0 ? ci.code : ci.name;   // no item number: the code, or else the name, is the item's id
     const out = [];
     rows.slice(h + 1).forEach(r => { const name = String(r[ci.name] || '').trim(); if (!name) return; const g = k => ci[k] >= 0 ? r[ci[k]] : ''; out.push({ id: String(g('id')).trim(), name, code: String(g('code') || '').trim(), hsn: String(g('hsn') || '').trim(), dept: String(g('dept') || '').trim(), brand: String(g('brand') || '').trim(), unit: String(g('unit') || 'NOS').trim(), tax: num(g('tax')), pur: num(g('pur')), avg: num(g('avg')), sell: num(g('sell')), mrp: num(g('mrp')), stk: ci.stk >= 0 && g('stk') !== '' ? num(g('stk')) : null }); });
-    if (noId) out.forEach(r => { r.id = String(r.id || r.name).trim().toUpperCase().slice(0, 80); });
+    out.forEach(r => { if (noId || !r.id) r.id = String(r.id || r.name).trim().toUpperCase().slice(0, 80); });   // a row with no code: its name is its id
     if (!out.length) { pr.textContent = 'No items found in this file.'; return; }
     return plSave(out, file.name, src);
   } catch (err) { pr.textContent = 'Could not read this file. Export the item / price list from your billing software as Excel, CSV or (Tally) XML.'; }
@@ -1585,10 +1593,53 @@ async function plSave(out, fileName, src) {
   const seen = new Set(); out = out.filter(r => r.id && !seen.has(r.id) && seen.add(r.id));
   SC = out; scIndex(); await IDB.set('sinca', out.map(r => { const c = Object.assign({}, r); delete c.t; return c; }));
   scMeta = { at: Date.now(), n: out.length, file: fileName, src }; svl('so_sinca_meta', scMeta);
-  const hi = out.filter(r => r.pur > r.avg && r.avg > 0).length;
-  renderScCard(); $('sc-prog').textContent = `${out.length.toLocaleString('en-IN')} items imported from ${src}.${hi ? ` ${hi} items use last purchase price as cost (higher than average).` : ''} Saved matches are kept.`;
+  const hi = out.filter(r => r.avg > 0 && r.pur > 0 && costOf(r) === r.pur && r.pur !== r.avg).length;
+  renderScCard(); $('sc-prog').textContent = `${out.length.toLocaleString('en-IN')} items imported from ${src}.${hi ? ` ${hi} items use the last purchase price as cost (cost rule).` : ''} Saved matches are kept.`;
   toast('Price list imported');
 }
+// the shop's billing software (15 Dec 2026): the price list card shows only how to bring that software's list in, and its template
+const PL_SW = {
+  sinca: ['SincA', 'In SincA, export the item price list to Excel (item ID, description, unit, tax, purchase / average / selling price). Import that file here as it is.'],
+  tally: ['Tally', 'In Tally: Display More Reports → List of Accounts → Stock Items → Export, format XML. Import that .xml file here. Or fill the template.'],
+  busy: ['Busy', 'In Busy, export the item list with sale and purchase price to Excel and import it here, or copy the items into the template.'],
+  marg: ['Marg', 'In Marg, export the item / rate list to Excel and import it here, or copy the items into the template.'],
+  vyapar: ['Vyapar', 'In Vyapar, export the items (Items → Export to Excel) and import the file here, or copy the items into the template.'],
+  other: ['Other / no software', 'Fill the template (item name and selling price are enough) and import it here.'],
+};
+function plCostBox() {
+  const c = costRule(), o = [['gap', 'Average cost; last purchase price when it is more than N% above it'], ['avg', 'Average cost'], ['pur', 'Last purchase price'], ['max', 'The higher of the two']];
+  return `<div style="margin-top:10px"><label for="pl-cr">Cost to use (for profit and cost + margin rates)</label><select id="pl-cr">${o.map(([k, n]) => `<option value="${k}" ${k === c.mode ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    ${c.mode === 'gap' ? `<div class="row" style="align-items:center;gap:6px;margin-top:6px"><span class="mu" style="font-size:13px">N =</span><input id="pl-crp" inputmode="decimal" value="${esc(c.pct)}" style="width:70px"><span class="mu" style="font-size:13px">% – a wrong average (minus stock, billing slips) is then not used</span></div>` : ''}</div>`;
+}
+document.addEventListener('change', ev => { const id = ev.target && ev.target.id;
+  if (id === 'pl-cr' || id === 'pl-crp') { const c = costRule(); if (id === 'pl-cr') c.mode = ev.target.value; else c.pct = Math.max(0, Math.min(100, num(ev.target.value))); shop.costRule = c; putShop(); renderScCard(); renderAll(); toast('Cost rule saved'); } });
+function plSwBox() {
+  const k = shop.sw || '', v = PL_SW[k];
+  return `<div style="margin-top:10px"><label for="pl-sw">Your billing software</label><select id="pl-sw"><option value="">– choose –</option>${Object.entries(PL_SW).map(([x, [n]]) => `<option value="${x}" ${x === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    ${v ? `<div class="mu" style="font-size:13px;margin-top:6px">${esc(v[1])}</div><button class="btn bo bs" data-a="plTemplate" style="margin-top:8px;width:100%">⬇️ Download the ${k === 'other' ? '' : esc(v[0]) + ' '}price list template</button>` : '<div class="mu" style="font-size:13px;margin-top:6px">Choose it once: this card then shows how to bring its list in, and the template for it.</div>'}</div>`;
+}
+document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'pl-sw') { shop.sw = ev.target.value; putShop(); renderScCard(); } });
+// the template a shop can fill when its software has no export (15 Dec 2026): the columns the import reads, and how to fill them
+A.plTemplate = async () => {
+  const X = await xlsxLib(), wb = X.utils.book_new();
+  const head = ['Item Code', 'Item Name', 'Brand', 'Category', 'Unit', 'GST %', 'HSN', 'Purchase Price', 'Selling Price', 'MRP', 'Stock'];
+  const ws = X.utils.aoa_to_sheet([head]); ws['!cols'] = [12, 42, 14, 16, 8, 7, 10, 13, 13, 10, 9].map(w => ({ wch: w }));
+  X.utils.book_append_sheet(wb, ws, 'Price list');
+  const ex = [['How to fill this price list'], [''],
+    ['One row for each item. Only Item Name and Selling Price are needed; fill the others if you have them.'],
+    ['Item Code: your own code or number for the item (keep it the same every time – matches are kept by it). Leave empty to use the name.'],
+    ['Selling Price and Purchase Price: before GST. GST %: 0, 5, 12, 18 or 28. Unit: Nos, Mtr, Roll, Kg, Length, Box, Set …'],
+    ['Stock: the quantity in the shop now (optional).'],
+    ['Then: LO Connect → Prices → Import price list → choose this file. Import it again whenever rates change.'], [''],
+    ...(PL_SW[shop.sw] ? [['Your software: ' + PL_SW[shop.sw][0] + ' – ' + PL_SW[shop.sw][1]], ['']] : []),
+    ['From your billing software you can also import its own export directly:'],
+    ['SincA: Items list / Price list Excel.  Tally: Display → List of Accounts → Stock Items → Export (XML).  Busy, Marg, Vyapar: item list / price list export to Excel or CSV.'], [''],
+    ['Examples (do not copy these rows into the Price list sheet):'], head,
+    ['MCB32DP', 'Havells MCB 32A DP', 'Havells', 'Switchgear', 'Nos', 18, '85362010', 410, 520, 640, 12],
+    ['PVC4-6', 'Supreme PVC Pipe 4" 6kg', 'Supreme', 'Pipes', 'Length', 18, '39172390', 1100, 1450, '', 40]];
+  const w2 = X.utils.aoa_to_sheet(ex); w2['!cols'] = [{ wch: 14 }, { wch: 42 }]; X.utils.book_append_sheet(wb, w2, 'How to fill');
+  X.writeFile(wb, 'LO Connect price list template' + (PL_SW[shop.sw] && shop.sw !== 'other' ? ' (' + PL_SW[shop.sw][0] + ')' : '') + '.xlsx');
+};
 // Tally: Display → List of Accounts → Stock Items → Export as XML. Name, alias, group, unit, HSN, GST %, standard rate and cost.
 function plTallyXml(xml) {
   const tag = (b, t) => { const m = b.match(new RegExp('<' + t + '[^>]*>([^<]*)</' + t + '>', 'i')); return m ? m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : ''; };
@@ -3869,7 +3920,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     let c = $('map-card'); if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'map-card'; sc.after(c); }
     c.innerHTML = `<div class="h">Item map – ListOut → your items</div>
      <div class="mu" style="margin:4px 0 8px"><b>${Object.keys(MAP).length.toLocaleString('en-IN')}</b> ListOut items mapped to your item codes. Map with AI, or import the mapping sheet (Item, Size, Brand, Item Code); every phone of the shop gets them.</div>
-     <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">⬆️ Import mapping sheet<input type="file" id="map-in" accept=".xlsx,.xls,.csv" hidden></label><button class="btn bo" id="map-out">⬇️ Download map</button></div>
+     <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">⬆️ Import mapping sheet<input type="file" id="map-in" accept=".xlsx,.xls,.csv" hidden></label><button class="btn bo" id="map-out">⬇️ Download map / template</button></div>
      <button class="btn bp bb" id="map-ai" style="margin-top:8px" ${SC.length ? '' : 'disabled'}>${AIM.run ? '⏸ Stop AI mapping' : '🤖 Map with AI'}</button>
      <div class="mu" style="font-size:12.5px;margin-top:4px">AI matches every ListOut item that has come in your lists${pend.length ? ' and the ' + pend.length.toLocaleString('en-IN') + ' rows of the mapping sheet' : ''} with your price list. Sure matches are saved; unsure ones wait below for you.</div>
      ${pend.length ? `<button class="btn bo bb" id="map-sug" style="margin-top:8px" ${SC.length ? '' : 'disabled'}>Suggest codes for ${pend.length.toLocaleString('en-IN')} rows without a code (no AI)</button>` : ''}
