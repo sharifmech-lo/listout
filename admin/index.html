@@ -7,6 +7,9 @@
 <title>ListOut Admin</title>
 <meta name="theme-color" content="#13213f">
 <link rel="icon" type="image/png" href="../icons/favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -98,17 +101,27 @@ async function start() {
   $('gate').hidden = true; $('app').hidden = false; $('b-out').hidden = false; $('h-sub').textContent = auth.currentUser.email;
   $('view').innerHTML = '<div class="mu">Loading…</div>';
   await load(); draw(); news();
+  if (!window._admPoll) window._admPoll = setInterval(async () => { if (document.hidden && !('Notification' in window)) return; try { await load(); if (!document.getElementById('q') || document.activeElement !== document.getElementById('q')) draw(); news(true); } catch (e) { } }, 3 * 60 * 1000);
 }
+try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) { }
 // 🔔 what is new since the last visit: ListOut users, LO Connect / Vendors businesses (14 Dec 2026)
-function news() {
+let _newsKey = '';
+function news(alert) {
   const K = 'adm_seen', ms = t => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : +new Date(t) || 0;
   let seen = +localStorage.getItem(K) || 0; if (!seen) { seen = Date.now() - 864e5; localStorage.setItem(K, String(seen)); }
   const nu = (D.users || []).filter(u => ms(u.first) > seen), ns = (D.shops || []).filter(x => ms(x.at) > seen);
   let b = document.getElementById('news'); if (!b) { b = document.createElement('div'); b.id = 'news'; $('view').before(b); }
-  if (!nu.length && !ns.length) { b.innerHTML = ''; return; }
+  const ask = 'Notification' in window && Notification.permission === 'default' ? '<div style="margin:0 0 10px"><button class="btn bo" id="news-al" style="width:100%">🔔 Turn on alerts for new users and shops</button></div>' : '';
+  if (!nu.length && !ns.length) { b.innerHTML = ask; const al = b.querySelector('#news-al'); if (al) al.onclick = async () => { await Notification.requestPermission(); news(); }; return; }
   const lx = nu.filter(u => u.app === 'listout').length;
+  const key = nu.map(u => u.id).concat(ns.map(x => x.id)).join(',');
+  if (alert && key && key !== _newsKey) { const msg = [ns.length && ns.length + ' new business' + (ns.length > 1 ? 'es' : ''), lx && lx + ' new ListOut user' + (lx > 1 ? 's' : ''), nu.length - lx && (nu.length - lx) + ' new login' + (nu.length - lx > 1 ? 's' : '')].filter(Boolean).join(' · ');
+    const body = [ns[0] && (ns[0].name || ns[0].id) + (ns[0].place ? ', ' + ns[0].place : ''), nu.find(u => u.app === 'listout') && (u => (u.name || u.phone || '') + (u.place ? ', ' + u.place : ''))(nu.find(u => u.app === 'listout'))].filter(Boolean).join(' · ');
+    try { if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('ListOut Admin – ' + msg, { body, tag: 'adm-news', icon: '../icons/icon-192.png' }) : new Notification('ListOut Admin – ' + msg, { body })); } catch (e) { } }
+  _newsKey = key;
   b.innerHTML = `<div style="background:#fff7ed;border:2px solid #f97316;border-radius:14px;padding:10px 12px;margin:0 0 10px;display:flex;gap:10px;align-items:center"><div style="flex:1"><b>🔔 New since your last visit</b><div class="mu">${[ns.length && ns.length + ' new business' + (ns.length > 1 ? 'es' : '') + ': ' + ns.slice(0, 4).map(x => esc(x.name || x.id)).join(', '), lx && lx + ' new ListOut user' + (lx > 1 ? 's' : '') + ': ' + nu.filter(u => u.app === 'listout').slice(0, 5).map(u => esc((u.name || u.phone || '?') + (u.place ? ' (' + u.place + ')' : ''))).join(', '), nu.length - lx && (nu.length - lx) + ' new LO Connect / Vendors login' + (nu.length - lx > 1 ? 's' : '')].filter(Boolean).join('<br>')}</div></div><button class="btn bp" id="news-ok" style="flex:0 0 auto">✓ Seen</button></div>`;
-  b.querySelector('#news-ok').onclick = () => { localStorage.setItem(K, String(Date.now())); b.innerHTML = ''; };
+  b.insertAdjacentHTML('beforeend', ask); const al = b.querySelector('#news-al'); if (al) al.onclick = async () => { await Notification.requestPermission(); news(); };
+  b.querySelector('#news-ok').onclick = () => { localStorage.setItem(K, String(Date.now())); news(); };
 }
 async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
