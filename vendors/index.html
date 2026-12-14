@@ -636,7 +636,7 @@ function rHome() {
   ordR.forEach(r => { const n = S.shops.filter(s => s.routeId === r.id).length; H.push(`<div class="day"><div class="m"><b>Order day · ${esc(r.name)}</b><div class="mu">${n} shops to ask for orders</div></div>${can('notify') ? `<button class="btn" data-a="notify" data-i="order:${r.id}">Send reminders</button>` : `<button class="btn" data-a="routeOpen" data-i="${r.id}">Open</button>`}</div>`); });
   delR.forEach(r => { const ids = new Set(S.shops.filter(s => s.routeId === r.id).map(s => s.id)); const n = S.docs.filter(d => ids.has(d.shopId) && ((d.kind === 'invoice' && !d.delivered && !d.dnId && d.status !== 'cancelled') || (d.kind === 'dn' && d.status === 'open') || (d.kind === 'order' && d.status === 'accepted'))).length; H.push(`<div class="day"><div class="m"><b>Delivery day · ${esc(r.name)}</b><div class="mu">${n} bills / orders to deliver</div></div><button class="btn" data-a="routeOpen" data-i="${r.id}">Route</button></div>`); });
   if (!ordR.length && !delR.length) H.push(`<div class="mu" style="margin-top:6px">${S.routes.length ? 'No route has an order or delivery day today.' : 'Add routes with order and delivery days in Shops → Routes.'}</div>`);
-  H.push('</div>');
+  H.push('</div>'); H.push(dutyCard());
   if (can('settings') && gstReg() && !biz.gstin) H.push(`<div class="card" style="border-left:5px solid #e0643a;margin-top:10px"><b>GST is added on your bills, but there is no GSTIN</b><div class="mu" style="margin:4px 0 8px">If you are not GST registered or are in the composition scheme, change it in Business details.</div><button class="btn bo" data-a="bizSheet">Business details</button></div>`);
   if (PWA_BTN()) H.push(`<div class="inst">${PWA_BTN()}</div>`);
   if (!S.products.length && can('products')) H.push(`<div class="card"><h3 style="font-size:19px">Set up your products</h3><div class="mu" style="margin:4px 0 10px">Pick what you supply from the electrical, plumbing and hardware catalogue, then add products in a few taps, or fill the Excel template with all your prices.</div><div class="g2"><button class="btn bp" data-a="supply">What I supply</button><button class="btn bo" data-a="xlSheet">Excel template</button></div></div>`);
@@ -861,6 +861,7 @@ function saveDoc() {
     if (D.dnId && !old) { const dn = get('docs', D.dnId); if (dn && dn.status !== 'invoiced') { dn.status = 'invoiced'; postInvoice(dn); put('docs', dn); } const o = get('docs', dn && dn.fromOrder); if (o) { o.status = 'done'; put('docs', o); } }
     D.posted = old ? old.posted : []; postInvoice(D);
   }
+  if (!old && ['invoice', 'order', 'quote', 'dn'].includes(D.kind)) trkVisit(D.shopId, D.kind);
   put('docs', D); return true;
 }
 
@@ -894,6 +895,7 @@ function shopView(s) {
    ${can('accounts') ? `<div class="row" style="justify-content:space-between;margin-top:8px"><span>Balance</span><b class="ttl ${bal > 0 ? 'amt' : 'grn'}" style="font-size:24px">${rs(bal)}</b></div>${num(s.limit) && bal > num(s.limit) ? '<span class="tag r">Over credit limit</span>' : ''}` : ''}</div>
    <div class="g3"><a class="btn bo" href="${esc(wa(s.phone, ''))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn bo" href="tel:${esc(ph10(s.phone))}">Call</a><a class="btn bo" href="${esc(mapUrl(s))}" target="_blank" rel="noopener">Map</a></div>
    <div class="g2" style="margin-top:8px">${can('invoices') ? `<button class="btn bp" data-a="newDoc" data-i="invoice" data-s="${s.id}">New invoice</button>` : ''}${can('quotes') ? `<button class="btn bo" data-a="newDoc" data-i="quote" data-s="${s.id}">Quotation</button>` : ''}${can('collect') ? `<button class="btn bo" data-a="newMoney" data-i="in" data-s="${s.id}">Collect</button>` : ''}${can('accounts') ? `<button class="btn bo" data-a="stmt" data-i="${s.id}">Statement</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="order:" data-s="${s.id}">Ask for order</button>` : ''}${can('products') ? `<button class="btn bo" data-a="shopRates" data-i="${s.id}">Special rates${s.rates && Object.keys(s.rates).length ? ' (' + Object.keys(s.rates).length + ')' : ''}</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="prices:" data-s="${s.id}">Send price list</button>` : ''}${can('shops') ? `<button class="btn bo" data-a="shopEdit" data-i="${s.id}">Edit shop</button>` : ''}</div>
+   ${trkMe() ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="checkIn" data-i="${s.id}">📍 Check in – I am at this shop</button>` : ''}
    <div class="sh"><h2 style="font-size:18px">Recent</h2></div>${L.length ? L.map(docRow).join('') : '<div class="mu">No orders or bills yet.</div>'}`;
   // find the shop's LO Connect by its WhatsApp number, so the line above says the truth
   if (CLOUD && !s.lc) shopLc(s, true).then(lc => { const e = b.querySelector('#sv-lc'); if (e) e.textContent = lc ? 'On LO Connect online – orders, price lists and bills go straight to their app, and on WhatsApp' : 'Not on LO Connect online yet – everything goes on WhatsApp'; });
@@ -1128,7 +1130,7 @@ function menuSheet() {
   if (can('notify')) items.push(['notify', 'Notify shops: new products, offers, order day', 'new']);
   items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
   if (can('products')) items.push(['supply', 'Item catalogue: what I supply']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
-  if (can('users')) items.push(['users', 'Logins & roles']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
+  if (can('users')) items.push(['users', 'Logins & roles']); if (CLOUD && (ME.role === 'owner' || can('users'))) items.push(['trk', 'Staff tracking: location & shop visits · PRO']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
   if (CLOUD && window.Notification && Notification.permission !== 'granted') items.unshift(['notifOn', 'Turn on notifications: new orders, goods received']);
   if (CLOUD) items.unshift(['showCode', 'Business code: ' + CLOUD.code]); else if (cloudOK() && ME.role === 'owner') items.unshift(['goCloud', 'Put this business online – staff on their own phones']);
   items.push(['myPw', 'Change my password']);
@@ -1905,7 +1907,7 @@ const A = {
     const m = MN, amt = num(val('me-amt')); if (!amt) { toast('Type the amount'); return; }
     if (m.k === 'in') { m.shopId = val('me-shop'); if (!m.shopId) { toast('Choose the shop'); return; } } else { m.head = val('me-head'); m.party = val('me-party'); }
     Object.assign(m, { amt, date: val('me-date') || today(), mode: (q('[name="me-mode"]:checked') || {}).value || 'Cash', ref: val('me-ref'), note: val('me-note') });
-    if (m.k === 'in') { const old = get('money', m.id); if (!old || old.shopId !== m.shopId) m.pb = shopBal(m.shopId); }
+    if (m.k === 'in') { const old = get('money', m.id); if (!old || old.shopId !== m.shopId) m.pb = shopBal(m.shopId); if (!old) trkVisit(m.shopId, 'collection'); }
     if (!m.no) { m.no = nextNo(m.k); m.by = ME.name; }
     put('money', m); closeSheet(); render();
     if (m.k === 'in' && sendWa === true) { const u = wa((get('shops', m.shopId) || {}).phone, rcptText(m)); if (!window.open(u, '_blank')) location.href = u; toast('Collection saved – receipt opened in WhatsApp'); rcptApp(m); return; }
@@ -1977,6 +1979,89 @@ const A = {
   bkLoad() { restore(val('bk-txt')); },
   wipe() { confirmBox('Delete ALL data on this phone? This cannot be undone.', () => { KINDS.forEach(k => { S[k].forEach(x => rDel(k + '_' + x.id)); S[k] = []; sv('lv_' + k, []); }); Object.keys(IMG).forEach(k => setImg(k, null)); biz = JSON.parse(JSON.stringify(BIZ0)); putBiz(); closeAll(); logout(); showGate('new', false); }, 'Delete everything'); }
 };
+
+/* ================= STAFF TRACKING (PRO) =================
+   The owner turns it on. Staff share their location only while they are "on duty" with the app open
+   (a phone browser cannot read the location when the app is closed or the screen is locked).
+   Each point goes to shops/CODE/track/ID; only the owner (and managers with the Logins right) can read them. */
+const TRK_GAP = 5 * 60 * 1000, TRK_MOVE = 200, TRK_NEAR = 150;
+let TW = null, TLAST = null;
+const trkOn = () => !!(CLOUD && FB && biz.track);
+const trkMe = () => trkOn() && ME && ME.role !== 'owner';
+const duty = () => { const d = ld(PFX + 'duty', null); return d && d.on && d.d === today() ? d : null; };
+function kmBetween(a, b) { const R_ = 6371000, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R_ * Math.asin(Math.sqrt(h)); }
+const distTxt = m => m == null ? '' : m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km';
+function trkWrite(t, pos, extra) {
+  if (!trkOn() || !FB.auth.currentUser) return Promise.resolve();
+  const uidNow = FB.auth.currentUser.uid, c = pos && pos.coords;
+  const d = Object.assign({ uid: uidNow, name: ME.name || '', t, d: today(), tm: Date.now(), at: FB.F.serverTimestamp() }, c ? { lat: +c.latitude.toFixed(6), lng: +c.longitude.toFixed(6), acc: Math.round(c.accuracy || 0) } : {}, extra || {});
+  return FB.F.setDoc(FB.F.doc(FB.db, 'shops', CLOUD.code, 'track', uidNow.slice(0, 12) + '_' + d.tm), d).catch(e => { if (/permission/.test(String(e && e.code))) toast('Staff tracking needs the new Firebase rules – ask ListOut'); });
+}
+const getPos = () => new Promise((res, rej) => { if (!navigator.geolocation) { rej(new Error('nogeo')); return; } navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }); });
+function trkWatch() {
+  if (TW != null || !trkMe() || !duty() || !navigator.geolocation) return;
+  TW = navigator.geolocation.watchPosition(p => {
+    const here = { lat: p.coords.latitude, lng: p.coords.longitude };
+    if (TLAST && Date.now() - TLAST.tm < TRK_GAP && kmBetween(TLAST, here) < TRK_MOVE) return;
+    TLAST = Object.assign(here, { tm: Date.now() }); trkWrite('ping', p);
+  }, () => { }, { enableHighAccuracy: true, maximumAge: 60000, timeout: 30000 });
+}
+function trkStop() { if (TW != null && navigator.geolocation) navigator.geolocation.clearWatch(TW); TW = null; TLAST = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && trkMe() && duty()) { TLAST = null; trkStop(); trkWatch(); } });
+// a bill, order or collection made for a shop while on duty is also a visit, with where the phone was
+function trkVisit(shopId, w) {
+  if (!trkMe() || !duty()) return; const sh = get('shops', shopId); if (!sh) return;
+  getPos().then(p => { const dist = sh.lat ? Math.round(kmBetween({ lat: sh.lat, lng: sh.lng }, { lat: p.coords.latitude, lng: p.coords.longitude })) : null; trkWrite('visit', p, { shop: sh.id, sn: sh.name, w, dist: dist == null ? -1 : dist }); }).catch(() => trkWrite('visit', null, { shop: sh.id, sn: sh.name, w, dist: -2 }));
+}
+function dutyCard() {
+  if (!trkMe()) return '';
+  const D_ = duty();
+  return `<div class="card" style="border-left:5px solid ${D_ ? '#1f8a4c' : '#8a93a6'};margin-top:10px"><div class="row" style="justify-content:space-between;gap:8px"><div><b>${D_ ? 'On duty since ' + new Date(D_.since).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : 'Not on duty'}</b><div class="mu">${D_ ? 'Your location is shared with ' + esc(biz.name || 'the owner') + ' while the app is open. Keep ListOut Vendors open on your route.' : 'Start duty when you begin your route. Your location is shared only while you are on duty.'}</div></div><button class="btn ${D_ ? 'bo' : 'bp'}" style="flex:none" data-a="${D_ ? 'dutyEnd' : 'dutyStart'}">${D_ ? 'End duty' : 'Start duty'}</button></div></div>`;
+}
+function trkSheet() {
+  const b = sheet('Staff tracking'), dt = TRKD || today();
+  b.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><b>Staff location & shop visits</b><span class="tag" style="background:#1e44b0;color:#fff">PRO</span></div><div class="mu" style="margin-top:4px">A Pro feature – free for now. Before it becomes paid, the app will tell you in advance.</div>
+    <label class="tick" style="margin-top:8px"><input type="checkbox" id="tk-on" ${biz.track ? 'checked' : ''}> Track staff on duty</label>
+    <div class="mu">Staff tap <b>Start duty</b> on their home screen and agree once. While on duty and the app is open, their phone sends its location every 5 minutes or when they move 200 m. Every invoice, order and collection they make for a shop records where they were. They can also tap <b>Check in</b> on a shop. Phone browsers stop the location when the app is closed or the screen is locked, so gaps can happen. Tell your staff before you turn this on.</div></div>
+   <div class="g2"><div><label for="tk-d">Date</label><input type="date" id="tk-d" value="${esc(dt)}"></div><div style="align-self:end"><button class="btn bo" style="width:100%" data-a="trkLoad">Show</button></div></div>
+   <div id="tk-l"><div class="mu" style="margin-top:8px">Loading…</div></div>`;
+  b.addEventListener('change', ev => { if (ev.target.id === 'tk-on') { biz.track = ev.target.checked; putBiz(); toast(biz.track ? 'Staff tracking is on – staff see Start duty on their home screen' : 'Staff tracking is off'); } if (ev.target.id === 'tk-d') { TRKD = ev.target.value; trkLoad(); } });
+  trkLoad();
+}
+let TRKD = null;
+async function trkLoad() {
+  const e = q('#tk-l'); if (!e) return; const dt = val('tk-d') || today();
+  if (!CLOUD || !FB) { e.innerHTML = '<div class="mu" style="margin-top:8px">Put the business online first – staff tracking works with staff on their own phones.</div>'; return; }
+  let rows = [];
+  try { const r = await FB.F.getDocs(FB.F.query(FB.F.collection(FB.db, 'shops', CLOUD.code, 'track'), FB.F.where('d', '==', dt))); rows = r.docs.map(x => x.data()); }
+  catch (er) { e.innerHTML = `<div class="mu" style="margin-top:8px">${/permission/.test(String(er && er.code)) ? 'Staff tracking needs the new Firebase rules – ask ListOut.' : 'Could not load – check the internet.'}</div>`; return; }
+  const by = {}; rows.sort((a, b) => a.tm - b.tm).forEach(x => { (by[x.uid] = by[x.uid] || []).push(x); });
+  const ks = Object.keys(by);
+  if (!ks.length) { e.innerHTML = `<div class="card empty" style="margin-top:8px">No staff on duty on ${esc(fmtD(dt))}.</div>`; return; }
+  const hm = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  const W = { checkin: 'Check-in', invoice: 'Invoice', order: 'Order', quote: 'Quotation', dn: 'Delivery', collection: 'Collection' };
+  e.innerHTML = ks.map(k => {
+    const R_ = by[k], nm = R_[R_.length - 1].name || 'Staff', pts = R_.filter(x => x.lat != null), st = R_.find(x => x.t === 'in'), en = [...R_].reverse().find(x => x.t === 'out'), last = pts[pts.length - 1];
+    const V_ = R_.filter(x => x.t === 'visit'), shopsV = new Set(V_.map(x => x.shop));
+    const path = pts.length > 1 ? 'https://www.google.com/maps/dir/' + pts.filter((x, i) => i % Math.ceil(pts.length / 10) === 0 || i === pts.length - 1).slice(-10).map(x => x.lat + ',' + x.lng).join('/') : '';
+    return `<div class="card" style="margin-top:10px"><div class="row" style="justify-content:space-between"><b style="font-size:17px">${esc(nm)}</b><span class="mu">${st ? 'Duty ' + hm(st.tm) : ''}${en ? ' – ' + hm(en.tm) : st && dt === today() ? ' – now' : ''}</span></div>
+     <div class="mu">${pts.length} location points · ${shopsV.size} shop${shopsV.size === 1 ? '' : 's'} visited${last ? ' · last seen ' + hm(last.tm) : ''}</div>
+     <div class="g2" style="margin-top:6px">${last ? `<a class="btn bo" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${last.lat},${last.lng}">Last location</a>` : ''}${path ? `<a class="btn bo" target="_blank" rel="noopener" href="${esc(path)}">Day's path on map</a>` : ''}</div>
+     ${V_.length ? `<div class="sh" style="margin-top:8px"><h2 style="font-size:16px">Shop visits</h2></div>` + V_.map(x => { const ok = x.dist >= 0 && x.dist <= TRK_NEAR; return `<div class="row" style="justify-content:space-between;border-top:1px solid #dfe3ec;padding:6px 0;gap:8px"><div><b>${esc(x.sn || '')}</b><div class="mu">${hm(x.tm)} · ${esc(W[x.w] || 'Visit')}</div></div><span class="tag" style="flex:none;${ok ? 'background:#e3f4ea;color:#1f6b3d' : x.dist > TRK_NEAR ? 'background:#fde8e1;color:#a8381a' : ''}">${ok ? '✓ At the shop' : x.dist > TRK_NEAR ? distTxt(x.dist) + ' away' : x.dist === -1 ? 'Shop has no location' : 'No GPS'}</span></div>`; }).join('') : '<div class="mu" style="margin-top:6px">No shop visits recorded.</div>'}</div>`;
+  }).join('') + '<div class="mu" style="margin-top:8px">"✓ At the shop" means the phone was within 150 m of the location saved for that shop. Add shop locations in Shops → edit → Location.</div>';
+}
+Object.assign(A, {
+  trk() { trkSheet(); },
+  trkLoad() { TRKD = val('tk-d'); trkLoad(); },
+  dutyStart() {
+    const go = () => { const b = document.querySelector('[data-a=dutyStart]'); if (b) b.disabled = true; getPos().then(p => { sv(PFX + 'duty', { on: true, d: today(), since: Date.now() }); sv(PFX + 'dutyOk', 1); trkWrite('in', p); trkWatch(); render(); toast('On duty – keep the app open on your route'); }).catch(() => { if (b) b.disabled = false; toast('Allow location for ListOut Vendors in the phone settings, then try again'); }); };
+    if (ld(PFX + 'dutyOk', 0)) { go(); return; }
+    confirmBox('While you are on duty, ' + (biz.name || 'your business') + ' can see where your phone is (every 5 minutes, and at each shop where you make a bill, order or collection). Nothing is shared when you are off duty. Start duty?', go, 'Agree & start');
+  },
+  dutyEnd() { getPos().then(p => trkWrite('out', p)).catch(() => trkWrite('out', null)); sv(PFX + 'duty', null); trkStop(); render(); toast('Duty ended – location sharing stopped'); },
+  checkIn(id) { const sh = get('shops', id); if (!sh) return; if (!duty()) { toast('Start duty on the home screen first'); return; } toast('Finding your location…'); getPos().then(p => { const dist = sh.lat ? Math.round(kmBetween({ lat: sh.lat, lng: sh.lng }, { lat: p.coords.latitude, lng: p.coords.longitude })) : -1; trkWrite('visit', p, { shop: sh.id, sn: sh.name, w: 'checkin', dist }); toast(dist < 0 ? 'Checked in at ' + sh.name : dist <= TRK_NEAR ? 'Checked in at ' + sh.name + ' ✓' : 'Checked in – you are ' + distTxt(dist) + ' from the saved shop location'); }).catch(() => toast('Allow location for ListOut Vendors, then try again')); },
+});
+setTimeout(() => { try { trkWatch(); } catch (e) { } }, 3000);
 document.addEventListener('click', ev => {
   const st = ev.target.closest('[data-stop]'); if (st) { ev.stopPropagation(); return; }
   const el = ev.target.closest('[data-a]'); if (!el) return;
@@ -2078,7 +2163,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v24';
+const APPV = 'v25';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
