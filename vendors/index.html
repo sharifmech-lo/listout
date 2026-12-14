@@ -61,6 +61,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
   <p>Products, rates, stock, orders, delivery notes and shop accounts for distributors, in one app.</p>
   <div class="card" id="g-inst" hidden></div>
   <div class="gtabs" role="tablist"><button type="button" id="gt-in" role="tab">Sign in</button><button type="button" id="gt-new" role="tab">New business</button></div>
+  <button type="button" class="btn bo" style="width:100%;margin:2px 0 10px" onclick="vidOpen()">▶ Watch the 2-minute demo (മലയാളം)</button>
   <div class="card" id="g-cin" hidden>
    <h2 style="font-size:22px">Sign in</h2>
    <div class="mu">Your business account works on every phone. Staff: ask the owner for the business code.</div>
@@ -1125,10 +1126,23 @@ async function stmtPdf() {
 }
 
 /* ================= MENU, SETTINGS, USERS, BACKUP ================= */
+// the 2-minute demo video (Malayalam voice), served next to the app; works before and after sign-in
+function vidOpen() {
+  if (document.getElementById('vid-ov')) return;
+  const o = document.createElement('div'); o.id = 'vid-ov';
+  o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(8,12,30,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px';
+  o.innerHTML = `<video src="demo.mp4" poster="demo.jpg" controls playsinline autoplay style="width:100%;max-width:960px;max-height:78vh;border-radius:14px;background:#000;flex:none"></video>
+   <div style="color:#fff;margin-top:10px;text-align:center;font-size:14px">ListOut Vendors – demo (2 min) · മലയാളം</div>
+   <button type="button" class="btn bp" style="margin-top:12px;min-width:160px;flex:none;height:auto">Close</button>`;
+  const close = () => { const v = o.querySelector('video'); try { v.pause(); } catch (e) { } o.remove(); };
+  o.querySelector('button').onclick = close; o.addEventListener('click', ev => { if (ev.target === o) close(); });
+  document.body.appendChild(o);
+}
+window.vidOpen = vidOpen;
 function menuSheet() {
   const b = sheet(ME.name + ' · ' + roleName(ME)), items = [];
   if (can('notify')) items.push(['notify', 'Notify shops: new products, offers, order day', 'new']);
-  items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
+  items.push(['demoVid', '▶ Demo video: how ListOut Vendors works (2 min)']); items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
   if (can('products')) items.push(['supply', 'Item catalogue: what I supply']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
   if (can('users')) items.push(['users', 'Logins & roles']); if (CLOUD && (ME.role === 'owner' || can('users'))) items.push(['trk', 'Staff tracking: location & shop visits · PRO']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
   if (CLOUD && window.Notification && Notification.permission !== 'granted') items.unshift(['notifOn', 'Turn on notifications: new orders, goods received']);
@@ -1902,6 +1916,7 @@ const A = {
   newMoney(k, el) { const sid = (el && el.dataset.s) || (k === 'in' && D && stack.length && D.shopId) || ''; const inv = k === 'in' && D && stack.length && D.kind === 'invoice' ? D : null; moneySheet({ id: uid(), k: k || 'in', date: today(), mode: 'Cash', shopId: sid, amt: inv ? Math.max(0, shopBal(sid)) || '' : '', head: HEADS[0], note: inv ? 'Against ' + inv.no : '' }); },
   moneyOpen(id) { const m = get('money', id); if (m) moneySheet(m); },
   moneySaveWa() { A.moneySave(true); },
+  demoVid() { closeSheet(); vidOpen(); },
   rcptSent() { if (MN && get('money', MN.id)) rcptApp(get('money', MN.id)); },
   moneySave(sendWa) {
     const m = MN, amt = num(val('me-amt')); if (!amt) { toast('Type the amount'); return; }
@@ -2163,7 +2178,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v26';
+const APPV = 'v27';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

@@ -1,11 +1,13 @@
 // ListOut Vendors offline worker: the app opens with no internet; a new version loads on the next open.
-const V = 'lo-vendors-v26';
+const V = 'lo-vendors-v27';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith('lo-vendors-')).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = new URL(r.url);
+  if (/\.mp4$/.test(u.pathname) || r.headers.has('range')) return; // the demo video streams from the network
+  if (/\.mp4$/.test(u.pathname) || r.headers.has('range')) return; // the demo video streams from the network
   if (r.mode === 'navigate') { // the page: network first, saved copy when offline
     e.respondWith(fetch(r.url, { cache: 'no-store', credentials: 'same-origin' }).then(res => { const c = res.clone(); if (res.ok) caches.open(V).then(x => x.put('index.html', c)); return res; }).catch(() => caches.match('index.html')));
     return;
