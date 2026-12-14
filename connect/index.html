@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261213-1750">
+<meta name="lo-build" content="20261214-1700">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -5285,6 +5285,46 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
 { const geo = () => new Promise((ok, no) => { if (!navigator.geolocation) return no(); navigator.geolocation.getCurrentPosition(p => ok(p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6)), no, { enableHighAccuracy: true, timeout: 15000 }); });
   document.addEventListener('click', async ev => { if (!(ev.target && ev.target.id === 'si-here')) return; try { toast('Finding your location…'); const v = await geo(); const i = $('si-loc'); if (i) i.value = v; toast('Location filled – tap Save to show it in ListOut'); } catch (e) { toast('Could not get the location – allow location for this site'); } });
   setTimeout(async () => { try { if (inClaude || !ACC || !ACC.main || !shop.code || (shop.info && shop.info.loc) || localStorage.getItem('lc_loc_auto')) return; localStorage.setItem('lc_loc_auto', '1'); const v = await geo(); shop.info = Object.assign({}, shop.info || {}, { loc: v, locAuto: 1 }); putShop(); try { const c = $('info-card'); if (c) c.remove(); window.lcInfoCard && window.lcInfoCard(); } catch (e) { } } catch (e) { } }, 20000); }
+
+
+/* ===== 🔔 ListOut admin: new ListOut users and new LO Connect shops / Vendors, while LO Connect is open (14 Dec 2026) ===== */
+{ const KS = 'lc_adm_seen', ms = t => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : +new Date(t) || 0;
+  const isAdm = () => { const em = AU && AU.auth && AU.auth.currentUser && AU.auth.currentUser.email; return !!em && LX_ADMIN.includes(em.toLowerCase()); };
+  let busy = false, shownKey = '';
+  async function admNews(manual) {
+    if (busy || inClaude || !isAdm()) return; busy = true;
+    try {
+      const { F, db } = await authMods(); let seen = 0; try { seen = +localStorage.getItem(KS) || 0; } catch (e) { }
+      if (!seen) { seen = Date.now() - 864e5; try { localStorage.setItem(KS, String(seen)); } catch (e) { } }   // first time: the last day
+      const [us, sh] = await Promise.all([F.getDocs(F.collection(db, 'appusers')).catch(() => null), F.getDocs(F.collection(db, 'shops')).catch(() => null)]);
+      const nu = us ? us.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(u => ms(u.first) > seen).sort((a, b) => ms(b.first) - ms(a.first)) : [];
+      const ns = sh ? sh.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => ms(x.at) > seen).sort((a, b) => ms(b.at) - ms(a.at)) : [];
+      const lx = nu.filter(u => u.app === 'listout'), lc = nu.filter(u => u.app !== 'listout');
+      const key = nu.map(u => u.id).concat(ns.map(x => x.id)).join(',');
+      let c = $('adm-news'); if (!nu.length && !ns.length) { if (c) c.remove(); if (manual) toast('Nothing new'); return; }
+      const APP = { listout: 'ListOut', connect: 'LO Connect', vendors: 'Vendors' };
+      const row = (t, sub) => `<div style="padding:6px 0;border-top:1px solid var(--line)"><b>${esc(t)}</b><div class="mu" style="font-size:12.5px">${esc(sub)}</div></div>`;
+      const html = `<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:15px">🔔 New since you last looked</b><button class="btn bo bs" id="adm-news-x" style="flex:0 0 auto">✓ Seen</button></div>
+        ${ns.length ? `<div class="mu" style="margin-top:6px;font-weight:800">🏪 ${ns.length} new business${ns.length > 1 ? 'es' : ''}</div>` + ns.slice(0, 8).map(x => row(x.name || x.id, [x.kind === 'vendor' ? 'ListOut Vendors' : 'LO Connect shop', x.place, x.phone, 'code ' + x.id, new Date(ms(x.at)).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · '))).join('') : ''}
+        ${lx.length ? `<div class="mu" style="margin-top:6px;font-weight:800">👷 ${lx.length} new ListOut user${lx.length > 1 ? 's' : ''}</div>` + lx.slice(0, 10).map(u => row(u.name || u.phone || 'No name', [u.trade, u.place, u.phone, new Date(ms(u.first)).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · '))).join('') : ''}
+        ${lc.length ? `<div class="mu" style="margin-top:6px;font-weight:800">🔑 ${lc.length} new login${lc.length > 1 ? 's' : ''} in LO Connect / Vendors</div>` + lc.slice(0, 8).map(u => row(u.name || u.login || 'No name', [APP[u.app] || u.app, u.biz, u.role].filter(Boolean).join(' · '))).join('') : ''}
+        <button class="btn bd bs" data-a="admOpen" style="width:100%;margin-top:8px">Open full admin page</button>`;
+      if (!c) { c = document.createElement('div'); c.id = 'adm-news'; c.className = 'card'; c.style.border = '2px solid #f97316'; const tab = $('tab-inbox') || $('tab-shop'); if (tab) tab.prepend(c); }
+      c.innerHTML = html;
+      if (key !== shownKey) { shownKey = key;
+        const msg = [ns.length && ns.length + ' new business' + (ns.length > 1 ? 'es' : ''), lx.length && lx.length + ' new ListOut user' + (lx.length > 1 ? 's' : ''), lc.length && lc.length + ' new login' + (lc.length > 1 ? 's' : '')].filter(Boolean).join(' · ');
+        toast('🔔 ' + msg);
+        try { if ('Notification' in window && Notification.permission === 'granted') { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const body = (ns[0] ? (ns[0].name || '') + ' · ' : '') + (lx[0] ? (lx[0].name || '') + (lx[0].place ? ', ' + lx[0].place : '') : ''); if (reg && reg.showNotification) reg.showNotification('ListOut admin – ' + msg, { body, tag: 'adm-news', icon: 'icons/icon-192.png' }); else new Notification('ListOut admin – ' + msg, { body }); } } catch (e) { }
+      }
+    } catch (e) { } finally { busy = false; }
+  }
+  document.addEventListener('click', async ev => { const t = ev.target; if (!t || !t.closest) return;
+    if (t.closest('#adm-news-x')) { try { localStorage.setItem(KS, String(Date.now())); } catch (e) { } const c = $('adm-news'); if (c) c.remove(); shownKey = '';
+      try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch (e) { } } });
+  window.lcAdmNews = admNews;
+  setTimeout(admNews, 6000); setInterval(() => { if (!document.hidden) admNews(); }, 3 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(admNews, 1500); });
+}
 
 }
 

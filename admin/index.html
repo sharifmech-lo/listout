@@ -97,7 +97,18 @@ async function start() {
   if (!isAdm()) { $('gate').hidden = false; $('app').hidden = true; $('b-out').hidden = true; if (auth.currentUser && !auth.currentUser.isAnonymous) $('i-err').textContent = 'This login is not the ListOut admin.'; return; }
   $('gate').hidden = true; $('app').hidden = false; $('b-out').hidden = false; $('h-sub').textContent = auth.currentUser.email;
   $('view').innerHTML = '<div class="mu">Loading…</div>';
-  await load(); draw();
+  await load(); draw(); news();
+}
+// 🔔 what is new since the last visit: ListOut users, LO Connect / Vendors businesses (14 Dec 2026)
+function news() {
+  const K = 'adm_seen', ms = t => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : +new Date(t) || 0;
+  let seen = +localStorage.getItem(K) || 0; if (!seen) { seen = Date.now() - 864e5; localStorage.setItem(K, String(seen)); }
+  const nu = (D.users || []).filter(u => ms(u.first) > seen), ns = (D.shops || []).filter(x => ms(x.at) > seen);
+  let b = document.getElementById('news'); if (!b) { b = document.createElement('div'); b.id = 'news'; $('view').before(b); }
+  if (!nu.length && !ns.length) { b.innerHTML = ''; return; }
+  const lx = nu.filter(u => u.app === 'listout').length;
+  b.innerHTML = `<div style="background:#fff7ed;border:2px solid #f97316;border-radius:14px;padding:10px 12px;margin:0 0 10px;display:flex;gap:10px;align-items:center"><div style="flex:1"><b>🔔 New since your last visit</b><div class="mu">${[ns.length && ns.length + ' new business' + (ns.length > 1 ? 'es' : '') + ': ' + ns.slice(0, 4).map(x => esc(x.name || x.id)).join(', '), lx && lx + ' new ListOut user' + (lx > 1 ? 's' : '') + ': ' + nu.filter(u => u.app === 'listout').slice(0, 5).map(u => esc((u.name || u.phone || '?') + (u.place ? ' (' + u.place + ')' : ''))).join(', '), nu.length - lx && (nu.length - lx) + ' new LO Connect / Vendors login' + (nu.length - lx > 1 ? 's' : '')].filter(Boolean).join('<br>')}</div></div><button class="btn bp" id="news-ok" style="flex:0 0 auto">✓ Seen</button></div>`;
+  b.querySelector('#news-ok').onclick = () => { localStorage.setItem(K, String(Date.now())); b.innerHTML = ''; };
 }
 async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
