@@ -2443,10 +2443,19 @@ async function renderSuggest() {
   try {
     const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'suggest'));
     const rows = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => tms(b.at) - tms(a.at));
+    const rl = rows.filter(x => x.cat === 'Rule'); rows.splice(0, rows.length, ...rows.filter(x => x.cat !== 'Rule'));
+    const rk = x => String(x.name || '').toLowerCase().replace(/\s+/g, ' ').trim(), grp = new Map(); rl.forEach(x => { const k = x.size + '|' + rk(x); if (!grp.has(k)) grp.set(k, []); grp.get(k).push(x); });
+    const KD = { same: 'Two names, same item', give: 'This item → shop item', nobrand: 'No brand → brand' };
+    const rulesHtml = rl.length ? `<div class="h" style="margin-top:14px">⚙ Rules shops made (${grp.size})</div><div class="mu" style="margin-bottom:6px">Rules shops set in ⚙ Matching rules. Same rule from more shops is counted once. <b>Make it a ListOut rule</b> (two names, same item) and every shop's LO Connect matches that way.</div>` +
+      [...grp.values()].sort((a, b) => b.length - a.length || tms(b[0].at) - tms(a[0].at)).map(g => { const x = g[0], shops = [...new Set(g.map(y => y.fn || 'a shop'))];
+        return `<div class="biz-row"><div class="t"><b><span style="background:#e0f2fe;color:#075985;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:4px">${esc(KD[x.size] || 'Rule')}</span>${esc(x.name)}</b><small>${x.nearName ? '→ ' + esc(x.nearName) + ' · ' : ''}${x.near ? esc(x.near) + ' · ' : ''}${g.length} shop${g.length > 1 ? 's' : ''}: ${esc(shops.slice(0, 4).join(', '))}${x.ok ? ' · <b style="color:#15803d">ListOut rule ✓</b>' : ''}</small></div>
+          ${x.size === 'same' && !x.ok ? `<button class="btn bg bs" data-a="sugOk" data-i="${esc(x.id)}">Make it a ListOut rule</button>` : ''}<button class="btn bo bs" data-a="sugRuleNo" data-i="${esc(g.map(y => y.id).join(','))}">${x.ok ? 'Remove' : 'Dismiss'}</button></div>`; }).join('') : '';
     c.innerHTML = `<div class="h">💡 ListOut suggestions (${rows.length})</div><div class="mu" style="margin-bottom:6px">New items and brands people added in ListOut. Approve one and it shows in that section for everybody (without the name of who added it).</div>` +
       (rows.map(x => `<div class="biz-row"><div class="t"><b>${x.cat === 'Brand' ? '<span style="background:#ede9fe;color:#5b21b6;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:4px">Brand</span>' + esc(x.name) : esc(x.name) + (x.size ? ' · ' + esc(x.size) : '')}</b><small>${x.cat === 'Brand' ? 'for ' + esc(x.nearName || x.near || '') : esc(x.unit || '') + ' · near ' + esc(x.nearName || x.near || '')}${x.fn ? ' · by ' + esc(x.fn) : ''} · ${esc(ago(tms(x.at) || Date.now()))}${x.ok ? ' · <b style="color:#15803d">approved</b>' : ''}</small></div><div class="act">${x.ok ? '' : `<button class="btn bd bs" data-a="sugOk" data-i="${esc(x.id)}">Approve</button>`}<button class="btn bo bs" data-a="sugNo" data-i="${esc(x.id)}">${x.ok ? 'Remove' : 'Reject'}</button></div></div>`).join('') || '<div class="mu">No suggestions yet.</div>');
+    c.insertAdjacentHTML('beforeend', rulesHtml);
   } catch (e) { c.innerHTML = '<div class="h">💡 ListOut suggestions</div><div class="mu">Could not load (publish the new Firestore rules).</div>'; }
 }
+A.sugRuleNo = async ids => { const { F, db } = await authMods(); for (const id of String(ids).split(',')) { try { await F.deleteDoc(F.doc(db, 'suggest', id)); } catch (e) { } try { await F.deleteDoc(F.doc(db, 'catadd', id)); } catch (e) { } } renderSuggest(); sugBadge(); };
 // Approve: the item / brand goes into catadd, which every ListOut phone reads – it then shows in that section for everybody (no name of who added it)
 A.sugOk = async id => { const { F, db } = await authMods(), r = F.doc(db, 'suggest', id), d = await F.getDoc(r); if (!d.exists()) return; const x = d.data();
   await F.setDoc(r, Object.assign({}, x, { ok: true }));
@@ -4951,6 +4960,8 @@ a plus = Aplus`;
     ALIAS.sort((x, y) => y[2].length - x[2].length);
     String(R.words || '').split('\n').forEach(l => { const a = l.split('='); if (a.length === 2 && a[0].trim() && a[1].trim()) WORDS.push([wordRe(a[0].trim()), low(a[1])]); });
     WORDS.sort((x, y) => y[0].source.length - x[0].source.length);
+    // ListOut's own rules for every shop, approved by the admin from what shops set (15 Dec 2026); a shop's own words come first
+    (ld('lc_appw', []) || []).forEach(l => { const a = String(l).split('='); if (a.length === 2 && a[0].trim() && a[1].trim() && !WORDS.some(w => w[0].source === wordRe(a[0].trim()).source)) WORDS.push([wordRe(a[0].trim()), low(a[1])]); });
     PREF.forEach(p => { p.brand = brandAlias(p.brand); });
   }
   function brandAlias(b) {   // what the list calls a brand → the brand's own name
@@ -5109,7 +5120,7 @@ a plus = Aplus`;
      <textarea id="lr-words" rows="3" style="width:100%;font-size:14px">${esc(R.words)}</textarea>
      <button class="btn bp" id="lr-save2" style="margin-top:8px;width:100%">Save the text rules</button></details>
      <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">General rules (built in, for every item)</summary>
-      <ul class="mu" style="font-size:12.5px;margin:6px 0 0 18px;padding:0">${GEN.map(g => `<li>${esc(g[2])}</li>`).join('')}<li>reducing tee / elbow = tee / elbow with two sizes; SCH 80 = SCH80; SDR 11 = SDR11</li></ul></details>
+      <ul class="mu" style="font-size:12.5px;margin:6px 0 0 18px;padding:0">${GEN.map(g => `<li>${esc(g[2])}</li>`).join('')}${(ld('lc_appw', []) || []).map(l => `<li>${esc(l)} <span style="font-size:11px">(ListOut rule)</span></li>`).join('')}<li>reducing tee / elbow = tee / elbow with two sizes; SCH 80 = SCH80; SDR 11 = SDR11</li></ul></details>
      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="lr-ai" ${R.ai !== false ? 'checked' : ''} style="width:auto"> 🤖 AI maps the items that do not match by itself when a list opens (needs AI on)</label>
      <div class="g2" style="margin-top:10px"><button class="btn bp" id="lr-save">Save rules</button><button class="btn bo" id="lr-reset">Put the starting rules back</button></div>`;
   }
@@ -5133,6 +5144,18 @@ a plus = Aplus`;
     String(R.words || '').split('\n').forEach((l, i) => { const a = l.split('='); if (a.length === 2 && a[0].trim() && a[1].trim()) L.push(`<div style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:7px 0"><span style="flex:1;font-size:14px">“<b>${esc(a[0].trim())}</b>” on a list is the same as “<b>${esc(a[1].trim())}</b>”</span><button class="chipb" data-rbdel="words|${i}" title="Delete this rule">🗑</button></div>`); });
     return L.length ? L.join('') : '<div class="mu" style="font-size:13px;margin-top:4px">No rules of your own yet.</div>';
   }
+  // every shop gets the rules ListOut approved for everybody (catadd, cat 'Rule'): read once a day, kept on the phone
+  async function appRulesLoad() {
+    try { if (!LCFB || Date.now() - num(ld('lc_appw_at', 0)) < 6 * 36e5) return; const { F, db } = LCFB;
+      const q = await F.getDocs(F.query(F.collection(db, 'catadd'), F.where('cat', '==', 'Rule'))), L = q.docs.map(d => String(d.data().name || '')).filter(x => x.includes('='));
+      svl('lc_appw_at', Date.now()); if (JSON.stringify(L) !== JSON.stringify(ld('lc_appw', []))) { svl('lc_appw', L); parse(); if (SC.length) scIndex(); try { rulesCard(); } catch (e) { } } } catch (e) { }
+  }
+  setTimeout(appRulesLoad, 6000); setInterval(appRulesLoad, 30 * 60000);
+  // a rule a shop saves also goes to ListOut (no prices, no customers): common ones can become rules for every shop
+  function rbShare(kind, name, near, label) {
+    if (R.share === false || !LCFB) return;
+    try { const { F, db, uid } = LCFB; F.addDoc(F.collection(db, 'suggest'), { name: String(name).slice(0, 80), size: kind, unit: 'Rule', near: String(near || '').slice(0, 80), nearName: String(label || '').slice(0, 80), cat: 'Rule', by: uid, fn: String((shop && shop.name) || '').slice(0, 60), at: F.serverTimestamp() }).catch(() => { }); } catch (e) { }
+  }
   function rbHits(q) { if (!String(q || '').trim() || !SC.length) return []; return scRank(q, 8, '').filter(x => x.s > 0.15).map(x => x.r); }
   function rbHtml() {
     const seg = (k, t) => `<button type="button" class="chipb" data-rbk="${k}" style="${RB.k === k ? 'background:var(--pri,#1e44b0);color:#fff;border-color:transparent' : ''}">${t}</button>`;
@@ -5155,7 +5178,8 @@ a plus = Aplus`;
     return `<div id="rb" style="border:1.5px solid var(--line);border-radius:12px;padding:10px 12px">
       <b>➕ Add a rule</b>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${seg('give', 'This item → my item')}${seg('same', 'Two names, same item')}${seg('nobrand', 'No brand → my brand')}</div>
-      ${f}<button class="btn bp" id="rb-save" style="width:100%;margin-top:10px">Save this rule</button></div>
+      ${f}<button class="btn bp" id="rb-save" style="width:100%;margin-top:10px">Save this rule</button>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:12.5px;font-weight:500"><input type="checkbox" id="rb-share" ${R.share !== false ? 'checked' : ''} style="width:auto;margin-top:2px"> Also send my new rules to ListOut (only the rule and your shop's name – no prices, no customers), so common ones can become rules for every shop.</label></div>
       <div style="margin-top:12px"><b>Your rules</b>${rbList()}</div>`;
   }
   function rbRead() { const v = id => { const e = $(id); return e ? e.value : null; }; ['w', 'b', 'a', 'to'].forEach(k => { const x = v('rb-' + k); if (x != null) RB[k] = x; }); const n = v('rb-n'); if (n != null) RB.not = n; const br = v('rb-br'); if (br != null) RB.br = br; }
@@ -5169,13 +5193,16 @@ a plus = Aplus`;
       const br = RB.br === 'none' ? ['nobrand'] : RB.br === 'brand' ? ['brand:' + low(brandAlias(RB.b.trim())).replace(/\s+/g, '_')] : [];
       const line = `code ${w.concat(not, br).join(' ')} = ${RB.give.code}  # ${RB.give.label.replace(/#/g, '')}`;
       setRules(Object.assign({}, R, { pref: (String(R.pref || '').trim() + '\n' + line).trim(), auto: false, at: now }));
+      rbShare('give', RB.w.trim() + (RB.br === 'none' ? ' (no brand)' : RB.br === 'brand' ? ' (' + RB.b.trim() + ')' : ''), RB.not.trim() ? 'not: ' + RB.not.trim() : '', RB.give.label);
     } else if (RB.k === 'same') {
       if (!RB.a.trim() || !RB.to.trim()) { toast('Type both names'); return; }
       setRules(Object.assign({}, R, { words: (String(R.words || '').trim() + '\n' + RB.a.trim() + ' = ' + RB.to.trim()).trim(), auto: false, at: now }));
+      rbShare('same', RB.a.trim() + ' = ' + RB.to.trim(), '', '');
     } else {
       const g = $('rb-g').value, b = ($('rb-nb').value || '').trim(); if (!b) { toast('Type the brand'); return; }
       const pb = JSON.parse(JSON.stringify(R.pb || {})); pb[g] = [b].concat((pb[g] || []).filter(x => sq(x) !== sq(b)));
       setRules(Object.assign({}, R, { pb, auto: false, at: now }));
+      rbShare('nobrand', (GLABEL[g] || g) + ' → ' + b, '', '');
     }
     Object.assign(RB, { w: '', b: '', not: '', give: null, a: '', to: '' }); rulesCard(true);
     toast('Rule saved for the whole shop. Open a list and tap 🔄 Reload to use it there.');
@@ -5190,7 +5217,7 @@ a plus = Aplus`;
     const t = ev.target; if (!t || t.id !== 'rb-q') return; const box = $('rb-r'); if (!box) return;
     box.innerHTML = rbHits(t.value).map(r => `<button class="chipb" style="text-align:left" data-rbpick="${esc(r.id)}">${fmt(r)}${r.code ? ' · <span class="mu">' + esc(r.code) + '</span>' : ''}</button>`).join('') || (t.value.trim() ? '<div class="mu" style="font-size:12.5px">Nothing found.</div>' : '');
   });
-  document.addEventListener('change', ev => { const t = ev.target; if (t && t.id === 'rb-br') { rbRead(); rulesCard(true); } });
+  document.addEventListener('change', ev => { const t = ev.target; if (t && t.id === 'rb-br') { rbRead(); rulesCard(true); } if (t && t.id === 'rb-share') { setRules(Object.assign({}, R, { share: t.checked, auto: false, at: Date.now() })); } });
   document.addEventListener('click', ev => {
     const t = ev.target && ev.target.closest && ev.target.closest('[data-rbk],[data-rbpick],[data-rbclr],[data-rbdel],#rb-save,#lr-adv > summary'); if (!t) return;
     if (t.matches('#lr-adv > summary')) { RB.adv = !$('lr-adv').open; return; }
@@ -5209,7 +5236,7 @@ a plus = Aplus`;
       if (pd.dataset.pbdel != null) a.splice(+j, 1); else a.unshift(a.splice(+j, 1)[0]);
       pb[g] = a; setRules(Object.assign({}, R, { pb, auto: false, at: Date.now() })); rulesCard(true); return; }
     const t = ev.target; if (!t || !t.id) return;
-    if (t.id === 'lr-save' || t.id === 'lr-save2') { setRules({ auto: false, pb: R.pb, pref: $('lr-pref').value, alias: $('lr-alias').value, words: $('lr-words').value, ai: $('lr-ai').checked, at: Date.now() }); rulesCard(); toast('Rules saved for the whole shop. Open a list and tap 🔄 Reload to use them there.'); }
+    if (t.id === 'lr-save' || t.id === 'lr-save2') { setRules({ auto: false, pb: R.pb, share: R.share, pref: $('lr-pref').value, alias: $('lr-alias').value, words: $('lr-words').value, ai: $('lr-ai').checked, at: Date.now() }); rulesCard(); toast('Rules saved for the whole shop. Open a list and tap 🔄 Reload to use them there.'); }
     if (t.id === 'pb-add') { const g = $('pb-g').value, b = $('pb-b').value.trim(); if (!b) { toast('Type a brand'); return; } const pb = Object.assign({}, R.pb || {}); pb[g] = (pb[g] || []).filter(x => sq(x) !== sq(b)).concat([b]); setRules(Object.assign({}, R, { pb, auto: false, at: Date.now() })); rulesCard(true); toast(b + ' added to ' + (GLABEL[g] || g)); }
     if (t.id === 'lr-reset') { const d = DEF(); R.pb = d.pb; $('lr-pref').value = d.pref; $('lr-alias').value = d.alias; $('lr-words').value = d.words; toast('Starting rules put back – tap Save rules'); }
   });

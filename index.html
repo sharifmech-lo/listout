@@ -16335,7 +16335,7 @@ function lxStatusB(s) {
  async function caFetch() {
   if (window.claude) return;
   try { const fb = await lxFb(); const q = await fb.F.getDocs(fb.F.collection(fb.db, 'catadd'));
-   const a = q.docs.map(d => { const x = d.data(); return { id: d.id, name: x.name, size: x.size || '', unit: x.unit || 'Nos', near: x.near, cat: x.cat || '' }; });
+   const a = q.docs.map(d => { const x = d.data(); return { id: d.id, name: x.name, size: x.size || '', unit: x.unit || 'Nos', near: x.near, cat: x.cat || '' };  }).filter(x => x.cat !== 'Rule');   // LO Connect matching rules are not ListOut items
    localStorage.setItem(CA, JSON.stringify(a)); caBrands(a); window._lxMySig = ''; lxMyAll();
   } catch (e) { }
  }
