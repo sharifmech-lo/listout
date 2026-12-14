@@ -1499,9 +1499,9 @@ renderEnq = function () {
    <select style="flex:0 0 auto;width:auto" id="e-kind" aria-label="Send as"><option value="rfq" ${rfq ? 'selected' : ''}>Quotation</option><option value="order" ${rfq ? '' : 'selected'}>Order</option></select></div>
    <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-dpct">Discount %</label><input id="e-dpct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(num(e.discAmt) > 0 ? '' : (e.disc || ''))}" placeholder="0"></div>
    <div><label style="margin-top:0" for="e-damt">or Discount Rs.</label><input id="e-damt" type="number" inputmode="decimal" min="0" step="1" value="${esc(num(e.discAmt) > 0 ? e.discAmt : '')}" placeholder="0"></div></div>
-   <div class="mu" style="margin-top:6px">Rates are the SincA selling price (final price). The customer sees Total, Discount and Net Total. Your cost and profit are shown only to you.</div>
+   <div class="mu" style="margin-top:6px">Rates are the selling price from your price list (final price). The customer sees Total, Discount and Net Total. Your cost and profit are shown only to you.</div>
    ${e.listNote ? `<div class="mu" style="margin-top:6px">📝 ${esc(e.listNote)}</div>` : ''}
-   ${SC.length ? '' : `<div class="mu" style="margin-top:6px;color:var(--rd)">SincA price list not imported yet – Prices tab → Import SincA Excel.</div>`}`;
+   ${SC.length ? '' : `<div class="mu" style="margin-top:6px;color:var(--rd)">Price list not imported yet – Prices tab → Import price list.</div>`}`;
   const od = $('e-disc'); if (od) od.parentElement.remove();
   if (first) first.after(k); else body.prepend(k);
   const tools = body.querySelector('[data-a="refill"]'); if (tools) { const g = tools.parentElement; if (!g.querySelector('[data-a="scExport"]')) { const b = document.createElement('button'); b.className = 'btn bo bs'; b.dataset.a = 'scExport'; b.textContent = 'SincA Excel'; g.appendChild(b); g.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))'; } }
@@ -1511,16 +1511,16 @@ renderEnq = function () {
     const d = document.createElement('div'); d.style.cssText = 'margin-top:8px;border-top:1px dashed var(--line);padding-top:8px';
     if (r) {
       const f = num(it.f) || 1, uLi = it.unit, uS = U(r.unit);
-      d.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><div class="mu"><b>SincA #${esc(r.id)}</b> · ${esc(r.name)}</div>
+      d.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><div class="mu"><b>#${esc(r.id)}</b> · ${esc(r.name)}</div>
         <div class="mu">${f !== 1 || uS !== U(uLi) ? `1 ${esc(uLi)} = ${esc(f)} ${esc(uS)} · ` : ''}Sell <b>${esc(rs(it.sell))}</b>${showCost() ? ' · Cost ' + esc(rs(it.cost)) + (num(it.qty) > 1 ? ' × ' + esc(num(it.qty)) + ' = <b>' + esc(rs(r2(num(it.cost) * num(it.qty)))) + '</b>' : '') : ''}</div>
         <div style="margin-top:4px">${it.price !== '' && showCost() && num(it.price) * (1 - dfr) < num(it.cost) ? '<span class="badge b-no">Below cost after discount</span>' : it.manual ? '<span class="badge b-l">Rate typed</span>' : ''}</div></div>
         <div style="flex:0 0 auto;text-align:right">${it.how === 'check' ? `<button class="btn bg bs" data-a="scOk" data-i="${i}">✓ Correct</button>` : '<span class="badge b-c">Saved match</span>'}<br><button class="btn bo bs" style="margin-top:6px" data-a="scPick" data-i="${i}">Change</button></div></div>`;
-    } else d.innerHTML = `<div class="row"><span class="mu">${SC.length ? 'Not matched with SincA yet' : ''}</span><button class="btn bo bs" style="flex:0 0 auto" data-a="scPick" data-i="${i}" ${SC.length ? '' : 'disabled'}>Find in SincA</button></div>`;
+    } else d.innerHTML = `<div class="row"><span class="mu">${SC.length ? 'Not matched with your price list yet' : ''}</span><button class="btn bo bs" style="flex:0 0 auto" data-a="scPick" data-i="${i}" ${SC.length ? '' : 'disabled'}>Find in SincA</button></div>`;
     card.appendChild(d);
     if (SC.length && (!r || it.how === 'check' || it.how === 'ai')) {
       const alt = scRank([it.brand, it.name, it.size].filter(Boolean).join(' '), 4, it.brand).filter(x => !r || String(x.r.id) !== String(r.id)).slice(0, 3);
       if (alt.length) { const t = document.createElement('div'); t.className = 'sc-alt'; t.style.cssText = 'margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden';
-        t.innerHTML = '<div class="mu" style="padding:4px 8px;background:rgba(0,0,0,.03);font-size:11.5px">' + (r ? 'Other close items' : 'Closest SincA items') + ' – tap one to use</div>' + alt.map(x => `<button type="button" data-a="scAlt" data-i="${i}" data-id="${esc(x.r.id)}" style="display:flex;width:100%;gap:8px;align-items:center;border:0;border-top:1px solid var(--line);background:none;padding:7px 8px;text-align:left;font-size:12.5px"><span style="flex:1">${esc(x.r.name)} <span class="mu">#${esc(x.r.id)}</span></span><b class="amt" style="white-space:nowrap">${esc(rs(x.r.sell))}</b></button>`).join('');
+        t.innerHTML = '<div class="mu" style="padding:4px 8px;background:rgba(0,0,0,.03);font-size:11.5px">' + (r ? 'Other close items' : 'Closest items in your price list') + ' – tap one to use</div>' + alt.map(x => `<button type="button" data-a="scAlt" data-i="${i}" data-id="${esc(x.r.id)}" style="display:flex;width:100%;gap:8px;align-items:center;border:0;border-top:1px solid var(--line);background:none;padding:7px 8px;text-align:left;font-size:12.5px"><span style="flex:1">${esc(x.r.name)} <span class="mu">#${esc(x.r.id)}</span></span><b class="amt" style="white-space:nowrap">${esc(rs(x.r.sell))}</b></button>`).join('');
         card.appendChild(t); } }
     if (r) { const t = card.querySelector('[data-a="toList"]'); if (t) t.remove(); }
   });
@@ -1548,37 +1548,61 @@ function scSheet(title, q, onPick, it) {
 function scList() {
   const q0 = $('sc-q').value.trim(), it = scCtx && scCtx.it, sug = q0.length < 2 && it && scCtx.q0, q = sug ? scCtx.q0 : q0;
   const res = q.length > 1 ? scRank(q, sug ? 12 : 30, it && it.brand) : [];
-  $('sc-res').innerHTML = !SC.length ? '<div class="empty">Import the SincA Excel first (Prices tab).</div>' : !res.length ? '<div class="empty">Type a few words: brand, item, size.</div>' :
+  $('sc-res').innerHTML = !SC.length ? '<div class="empty">Import your price list first (Prices tab).</div>' : !res.length ? '<div class="empty">Type a few words: brand, item, size.</div>' :
     (sug ? '<div class="mu" style="padding:2px 4px 6px">Best matches for this item – or type above to search</div>' : '') + res.map(x => `<button class="sug" data-a="scChoose" data-i="${esc(x.r.id)}"><b>${esc(x.r.name)}</b><br><span class="mu">#${esc(x.r.id)} · ${esc(U(x.r.unit))} · ${esc(x.r.dept || '')}</span> — <span class="amt">${esc(rs(x.r.sell))}</span>${showCost() ? ` <span class="mu">cost ${esc(rs(costOf(x.r)))}</span>` : ''}</button>`).join('');
 }
 function renderScCard() {
   let c = $('sc-card');
   if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'sc-card'; $('price-list').before(c); }
-  c.innerHTML = `<div class="h">SincA price list</div>
-   <div class="mu" style="margin:4px 0 8px">${SC.length ? `<b>${SC.length.toLocaleString('en-IN')}</b> items · imported ${esc(scMeta ? new Date(scMeta.at).toLocaleDateString('en-IN') : '')}${scMeta && scMeta.file ? ' · ' + esc(scMeta.file) : ''} · ${Object.keys(MAP).length} saved matches` : 'Import the item list Excel from SincA (Items List, Item Description, Unit, Purchase / Average / Selling price). It stays on this phone only.'}</div>
-   <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">Import SincA Excel<input type="file" id="sc-in" accept=".xlsx,.xls,.csv" hidden></label><button class="btn bo" data-a="scBrowse" ${SC.length ? '' : 'disabled'}>Search SincA</button></div>
+  c.innerHTML = `<div class="h">Price list${scMeta && scMeta.src && scMeta.src !== 'Excel' ? ' <span class="mu" style="font-weight:700">· ' + esc(scMeta.src) + '</span>' : ''}</div>
+   <div class="mu" style="margin:4px 0 8px">${SC.length ? `<b>${SC.length.toLocaleString('en-IN')}</b> items · imported ${esc(scMeta ? new Date(scMeta.at).toLocaleDateString('en-IN') : '')}${scMeta && scMeta.file ? ' · ' + esc(scMeta.file) : ''} · ${Object.keys(MAP).length} saved matches` : 'Import your item / price list from your billing software: SincA, Tally (XML), Busy, Marg, Vyapar or any Excel / CSV with item name and rate.'}</div>
+   <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">Import price list<input type="file" id="sc-in" accept=".xlsx,.xls,.csv,.xml" hidden></label><button class="btn bo" data-a="scBrowse" ${SC.length ? '' : 'disabled'}>Search price list</button></div>
    <div class="prog" id="sc-prog"></div>`;
 }
 async function xlsxLib() { if (!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); return window.XLSX; }
 async function scImport(file) {
   const pr = $('sc-prog'); pr.textContent = 'Reading ' + file.name + '…';
   try {
+    if (/\.xml$/i.test(file.name)) { const out = plTallyXml(await file.text()); if (!out.length) { pr.textContent = 'No stock items found in this Tally XML. In Tally: Display → List of Accounts → Stock Items → Export (XML).'; return; } return plSave(out, file.name, 'Tally'); }
     const X = await xlsxLib(), wb = X.read(await file.arrayBuffer(), { type: 'array' });
     let rows = null, h = -1;
-    for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); const k = a.findIndex(r => r.some(c => /item\s*description/i.test(String(c))) || (r.some(c => /^\s*name\s*$/i.test(String(c))) && r.some(c => /item\s*id/i.test(String(c))))); if (k >= 0) { rows = a; h = k; break; } }
-    if (!rows) { pr.textContent = 'Could not find the "ITEM DESCRIPTION" column. Export the item list from SincA and try again.'; return; }
+    for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: '' }); const k = a.findIndex(r => r.some(c => /item\s*description/i.test(String(c))) || (r.some(c => /^\s*name\s*$/i.test(String(c))) && r.some(c => /item\s*id/i.test(String(c))))
+      || (r.some(c => /^\s*(item\s*name|stock\s*item|particulars|product\s*name|description|item|name)\s*$/i.test(String(c))) && r.some(c => /rate|price|mrp|selling|cost/i.test(String(c))))); if (k >= 0) { rows = a; h = k; break; } }
+    if (!rows) { pr.textContent = 'Could not find the item name column. Export your item / price list from your billing software (SincA, Tally, Busy, Marg, Vyapar …) with a column for the item name and one for the rate.'; return; }
     const H = rows[h].map(c => String(c).toUpperCase().trim()), col = re => H.findIndex(c => re.test(c));
-    const ci = { id: col(/ITEMS? LIST|ITEM ?ID|^ID$|ITEM ?CODE/), name: col(/ITEM ?DESCRIPTION|^NAME$|^ITEM ?NAME$/), code: col(/PRODUCT ?CODE|^CODE$/), hsn: col(/HSN/), dept: col(/DEPARTMENT|CATEGORY/), brand: col(/BRAND/), unit: col(/^UNIT/), tax: col(/^TAX|GST/), pur: col(/PURCHASE|BUYING|^COST$/), avg: col(/AVERAGE|AVG|^COST$/), sell: col(/SELLING/), mrp: col(/^MRP/), stk: col(/STOCK|CLOSING|IN ?HAND|BALANCE ?QTY/) };
-    if (ci.id < 0) ci.id = 0;
+    const ci = { id: col(/ITEMS? LIST|ITEM ?ID|^ID$|ITEM ?CODE/), name: col(/ITEM ?DESCRIPTION|^NAME$|^ITEM ?NAME$|^STOCK ?ITEM|^PARTICULARS$|^PRODUCT ?NAME$|^DESCRIPTION$|^ITEM$/), code: col(/PRODUCT ?CODE|^CODE$|PART ?NO|ALIAS|BARCODE/), hsn: col(/HSN/), dept: col(/DEPARTMENT|CATEGORY|STOCK ?GROUP|^GROUP|^UNDER$/), brand: col(/BRAND/), unit: col(/^UNIT/), tax: col(/^TAX|GST/), pur: col(/PURCHASE|BUYING|^COST$/), avg: col(/AVERAGE|AVG|^COST$/), sell: col(/SELLING|SALE ?PRICE|SALES ?PRICE|SALE ?RATE|SALES ?RATE|^RATE$|^PRICE$/), mrp: col(/^MRP/), stk: col(/STOCK|CLOSING|IN ?HAND|BALANCE ?QTY/) };
+    const src = H.some(c => /ITEM ?DESCRIPTION/.test(c)) && H.some(c => /AVERAGE/.test(c)) ? 'SincA' : H.some(c => /STOCK ?ITEM|PARTICULARS/.test(c)) ? 'Tally' : 'Excel';
+    const noId = ci.id < 0; if (noId) ci.id = ci.code >= 0 ? ci.code : ci.name;   // no item number: the code, or else the name, is the item's id
     const out = [];
     rows.slice(h + 1).forEach(r => { const name = String(r[ci.name] || '').trim(); if (!name) return; const g = k => ci[k] >= 0 ? r[ci[k]] : ''; out.push({ id: String(g('id')).trim(), name, code: String(g('code') || '').trim(), hsn: String(g('hsn') || '').trim(), dept: String(g('dept') || '').trim(), brand: String(g('brand') || '').trim(), unit: String(g('unit') || 'NOS').trim(), tax: num(g('tax')), pur: num(g('pur')), avg: num(g('avg')), sell: num(g('sell')), mrp: num(g('mrp')), stk: ci.stk >= 0 && g('stk') !== '' ? num(g('stk')) : null }); });
+    if (noId) out.forEach(r => { r.id = String(r.id || r.name).trim().toUpperCase().slice(0, 80); });
     if (!out.length) { pr.textContent = 'No items found in this file.'; return; }
-    SC = out; scIndex(); await IDB.set('sinca', out.map(r => { const c = Object.assign({}, r); delete c.t; return c; }));
-    scMeta = { at: Date.now(), n: out.length, file: file.name }; svl('so_sinca_meta', scMeta);
-    const hi = out.filter(r => r.pur > r.avg && r.avg > 0).length;
-    renderScCard(); $('sc-prog').textContent = `${out.length.toLocaleString('en-IN')} items imported. ${hi} items use last purchase price as cost (higher than average). Saved matches are kept.`;
-    toast('SincA price list imported');
-  } catch (err) { pr.textContent = 'Could not read this file. Is it the Excel exported from SincA?'; }
+    return plSave(out, file.name, src);
+  } catch (err) { pr.textContent = 'Could not read this file. Export the item / price list from your billing software as Excel, CSV or (Tally) XML.'; }
+}
+// one price list for the shop, from any billing software (15 Dec 2026): SincA, Tally (XML), Busy, Marg, Vyapar or any Excel / CSV
+async function plSave(out, fileName, src) {
+  const seen = new Set(); out = out.filter(r => r.id && !seen.has(r.id) && seen.add(r.id));
+  SC = out; scIndex(); await IDB.set('sinca', out.map(r => { const c = Object.assign({}, r); delete c.t; return c; }));
+  scMeta = { at: Date.now(), n: out.length, file: fileName, src }; svl('so_sinca_meta', scMeta);
+  const hi = out.filter(r => r.pur > r.avg && r.avg > 0).length;
+  renderScCard(); $('sc-prog').textContent = `${out.length.toLocaleString('en-IN')} items imported from ${src}.${hi ? ` ${hi} items use last purchase price as cost (higher than average).` : ''} Saved matches are kept.`;
+  toast('Price list imported');
+}
+// Tally: Display → List of Accounts → Stock Items → Export as XML. Name, alias, group, unit, HSN, GST %, standard rate and cost.
+function plTallyXml(xml) {
+  const tag = (b, t) => { const m = b.match(new RegExp('<' + t + '[^>]*>([^<]*)</' + t + '>', 'i')); return m ? m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : ''; };
+  const out = [];
+  for (const m of xml.matchAll(/<STOCKITEM\b([^>]*)>([\s\S]*?)<\/STOCKITEM>/gi)) {
+    const b = m[2], name = ((m[1].match(/NAME="([^"]*)"/i) || [])[1] || tag(b, 'NAME')).replace(/&amp;/g, '&').replace(/&quot;/g, '"').trim(); if (!name) continue;
+    const names = [...b.matchAll(/<NAME>([^<]*)<\/NAME>/gi)].map(x => x[1].trim()).filter(x => x && x !== name);
+    const sp = (b.match(/<STANDARDPRICELIST\.LIST>([\s\S]*?)<\/STANDARDPRICELIST\.LIST>/gi) || []).map(x => tag(x, 'RATE')).filter(Boolean).pop() || '';
+    const sc = (b.match(/<STANDARDCOSTLIST\.LIST>([\s\S]*?)<\/STANDARDCOSTLIST\.LIST>/gi) || []).map(x => tag(x, 'RATE')).filter(Boolean).pop() || '';
+    const rate = v => num(String(v).split('/')[0].replace(/[^\d.]/g, ''));
+    const gst = (b.match(/<GSTRATE>([^<]*)<\/GSTRATE>/gi) || []).map(x => num(x.replace(/<[^>]+>/g, ''))).reduce((a, x) => Math.max(a, x), 0);
+    out.push({ id: name.toUpperCase().slice(0, 80), name, code: names[0] || '', hsn: tag(b, 'HSNCODE'), dept: tag(b, 'PARENT'), brand: '', unit: tag(b, 'BASEUNITS') || 'NOS', tax: gst || 18, pur: rate(sc), avg: rate(sc), sell: rate(sp), mrp: 0, stk: null });
+  }
+  return out;
 }
 function scExport() {
   const e = getEnq(openId); if (!e) return;
@@ -1617,7 +1641,7 @@ Object.assign(A, {
     e.items.forEach(x => { if (liKey(x) === liKey(it)) scApply(e, x, r.id, f, 'saved'); });
     save('e', e); renderEnq(); toast(f !== 1 || U(r.unit) !== U(it.unit) ? 'Match saved – check the unit' : 'Match saved');
   },
-    scBrowse() { scSheet('Search SincA', '', null, null); },
+    scBrowse() { scSheet('Search price list', '', null, null); },
   scExport() { scExport(); }
 });
 document.addEventListener('input', ev => { if (ev.target.id === 'sc-q') scList(); });
@@ -1665,8 +1689,8 @@ renderEnqs = function () {
 /* sheet HTML */
 document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="sc-modal"><div class="sheet">
  <div class="ttl" id="sc-title">SincA</div>
- <input type="search" id="sc-q" name="q-sc-q" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. astral cpvc elbow 1&quot;" aria-label="Search SincA items">
- <div id="sc-fw" class="row" style="margin-top:8px;gap:6px"><span class="mu" style="flex:0 0 auto">1 <span id="sc-ul"></span> =</span><input id="sc-f" type="number" inputmode="decimal" step="any" style="flex:0 0 90px;padding:6px 8px" placeholder="1"><span class="mu" id="sc-su" style="flex:0 0 auto">SincA unit</span></div>
+ <input type="search" id="sc-q" name="q-sc-q" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="e.g. astral cpvc elbow 1&quot;" aria-label="Search price list items">
+ <div id="sc-fw" class="row" style="margin-top:8px;gap:6px"><span class="mu" style="flex:0 0 auto">1 <span id="sc-ul"></span> =</span><input id="sc-f" type="number" inputmode="decimal" step="any" style="flex:0 0 90px;padding:6px 8px" placeholder="1"><span class="mu" id="sc-su" style="flex:0 0 auto">Unit</span></div>
  <div id="sc-res" style="margin-top:6px"></div>
  <button class="btn bo bb" style="margin-top:10px" data-a="closeModal" data-i="sc-modal">Close</button>
 </div></div>`);
@@ -1786,7 +1810,7 @@ const ageTxt = n => n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago';
 const scDue = () => { const a = scAge(); return (a === null || a >= scEvery()) && !(num(shop.scSnooze) > Date.now()); };
 const _renderScCard6 = renderScCard; renderScCard = function () {
   _renderScCard6(); const c = $('sc-card'); if (!c) return; const a = scAge(), late = a !== null && a >= scEvery();
-  c.querySelector('.h').insertAdjacentHTML('afterend', `<div style="margin-top:4px">${a === null ? '<span class="badge b-no">Not imported yet</span>' : `<span class="badge ${late ? 'b-no' : 'b-c'}">Updated ${esc(ageTxt(a))}</span>${late ? ' <span class="mu">– please import today’s SincA Excel</span>' : ''}`}</div>`);
+  c.querySelector('.h').insertAdjacentHTML('afterend', `<div style="margin-top:4px">${a === null ? '<span class="badge b-no">Not imported yet</span>' : `<span class="badge ${late ? 'b-no' : 'b-c'}">Updated ${esc(ageTxt(a))}</span>${late ? ' <span class="mu"– please import today’s price list</span>' : ''}`}</div>`);
   c.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:8px;gap:6px"><label for="sc-every" style="margin:0;flex:1">Remind me to update every</label><input id="sc-every" type="number" inputmode="numeric" min="1" max="30" value="${scEvery()}" style="flex:0 0 70px;padding:6px 8px"><span class="mu" style="flex:0 0 auto">days</span></div>`);
 };
 const _scImport6 = scImport; scImport = async function (f) { await _scImport6(f); shop.scSnooze = 0; putShop(); renderScCard(); renderEnqs(); renderAll(); };
@@ -1796,8 +1820,8 @@ const _renderEnqs6 = renderEnqs; renderEnqs = function () {
   if (dot) { const d = dot.querySelector('.dot'); if (d) d.remove(); if (scDue()) dot.insertAdjacentHTML('beforeend', '<span class="dot">!</span>'); }
   if (!shop.name || !scDue()) return;
   const a = scAge();
-  $('today-card').insertAdjacentHTML('afterbegin', `<div class="card alert"><div class="h">${a === null ? 'Import your SincA price list' : 'Price list is ' + a + ' days old'}</div>
-   <div class="mu" style="margin:4px 0 8px">${a === null ? 'Rates are filled from the SincA Excel. Import it once to start.' : 'Rates may have changed. Export the latest item list from SincA and import it here (every ' + scEvery() + ' days).'}</div>
+  $('today-card').insertAdjacentHTML('afterbegin', `<div class="card alert"><div class="h">${a === null ? 'Import your price list' : 'Price list is ' + a + ' days old'}</div>
+   <div class="mu" style="margin:4px 0 8px">${a === null ? 'Rates are filled from your price list. Import it once to start.' : 'Rates may have changed. Export the latest item / price list from your billing software and import it here (every ' + scEvery() + ' days).'}</div>
    <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">Upload now<input type="file" id="sc-in2" accept=".xlsx,.xls,.csv" hidden></label>${a === null ? '<button class="btn bo" data-a="tab" data-i="prices">Open Prices</button>' : '<button class="btn bo" data-a="scSnooze">Remind tomorrow</button>'}</div></div>`);
 };
 A.scSnooze = function () { shop.scSnooze = Date.now() + DAY; putShop(); renderEnqs(); toast('OK – reminder tomorrow'); };
@@ -2756,17 +2780,17 @@ function learnFromQuote(e) {
 // AI match with SincA (works where AI is on: LO Connect opened inside Claude)
 A.aiSc = (_, btn) => {
   const e = getEnq(openId); if (!e) return;
-  if (!SC.length) { toast('Load the SincA price list first'); return; }
+  if (!SC.length) { toast('Load your price list first'); return; }
   if (!SAMPLE) { toast('AI is off here: open LO Connect inside Claude, or add a Claude API key in My shop → AI in this app'); return; }
   const todo = e.items.map((it, i) => ({ it, i })).filter(x => x.it.avail && (!x.it.sc || x.it.how === 'check') && !MAP[liKey(x.it)]).slice(0, 40);
-  if (!todo.length) { toast('Every item already has a SincA match'); return; }
+  if (!todo.length) { toast('Every item already has a match in your price list'); return; }
   const req = todo.map(x => ({ i: x.i, item: [x.it.name, x.it.size, x.it.brand, num(x.it.qty) + ' ' + (x.it.unit || '')].filter(Boolean).join(' | '),
     options: scRank([x.it.name, x.it.size, x.it.brand].join(' '), 10, x.it.brand).map(o => ({ id: String(o.r.id), item: [o.r.name, o.r.brand, o.r.unit].filter(Boolean).join(' | ') })) })).filter(r => r.options.length);
-  if (!req.length) { toast('Nothing similar in SincA'); return; }
+  if (!req.length) { toast('Nothing similar in your price list'); return; }
   busy(btn, async () => {
-    toast('AI is matching with SincA…');
+    toast('AI is matching with your price list…');
     try {
-      const r = await ask('You match material-list lines from electricians to the SAME product in an Indian electrical/plumbing shop\'s SincA item list. Only choose from the options given for that line.\nRules: the size must be the same (1/2" = 15mm = half inch, 3/4" = 20mm, 1" = 25mm for pipes and fittings; 20mm conduit is not 20mm CPVC). Brand must match if the line names one. "JB", "J.B" and "junction box" are the same.' + (lcIsChak() ? ' With no colour, grade or brand written, prefer ISI, Black, Polycab.' : '') + ' If no option is the same product, use null.\nReply JSON only: {"m":[{"i":0,"id":"option id or null"}]}\n\nLINES:\n' + JSON.stringify(req));
+      const r = await ask('You match material-list lines from electricians to the SAME product in an Indian electrical/plumbing shop\'s item list. Only choose from the options given for that line.\nRules: the size must be the same (1/2" = 15mm = half inch, 3/4" = 20mm, 1" = 25mm for pipes and fittings; 20mm conduit is not 20mm CPVC). Brand must match if the line names one. "JB", "J.B" and "junction box" are the same.' + (lcIsChak() ? ' With no colour, grade or brand written, prefer ISI, Black, Polycab.' : '') + ' If no option is the same product, use null.\nReply JSON only: {"m":[{"i":0,"id":"option id or null"}]}\n\nLINES:\n' + JSON.stringify(req));
       let n = 0;
       (r.m || []).forEach(x => { const it = e.items[x.i], rr = x.id != null ? SCX.get(String(x.id)) : null; if (it && rr) { scApply(e, it, rr.id, guessF(it.unit, rr), 'check'); n++; } });
       save('e', e); renderEnq(); toast(n ? n + ' items matched by AI – tap ✓ Correct on each to teach the app' : 'AI found no sure matches');
@@ -2778,7 +2802,7 @@ A.aiSc = (_, btn) => {
   renderSum = function () {
     _rs2.apply(this, arguments);
     const b = document.querySelector('#enq-view [data-a="aiMatch"]');
-    if (b && SC.length && !document.querySelector('#enq-view [data-a="aiSc"]')) b.insertAdjacentHTML('afterend', ` <button class="btn bo bs" data-a="aiSc" ${SAMPLE ? '' : 'title="Needs AI: open inside Claude, or add an API key in My shop"'}>AI match SincA</button>`);
+    if (b && SC.length && !document.querySelector('#enq-view [data-a="aiSc"]')) b.insertAdjacentHTML('afterend', ` <button class="btn bo bs" data-a="aiSc" ${SAMPLE ? '' : 'title="Needs AI: open inside Claude, or add an API key in My shop"'}>AI match price list</button>`);
   };
 }
 
@@ -2911,7 +2935,7 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
     <div class="row" style="margin-top:10px"><input type="search" id="sk-q" name="q-sk-q" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search item, brand, code" aria-label="Search stock"></div>
     <div class="filters" style="margin-top:8px" id="sk-f"></div></div>
    <div class="card" id="sk-list"></div>
-   <div class="card"><div class="h">Opening stock</div><div class="mu">Load your current stock once from Excel or CSV: one column with the SincA item ID (or the item name) and one column named <b>Stock</b>, <b>Qty</b> or <b>Closing</b>. Loading again replaces the opening stock.</div>
+   <div class="card"><div class="h">Opening stock</div><div class="mu">Load your current stock once from Excel or CSV: one column with your item ID / code (or the item name) and one column named <b>Stock</b>, <b>Qty</b> or <b>Closing</b>. Loading again replaces the opening stock.</div>
     <div class="g2" style="margin-top:8px"><label class="btn bo" style="margin:0">Load opening stock<input type="file" id="sk-open" accept=".xlsx,.xls,.csv" hidden></label><button class="btn bo" data-a="skExport">Stock to Excel</button></div><div class="prog" id="sk-prog"></div></div>
   </section>`);
   $('nv-prices').insertAdjacentHTML('afterend', `<button id="nv-stock" data-a="tab" data-i="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span>Stock</span></button>`);
@@ -3088,9 +3112,9 @@ function renderStock() {
   const total = rows.length; rows = rows.slice(0, 150);
   $('sk-list').innerHTML = (total ? `<div class="mu" style="margin-bottom:4px">${total.toLocaleString('en-IN')} items${total > 150 ? ' – showing 150, search to narrow' : ''}</div>` : '') + (rows.map(k => {
     const q = m.get(k) || 0, mn = num(SKL[k]), r = SCX.get(k);
-    return `<div class="sk-row" data-a="skItem" data-i="${esc(k)}"><div class="t"><b>${esc(skName(k))}</b><small class="mu">${esc([r && r.brand, r && r.dept, r ? '#' + r.id : 'not in SincA'].filter(Boolean).join(' · '))}</small></div>
+    return `<div class="sk-row" data-a="skItem" data-i="${esc(k)}"><div class="t"><b>${esc(skName(k))}</b><small class="mu">${esc([r && r.brand, r && r.dept, r ? '#' + r.id : 'not in price list'].filter(Boolean).join(' · '))}</small></div>
       <div class="q ${q < 0 ? 'sk-neg' : mn && q <= mn ? 'sk-low' : ''}">${esc(q.toLocaleString('en-IN'))} ${esc(skUnit(k))}<small>${mn ? 'min ' + esc(mn) : ''}</small></div></div>`;
-  }).join('') || `<div class="empty">${S.k.length ? 'Nothing matches.' : (SC.length ? 'No stock yet. Load your opening stock below, or tap Stock in.' : 'Import the SincA item list first (Prices tab), then load your opening stock.')}</div>`);
+  }).join('') || `<div class="empty">${S.k.length ? 'Nothing matches.' : (SC.length ? 'No stock yet. Load your opening stock below, or tap Stock in.' : 'Import your price list first (Prices tab), then load your opening stock.')}</div>`);
 }
 async function skOpening(file) {
   const pr = $('sk-prog'); pr.textContent = 'Reading…';
@@ -3111,7 +3135,7 @@ async function skOpening(file) {
     });
     if (!lines.length) { pr.textContent = 'No stock quantities found in that file.'; return; }
     mvPut({ id: 'opening', type: 'open', date: todayISO(), ref: 'Opening stock · ' + file.name, lines });
-    pr.textContent = `${lines.length.toLocaleString('en-IN')} items loaded as opening stock.` + (miss.length ? ` ${miss.length} were not found in the SincA list and are kept by name.` : '');
+    pr.textContent = `${lines.length.toLocaleString('en-IN')} items loaded as opening stock.` + (miss.length ? ` ${miss.length} were not found in your price list and are kept by name.` : '');
     renderStock();
   } catch (e) { pr.textContent = 'Could not read that file.'; }
 }
@@ -3119,7 +3143,7 @@ function skItemSheet(k) {
   skOpen = k; const m = stockMap(), q = m.get(k) || 0; let bal = 0;
   const led = S.k.slice().filter(v => (v.lines || []).some(l => l.k === k)).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.type === 'open' ? -1 : 1))
     .map(v => { const l = v.lines.filter(x => x.k === k).reduce((s, x) => s + num(x.qty), 0) * (v.type === 'out' ? -1 : 1); bal = r2(bal + l); return { v, l, bal }; }).reverse();
-  accForm(skName(k), `<div class="mu">${esc(skUnit(k))}${SCX.get(k) ? ' · SincA #' + esc(k) : ''}</div>
+  accForm(skName(k), `<div class="mu">${esc(skUnit(k))}${SCX.get(k) ? ' · #' + esc(k) : ''}</div>
    <div class="sk-kpi"><div><b class="${q < 0 ? 'sk-neg' : ''}">${esc(q)}</b><span>in stock</span></div><div><b>${esc(num(SKL[k]) || '—')}</b><span>low-stock level</span></div><div><b>${led.length}</b><span>movements</span></div></div>
    <label for="sk-min">Low-stock level (alert when stock is at or below)</label><input id="sk-min" type="number" inputmode="decimal" min="0" value="${esc(SKL[k] || '')}">
    <div class="g2" style="margin-top:10px"><button class="btn bo" data-a="skAdj" data-i="${esc(k)}">Adjust this item</button><button class="btn bo" data-a="skIn" data-i="${esc(k)}">Stock in</button></div>
@@ -3136,7 +3160,7 @@ function skForm(type, k0) {
       <input type="number" inputmode="decimal" style="flex:0 0 96px" data-skq="${i}" value="${esc(l.qty)}" placeholder="${type === 'adj' ? '+5 or -2' : 'qty'}" aria-label="Quantity"><button class="btn bo bs" style="flex:0 0 auto" data-skdel="${i}">✕</button></div>`).join('') || '<div class="mu" style="margin-top:6px">Search and add items.</div>';
   };
   accForm(type === 'adj' ? 'Adjust stock' : 'Stock in', `<div class="mu">${type === 'adj' ? 'Use + to add and − to remove (damage, count correction, own use, return to supplier).' : 'Goods received without a purchase order in this app. Orders received in the Orders tab add stock by themselves.'}</div>
-    <label for="skf-q">Add item</label><input id="skf-q" type="search" name="q-skf" autocomplete="off" placeholder="Search SincA items"><div id="skf-sug"></div>
+    <label for="skf-q">Add item</label><input id="skf-q" type="search" name="q-skf" autocomplete="off" placeholder="Search your items"><div id="skf-sug"></div>
     <div id="skf-lines"></div>
     <label for="skf-note">${type === 'adj' ? 'Reason' : 'Supplier / bill no.'}</label><input id="skf-note" placeholder="${type === 'adj' ? 'e.g. Damaged, stock count' : 'e.g. Supreme Sales inv 1528'}">
     <label for="skf-d">Date</label><input id="skf-d" type="date" value="${todayISO()}">`, () => {
@@ -3166,7 +3190,7 @@ A.skAdj = k => skForm('adj', typeof k === 'string' ? k : '');
 A.skExport = async () => {
   const m = stockMap(); if (!m.size) { toast('No stock yet'); return; }
   const X = await xlsxLib(), sc = showCost();
-  const rows = [['SincA ID', 'Item', 'Brand', 'Unit', 'Stock', 'Low-stock level'].concat(sc ? ['Cost', 'Value'] : [])].concat([...m.keys()].sort((a, b) => skName(a).localeCompare(skName(b))).map(k => {
+  const rows = [['Item ID', 'Item', 'Brand', 'Unit', 'Stock', 'Low-stock level'].concat(sc ? ['Cost', 'Value'] : [])].concat([...m.keys()].sort((a, b) => skName(a).localeCompare(skName(b))).map(k => {
     const r = SCX.get(k), q = m.get(k), c = r ? r2(incl(costOf(r), r)) : '';
     return [r ? r.id : '', skName(k), r ? r.brand || '' : '', skUnit(k), q, SKL[k] || ''].concat(sc ? [c, c !== '' ? r2(c * q) : ''] : []);
   }));
@@ -3839,35 +3863,80 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   };
 
   let pend = [];   // rows of the last imported sheet that have no SincA code yet
+  const AIM = { run: false, rev: ld('lc_aim_rev', []) };   // Map with AI: running, and the unsure matches waiting for a ✓
   function card() {
     const sc = $('sc-card'); if (!sc) return;
     let c = $('map-card'); if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'map-card'; sc.after(c); }
-    c.innerHTML = `<div class="h">Item map – ListOut → SincA</div>
-     <div class="mu" style="margin:4px 0 8px"><b>${Object.keys(MAP).length.toLocaleString('en-IN')}</b> ListOut items mapped to SincA codes. Import the mapping sheet (Item, Size, Brand, SincA Item Code) to map many at once; every phone of the shop gets them.</div>
+    c.innerHTML = `<div class="h">Item map – ListOut → your items</div>
+     <div class="mu" style="margin:4px 0 8px"><b>${Object.keys(MAP).length.toLocaleString('en-IN')}</b> ListOut items mapped to your item codes. Map with AI, or import the mapping sheet (Item, Size, Brand, Item Code); every phone of the shop gets them.</div>
      <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">⬆️ Import mapping sheet<input type="file" id="map-in" accept=".xlsx,.xls,.csv" hidden></label><button class="btn bo" id="map-out">⬇️ Download map</button></div>
-     ${pend.length ? `<button class="btn bo bb" id="map-sug" style="margin-top:8px" ${SC.length ? '' : 'disabled'}>🤖 Suggest SincA codes for ${pend.length.toLocaleString('en-IN')} rows without a code</button>` : ''}
-     <div class="prog" id="map-prog"></div>
-     <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">Shop words (ListOut name = SincA name)</summary>
+     <button class="btn bp bb" id="map-ai" style="margin-top:8px" ${SC.length ? '' : 'disabled'}>${AIM.run ? '⏸ Stop AI mapping' : '🤖 Map with AI'}</button>
+     <div class="mu" style="font-size:12.5px;margin-top:4px">AI matches every ListOut item that has come in your lists${pend.length ? ' and the ' + pend.length.toLocaleString('en-IN') + ' rows of the mapping sheet' : ''} with your price list. Sure matches are saved; unsure ones wait below for you.</div>
+     ${pend.length ? `<button class="btn bo bb" id="map-sug" style="margin-top:8px" ${SC.length ? '' : 'disabled'}>Suggest codes for ${pend.length.toLocaleString('en-IN')} rows without a code (no AI)</button>` : ''}
+     <div class="prog" id="map-prog"></div><div id="map-rev"></div>
+     <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">Shop words (ListOut name = your item name)</summary>
       <textarea id="map-syn" rows="4" style="width:100%;margin-top:6px;font-size:14px">${esc(synTxt())}</textarea>
-      <div class="mu" style="font-size:12.5px">One per line, e.g. <b>ceramic fuse holder = fuse</b>. Used when lists are matched to SincA.</div>
+      <div class="mu" style="font-size:12.5px">One per line, e.g. <b>ceramic fuse holder = fuse</b>. Used when lists are matched to your price list.</div>
       <button class="btn bo bs" id="map-syn-save" style="margin-top:6px">Save shop words</button></details>
      <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">Brand series (brand = series when none is written)</summary>
       <textarea id="map-ser" rows="3" style="width:100%;margin-top:6px;font-size:14px">${esc(serTxt())}</textarea>
       <div class="mu" style="font-size:12.5px">One per line, e.g. <b>L&amp;T = Tripper</b>: a list line with brand L&amp;T is matched to L&amp;T Tripper items first.</div>
       <button class="btn bo bs" id="map-ser-save" style="margin-top:6px">Save brand series</button></details>`;
   }
-  const _rsc = renderScCard; renderScCard = function () { const r = _rsc.apply(this, arguments); try { card(); } catch (e) { } return r; };
-  try { card(); } catch (e) { }
+  const _rsc = renderScCard; renderScCard = function () { const r = _rsc.apply(this, arguments); try { card(); renderRev(); } catch (e) { } return r; };
+  try { card(); renderRev(); } catch (e) { }
 
+  // ---- Map with AI (15 Dec 2026): every unmapped ListOut line from the shop's lists (and the mapping sheet's empty rows) → Claude picks the same item from the 8 closest in the price list ----
+  function aimTodo() {
+    const tried = new Set(ld('lc_aim_tried', [])), seen = new Set(), out = [];
+    const add = it => { if (!it || !it.name) return; const k = liKey(it); if (MAP[k] || seen.has(k) || tried.has(k) || AIM.rev.some(r => r.k === k)) return; seen.add(k); out.push({ k, it }); };
+    (S.e || []).forEach(e => (e.items || []).forEach(it => { if (!it.manual) add({ name: it.name, size: it.size, brand: it.brand, unit: it.unit }); }));
+    pend.forEach(p => add({ name: p.name, size: p.size, brand: p.brand, unit: '' }));
+    return out;
+  }
+  async function aiMapAll() {
+    if (AIM.run) { AIM.run = false; card(); return; }
+    if (!SC.length) { toast('Load your price list first'); return; }
+    if (!SAMPLE) { toast('AI is off here: add a Claude API key in My shop → AI in this app'); return; }
+    const todo = aimTodo();
+    if (!todo.length) { toast('Nothing left to map – every line from your lists is mapped or was tried'); renderRev(); return; }
+    AIM.run = true; card(); let done = 0, sure = 0;
+    const tried = new Set(ld('lc_aim_tried', []));
+    for (let i = 0; i < todo.length && AIM.run; i += 20) {
+      const part = todo.slice(i, i + 20);
+      const req = part.map((x, j) => ({ i: j, item: [x.it.name, x.it.size, x.it.brand, x.it.unit].filter(Boolean).join(' | '),
+        options: scRank([x.it.name, x.it.size, x.it.brand].join(' '), 8, x.it.brand).map(o => ({ id: String(o.r.id), item: [o.r.name, o.r.brand, o.r.unit].filter(Boolean).join(' | ') })) })).filter(r => r.options.length);
+      if (req.length) {
+        try {
+          const r = await ask('You match material-list lines from electricians and plumbers to the SAME product in an Indian electrical / plumbing shop\'s item list. Only choose from the options given for that line.\nRules: size must be the same (1/2" = 15mm, 3/4" = 20mm, 1" = 25mm for pipes and fittings; 20mm conduit is not 20mm CPVC). Brand must match if the line names one. Kind must match (a pipe is not a bend, a socket is not a switch, an MCB pole count must match). "JB", "J.B" and "junction box" are the same.' + (lcIsChak() ? ' With no colour, grade or brand written, prefer ISI, Black, Polycab.' : '') + ' If no option is the same product, use null. sure = true only when you are certain.\nReply JSON only: {"m":[{"i":0,"id":"option id or null","sure":true}]}\n\nLINES:\n' + JSON.stringify(req));
+          (r.m || []).forEach(x => { const p = part[x.i], rr = p && x.id != null ? SCX.get(String(x.id)) : null; if (!p) return;
+            if (rr && x.sure) { MAP[p.k] = { id: rr.id, f: guessF(p.it.unit, rr) || 1 }; sure++; } else if (rr) AIM.rev.push({ k: p.k, it: p.it, id: rr.id }); });
+        } catch (err) { aiErr(err); AIM.run = false; break; }
+      }
+      part.forEach(p => tried.add(p.k)); done += part.length;
+      svl('lc_aim_tried', [...tried].slice(-20000)); svl('lc_aim_rev', AIM.rev); if (sure) saveMap();
+      const pr = $('map-prog'); if (pr) pr.textContent = `AI mapping: ${done.toLocaleString('en-IN')} / ${todo.length.toLocaleString('en-IN')} lines · ${sure} saved · ${AIM.rev.length} to check`;
+    }
+    AIM.run = false; card(); renderRev();
+    const pr = $('map-prog'); if (pr) pr.textContent = `AI mapped ${sure} items. ${AIM.rev.length ? AIM.rev.length + ' unsure ones are below – tap ✓ if right.' : ''}`;
+  }
+  function renderRev() {
+    const el = $('map-rev'); if (!el) return;
+    const L = AIM.rev.slice(0, 15);
+    el.innerHTML = !AIM.rev.length ? '' : `<div class="h" style="margin-top:10px">Check these (${AIM.rev.length})</div>` + L.map((x, j) => { const r = SCX.get(String(x.id));
+      return `<div class="drow" style="padding:8px"><div style="font-size:13.5px"><b>${esc([x.it.name, x.it.size, x.it.brand].filter(Boolean).join(' · '))}</b></div><div class="mu" style="font-size:13px">→ ${r ? esc(r.name) + ' · #' + esc(r.id) : 'not in the price list now'}</div>
+        <div class="row" style="gap:6px;margin-top:6px"><button class="btn bp bs" style="flex:1" data-aimok="${j}">✓ Right</button><button class="btn bo bs" style="flex:1" data-aimno="${j}">✗ Wrong</button></div></div>`; }).join('')
+      + (AIM.rev.length > 15 ? `<div class="mu">… ${AIM.rev.length - 15} more after these</div>` : '');
+  }
   const col = (H, re) => H.findIndex(h => re.test(h));
   async function importMap(file) {
     const pr = $('map-prog'); pr.textContent = 'Reading ' + file.name + '…';
     try {
       const X = await xlsxLib(), wb = X.read(await file.arrayBuffer(), { type: 'array' });
       let rows = null, h = -1;
-      for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: '' }); const k = a.findIndex(r => r.some(c => /^item$/i.test(String(c).trim())) && r.some(c => /sinca.*code/i.test(String(c)))); if (k >= 0) { rows = a; h = k; break; } }
-      if (!rows) { pr.textContent = 'This file needs the columns Item and SincA Item Code (and Size, Brand). Download the mapping sheet and use it.'; return; }
-      const H = rows[h].map(c => String(c).trim()), ci = { item: col(H, /^item$/i), size: col(H, /^size$/i), brand: col(H, /^brand$/i), code: col(H, /sinca.*code/i), f: col(H, /factor/i), vr: col(H, /variant/i), lo: col(H, /lo item code/i) };
+      for (const nm of wb.SheetNames) { const a = X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: '' }); const k = a.findIndex(r => r.some(c => /^item$/i.test(String(c).trim())) && r.some(c => /(sinca|^item)\s*(item\s*)?code/i.test(String(c).trim()))); if (k >= 0) { rows = a; h = k; break; } }
+      if (!rows) { pr.textContent = 'This file needs the columns Item and Item Code (and Size, Brand). Download the mapping sheet and use it.'; return; }
+      const H = rows[h].map(c => String(c).trim()), ci = { item: col(H, /^item$/i), size: col(H, /^size$/i), brand: col(H, /^brand$/i), code: col(H, /sinca.*code|^item\s*code$/i), f: col(H, /factor/i), vr: col(H, /variant/i), lo: col(H, /lo item code/i) };
       let ok = 0, bad = 0; pend = [];
       rows.slice(h + 1).forEach(r => {
         const name = String(r[ci.item] || '').trim(); if (!name) return;
@@ -3879,13 +3948,13 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       });
       if (ok) saveMap();
       card();
-      $('map-prog').textContent = `${ok.toLocaleString('en-IN')} items mapped.` + (bad ? ` ${bad} codes are not in your SincA list.` : '') + (pend.length ? ` ${pend.length.toLocaleString('en-IN')} rows have no SincA code yet.` : '');
+      $('map-prog').textContent = `${ok.toLocaleString('en-IN')} items mapped.` + (bad ? ` ${bad} codes are not in your price list.` : '') + (pend.length ? ` ${pend.length.toLocaleString('en-IN')} rows have no item code yet.` : '');
       toast(ok + ' items mapped');
     } catch (e) { pr.textContent = 'Could not read this file.'; }
   }
   async function exportMap() {
     const X = await xlsxLib();
-    const rows = [['Item', 'Size', 'Brand', 'SincA Item Code', 'SincA Item Name', 'Factor']];
+    const rows = [['Item', 'Size', 'Brand', 'Item Code', 'Item Name', 'Factor']];
     Object.keys(MAP).sort().forEach(k => { const [n, z, b] = k.split('|'), v = MAP[k], r = SCX.get(String(v.id)); rows.push([n, z, b, String(v.id), r ? r.name : '', v.f || 1]); });
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), 'Item map');
     X.writeFile(wb, 'LO Connect item map.xlsx');
@@ -3919,6 +3988,11 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const id = ev.target && ev.target.id;
     if (id === 'map-out') exportMap();
     if (id === 'map-sug') suggest();
+    if (id === 'map-ai') aiMapAll();
+    const ok = ev.target.closest && ev.target.closest('[data-aimok]'), no = ev.target.closest && ev.target.closest('[data-aimno]');
+    if (ok || no) { const j = +(ok || no).dataset[ok ? 'aimok' : 'aimno'], x = AIM.rev[j]; if (!x) return;
+      if (ok) { const r = SCX.get(String(x.id)); if (r) { MAP[x.k] = { id: r.id, f: guessF(x.it.unit, r) || 1 }; saveMap(); } }
+      AIM.rev.splice(j, 1); svl('lc_aim_rev', AIM.rev); renderRev(); card(); }
     if (id === 'map-ser-save') { svl('lc_series', $('map-ser').value); serParse(); toast('Brand series saved'); }
     if (id === 'map-syn-save') { svl('lc_syn', $('map-syn').value); synParse(); if (SC.length) scIndex(); toast('Shop words saved'); }
   });
@@ -4103,7 +4177,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       const items = e.items, sc = items.filter(it => it.sc && SCX.get(String(it.sc))).length, chk = items.filter(it => it.how === 'check').length;
       const nomatch = items.filter(it => it.avail && !it.sc && !it.matched).length, norate = items.filter(it => it.avail && it.price === '').length;
       const det = document.createElement('details'); det.className = 'lc-tools'; det.open = toolsOpen;
-      det.innerHTML = '<summary>🛠 Tools <span class="mu" style="font-weight:400">Auto-fill · AI match · Add item · SincA Excel</span><span style="margin-left:auto">▾</span></summary>';
+      det.innerHTML = '<summary>🛠 Tools <span class="mu" style="font-weight:400">Auto-fill · AI match · Add item · Excel</span><span style="margin-left:auto">▾</span></summary>';
       det.addEventListener('toggle', () => { toolsOpen = det.open; });
       grid.before(det); det.appendChild(grid);
       const om = tcard.querySelector('[data-a="orderMissing"]'); if (om) det.appendChild(om);
@@ -4125,7 +4199,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
               <div><div class="mu" style="font-size:11.5px">Quotation (net)</div><b style="font-size:17px">${esc(rs(net))}</b></div>
               <div><div class="mu" style="font-size:11.5px">${pr < 0 ? 'LOSS' : 'Profit'}</div><b style="font-size:17px;color:${pr < 0 ? 'var(--rd)' : '#15803d'}">${esc(rs(r2(Math.abs(pr))))}${cost ? ' · ' + mg.toFixed(1) + '%' : ''}</b></div>
               <div><div class="mu" style="font-size:11.5px">Discount up to (no loss)</div><b style="font-size:17px">${cost ? maxD.toFixed(1) + '%' : '—'}</b></div></div>
-             ${noCost ? `<div style="margin-top:6px;font-size:12px;color:#b45309">⚠ ${noCost} priced item(s) have no buying cost (not matched with SincA, or no cost in SincA) – not in the total.</div>` : ''}
+             ${noCost ? `<div style="margin-top:6px;font-size:12px;color:#b45309">⚠ ${noCost} priced item(s) have no buying cost (not matched with your price list, or no cost in it) – not in the total.</div>` : ''}
              <div class="mu" style="font-size:11.5px;margin-top:4px">Each item's cost is under it (SincA line). Discount is at the bottom.</div></div>`
           : `<button class="btn bo bs bb" style="margin-top:8px" id="lc-cost-show">👁 Show buying cost & profit (only you see it)</button>`;
         tcard.insertAdjacentHTML('beforeend', panel);
@@ -4280,7 +4354,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         <thead><tr style="background:#1c1917;color:#f6cb45;text-align:right">${['#', 'Item', 'Qty', 'Unit cost', 'Total cost', 'Selling rate', 'Total selling', 'Profit %', 'Profit Rs.'].map((h, k) => `<th style="padding:7px 6px;${k === 1 ? 'text-align:left;' : ''}white-space:nowrap">${h}</th>`).join('')}</tr></thead>
         <tbody>${R.map(r => `<tr style="border-top:1px solid var(--line);text-align:right;${r.pr != null && r.pr < 0 ? 'background:#fee2e2' : ''}"><td style="padding:6px">${r.n}</td><td style="padding:6px;text-align:left;min-width:180px">${esc(r.item)}</td><td style="padding:6px;white-space:nowrap">${esc(String(r.q))} ${esc(r.u)}</td><td style="padding:6px">${m(r.uc)}</td><td style="padding:6px">${m(r.tc)}</td><td style="padding:6px">${m(r.rate)}</td><td style="padding:6px">${m(r.ts)}</td><td style="padding:6px;font-weight:800;color:${r.pp == null ? 'inherit' : r.pp < 0 ? 'var(--rd)' : r.pp < 10 ? '#b45309' : '#15803d'}">${r.pp == null ? '—' : r.pp.toFixed(1) + '%'}</td><td style="padding:6px">${m(r.pr)}</td></tr>`).join('')}
         <tr style="border-top:2px solid #1c1917;text-align:right;font-weight:900"><td></td><td style="padding:7px 6px;text-align:left">Total</td><td></td><td></td><td style="padding:7px 6px">${m(r2(T.tc))}</td><td></td><td style="padding:7px 6px">${m(r2(T.ts))}</td><td style="padding:7px 6px">${T.tsc ? (TP / T.tsc * 100).toFixed(1) + '%' : '—'}</td><td style="padding:7px 6px">${m(TP)}</td></tr></tbody></table></div>
-       ${R.some(r => r.tc == null) ? '<div class="mu" style="font-size:12px;margin-top:6px">— = no buying cost (not matched with SincA, or no cost in SincA). Profit total leaves these out.</div>' : ''}
+       ${R.some(r => r.tc == null) ? '<div class="mu" style="font-size:12px;margin-top:6px">— = no buying cost (not matched with your price list, or no cost in it). Profit total leaves these out.</div>' : ''}
       </div>
       <div style="background:#fff;padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex:0 0 auto;box-shadow:0 -6px 20px #0002;display:flex;gap:8px">
         <button class="btn bo" id="lcs2-xl" style="flex:1">⬇️ Excel</button><button class="btn bp" id="lcs2-ok" style="flex:2">✓ OK – preview &amp; send</button></div>`;
@@ -4319,7 +4393,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const inp = $('r' + x.i), card = inp && inp.closest('.card'); if (!card) return;
     const it = x.it, b = [];
     if (it.how === 'check' && it.sc) b.push(`<button class="btn bg bs" data-a="scOk" data-i="${x.i}">✓ Match is correct</button>`);
-    b.push(`<button class="btn bo bs" data-a="scPick" data-i="${x.i}">🔍 ${it.sc ? 'Change match' : 'Find in SincA'}</button>`);
+    b.push(`<button class="btn bo bs" data-a="scPick" data-i="${x.i}">🔍 ${it.sc ? 'Change match' : 'Find in price list'}</button>`);
     if (it.price === '') b.push(`<button class="btn bo bs" data-fix="rate" data-i="${x.i}">✏️ Type the rate</button>`);
     if (!it.sc) b.push(`<button class="btn bo bs" data-fix="plist" data-i="${x.i}">➕ Add to my price list</button>`);
     card.classList.add('lc-fixcard'); card.style.outline = '3px solid var(--rd)'; card.style.outlineOffset = '2px';
