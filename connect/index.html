@@ -854,6 +854,17 @@ function readLV(t) {
   o.items.forEach(it => { if (it.price === '') return; const p = bestMatch(it); if (p) { p.cost = num(it.price); p.sid = v.id; save('p', p); costs++; } });
   save('o', o); return { o, costs, k: d.k };
 }
+// LM1: a payment receipt from a supplier on ListOut Vendors. Kept on the supplier with their balance after it.
+const vBal = n => num(n) < 0 ? rs(-num(n)) + ' advance paid' : rs(n) + ' to pay';
+function readLM(t) {
+  const m = String(t || '').match(/LM1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
+  const d = unb64(m[1]); if (!d || d.k !== 'rcpt') return null;
+  const v = supFromCode(d.s || {}), P = v.pays = Array.isArray(v.pays) ? v.pays : [];
+  const row = { no: String(d.n || ''), date: d.d || todayISO(), amt: num(d.a), mode: d.m || '', ref: d.r || '', pb: num(d.pb), bal: num(d.b), at: Date.now() };
+  const i = P.findIndex(x => x.no && x.no === row.no); if (i >= 0) P[i] = row; else P.unshift(row);
+  v.pays = P.slice(0, 200); if (!v.balAt || row.date >= v.balAt) { v.bal = row.bal; v.balAt = row.date; } save('v', v);
+  return { v, row, msg: 'Receipt ' + row.no + ' from ' + v.name + ': paid ' + rs(row.amt) + ' · ' + vBal(row.bal) };
+}
 function supFromCode(sd) {
   let v = (ph10(sd.p).length === 10 && S.v.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.v.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
   if (!v) { v = { id: uid(), name: sd.n || 'Supplier', person: '', phone: ph10(sd.p), place: '', gstin: sd.g || '', cats: '', brands: '', days: [], lead: '', credit: '', deliv: '', note: '' }; S.v.push(v); save('v', v); }
@@ -981,7 +992,8 @@ function openSupV(id) {
   $('v-days').innerHTML = DAYS.map((d, i) => `<button class="chipb ${(v.days || []).includes(i) ? 'on' : ''}" data-a="supDay" data-i="${i}" aria-pressed="${(v.days || []).includes(i)}">${d}</button>`).join('');
   $('v-wa').href = wa(v.phone); $('v-wa').style.display = v.phone ? '' : 'none'; $('v-del').style.display = id ? '' : 'none';
   const os = id ? S.o.filter(o => o.sid === id) : [];
-  $('sv-orders').innerHTML = id ? `<div class="card"><div class="row"><div class="h">Orders</div><button class="btn bp bs" style="flex:0 0 auto" data-a="poFor" data-i="${esc(id)}">New order</button></div>${os.length ? os.slice(0, 15).map(o => `<button class="sug" data-a="openPo" data-i="${esc(o.id)}"><b>${esc(o.no)}</b> · ${o.items.length} items · ${esc(fmtD(o.orderDate))} · <span class="badge ${(PST[o.status] || PST.draft)[1]}">${(PST[o.status] || PST.draft)[0]}</span></button>`).join('') : '<div class="mu" style="margin-top:6px">No orders yet.</div>'}</div>` : '';
+  const P = id && Array.isArray(v.pays) ? v.pays : [];
+  $('sv-orders').innerHTML = (P.length ? `<div class="card"><div class="h">Payments – receipts from ${esc(v.name)}</div><div class="mu">Balance with them: <b style="color:var(--ink)">${esc(vBal(v.bal))}</b>${v.balAt ? ' as on ' + esc(fmtD(v.balAt)) : ''}</div>${P.slice(0, 15).map(x => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:6px 0;margin-top:6px"><div><b>${esc(x.no)}</b> · ${esc(fmtD(x.date))}<div class="mu">${esc(x.mode)}${x.ref ? ' · ' + esc(x.ref) : ''} · after: ${esc(vBal(x.bal))}</div></div><b>${esc(rs(x.amt))}</b></div>`).join('')}</div>` : '') + (id ? `<div class="card"><div class="row"><div class="h">Orders</div><button class="btn bp bs" style="flex:0 0 auto" data-a="poFor" data-i="${esc(id)}">New order</button></div>${os.length ? os.slice(0, 15).map(o => `<button class="sug" data-a="openPo" data-i="${esc(o.id)}"><b>${esc(o.no)}</b> · ${o.items.length} items · ${esc(fmtD(o.orderDate))} · <span class="badge ${(PST[o.status] || PST.draft)[1]}">${(PST[o.status] || PST.draft)[0]}</span></button>`).join('') : '<div class="mu" style="margin-top:6px">No orders yet.</div>'}</div>` : '');
   $('sup-view').classList.add('open'); $('sup-view').scrollTop = 0;
 }
 
@@ -1079,7 +1091,7 @@ function micToggle() {
 /* ---------- actions ---------- */
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { await fn(); } finally { if (btn) btn.disabled = false; } }
 let lrApply = () => false, vendorIn = () => { };
-function lvApply(t) { try { if (/L[RF]1:/.test(t) && !/LV1:/.test(t)) return lrApply(t); const r = readLV(t); if (!r) return false; renderAll(); openPoV(r.o.id); toast((r.k === 'invoice' ? 'Purchase invoice ' + r.o.pinv.no + ' added to ' : r.k === 'delivery' ? 'Delivery note on the way for ' : 'Supplier reply added to ') + r.o.no + (r.k === 'delivery' ? ' – tick items when they arrive' : r.costs ? ' · ' + r.costs + ' costs updated' : '')); return true; } catch (e) { toast('This supplier code is not valid'); return true; } }
+function lvApply(t) { try { if (/LM1:/.test(t) && !/LV1:/.test(t)) { const r = readLM(t); if (!r) return false; renderAll(); openSupV(r.v.id); toast(r.msg); return true; } if (/L[RF]1:/.test(t) && !/LV1:/.test(t)) return lrApply(t); const r = readLV(t); if (!r) return false; renderAll(); openPoV(r.o.id); toast((r.k === 'invoice' ? 'Purchase invoice ' + r.o.pinv.no + ' added to ' : r.k === 'delivery' ? 'Delivery note on the way for ' : 'Supplier reply added to ') + r.o.no + (r.k === 'delivery' ? ' – tick items when they arrive' : r.costs ? ' · ' + r.costs + ' costs updated' : '')); return true; } catch (e) { toast('This supplier code is not valid'); return true; } }
 const A = {
   tab(n) { ['inbox', 'add', 'orders', 'contacts', 'prices', 'shop'].forEach(x => { $('tab-' + x).classList.toggle('on', x === n); const b = $('nv-' + x); if (b) b.classList.toggle('on', x === n); }); ['enq-view', 'po-view', 'sup-view'].forEach(v => $(v).classList.remove('open')); openId = null; openPo = null; window.scrollTo(0, 0); },
   pane(n) { ['text', 'file', 'voice'].forEach(x => $('pane-' + x).classList.toggle('on', x === n)); document.querySelectorAll('.tile').forEach(t => t.classList.toggle('on', t.dataset.i === n)); },
@@ -1087,7 +1099,7 @@ const A = {
   filter(s) { fStatus = s; renderEnqs(); },
   readText() {
     const t = $('t-box').value.trim(); if (!t) { toast('Paste a list first'); return; }
-    if (/L[VRF]1:/.test(t)) { lvApply(t); $('t-box').value = ''; return; }
+    if (/L[VRFM]1:/.test(t)) { lvApply(t); $('t-box').value = ''; return; }
     try { const lo = decodeLO(t); if (lo && lo.items.length) { openDraft(lo, 'listout'); return; } } catch (e) { }
     if (/enq=|^[A-Za-z0-9_\-+/=]{40,}$/.test(t)) { try { openDraft(decodeCode(t), 'link'); return; } catch (e) { } }
     const a = parseListOut(t); if (a.items.length) { openDraft(a, 'listout'); return; }
@@ -2154,7 +2166,7 @@ startInbox = async function () {
       const ref = ch.doc.ref, id = ch.doc.id;
       F.runTransaction(db, async tx => { const d = await tx.get(ref); if (!d.exists()) return null; tx.delete(ref); return d.data(); }).then(v => {
         if (!v) return;
-        if (/^L[VRF]1:/.test(String(v.p || ''))) { vendorIn(v); return; }   // from ListOut Vendors
+        if (/^L[VRFM]1:/.test(String(v.p || ''))) { vendorIn(v); return; }   // from ListOut Vendors
         try {
           if (S.e.some(x => x.id === 'x' + id)) return;
           const had = new Set(S.e.map(x => x.id)), dd = v2ToDraft(JSON.parse(v.p)), e = addEnquiry(dd, 'direct');
@@ -3130,7 +3142,8 @@ A.skExport = async () => {
       if (/^LV1:/.test(t)) {
         const r = readLV(t); if (!r) return; renderAll(); if (openPo === r.o.id) renderPo();
         vNotify(who + ': ' + (r.k === 'invoice' ? 'invoice ' + (r.o.pinv && r.o.pinv.no || '') + ' for ' + r.o.no : r.k === 'delivery' ? 'goods on the way for ' + r.o.no + ' – tick them when they arrive' : 'confirmed ' + r.o.no + ' with rates'));
-      } else { const r = lrApply(t, true); if (r && r.v) vNotify(who + ': ' + r.msg + ' – open Orders to order'); }
+      } else if (/^LM1:/.test(t)) { const r = readLM(t); if (!r) return; renderAll(); if ($('sup-view').classList.contains('open') && editSup === r.v.id) openSupV(r.v.id); vNotify(who + ': ' + r.msg.replace(' from ' + r.v.name, '')); }
+      else { const r = lrApply(t, true); if (r && r.v) vNotify(who + ': ' + r.msg + ' – open Orders to order'); }
     } catch (e) { }
   };
   async function inboxSend(to, p) {

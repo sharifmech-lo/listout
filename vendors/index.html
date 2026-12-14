@@ -949,7 +949,7 @@ function moneySheet(m) {
    <label for="me-note">Note</label><input id="me-note" value="${esc(m.note)}">
    <div class="g2" style="margin-top:12px">${get('money', m.id) ? '<button class="btn bx" data-a="moneyDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn ${isIn && !get('money', m.id) ? 'bo' : 'bp'}" data-a="moneySave">Save</button></div>
    ${isIn && !get('money', m.id) ? `<button class="btn bp" style="width:100%;margin-top:8px" data-a="moneySaveWa">Save &amp; send receipt on WhatsApp</button>` : ''}
-   ${get('money', m.id) && isIn ? `<a class="btn bg" style="width:100%;margin-top:8px" target="_blank" rel="noopener" href="${esc(wa((get('shops', m.shopId) || {}).phone, rcptText(m)))}">Send receipt on WhatsApp</a>` : ''}`;
+   ${get('money', m.id) && isIn ? `<a class="btn bg" style="width:100%;margin-top:8px" target="_blank" rel="noopener" data-a="rcptSent" href="${esc(wa((get('shops', m.shopId) || {}).phone, rcptText(m)))}">Send receipt on WhatsApp</a>` : ''}`;
   MN = m; const bal = () => { const e = b.querySelector('#me-bal'); if (e) { const s = val('me-shop'); e.textContent = s && can('accounts') ? 'Balance now ' + rs(shopBal(s)) : ''; } }; bal();
   b.addEventListener('change', bal);
 }
@@ -960,10 +960,15 @@ const rcptText = m => {
   const s = get('shops', m.shopId) || {}, p = rcptPrev(m), L = [];
   L.push('*PAYMENT RECEIPT ' + m.no + '* – ' + biz.name); L.push('Date: ' + fmtD(m.date)); L.push('Received from: ' + (s.name || '') + (s.place ? ', ' + s.place : '')); L.push('');
   L.push('*Amount received: ' + rs(m.amt) + '*'); L.push('Mode: ' + m.mode + (m.ref ? ' · Ref ' + m.ref : '')); if (m.note) L.push('Note: ' + m.note); L.push('');
-  L.push('Previous balance: ' + rs(p)); L.push('Received: ' + rs(m.amt)); L.push('*Balance now: ' + rs(r2(p - num(m.amt))) + '*'); L.push('');
+  const bl = v => v < 0 ? rs(-v) + ' (advance with us)' : rs(v);
+  L.push('Previous balance: ' + bl(p)); L.push('Received: ' + rs(m.amt)); L.push('*Balance now: ' + bl(r2(p - num(m.amt))) + '*'); L.push('');
   L.push('Thank you.'); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : ''));
+  L.push(''); L.push('LO Connect code (shops: paste this message in LO Connect):'); L.push(lm1(m));
   return L.join('\n');
 };
+// LM1: a payment receipt (you → LO Connect). The shop's app keeps it against you as its supplier.
+const lm1 = m => { const sh = get('shops', m.shopId) || {}, p = rcptPrev(m); return 'LM1:' + b64({ v: 1, k: 'rcpt', n: m.no, d: m.date, a: num(m.amt), m: m.mode || '', r: m.ref || '', pb: p, b: r2(p - num(m.amt)), s: bizCard(), to: { n: sh.name || '', p: ph10(sh.phone) } }); };
+const rcptApp = m => alsoApp(get('shops', m.shopId), lm1(m), () => { m.appAt = Date.now(); put('money', m); });
 
 /* ================= ROUTES ================= */
 let RT = null;
@@ -1284,6 +1289,7 @@ LG1: goods received, ticked by the shop (LO Connect → you)
  "s":{"n":"shop","p":"phone"},"i":[["name","size","brand",qtyReceived,"unit",id]]}
 
 LR1: price list for one shop, at its own rates (you → LO Connect)
+LM1: payment receipt for one shop (you → LO Connect)
 {"v":1,"k":"prices","d":"date","s":{...},"to":{"n":"shop","p":"phone"},
  "i":[[id,"name","size","brand","unit",rate,mrp,gst,"scheme","category",
       [[minQty,rate]],[buy,free]]]}
@@ -1894,6 +1900,7 @@ const A = {
   newMoney(k, el) { const sid = (el && el.dataset.s) || (k === 'in' && D && stack.length && D.shopId) || ''; const inv = k === 'in' && D && stack.length && D.kind === 'invoice' ? D : null; moneySheet({ id: uid(), k: k || 'in', date: today(), mode: 'Cash', shopId: sid, amt: inv ? Math.max(0, shopBal(sid)) || '' : '', head: HEADS[0], note: inv ? 'Against ' + inv.no : '' }); },
   moneyOpen(id) { const m = get('money', id); if (m) moneySheet(m); },
   moneySaveWa() { A.moneySave(true); },
+  rcptSent() { if (MN && get('money', MN.id)) rcptApp(get('money', MN.id)); },
   moneySave(sendWa) {
     const m = MN, amt = num(val('me-amt')); if (!amt) { toast('Type the amount'); return; }
     if (m.k === 'in') { m.shopId = val('me-shop'); if (!m.shopId) { toast('Choose the shop'); return; } } else { m.head = val('me-head'); m.party = val('me-party'); }
@@ -1901,7 +1908,7 @@ const A = {
     if (m.k === 'in') { const old = get('money', m.id); if (!old || old.shopId !== m.shopId) m.pb = shopBal(m.shopId); }
     if (!m.no) { m.no = nextNo(m.k); m.by = ME.name; }
     put('money', m); closeSheet(); render();
-    if (m.k === 'in' && sendWa === true) { const u = wa((get('shops', m.shopId) || {}).phone, rcptText(m)); if (!window.open(u, '_blank')) location.href = u; toast('Collection saved – receipt opened in WhatsApp'); return; }
+    if (m.k === 'in' && sendWa === true) { const u = wa((get('shops', m.shopId) || {}).phone, rcptText(m)); if (!window.open(u, '_blank')) location.href = u; toast('Collection saved – receipt opened in WhatsApp'); rcptApp(m); return; }
     if (m.k === 'in') moneySheet(m); toast(m.k === 'in' ? 'Collection saved – send the receipt' : 'Payment saved');
   },
   moneyDel() { confirmBox('Delete ' + MN.no + '?', () => { del('money', MN.id); closeAll(); render(); }, 'Delete'); },
@@ -2071,7 +2078,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v23';
+const APPV = 'v24';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
