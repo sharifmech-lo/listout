@@ -4941,7 +4941,9 @@ a plus = Aplus`;
       if (left[0] === 'default' && left[1]) { DEFB[left.slice(1).join(' ')] = alts[0]; return; }
       if (left[0] === 'prefer' && left[1]) { PREFER.push({ grp: GROUPS[left[1]] ? left[1] : '', need: GROUPS[left[1]] ? [] : left.slice(1), words: low(alts[0]).split(/\s+/).filter(Boolean) }); return; }
       if (left[0] === 'pack' && left[1] && num(alts[0]) > 1) { PACK.push({ words: left.slice(1), n: num(alts[0]) }); return; }
-      if (left[0] === 'code' && left[1]) { const w = left.slice(1); CODES.push({ need: w.filter(x => x[0] !== '-').map(x => stoks(x)).flat(), not: w.filter(x => x[0] === '-').map(x => x.slice(1)), code: sq(alts[0]), label: alts[0] }); return; }
+      if (left[0] === 'code' && left[1]) { let w = left.slice(1), br = '';
+        w = w.filter(x => { if (x === 'nobrand') { br = '-'; return false; } if (x.startsWith('brand:')) { br = x.slice(6).replace(/_/g, ' '); return false; } return true; });
+        CODES.push({ need: w.filter(x => x[0] !== '-').map(x => stoks(x)).flat(), not: w.filter(x => x[0] === '-').map(x => x.slice(1)), br, code: sq(alts[0]), label: alts[0] }); return; }
       let grp = ''; if (left.length > 1 && GROUPS[left[left.length - 1]]) grp = left.pop();
       PREF.push({ brand: left.join(' '), grp, alts, ser: alts.map(sq).filter(x => x.length >= 3) });
     });
@@ -5007,14 +5009,17 @@ a plus = Aplus`;
   // the shop's preferred brands for this kind of item (⭐ list first, then "default" lines); the first one is the default
   function prefBrands(it) { const g = groupsOf(it), pb = R.pb || {}; for (const k of g) { const a = (pb[k] || []).concat(DEFB[k] ? [DEFB[k]] : []).filter((x, i, l) => x && l.findIndex(y => sq(y) === sq(x)) === i); if (a.length) return a; } return []; }
   function defaultFor(it) { return prefBrands(it)[0] || ''; }
-  const codeFor = q => { const T = new Set(stoks(q)), L = low(q); return CODES.find(c => c.need.length && c.need.every(w => T.has(w)) && !c.not.some(w => new RegExp('\\b' + reEsc(w) + '\\b').test(L))); };
+  // a code rule may ask for a brand (brand:havells) or for no brand (nobrand); a rule for one brand wins over a rule for any brand
+  const brOk = (c, b) => !c.br || (c.br === '-' ? noBrand(b) : !noBrand(b) && sq(brandAlias(b)) === sq(brandAlias(c.br)));
+  const codeFor = (q, b) => { const T = new Set(stoks(q)), L = low(q), ok = CODES.filter(c => c.need.length && c.need.every(w => T.has(w)) && !c.not.some(w => new RegExp('\\b' + reEsc(w) + '\\b').test(L)) && brOk(c, b));
+    return ok.find(c => c.br) || ok[0]; };
 
   // ranking: brand names → shop series → default brand
   const _rank = scRank;
   scRank = function (q, n, brand) {
     const b0 = brand, b1 = brandAlias(brand), scb = noBrand(b1) ? '' : (scBrand(b1) || b1);
     const res = _rank(pre(q), Math.max(n || 20, 40), scb);   // the older checks (point, pipe, kind of fitting) read the text after the rules too
-    const li = { name: String(q || ''), size: '', brand: b0 || '' }, cd = codeFor(pre(q));
+    const li = { name: String(q || ''), size: '', brand: b0 || '' }, cd = codeFor(pre(q), b0);
     { const L = low(q); ['deep', 'led'].forEach(w => { const re = new RegExp('\\b' + w + '\\b'); if (!re.test(L)) res.forEach(x => { if (re.test(low(x.r.name))) x.s -= 0.4; }); }); res.sort((x, y) => y.s - x.s); }   // a deep / LED JB only when the line says so
     if (PREFER.length) { const g = groupsOf(li), L = low(q);
       PREFER.forEach(pf => { if (pf.grp ? !g.includes(pf.grp) : !pf.need.every(w => L.includes(w))) return;
@@ -5022,7 +5027,7 @@ a plus = Aplus`;
         res.forEach(x => { const t = low(x.r.name + ' ' + (x.r.brand || '')); miss.forEach(w => { if (new RegExp('\\b' + reEsc(w) + '\\b').test(t)) x.s += 0.12; }); }); });
       res.sort((x, y) => y.s - x.s); }
     if (cd) {   // the shop's own code wins over everything else
-      const isCode = r => sq(r.code) === cd.code || low(r.name).split(/[^a-z0-9+]+/).map(sq).includes(cd.code);
+      const isCode = r => sq(r.code) === cd.code || sq(String(r.id)) === cd.code || low(r.name).split(/[^a-z0-9+]+/).map(sq).includes(cd.code);
       let hit = false; res.forEach(x => { if (isCode(x.r)) { x.s += 2; hit = true; } });
       if (!hit) SC.forEach(r => { if (isCode(r)) res.push({ r, s: 2.5 }); });
       res.sort((x, y) => y.s - x.s);
@@ -5086,7 +5091,9 @@ a plus = Aplus`;
     if (!force && c.contains(document.activeElement) && /TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName)) return;
     c.innerHTML = `<div class="h">⚙ Matching rules – your shop's preferences</div>
      <div class="mu" style="margin:4px 0 8px">How lists from ListOut are matched to <b>your</b> price list: your own series, codes and brands, only for your shop. Saved for every phone and computer of the shop.${R.auto ? ' <b>Not saved yet</b> – these are the starting rules.' : ''}</div>
-     <label for="lr-pref" style="margin-top:0">Brand series and default brands</label>
+     ${rbHtml()}
+     <details id="lr-adv" style="margin-top:12px"${RB.adv ? ' open' : ''}><summary class="mu" style="cursor:pointer;font-weight:800">✎ Edit the rules as text (advanced)</summary>
+     <label for="lr-pref" style="margin-top:6px">Brand series and default brands</label>
      <textarea id="lr-pref" rows="8" style="width:100%;font-size:14px">${esc(R.pref)}</textarea>
      <div class="mu" style="font-size:12.5px">One per line. <b>code jb 1way 20mm -deep = JB1</b>: a list line with all these words (and not "deep") is your item JB1. <b>prefer jb = isi black</b>: a JB line that names no colour or grade gets ISI black. <b>pack wall plug = 100</b>: your price list's wall plug rate is for a packet of 100. <b>Legrand switches = Allzy</b>: a switch, socket or plate with brand Legrand and no series is given Allzy. <b>L&amp;T = Tripper</b>: for every L&amp;T item. <b>default switches = Legrand Allzy</b>: switches with no brand. Groups: ${Object.keys(GROUPS).join(', ')}. A series can have other spellings after <b>|</b>.</div>
      <div style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:12px">
@@ -5100,11 +5107,100 @@ a plus = Aplus`;
      <textarea id="lr-alias" rows="4" style="width:100%;font-size:14px">${esc(R.alias)}</textarea>
      <label for="lr-words">Shop words (list name = your price list's name)</label>
      <textarea id="lr-words" rows="3" style="width:100%;font-size:14px">${esc(R.words)}</textarea>
+     <button class="btn bp" id="lr-save2" style="margin-top:8px;width:100%">Save the text rules</button></details>
      <details style="margin-top:8px"><summary class="mu" style="cursor:pointer;font-weight:800">General rules (built in, for every item)</summary>
       <ul class="mu" style="font-size:12.5px;margin:6px 0 0 18px;padding:0">${GEN.map(g => `<li>${esc(g[2])}</li>`).join('')}<li>reducing tee / elbow = tee / elbow with two sizes; SCH 80 = SCH80; SDR 11 = SDR11</li></ul></details>
      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="lr-ai" ${R.ai !== false ? 'checked' : ''} style="width:auto"> 🤖 AI maps the items that do not match by itself when a list opens (needs AI on)</label>
      <div class="g2" style="margin-top:10px"><button class="btn bp" id="lr-save">Save rules</button><button class="btn bo" id="lr-reset">Put the starting rules back</button></div>`;
   }
+  // ---------- ➕ rule builder: pick instead of typing the rule language (15 Dec 2026) ----------
+  const RB = { k: 'give', w: '', br: 'any', b: '', not: '', give: null, a: '', to: '', adv: false };
+  const GDESC = { jb: 'junction boxes', flex: 'flexible conduit', fuses: 'fuses' };
+  function ruleText(l) {   // one rule line in plain words
+    const lab = (l.match(/#\s*(.*)$/) || [])[1] || ''; l = l.replace(/#.*/, '').trim(); const a = l.split('='); if (a.length !== 2) return '';
+    const left = low(a[0]).split(/\s+/).filter(Boolean), right = a[1].split('|')[0].trim();
+    if (left[0] === 'code') { let br = 'any brand', w = left.slice(1).filter(x => { if (x === 'nobrand') { br = 'no brand'; return false; } if (x.startsWith('brand:')) { br = niceB(x.slice(6).replace(/_/g, ' ')); return false; } return true; });
+      const not = w.filter(x => x[0] === '-').map(x => x.slice(1)); w = w.filter(x => x[0] !== '-');
+      return `When a list asks for <b>${esc(w.join(' '))}</b> · ${esc(br)}${not.length ? ' · not ' + esc(not.join(', ')) : ''} → give <b>${esc(lab || right)}</b>`; }
+    if (left[0] === 'prefer') return `${esc(GLABEL[left[1]] || left.slice(1).join(' '))} with nothing more said → <b>${esc(right)}</b>`;
+    if (left[0] === 'pack') return `Your rate for <b>${esc(left.slice(1).join(' '))}</b> is for a packet of ${esc(right)}`;
+    if (left[0] === 'default') return `No brand on ${esc(GLABEL[left[1]] || left[1] || '')} → <b>${esc(right)}</b>`;
+    return `<b>${esc(niceB(a[0].trim()))}</b> → series <b>${esc(right)}</b>`;
+  }
+  function rbList() {
+    const L = [];
+    String(R.pref || '').split('\n').forEach((l, i) => { const t = l.trim() && !l.trim().startsWith('#') && ruleText(l); if (t) L.push(`<div style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:7px 0"><span style="flex:1;font-size:14px">${t}</span><button class="chipb" data-rbdel="pref|${i}" title="Delete this rule">🗑</button></div>`); });
+    String(R.words || '').split('\n').forEach((l, i) => { const a = l.split('='); if (a.length === 2 && a[0].trim() && a[1].trim()) L.push(`<div style="display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:7px 0"><span style="flex:1;font-size:14px">“<b>${esc(a[0].trim())}</b>” on a list is the same as “<b>${esc(a[1].trim())}</b>”</span><button class="chipb" data-rbdel="words|${i}" title="Delete this rule">🗑</button></div>`); });
+    return L.length ? L.join('') : '<div class="mu" style="font-size:13px;margin-top:4px">No rules of your own yet.</div>';
+  }
+  function rbHits(q) { if (!String(q || '').trim() || !SC.length) return []; return scRank(q, 8, '').filter(x => x.s > 0.15).map(x => x.r); }
+  function rbHtml() {
+    const seg = (k, t) => `<button type="button" class="chipb" data-rbk="${k}" style="${RB.k === k ? 'background:var(--pri,#1e44b0);color:#fff;border-color:transparent' : ''}">${t}</button>`;
+    const bl = `<datalist id="rb-bl">${[...brands().values()].sort().map(b => `<option value="${esc(niceB(b))}">`).join('')}</datalist>`;
+    let f = '';
+    if (RB.k === 'give') f = `<label for="rb-w">When the list asks for</label><input id="rb-w" value="${esc(RB.w)}" placeholder="e.g. JB 1 way 20mm" autocomplete="off">
+      <div class="mu" style="font-size:12.5px">Any word order works: “JB 1 way 20mm”, “20mm 1-way JB”, “1 way junction box 20 mm” are the same.</div>
+      <label for="rb-br">Brand on the list</label><select id="rb-br"><option value="any"${RB.br === 'any' ? ' selected' : ''}>Any brand, or none</option><option value="none"${RB.br === 'none' ? ' selected' : ''}>No brand given</option><option value="brand"${RB.br === 'brand' ? ' selected' : ''}>This brand…</option></select>
+      ${RB.br === 'brand' ? `<input id="rb-b" list="rb-bl" value="${esc(RB.b)}" placeholder="e.g. Havells" autocomplete="off" style="margin-top:6px">${bl}` : ''}
+      <label for="rb-n">But not when it says (optional)</label><input id="rb-n" value="${esc(RB.not)}" placeholder="e.g. deep, led" autocomplete="off">
+      <label for="rb-q">Give this item from your price list</label>
+      ${RB.give ? `<div style="display:flex;gap:8px;align-items:center;background:light-dark(#e8f5ec,#12301d);border-left:4px solid var(--gr);border-radius:8px;padding:6px 8px"><b style="flex:1">${esc(RB.give.label)}</b><button class="chipb" data-rbclr="1">Change</button></div>`
+        : `<input id="rb-q" placeholder="${SC.length ? 'Search: name or code' : 'Load your price list first (Prices tab)'}" autocomplete="off"><div id="rb-r" style="display:flex;flex-direction:column;gap:4px;margin-top:4px"></div>`}`;
+    else if (RB.k === 'same') f = `<label for="rb-a">The list writes</label><input id="rb-a" value="${esc(RB.a)}" placeholder="e.g. JB 1 way" autocomplete="off">
+      <label for="rb-to">It is the same as</label><input id="rb-to" value="${esc(RB.to)}" placeholder="e.g. JB" autocomplete="off">
+      <div class="mu" style="font-size:12.5px">Lists that write either name are matched to the same item in your price list.</div>`;
+    else f = `<label for="rb-g">When a list gives no brand for</label><select id="rb-g">${Object.keys(GROUPS).map(k => `<option value="${k}">${esc(GLABEL[k] || k)}</option>`).join('')}</select>
+      <label for="rb-nb">give this brand (and series)</label><input id="rb-nb" list="rb-bl" placeholder="e.g. Polycab" autocomplete="off">${bl}
+      <div class="mu" style="font-size:12.5px">The same as ⭐ Preferred brands below: the brand is put first for that item group.</div>`;
+    return `<div id="rb" style="border:1.5px solid var(--line);border-radius:12px;padding:10px 12px">
+      <b>➕ Add a rule</b>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${seg('give', 'This item → my item')}${seg('same', 'Two names, same item')}${seg('nobrand', 'No brand → my brand')}</div>
+      ${f}<button class="btn bp" id="rb-save" style="width:100%;margin-top:10px">Save this rule</button></div>
+      <div style="margin-top:12px"><b>Your rules</b>${rbList()}</div>`;
+  }
+  function rbRead() { const v = id => { const e = $(id); return e ? e.value : null; }; ['w', 'b', 'a', 'to'].forEach(k => { const x = v('rb-' + k); if (x != null) RB[k] = x; }); const n = v('rb-n'); if (n != null) RB.not = n; const br = v('rb-br'); if (br != null) RB.br = br; }
+  function rbSave() {
+    rbRead(); const now = Date.now();
+    if (RB.k === 'give') {
+      const w = stoks(pre(RB.w)); if (!w.length) { toast('Type what the list asks for'); return; }
+      if (RB.br === 'brand' && !RB.b.trim()) { toast('Type the brand'); return; }
+      if (!RB.give) { toast('Pick the item from your price list'); return; }
+      const not = RB.not.split(/[\s,]+/).map(x => low(x).replace(/^-/, '')).filter(Boolean).map(x => '-' + x);
+      const br = RB.br === 'none' ? ['nobrand'] : RB.br === 'brand' ? ['brand:' + low(brandAlias(RB.b.trim())).replace(/\s+/g, '_')] : [];
+      const line = `code ${w.concat(not, br).join(' ')} = ${RB.give.code}  # ${RB.give.label.replace(/#/g, '')}`;
+      setRules(Object.assign({}, R, { pref: (String(R.pref || '').trim() + '\n' + line).trim(), auto: false, at: now }));
+    } else if (RB.k === 'same') {
+      if (!RB.a.trim() || !RB.to.trim()) { toast('Type both names'); return; }
+      setRules(Object.assign({}, R, { words: (String(R.words || '').trim() + '\n' + RB.a.trim() + ' = ' + RB.to.trim()).trim(), auto: false, at: now }));
+    } else {
+      const g = $('rb-g').value, b = ($('rb-nb').value || '').trim(); if (!b) { toast('Type the brand'); return; }
+      const pb = JSON.parse(JSON.stringify(R.pb || {})); pb[g] = [b].concat((pb[g] || []).filter(x => sq(x) !== sq(b)));
+      setRules(Object.assign({}, R, { pb, auto: false, at: now }));
+    }
+    Object.assign(RB, { w: '', b: '', not: '', give: null, a: '', to: '' }); rulesCard(true);
+    toast('Rule saved for the whole shop. Open a list and tap 🔄 Reload to use it there.');
+  }
+  // from a list line: "⚙ Make a rule" fills the builder with this line and the item it is matched to
+  function rbFrom(it) {
+    const r = it.sc ? SCX.get(String(it.sc)) : null, nb = noBrand(it.brand);
+    Object.assign(RB, { k: 'give', w: [it.name, it.size].filter(Boolean).join(' ').replace(new RegExp(reEsc(String(it.brand || '')), 'ig'), '').trim(), br: nb ? 'none' : 'brand', b: nb ? '' : String(it.brandWas || it.brand), not: '', give: r ? { id: String(r.id), code: sq(r.code) || sq(String(r.id)), label: r.name + (r.code ? ' (' + r.code + ')' : '') } : null });
+    A.tab('prices'); setTimeout(() => { rulesCard(true); const c = $('rb'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+  }
+  document.addEventListener('input', ev => {
+    const t = ev.target; if (!t || t.id !== 'rb-q') return; const box = $('rb-r'); if (!box) return;
+    box.innerHTML = rbHits(t.value).map(r => `<button class="chipb" style="text-align:left" data-rbpick="${esc(r.id)}">${fmt(r)}${r.code ? ' · <span class="mu">' + esc(r.code) + '</span>' : ''}</button>`).join('') || (t.value.trim() ? '<div class="mu" style="font-size:12.5px">Nothing found.</div>' : '');
+  });
+  document.addEventListener('change', ev => { const t = ev.target; if (t && t.id === 'rb-br') { rbRead(); rulesCard(true); } });
+  document.addEventListener('click', ev => {
+    const t = ev.target && ev.target.closest && ev.target.closest('[data-rbk],[data-rbpick],[data-rbclr],[data-rbdel],#rb-save,#lr-adv > summary'); if (!t) return;
+    if (t.matches('#lr-adv > summary')) { RB.adv = !$('lr-adv').open; return; }
+    ev.preventDefault(); const d = t.dataset;
+    if (d.rbk) { rbRead(); RB.k = d.rbk; rulesCard(true); }
+    else if (d.rbpick) { rbRead(); const r = SCX.get(String(d.rbpick)); if (r) RB.give = { id: String(r.id), code: sq(r.code) || sq(String(r.id)), label: r.name + (r.code ? ' (' + r.code + ')' : '') }; rulesCard(true); }
+    else if (d.rbclr) { rbRead(); RB.give = null; rulesCard(true); setTimeout(() => { const q = $('rb-q'); if (q) q.focus(); }, 50); }
+    else if (d.rbdel) { const [f, i] = d.rbdel.split('|'), L = String(R[f] || '').split('\n'); if (!confirm('Delete this rule?\n\n' + L[+i].replace(/#.*/, '').trim())) return; L.splice(+i, 1); setRules(Object.assign({}, R, { [f]: L.join('\n'), auto: false, at: Date.now() })); rulesCard(true); toast('Rule deleted'); }
+    else if (t.id === 'rb-save') rbSave();
+  });
   { const _rsc = renderScCard; renderScCard = function () { const r = _rsc.apply(this, arguments); try { rulesCard(); } catch (e) { } return r; }; }
   try { rulesCard(); } catch (e) { }
   document.addEventListener('click', ev => {
@@ -5113,7 +5209,7 @@ a plus = Aplus`;
       if (pd.dataset.pbdel != null) a.splice(+j, 1); else a.unshift(a.splice(+j, 1)[0]);
       pb[g] = a; setRules(Object.assign({}, R, { pb, auto: false, at: Date.now() })); rulesCard(true); return; }
     const t = ev.target; if (!t || !t.id) return;
-    if (t.id === 'lr-save') { setRules({ auto: false, pb: R.pb, pref: $('lr-pref').value, alias: $('lr-alias').value, words: $('lr-words').value, ai: $('lr-ai').checked, at: Date.now() }); rulesCard(); toast('Rules saved for the whole shop. Open a list and tap 🔄 Reload to use them there.'); }
+    if (t.id === 'lr-save' || t.id === 'lr-save2') { setRules({ auto: false, pb: R.pb, pref: $('lr-pref').value, alias: $('lr-alias').value, words: $('lr-words').value, ai: $('lr-ai').checked, at: Date.now() }); rulesCard(); toast('Rules saved for the whole shop. Open a list and tap 🔄 Reload to use them there.'); }
     if (t.id === 'pb-add') { const g = $('pb-g').value, b = $('pb-b').value.trim(); if (!b) { toast('Type a brand'); return; } const pb = Object.assign({}, R.pb || {}); pb[g] = (pb[g] || []).filter(x => sq(x) !== sq(b)).concat([b]); setRules(Object.assign({}, R, { pb, auto: false, at: Date.now() })); rulesCard(true); toast(b + ' added to ' + (GLABEL[g] || g)); }
     if (t.id === 'lr-reset') { const d = DEF(); R.pb = d.pb; $('lr-pref').value = d.pref; $('lr-alias').value = d.alias; $('lr-words').value = d.words; toast('Starting rules put back – tap Save rules'); }
   });
@@ -5162,7 +5258,7 @@ a plus = Aplus`;
         ${p && !r ? `<div class="mu" style="font-size:12px;margin-top:2px">Shop rule: ${esc(niceB(p.brand))}${p.grp ? ' ' + esc(p.grp) : ''} = ${esc(p.alts[0])}</div>` : ''}
         ${sg.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${sg.map(x => `<button class="chipb" style="text-align:left;max-width:100%" data-fxp="${i}" data-id="${esc(x.r.id)}">${x.ai ? '🤖 ' : x.star ? '⭐ ' : ''}${fmt(x.r)} · ${esc(rs(rnd(incl(num(x.r.sell), x.r))))}</button>`).join('')}</div>` : `<div class="mu" style="font-size:12.5px;margin-top:4px">Nothing close in your price list${miss ? ' for this brand' : ''}.</div>`}
         ${bc.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px"><span class="mu" style="font-size:12px">${miss ? 'Give another brand:' : noBrand(it.brand) ? 'Brand:' : 'Other brand:'}</span>${bc.map(x => `<button class="chipb" data-fxb="${i}" data-b="${esc(x.b)}">${x.tag ? '⭐ ' : ''}${esc(x.b)}</button>`).join('')}</div>` : ''}
-        <div style="margin-top:6px"><button type="button" class="lc-sup" style="all:unset;cursor:pointer;font-size:12px;text-decoration:underline;color:var(--muted)" data-fxs="${i}">🔍 Search price list</button></div></div>`;
+        <div style="margin-top:6px"><button type="button" class="lc-sup" style="all:unset;cursor:pointer;font-size:12px;text-decoration:underline;color:var(--muted)" data-fxs="${i}">🔍 Search price list</button> <button type="button" style="all:unset;cursor:pointer;font-size:12px;text-decoration:underline;color:var(--muted);margin-left:12px" data-fxmk="${i}">⚙ Make a rule for this</button></div></div>`;
     };
     const box = document.createElement('div'); box.className = 'lc-fix';
     box.style.cssText = 'border:1.5px solid #fde68a;background:#fffbeb;border-radius:12px;padding:10px 12px;margin-bottom:8px';
@@ -5239,7 +5335,7 @@ ${JSON.stringify(part)}`);
     return r;
   };
   document.addEventListener('click', ev => {
-    const t = ev.target && ev.target.closest && ev.target.closest('[data-fxp],[data-fxb],[data-fxok],[data-fxai],[data-fxallok],[data-fxrules],[data-fxbulk],[data-fxmore],[data-fxs]'); if (!t) return;
+    const t = ev.target && ev.target.closest && ev.target.closest('[data-fxp],[data-fxb],[data-fxok],[data-fxai],[data-fxallok],[data-fxrules],[data-fxbulk],[data-fxmore],[data-fxs],[data-fxmk]'); if (!t) return;
     ev.preventDefault(); const e = getEnq(openId); if (!e) return; const d = t.dataset;
     if (d.fxp != null) { pick(e, +d.fxp, d.id); save('e', e); renderEnq(); toast('Saved – this item maps by itself from now on'); }
     else if (d.fxok != null) { A.scOk(d.fxok); }
@@ -5255,6 +5351,7 @@ ${JSON.stringify(part)}`);
     else if (d.fxai) aiMap(e, false);
     else if (d.fxmore) { fixOpen = true; panel(); }
     else if (d.fxs != null) A.scPick(d.fxs);
+    else if (d.fxmk != null) rbFrom(e.items[+d.fxmk]);
     else if (d.fxrules) { A.tab('prices'); setTimeout(() => { const c = $('lc-rules-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); }
   });
   { const _o = openEnq; openEnq = function () { bulk = null; fixOpen = false; return _o.apply(this, arguments); }; }
