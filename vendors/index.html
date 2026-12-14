@@ -2020,7 +2020,7 @@ function dutyCard() {
 }
 function trkSheet() {
   const b = sheet('Staff tracking'), dt = TRKD || today();
-  b.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><b>Staff location & shop visits</b><span class="tag" style="background:#1e44b0;color:#fff">PRO</span></div><div class="mu" style="margin-top:4px">A Pro feature – free for now. Before it becomes paid, the app will tell you in advance.</div>
+  b.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><b>Staff location & shop visits</b><span class="tag" style="background:#1e44b0;color:#fff">PRO</span></div>
     <label class="tick" style="margin-top:8px"><input type="checkbox" id="tk-on" ${biz.track ? 'checked' : ''}> Track staff on duty</label>
     <div class="mu">Staff tap <b>Start duty</b> on their home screen and agree once. While on duty and the app is open, their phone sends its location every 5 minutes or when they move 200 m. Every invoice, order and collection they make for a shop records where they were. They can also tap <b>Check in</b> on a shop. Phone browsers stop the location when the app is closed or the screen is locked, so gaps can happen. Tell your staff before you turn this on.</div></div>
    <div class="g2"><div><label for="tk-d">Date</label><input type="date" id="tk-d" value="${esc(dt)}"></div><div style="align-self:end"><button class="btn bo" style="width:100%" data-a="trkLoad">Show</button></div></div>
@@ -2163,7 +2163,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v25';
+const APPV = 'v26';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
