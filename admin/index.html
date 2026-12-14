@@ -69,7 +69,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button>
  </div>
  <div id="view"></div>
 </main>
@@ -152,6 +152,14 @@ function draw() {
     v.innerHTML = `<div class="stats"><div class="stat"><span>${TAB === 'vendors' ? 'Vendor businesses' : 'LO Connect shops'}</span><b>${L.length}</b></div><div class="stat"><span>Used this week</span><b class="grn">${act}</b></div><div class="stat"><span>Logins</span><b>${L.reduce((n, s) => n + (D.mem[s.id] || []).length, 0)}</b></div></div>${search}
      <div class="tw"><table class="stack"><thead><tr><th>Business</th><th>Code</th><th>Place</th><th>WhatsApp</th><th>Owner</th><th>Logins</th>${TAB === 'vendors' ? '<th>Access code</th>' : ''}<th>Made</th><th>Last active</th></tr></thead><tbody>${L.map(s => { const m = D.mem[s.id] || [], o = m.find(x => x.id === s.owner) || m.find(x => x.role === 'owner') || {}; return `<tr class="cl" data-a="bizOpen" data-i="${esc(s.id)}"><td><b>${esc(nm('s_' + s.id, s.name))}</b>${nm('s_' + s.id) && nm('s_' + s.id) !== s.name ? `<div class="mu">${esc(s.name)}</div>` : ''}${note('s_' + s.id) ? `<div class="mu">${esc(note('s_' + s.id))}</div>` : ''}</td><td class="code">${esc(s.id)}</td><td data-l="Place">${esc(s.place || '')}</td><td data-l="WhatsApp">${esc(s.phone || '')}</td><td data-l="Owner">${esc(o.name || '')}<div class="mu">${esc(o.login || '')}</div></td><td data-l="Logins">${m.length}</td>${TAB === 'vendors' ? `<td data-l="Access code" class="code">${s.inv ? esc(fmtCode(s.inv.id)) : ''}</td>` : ''}<td data-l="Made">${esc(when(s.at))}</td><td data-l="Last active">${s.last ? `<span class="${Date.now() - s.last < 7 * 864e5 ? 'grn' : ''}">${esc(ago(s.last))}</span>` : '<span class="mu">not yet</span>'}</td></tr>`; }).join('') || '<tr><td colspan="9" class="mu">None yet.</td></tr>'}</tbody></table></div>`;
   }
+  if (TAB === 'lxcodes') {   // ListOut access codes (14 Dec 2026): kept in adm/lxc_<n>, admin only
+    const L0 = lxCodes(), c = k => L0.filter(x => lxSt(x) === k).length;
+    const L = filt(L0, x => [x.n, x.code, x.name, x.phone, x.place, x.note, (lxUser(x) || {}).name].join(' '));
+    v.innerHTML = `<div class="stats"><div class="stat"><span>ListOut codes</span><b>${L0.length}</b></div><div class="stat"><span>Not given</span><b>${c('notgiven')}</b></div><div class="stat"><span>Given</span><b>${c('given')}</b></div><div class="stat"><span>In use</span><b>${c('used')}</b></div></div>
+     ${search}<div class="row" style="margin:0 0 8px"><button class="btn bo" data-a="lxAdd">+ Add ListOut codes</button></div>
+     ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>#</th><th>Code</th><th>Given to</th><th>WhatsApp</th><th>Status</th><th>Using the app</th></tr></thead><tbody>${L.map(x => { const u = lxUser(x), st = lxSt(x); return `<tr class="click" data-a="lxOpen" data-i="${esc(x.id)}"><td data-l="#">${esc(String(x.n))}</td><td data-l="Code"><span class="code">${esc(x.code)}</span></td><td data-l="Given to">${esc(x.name || '')}${x.place ? ' · ' + esc(x.place) : ''}</td><td data-l="WhatsApp">${esc(x.phone || '')}</td><td data-l="Status"><span class="tag ${st === 'used' ? 'g' : st === 'given' ? 'y' : 'n'}">${st === 'used' ? 'In use' : st === 'given' ? 'Given ' + esc(x.given || '') : 'Not given'}</span></td><td data-l="Using">${u ? esc((u.name || u.phone || '') + (u.place ? ', ' + u.place : '')) + ' · ' + esc(ago(ms_(u.last))) : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card mu">No ListOut codes here yet. Tap “+ Add ListOut codes” and paste the codes Claude gave you.</div>'}`;
+    return;
+  }
   if (TAB === 'users' || TAB === 'all') {
     const L = filt(D.users.filter(u => TAB === 'all' || u.app === 'listout'), u => [u.name, nm('u_' + u.id), u.phone, u.place, u.trade, u.biz, u.code, u.login].join(' ')).sort((a, b) => ms(b.last) - ms(a.last));
     const act = L.filter(u => Date.now() - ms(u.last) < 7 * 864e5).length, APP = { listout: 'ListOut', connect: 'LO Connect', vendors: 'ListOut Vendors' };
@@ -165,7 +173,44 @@ const val = (m, id) => (m.querySelector('#' + id) || {}).value?.trim() || '';
 function noteForm(k, fbName) { return `<label for="n-name">Name (yours)</label><input id="n-name" value="${esc(nm(k))}" placeholder="${esc(fbName || '')}"><label for="n-note">Note</label><textarea id="n-note" rows="2">${esc(note(k))}</textarea>`; }
 async function saveNote(m, k, extra) { const o = Object.assign({ name: val(m, 'n-name'), note: val(m, 'n-note'), at: F.serverTimestamp() }, extra || {}); await F.setDoc(F.doc(db, 'adm', k), o, { merge: true }); D.adm[k] = Object.assign(D.adm[k] || {}, o); }
 const msg = i => `Hello ${i.person || i.name || ''},\nYour access code for ListOut Vendors: *${fmtCode(i.id)}*\n\n1. Open https://sharifmech-lo.github.io/listout/vendors/\n2. Tap New business\n3. Type the code, your business name, WhatsApp number, email and a password.\n\nThe code works once. Add it to your home screen (Share → Add to Home Screen, or Install app).\n– ListOut`;
+const ms_ = t => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : +new Date(t) || 0;
+const lxCodes = () => Object.values(D.adm || {}).filter(x => x.kind === 'lxcode').sort((a, b) => (+a.n || 0) - (+b.n || 0));
+const lxUser = x => (D.users || []).filter(u => u.app === 'listout' && u.code === 'L' + x.n).sort((a, b) => ms_(b.last) - ms_(a.last))[0];
+const lxSt = x => lxUser(x) ? 'used' : (x.status === 'given' ? 'given' : 'notgiven');
+const lxMsg = x => `Hello ${x.name || ''},\nYour ListOut access code: *${x.code}*\n\n1. Open https://sharifmech-lo.github.io/listout/\n2. Type your name, WhatsApp number and this access code\n3. Add it to your home screen (Chrome menu ⋮ → Add to Home screen)\n\nThe code is only for you – please do not share it.`;
 const A = {
+  lxAdd() {
+    sheet('Add ListOut codes', `<div class="mu">Paste the codes, one per line: number and code (e.g. <b>21 LO-WMU2-TWA9</b>).</div><textarea id="lx-paste" rows="10" style="margin-top:8px;font-family:monospace"></textarea><button class="btn bp" style="width:100%;margin-top:10px" data-a="lxAddGo">Add</button>`);
+  },
+  async lxAddGo() {
+    const m = [...document.querySelectorAll('.modal')].pop(), lines = val(m, 'lx-paste').split(/\n+/).map(l => l.trim()).filter(Boolean); let n = 0;
+    for (const l of lines) { const mm = l.match(/^(\d+)\D+(LO-?[A-Z0-9]{4}-?[A-Z0-9]{4})/i); if (!mm) continue; const id = 'lxc_' + mm[1], code = mm[2].toUpperCase().replace(/^LO-?(\w{4})-?(\w{4})$/, 'LO-$1-$2');
+      if (D.adm[id]) continue; const o = { kind: 'lxcode', n: +mm[1], code, status: 'notgiven', at: F.serverTimestamp() };
+      try { await F.setDoc(F.doc(db, 'adm', id), o, { merge: true }); D.adm[id] = Object.assign({ id }, o); n++; } catch (e) { toast('Not saved: ' + (e.code || e.message)); return; } }
+    closeTop(); TAB = 'lxcodes'; draw(); toast(n ? n + ' code' + (n > 1 ? 's' : '') + ' added' : 'Nothing new to add');
+  },
+  lxOpen(id) {
+    const x = D.adm[id], u = lxUser(x);
+    sheet(x.code + '  · #' + x.n, `${u ? `<div class="card" style="border-left:5px solid var(--gr)"><b>In use: ${esc(u.name || u.phone || '')}</b><div class="mu">${esc([u.trade, u.place, u.phone].filter(Boolean).join(' · '))} · last active ${esc(ago(ms_(u.last)))}</div></div>` : ''}
+      <div class="g2"><div><label for="x-name">Give to (name)</label><input id="x-name" value="${esc(x.name || '')}"></div><div><label for="x-phone">WhatsApp number</label><input id="x-phone" type="tel" inputmode="numeric" maxlength="10" value="${esc(x.phone || '')}"></div></div>
+      <div class="g2"><div><label for="x-place">Place / trade</label><input id="x-place" value="${esc(x.place || '')}"></div><div><label for="x-given">Date given</label><input id="x-given" type="date" value="${esc(x.given || '')}"></div></div>
+      <label for="x-note">Note</label><textarea id="x-note" rows="2">${esc(x.note || '')}</textarea>
+      <div class="g2" style="margin-top:12px"><button class="btn bp" data-a="lxSave" data-i="${esc(id)}">Save</button><button class="btn bg" data-a="lxWa" data-i="${esc(id)}">💬 Save &amp; WhatsApp</button></div>
+      <button class="btn bo" style="width:100%;margin-top:8px" data-a="lxCopy" data-i="${esc(id)}">Copy message with the code</button>
+      ${x.status === 'given' && !u ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="lxFree" data-i="${esc(id)}">Mark as not given</button>` : ''}`);
+  },
+  async lxSave(id, el, wa) {
+    const m = [...document.querySelectorAll('.modal')].pop(), x = D.adm[id];
+    const o = { name: val(m, 'x-name'), phone: ph10(val(m, 'x-phone')), place: val(m, 'x-place'), given: val(m, 'x-given'), note: val(m, 'x-note') };
+    if (o.name || o.phone) { o.status = 'given'; if (!o.given) o.given = today(); }
+    if (wa && ph10(o.phone).length !== 10) { toast('Type the 10-digit WhatsApp number'); return; }
+    try { await F.setDoc(F.doc(db, 'adm', id), o, { merge: true }); Object.assign(x, o); } catch (e) { toast('Not saved: ' + (e.code || e.message)); return; }
+    if (wa) window.open('https://wa.me/91' + o.phone + '?text=' + encodeURIComponent(lxMsg(x)), '_blank', 'noopener');
+    closeTop(); draw(); toast(wa ? 'Saved – WhatsApp opened' : 'Saved');
+  },
+  lxWa(id, el) { return A.lxSave(id, el, true); },
+  lxCopy(id) { navigator.clipboard.writeText(lxMsg(D.adm[id])).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  async lxFree(id) { try { await F.setDoc(F.doc(db, 'adm', id), { status: 'notgiven', given: '' }, { merge: true }); Object.assign(D.adm[id], { status: 'notgiven', given: '' }); closeTop(); draw(); } catch (e) { toast('Not saved'); } },
   close: closeTop, reload: async () => { $('view').innerHTML = '<div class="mu">Loading…</div>'; await load(); draw(); toast('Up to date'); },
   codeOpen(id) {
     const i = D.inv.find(x => x.id === id); const s = D.shops.find(x => x.id === i.usedBy), m = D.mem[i.usedBy] || [];

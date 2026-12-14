@@ -2633,6 +2633,16 @@ const LX_ACCESS = [
  { h:'1f0of0m4d8p', n:18, name:'', ph:'' },
  { h:'2fzvn2stn5k', n:19, name:'', ph:'' },
  { h:'y5ievv7fy2', n:20, name:'', ph:'' },
+ { h:'1euoaeabr8c', n:21, name:'', ph:'' },
+ { h:'24wikfx7qa7', n:22, name:'', ph:'' },
+ { h:'t51kxake9f', n:23, name:'', ph:'' },
+ { h:'j85cd4uqdw', n:24, name:'', ph:'' },
+ { h:'27t6knn18ch', n:25, name:'', ph:'' },
+ { h:'4f8es7kbk3', n:26, name:'', ph:'' },
+ { h:'14xs8qpdwus', n:27, name:'', ph:'' },
+ { h:'2f308gjoo3i', n:28, name:'', ph:'' },
+ { h:'1lz2eqk9i91', n:29, name:'', ph:'' },
+ { h:'mzi3ac056q', n:30, name:'', ph:'' },
  { h:'241nn28pjfj', n:1, name:'', ph:'' }, { h:'14g8cez6l3n', n:2, name:'', ph:'' }, { h:'4jhp2vzras', n:3, name:'', ph:'' }, { h:'vx0pzg3ifj', n:4, name:'', ph:'' }, { h:'1bpemunmt6s', n:5, name:'', ph:'' },
  { h:'fqhssecljl', n:6, name:'', ph:'' }, { h:'xeychorio3', n:7, name:'', ph:'' }, { h:'1mjznstacgu', n:8, name:'', ph:'' }, { h:'dmqrpgjj7x', n:9, name:'', ph:'' }, { h:'lzptzbu4ga', n:10, name:'', ph:'' },
  { h:'2gbc6wx3uux', n:11, name:'', ph:'' }, { h:'1bxbtvvdlje', n:12, name:'', ph:'' }, { h:'37ymrbyg2a', n:13, name:'', ph:'' }, { h:'1tz7kfv9og9', n:14, name:'', ph:'' }, { h:'1f7cbz96as9', n:15, name:'', ph:'' },
@@ -16712,6 +16722,7 @@ setTimeout(async () => {
   const k = 'lx_reg', last = +localStorage.getItem(k) || 0; if (Date.now() - last < 864e5) return;
   const fb = await lxFb(), o = { app: 'listout', name: c.name || '', phone: c.phone || '', place: c.place || '', trade: c.trade || '', last: fb.F.serverTimestamp(), v: 1 };
   if (window.loArea && window.loArea()) o.area = window.loArea();
+  try { const h = localStorage.getItem('lo_access'), ac = LX_ACCESS.find(x => x.h === h); if (ac) o.code = 'L' + ac.n; } catch (e) { }
   if (!last) o.first = fb.F.serverTimestamp();
   await fb.F.setDoc(fb.F.doc(fb.db, 'appusers', fb.uid), o, { merge: true });
   localStorage.setItem(k, String(Date.now()));
