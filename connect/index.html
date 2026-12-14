@@ -2921,6 +2921,152 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
   const _ra = renderAll; renderAll = function () { _ra.apply(this, arguments); if ($('tab-stock').classList.contains('on')) renderStock(); };
   const _ap = accPerms; accPerms = function () { _ap.apply(this, arguments); const b = $('nv-stock'); if (b) b.style.display = accCan('stock') ? '' : 'none'; };
 })();
+
+// ---------------- Shop network (15 Dec 2026): LO Connect shops ask each other for material ----------------
+// A shop posts what it needs ("Shops" in the header → Ask other shops). Every other LO Connect shop sees open requests, nearest first,
+// and can answer "We have it" with a message and the items it has. Only the two shops see an answer; the asking shop gets a WhatsApp
+// button to the shop that answered. Requests close by themselves after the days chosen. Cloud: needs/{id}, needs/{id}/offers/{code},
+// netmembers/{uid} (which shop a phone belongs to, so only shop phones can read requests).
+let NET = { needs: [], mine: [], offers: {}, seenAt: 0, open: false, view: 'all', q: '', unsubs: [] };
+(function netUi() {
+  const st = document.createElement('style');
+  st.textContent = `.nt-card{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 10px;background:var(--card)}
+  .nt-card h3{margin:0 0 2px;font-size:15px}.nt-card .mu{font-size:12.5px}.nt-it{margin:6px 0 0;padding-left:18px;font-size:14px}
+  .nt-tabs{display:flex;gap:6px;margin:8px 0}.nt-tabs button{flex:1}.nt-new{background:#fff7ed;border-color:#fdba74}
+  .nt-line{display:grid;grid-template-columns:minmax(0,1fr) 64px 72px;gap:6px;margin-bottom:6px}
+  .nt-off{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}#nt-btn .dot{background:var(--or);color:#fff;border-radius:99px;font-size:10px;padding:0 5px;margin-left:3px}`;
+  document.head.appendChild(st);
+  document.body.insertAdjacentHTML('beforeend', `<div class="full" id="net-view">
+   <header><div class="in"><button class="btn bo bs" style="flex:0 0 auto" data-a="netClose">Back</button><div style="flex:1"><h1>Shops</h1><div class="sub">Ask other LO Connect shops for material, or answer what they need</div></div></div></header>
+   <main><div class="nt-tabs"><button class="btn bs" data-a="netView" data-i="all">Shops need</button><button class="btn bs" data-a="netView" data-i="mine">My requests</button><button class="btn bp bs" data-a="netNew">+ Ask shops</button></div>
+   <div id="nt-body"></div></main></div>`);
+  const h = document.querySelector('body>header .in'), my = h && h.querySelector('[data-i="shop"]');
+  if (my) my.insertAdjacentHTML('beforebegin', '<button class="hbtn" id="nt-btn" data-a="netOpen" title="Other shops: what they need, and ask them">Shops<span id="nt-dot"></span></button>');
+  setTimeout(netStart, 4000); setInterval(() => { if (!document.hidden) netStart(); }, 300000);
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('net-view').classList.contains('open') && !document.querySelector('.modal.open')) A.netClose(); });
+})();
+const netCode = () => (typeof ACC !== 'undefined' && ACC && ACC.code) || shop.code || '';
+const netCanPost = () => !ACC || ACC.main || accCan('purchase') || accCan('sales');
+function netLatLng(v) { const m = String(v || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); return m ? [+m[1], +m[2]] : null; }
+function netKm(a, b) { if (!a || !b) return null; const r = x => x * Math.PI / 180, d = Math.sin(r(b[0] - a[0]) / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(r(b[1] - a[1]) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(d)); }
+const netItems = n => { try { return JSON.parse(n.items || '[]'); } catch (e) { return []; } };
+const netAgo = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+// this phone is a shop phone: say so once, so the cloud lets it read the requests
+async function netJoin(fb) {
+  const code = netCode(); if (!code) return false;
+  const k = 'nt_join_' + code + '_' + fb.uid; if (localStorage.getItem(k)) return true;
+  try { await fb.F.setDoc(fb.F.doc(fb.db, 'netmembers', fb.uid), { code, at: Date.now() }); localStorage.setItem(k, '1'); return true; } catch (e) { return false; }
+}
+async function netStart() {
+  if (inClaude || !netCode()) return;
+  let fb; try { fb = await lcFb(); } catch (e) { return; }
+  if (!(await netJoin(fb))) return;
+  const { F, db } = fb, code = netCode();
+  try {
+    const s = await F.getDocs(F.query(F.collection(db, 'needs'), F.where('until', '>=', Date.now()), F.orderBy('until'), F.limit(300)));
+    const all = s.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(n => n.open !== false);
+    NET.needs = all.filter(n => n.code !== code);
+    const mine = await F.getDocs(F.query(F.collection(db, 'needs'), F.where('code', '==', code), F.limit(50)));
+    NET.mine = mine.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.at - a.at);
+    for (const n of NET.mine.filter(n => n.open !== false && n.until >= Date.now() - 7 * 864e5)) {
+      const o = await F.getDocs(F.collection(db, 'needs', n.id, 'offers')).catch(() => null);
+      NET.offers[n.id] = o ? o.docs.map(d => d.data()).sort((a, b) => b.at - a.at) : [];
+    }
+    for (const n of NET.needs) { const o = await F.getDoc(F.doc(db, 'needs', n.id, 'offers', code)).catch(() => null); if (o && o.exists()) n.mineOffer = o.data(); }
+  } catch (e) { return; }
+  netDot();
+  if (NET.open) netRender();
+}
+function netDot() {
+  const seen = +(localStorage.getItem('nt_seen') || 0), seenO = +(localStorage.getItem('nt_seen_o') || 0);
+  const n = NET.needs.filter(x => x.at > seen).length + Object.values(NET.offers).flat().filter(o => o.at > seenO).length;
+  const d = $('nt-dot'); if (d) d.innerHTML = n ? `<span class="dot">${n}</span>` : '';
+}
+function netRender() {
+  const B = $('nt-body'); if (!B) return;
+  document.querySelectorAll('[data-a="netView"]').forEach(b => { b.classList.toggle('bp', b.dataset.i === NET.view); b.classList.toggle('bo', b.dataset.i !== NET.view); });
+  const code = netCode();
+  if (!code) { B.innerHTML = '<div class="card">Put your shop online first (My shop → shop code), then you can ask other shops and see what they need.</div>'; return; }
+  const me = netLatLng(shop.info && shop.info.loc), seen = +(localStorage.getItem('nt_seen') || 0);
+  if (NET.view === 'all') {
+    const q = NET.q.toLowerCase();
+    let L = NET.needs.map(n => Object.assign(n, { km: netKm(me, netLatLng(n.loc)) }))
+      .filter(n => !q || (n.shop + ' ' + n.place + ' ' + n.note + ' ' + netItems(n).map(i => i.n).join(' ')).toLowerCase().includes(q));
+    L.sort((a, b) => (a.km == null) - (b.km == null) || (a.km || 0) - (b.km || 0) || b.at - a.at);
+    B.innerHTML = `<input type="search" id="nt-q" name="q-nt" autocomplete="off" placeholder="Search item, shop or place" value="${esc(NET.q)}" style="margin-bottom:10px">
+      ${L.length ? L.map(n => `<div class="nt-card ${n.at > seen ? 'nt-new' : ''}"><h3>${esc(n.shop)}</h3><div class="mu">${esc(n.place || '')}${n.km != null ? ' · ' + (n.km < 1 ? '<1' : Math.round(n.km)) + ' km' : ''} · ${netAgo(n.at)} · open till ${new Date(n.until).toLocaleDateString('en-GB')}</div>
+        <ul class="nt-it">${netItems(n).map(i => `<li>${esc(i.n)}${i.q ? ` – <b>${esc(i.q)} ${esc(i.u || '')}</b>` : ''}</li>`).join('')}</ul>${n.note ? `<div class="mu" style="margin-top:4px">${esc(n.note)}</div>` : ''}
+        ${n.mineOffer ? `<div class="nt-off"><span class="badge b-c">You answered</span> <span class="mu">${esc(n.mineOffer.msg || '')}</span></div>` : `<div class="row" style="margin-top:8px;gap:6px"><button class="btn bp bs" style="flex:1" data-a="netOffer" data-i="${esc(n.id)}">We have it</button></div>`}</div>`).join('')
+        : '<div class="card mu">No shop is asking for anything just now. When one does, it shows here.</div>'}`;
+    $('nt-q').oninput = e => { NET.q = e.target.value; const p = e.target.selectionStart; netRender(); const x = $('nt-q'); x.focus(); x.setSelectionRange(p, p); };
+    localStorage.setItem('nt_seen', String(Date.now()));
+  } else {
+    const seenO = +(localStorage.getItem('nt_seen_o') || 0);
+    B.innerHTML = NET.mine.length ? NET.mine.map(n => { const of = NET.offers[n.id] || [], live = n.open !== false && n.until >= Date.now();
+      return `<div class="nt-card"><div class="row" style="align-items:flex-start"><div style="flex:1"><h3>${netItems(n).map(i => esc(i.n)).slice(0, 3).join(', ')}${netItems(n).length > 3 ? ' …' : ''}</h3>
+        <div class="mu">${netAgo(n.at)} · ${live ? 'open till ' + new Date(n.until).toLocaleDateString('en-GB') : 'closed'} · ${of.length} answer${of.length === 1 ? '' : 's'}</div></div>
+        ${live && netCanPost() ? `<button class="btn bo bs" style="flex:0 0 auto" data-a="netCloseNeed" data-i="${esc(n.id)}">Close</button>` : ''}</div>
+        <ul class="nt-it">${netItems(n).map(i => `<li>${esc(i.n)}${i.q ? ` – ${esc(i.q)} ${esc(i.u || '')}` : ''}</li>`).join('')}</ul>
+        ${of.map(o => `<div class="nt-off ${o.at > seenO ? 'nt-new' : ''}" style="border-radius:10px;padding:8px"><b>${esc(o.shop)}</b> <span class="mu">${esc(o.place || '')} · ${netAgo(o.at)}</span>
+          ${o.have ? `<div style="font-size:13.5px">Has: ${esc(o.have)}</div>` : ''}${o.msg ? `<div style="font-size:13.5px">${esc(o.msg)}</div>` : ''}
+          <div class="row" style="margin-top:6px;gap:6px">${o.phone ? `<a class="btn bp bs" style="flex:1" target="_blank" rel="noopener" href="${wa(o.phone, 'Hi, about your answer on LO Connect for: ' + netItems(n).map(i => i.n).join(', '))}">WhatsApp</a><a class="btn bo bs" style="flex:1" href="tel:${esc(ph10(o.phone))}">Call</a>` : ''}</div></div>`).join('')}</div>`; }).join('')
+      : `<div class="card mu">You have not asked other shops yet. Tap <b>+ Ask shops</b> when a customer wants something you do not have.</div>`;
+    localStorage.setItem('nt_seen_o', String(Date.now()));
+  }
+  netDot();
+}
+Object.assign(A, {
+  netOpen() { NET.open = true; $('net-view').classList.add('open'); NET.view = NET.needs.length || !NET.mine.length ? 'all' : 'mine'; netRender(); netStart(); },
+  netClose() { NET.open = false; $('net-view').classList.remove('open'); },
+  netView(v) { NET.view = v; netRender(); },
+  netNew() {
+    if (!netCode()) { toast('Put your shop online first (My shop)'); return; }
+    if (!netCanPost()) { toast('You do not have access to ask other shops'); return; }
+    const row = () => `<div class="nt-line"><input class="nt-n" placeholder="Item (e.g. Havells MCB 32A DP)" autocomplete="off"><input class="nt-qy" placeholder="Qty" inputmode="decimal"><input class="nt-u" placeholder="Unit" value="Nos"></div>`;
+    netSheet(`<div class="ttl">Ask other shops</div><div class="mu" style="margin-bottom:8px">Every LO Connect shop sees this (nearest shops first) with your shop's name, place and number. Shops that have it answer you here.</div>
+      <div id="nt-lines">${row()}${row()}${row()}</div><button class="btn bo bs" id="nt-more" type="button">+ More lines</button>
+      <label for="nt-note" style="margin-top:8px">Note (brand, by when, will collect …)</label><textarea id="nt-note" rows="2" maxlength="500"></textarea>
+      <label for="nt-days">Keep open for</label><select id="nt-days"><option value="1">1 day</option><option value="3" selected>3 days</option><option value="7">7 days</option><option value="15">15 days</option></select>
+      <div class="row" style="margin-top:10px;gap:8px"><button class="btn bo" style="flex:1" type="button" id="nt-x">Cancel</button><button class="btn bp" style="flex:1" type="button" id="nt-send">Send to shops</button></div>`);
+    $('nt-more').onclick = () => $('nt-lines').insertAdjacentHTML('beforeend', row());
+    $('nt-x').onclick = netSheetClose;
+    $('nt-send').onclick = async () => {
+      const items = Array.from(document.querySelectorAll('#nt-lines .nt-line')).map(r => ({ n: r.querySelector('.nt-n').value.trim().slice(0, 120), q: r.querySelector('.nt-qy').value.trim().slice(0, 12), u: r.querySelector('.nt-u').value.trim().slice(0, 12) })).filter(i => i.n);
+      if (!items.length) { toast('Type at least one item'); return; }
+      const fb = await lcFb().catch(() => null); if (!fb || !(await netJoin(fb))) { toast('No internet – try again'); return; }
+      const now = Date.now(), days = +$('nt-days').value;
+      try {
+        await fb.F.addDoc(fb.F.collection(fb.db, 'needs'), { code: netCode(), shop: shop.name || netCode(), place: shop.place || '', loc: (shop.info && shop.info.loc) || '', items: JSON.stringify(items).slice(0, 19000),
+          note: $('nt-note').value.trim().slice(0, 500), at: now, until: now + days * 864e5, open: true, by: fb.uid, n: items.length });
+        netSheetClose(); toast('Sent – shops that have it will answer here'); NET.view = 'mine'; await netStart(); netRender();
+      } catch (e) { toast(/permission/i.test(e.code || e.message) ? 'The cloud does not allow this yet (rules to be published)' : 'Could not send – try again'); }
+    };
+  },
+  netOffer(id) {
+    const n = NET.needs.find(x => x.id === id); if (!n) return;
+    netSheet(`<div class="ttl">Answer ${esc(n.shop)}</div><div class="mu" style="margin-bottom:6px">Tick what you have. Only ${esc(n.shop)} sees your answer, with your shop's name, place and number.</div>
+      ${netItems(n).map((i, k) => `<label class="tick" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" class="nt-h" data-k="${k}" checked> ${esc(i.n)}${i.q ? ' – ' + esc(i.q) + ' ' + esc(i.u || '') : ''}</label>`).join('')}
+      <label for="nt-msg" style="margin-top:8px">Message (rate, brand, when they can collect …)</label><textarea id="nt-msg" rows="3" maxlength="900"></textarea>
+      <div class="row" style="margin-top:10px;gap:8px"><button class="btn bo" style="flex:1" type="button" id="nt-x">Cancel</button><button class="btn bp" style="flex:1" type="button" id="nt-send">Send answer</button></div>`);
+    $('nt-x').onclick = netSheetClose;
+    $('nt-send').onclick = async () => {
+      const items = netItems(n), have = Array.from(document.querySelectorAll('.nt-h')).filter(x => x.checked).map(x => items[+x.dataset.k].n);
+      if (!have.length && !$('nt-msg').value.trim()) { toast('Tick an item or write a message'); return; }
+      const fb = await lcFb().catch(() => null); if (!fb || !(await netJoin(fb))) { toast('No internet – try again'); return; }
+      const o = { code: netCode(), shop: shop.name || netCode(), place: shop.place || '', phone: ph10(shop.phone || shop.call), msg: $('nt-msg').value.trim().slice(0, 900), have: have.join(', ').slice(0, 1500), at: Date.now(), by: fb.uid };
+      try { await fb.F.setDoc(fb.F.doc(fb.db, 'needs', id, 'offers', netCode()), o); n.mineOffer = o; netSheetClose(); netRender(); toast('Answer sent to ' + n.shop); }
+      catch (e) { toast(/permission/i.test(e.code || e.message) ? 'The cloud does not allow this yet (rules to be published)' : 'Could not send – try again'); }
+    };
+  },
+  async netCloseNeed(id) {
+    const fb = await lcFb().catch(() => null); if (!fb) return;
+    try { await fb.F.updateDoc(fb.F.doc(fb.db, 'needs', id), { open: false }); const n = NET.mine.find(x => x.id === id); if (n) n.open = false; netRender(); toast('Closed'); } catch (e) { toast('Could not close – try again'); }
+  },
+});
+function netSheet(html) { let m = $('nt-modal'); if (!m) { document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="nt-modal"><div class="sheet" id="nt-sheet"></div></div>'); m = $('nt-modal'); m.addEventListener('click', e => { if (e.target === m) netSheetClose(); }); } $('nt-sheet').innerHTML = html; m.classList.add('open'); }
+function netSheetClose() { const m = $('nt-modal'); if (m) m.classList.remove('open'); }
+window.loNet = { NET, shopSet: o => Object.assign(shop, o), dot: netDot };   // for checks from the browser console
+
 function renderStock() {
   const m = stockMap(), keys = new Set([...m.keys()]), sc = showCost();
   let low = 0, neg = 0, val = 0;
@@ -5412,6 +5558,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
 
 
 }
+
 
 </script>
 <style>
