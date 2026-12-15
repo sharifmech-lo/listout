@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261215-1430">
+<meta name="lo-build" content="20261215-1450">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -5954,6 +5954,9 @@ const STD_MAT = ['CPVC', 'UPVC', 'PVC', 'PPR', 'SWR', 'GI', 'MS', 'SS', 'BRASS',
 function stdName(name, size, brand) {
   let n = ' ' + String(name || '').toUpperCase().replace(/\s+/g, ' ') + ' ', ser = [];
   n = n.replace(/\(([^)]*)\)/g, (m, x) => { ser.push(x.trim()); return ' '; });
+  if (/PIPE/.test(n) && !/WIRE|CABLE/.test(n)) n = n.replace(/(\d+(?:\.\d+)?)\s*(?:GAUGE|GUAGE|GAGE|G)\b/g, (m, x) => ' ' + (/CPVC/.test(n) ? 'SDR ' : 'PN') + x + ' ');
+  if (/CPVC/.test(n) && /PIPE/.test(n)) n = n.replace(/(\d+(?:\.\d+)?)\s*KGS?\b(?!\s*\/)/g, ' SDR $1 ');
+  n = n.replace(/\bSDR\s*-?\s*(\d)/g, 'SDR $1');
   n = n.replace(/\b(SDR\s*\d+(?:\.\d+)?|CLASS\s*[A-D0-9]+|SCH(?:EDULE)?\s*\d+|\d+(?:\.\d+)?\s*KG(?:\/CM2|\/CM²|F)?|\d+(?:\.\d+)?\s*BAR|PN\s*-?\s*\d+(?:\.\d+)?)(?![A-Z0-9])/g, m => { ser.push(m.replace(/\s+/g, ' ').replace(/^PN\s*-?\s*/, 'PN')); return ' '; });
   const mats = STD_MAT.filter(m => new RegExp('\\b' + m + '\\b').test(n)); mats.forEach(m => { n = n.replace(new RegExp('\\b' + m + '\\b'), ' '); });
   let B = String(brand || '').toUpperCase().trim();
@@ -6045,6 +6048,11 @@ window.lcStdName = stdName;
     t = t.replace(/\bone\b/g, '1').replace(/\btwo\b/g, '2').replace(/\bthree\b/g, '3').replace(/\bfour\b/g, '4');
     t = t.replace(/\b(\d)\s*-?\s*way\b/g, ' $1way ').replace(/\b(\d+)\s*-?\s*(?:mod(?:ule)?s?|md)\b/g, ' $1mod ');
     if (sw) t = t.replace(/\b([12])\s*w\b/g, ' $1way ').replace(/\b(\d+)\s*m\b/g, ' $1mod ');
+    // pipes written with "gauge": on CPVC it means SDR (11 gauge = SDR 11, 9 G = SDR 9); on PPR / PVC it means the pressure (20 G = PN20)
+    if (/pipe/.test(t) && !/wire|cable/.test(t)) t = t.replace(/(\d+(?:\.\d+)?)\s*(?:gauge|guage|gage|g)\b/g, /cpvc/.test(t) ? ' sdr$1 ' : ' pn$1 ');
+    // "11 kg" written on a CPVC pipe is its SDR too
+    if (/cpvc/.test(t) && /pipe/.test(t)) t = t.replace(/(\d+(?:\.\d+)?)\s*kgs?\b(?!\s*\/)/g, ' sdr$1 ');
+    t = t.replace(/\bsdr\s*-?\s*(\d+(?:\.\d+)?)/g, ' sdr$1 ');
     // pressure: 4 kg = 4 kg/cm² = 4 kgf = 4 bar = PN 4 – one rating
     t = t.replace(/\bpn\s*-?\s*(\d+(?:\.\d+)?)\b/g, ' $1kg ').replace(/(\d+(?:\.\d+)?)\s*bar\b/g, ' $1kg ');
     t = t.replace(/(\d+(?:\.\d+)?)\s*kg?\s*(?:f\b|\/\s*(?:sq\.?\s*)?cm\s*(?:²|2|sq)?)?/g, ' $1kg ');
