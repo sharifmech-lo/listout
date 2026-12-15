@@ -18254,6 +18254,70 @@ window.LOADS_CFG = {
   setTimeout(add, 1500); setTimeout(add, 4000);
   window.lxTrialInfo = info;
 })();
+/* 💳 Shop payment QR + the shop's LO Connect QR (16 Dec 2026).
+   The shop owner adds its own UPI in LO Connect (spay/CODE). Here it shows in the shop's details (ⓘ) and on order confirmations and bills,
+   with a Pay by UPI button (opens the phone's UPI app with the shop's details and the amount). The shop's details also show its ID and
+   its LO Connect QR, so others can connect to the same shop. */
+(function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let QRL = null; const loadQR = () => QRL || (QRL = new Promise((res, rej) => { if (window.qrcode) return res(); const s = document.createElement('script'); s.src = 'lib/qrcode.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }));
+  const svg = (t, px) => { const q = window.qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: Math.max(2, Math.floor(px / (q.getModuleCount() + 8))), margin: 4, scalable: true }); };
+  const phoneOf = pa => { const m = String(pa || '').match(/^(?:\+?91)?([6-9]\d{9})(?:-\d+)?@/); return m ? m[1] : ''; };
+  const upi = (p, am, tn) => 'upi://pay?pa=' + encodeURIComponent(p.pa) + (p.pn ? '&pn=' + encodeURIComponent(p.pn) : '') + (am > 0 ? '&am=' + (Math.round(am * 100) / 100).toFixed(2) : '') + '&cu=INR' + (tn ? '&tn=' + encodeURIComponent(String(tn).slice(0, 60)) : '');
+  const cache = {};
+  async function getPay(code) {
+    if (!code) return null; const c = cache[code]; if (c && Date.now() - c.at < 30 * 60000) return c.p;
+    try { const fb = await lxFb(), d = await fb.F.getDoc(fb.F.doc(fb.db, 'spay', code)); const p = d.exists() && d.data().pa ? { pa: d.data().pa, pn: d.data().pn || '' } : null; cache[code] = { p, at: Date.now() }; return p; } catch (e) { return c ? c.p : null; }
+  }
+  const box = (t, inner) => `<div style="border-top:1px solid var(--border,#e2e8f0);padding:10px 0 4px"><div style="font-weight:900;font-size:14.5px;margin-bottom:6px">${t}</div>${inner}</div>`;
+  function payHtml(p, am, tn) {
+    const ph = phoneOf(p.pa);
+    return box('💳 Pay this shop by UPI', `<div class="lxp-qr" data-t="${esc(upi(p, am, tn))}" style="width:170px;margin:4px auto"></div>
+      <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:8px 10px;font-size:13.5px">
+        <div style="color:#64748b;font-size:12px">Payment goes to</div><div style="font-weight:900;font-size:15px">${esc(p.pn || '–')}</div>
+        <div style="word-break:break-all">UPI ID: <b>${esc(p.pa)}</b></div>${ph ? `<div>📞 Phone: <b>${esc(ph)}</b></div>` : ''}${am > 0 ? `<div>Amount: <b>Rs. ${Number(am).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>` : ''}</div>
+      <a class="btn btn-primary btn-block" style="margin-top:8px;text-align:center;text-decoration:none;display:block" href="${esc(upi(p, am, tn))}">💳 Pay by UPI${am > 0 ? ' – Rs. ' + Number(am).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : ''}</a>
+      <button type="button" class="btn btn-outline btn-block" style="margin-top:6px" data-lxp-copy="${esc(p.pa)}">Copy UPI ID</button>
+      <div style="color:#64748b;font-size:12px;margin-top:6px">Your UPI app shows the account holder's name before you pay – check it. Scan the QR from another phone, or tap the button on this phone.</div>`);
+  }
+  function fillQRs(root) { loadQR().then(() => root.querySelectorAll('.lxp-qr').forEach(b => { if (!b.firstChild) b.innerHTML = svg(b.dataset.t, Number(b.style.width.replace('px', '')) || 170); })).catch(() => { }); }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-lxp-copy]'); if (!b) return;
+    e.stopPropagation(); const v = b.dataset.lxpCopy;
+    (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('UPI ID copied'), () => toast(v));
+  }, true);
+  const lastBox = () => { const ws = document.querySelectorAll('.v50-kind'); const w = ws[ws.length - 1]; return w && w.querySelector('.bx'); };
+  // the shop's details: its ID, its LO Connect QR, and its payment QR
+  if (typeof lxShopInfo === 'function') { const _info = lxShopInfo; lxShopInfo = async function (key) {
+    const r = await _info.apply(this, arguments);
+    try {
+      const s = getShops().find(x => lxKey(x) === key); const bx = lastBox(); if (!s || !s.lc || !bx || bx.querySelector('.lxp-sec')) return r;
+      const close = bx.querySelector('button[data-x="1"]'); const sec = document.createElement('div'); sec.className = 'lxp-sec';
+      const link = new URL('./#shop=' + s.lc, location.href.split('#')[0]).href;
+      sec.innerHTML = box('📲 Shop ID ' + esc(s.lc) + ' – LO Connect QR', `<div class="lxp-qr" data-t="${esc(link)}" style="width:150px;margin:4px auto"></div><div style="color:#64748b;font-size:12px;text-align:center">Show this QR to a friend: one scan connects their ListOut to this shop.</div>`);
+      if (close) bx.insertBefore(sec, close); else bx.appendChild(sec); fillQRs(sec);
+      const p = await getPay(s.lc);
+      if (p && sec.isConnected) { const d = document.createElement('div'); d.innerHTML = payHtml(p, 0, ''); sec.appendChild(d); fillQRs(d); }
+    } catch (e) { }
+    return r;
+  }; }
+  // order confirmations and bills from the shop: pay by UPI right there, with the amount
+  if (typeof lcQuoteShow === 'function') { const _qs = lcQuoteShow; lcQuoteShow = function (q) {
+    const r = _qs.apply(this, arguments);
+    try {
+      if (q && q.cd && (q.k === 'order' || q.kd === 'bill')) {
+        const bx = lastBox();
+        getPay(q.cd).then(p => {
+          if (!p || !bx || !bx.isConnected || bx.querySelector('.lxp-sec')) return;
+          const d = document.createElement('div'); d.className = 'lxp-sec'; d.innerHTML = payHtml(p, Number(q.t) || 0, [q.sh, q.q || q.d].filter(Boolean).join(' ').trim());
+          const row = [...bx.children].reverse().find(x => x.querySelector && x.querySelector('button[data-x="0"]'));
+          if (row) bx.insertBefore(d, row); else bx.appendChild(d); fillQRs(d);
+        });
+      }
+    } catch (e) { }
+    return r;
+  }; }
+})();
 </script>
 </body>
 </html>
