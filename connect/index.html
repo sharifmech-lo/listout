@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261215-1250">
+<meta name="lo-build" content="20261215-1300">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6013,7 +6013,17 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   const BMAP = new Map(); BR.forEach(g => g.forEach(w => BMAP.set(w, g[0])));
   const STOP = new Set(['pvc', 'nos', 'no', 'pcs', 'pc', 'mtr', 'mtrs', 'meter', 'meters', 'the', 'and', 'with', 'for', 'of', 'x', 'type', 'std', 'standard', 'non', 'brand']);
   const SYN = { divertor: 'diverter', divrtr: 'diverter', elbo: 'elbow', elb: 'elbow', coupling: 'coupler', socket: 'coupler', cpvc: 'cpvc', upvc: 'upvc', '3way': 'threeway', tap: 'cock', fta: 'fta', mta: 'mta' };
-  const toks = s => String(s || '').toLowerCase().replace(/(\d)\s*(mm|inch|in|")/g, '$1"').replace(/(\d)\/(\d)/g, '$1_$2').replace(/[^a-z0-9"_.]+/g, ' ').trim().split(/\s+/)
+  // sizes written many ways read as one: 1" = 1 inch = 1 in = 1; 1 x 3/4 = 1 into 3/4 = 1-3/4 (reducers); 1-1/2 = 1 1/2 = 1½ = 1.5 (others);
+  // 4 kg = 4kg = 4 kg/cm² = 4 kgf, wherever it is in the name
+  const sizes = s => { let t = String(s || '').toLowerCase().replace(/½/g, ' 1/2').replace(/¼/g, ' 1/4').replace(/¾/g, ' 3/4').replace(/[”″]|''/g, '"');
+    const red = /reduc/.test(t);
+    t = t.replace(/(\d+(?:\.\d+)?)\s*kg?\s*(?:f\b|\/\s*(?:sq\.?\s*)?cm\s*(?:²|2|sq)?)?/g, ' $1kg ');
+    t = t.replace(/(\d)\s*(?:"|inch(?:es)?\b|in\b)/g, '$1 ');
+    t = t.replace(/(\d)\s*(?:x|\*|into|by)\s*(?=\d)/g, '$1 ');
+    t = t.replace(/\b(\d+)\s*-\s*(\d+)\/(\d+)/g, (m, a, b, c) => red ? a + ' ' + b + '/' + c : String(+a + b / c));
+    t = t.replace(/\b(\d+)\s+(1)\/(2)\b/g, (m, a) => red ? m : String(+a + 0.5));
+    return t.replace(/(\d)\/(\d)/g, '$1_$2'); };
+  const toks = s => sizes(s).replace(/(\d)\s*mm\b/g, '$1mm').replace(/[^a-z0-9_.]+/g, ' ').trim().split(/\s+/)
     .filter(Boolean).map(w => BMAP.get(w) || SYN[w] || w).filter(w => !STOP.has(w));
   const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; };
   const same = (a, b) => a === b || (a.length >= 3 && b.length >= 3 && !/\d/.test(a + b) && (a.startsWith(b) || b.startsWith(a))) || (a.length >= 5 && b.length >= 5 && !/\d/.test(a + b) && lev1(a, b));
