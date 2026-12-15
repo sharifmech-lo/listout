@@ -2440,13 +2440,41 @@ window.LOADS_CFG = {
   const ml = () => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml'; } catch (e) { return false; } };
   if (new Date() > new Date(END + 'T23:59:59')) return;
   const days = Math.max(0, Math.ceil((new Date(END + 'T23:59:59') - new Date()) / 86400000));
+  const APP = /\/connect\//.test(location.pathname) ? 'lc' : /\/vendors\//.test(location.pathname) ? 'lv' : 'lo';
+  const PLANS = {
+    lo: { en: [['Basic', 'Free for life', 'Make and send lists, all items and brands, ready-made templates, quotations and invoices from shops, My Lists, up to 3 projects.'],
+               ['Pro', '₹99 / month or ₹999 / year', 'Everything in Basic, plus Site Survey, every smart calculator, work log with wages, unlimited projects with photos and photo backup, contracts and stage bills, your logo on the BOQ, voice-to-list.'],
+               ['Pro Max', '₹299 / month or ₹2,999 / year', 'For team leaders: everything in Pro, 5 team members (each extra ₹49 / month), members\' lists into one BOQ, wages and attendance.']],
+          ml: [['Basic', 'എന്നും ഫ്രീ', 'ലിസ്റ്റ് ഉണ്ടാക്കാനും അയക്കാനും, എല്ലാ ഐറ്റങ്ങളും ബ്രാൻഡുകളും, റെഡിമെയ്ഡ് ടെംപ്ലേറ്റുകൾ, കടകളിൽ നിന്നുള്ള ക്വട്ടേഷനും ഇൻവോയ്സും, My Lists, 3 പ്രോജക്റ്റ് വരെ.'],
+               ['Pro', '₹99 / മാസം അല്ലെങ്കിൽ ₹999 / വർഷം', 'Basic-ലെ എല്ലാം, കൂടാതെ സൈറ്റ് സർവേ, എല്ലാ സ്മാർട്ട് കാൽക്കുലേറ്ററും, കൂലിയോടെ വർക്ക് ലോഗ്, ഫോട്ടോയും ഫോട്ടോ ബാക്കപ്പുമുള്ള പരിധിയില്ലാത്ത പ്രോജക്റ്റുകൾ, കോൺട്രാക്റ്റും സ്റ്റേജ് ബില്ലും, BOQ-ൽ സ്വന്തം ലോഗോ, ശബ്ദം കൊണ്ട് ലിസ്റ്റ്.'],
+               ['Pro Max', '₹299 / മാസം അല്ലെങ്കിൽ ₹2,999 / വർഷം', 'ടീം ലീഡർമാർക്ക്: Pro-യിലെ എല്ലാം, 5 ടീം അംഗങ്ങൾ (കൂടുതൽ ഓരോരുത്തർക്കും ₹49 / മാസം), അംഗങ്ങളുടെ ലിസ്റ്റുകൾ ഒരു BOQ-ആയി, കൂലിയും ഹാജറും.']] },
+    lc: { en: [['Setup (once)', '₹3,000', 'Your price list matched with ListOut items, a setup call, and 5,000 free lines to start.'],
+               ['Pay as you go', '₹999 for 5,000 lines', '20 paise a line, 1 device (each extra ₹200 / month).'],
+               ['Business', '₹2,999 / month · ₹29,990 / year', '20,000 lines a month, 2 devices.'],
+               ['Business Pro', '₹5,999 / month · ₹59,990 / year', '50,000 lines a month, 3 devices, Tally helper, vendor orders, AI reading of photo / PDF lists, staff logins.'],
+               ['Business Max', '₹9,999 / month · ₹99,990 / year', 'Unlimited lines, 5 devices, ERP sync, branches, priority support.']],
+          ml: [['സെറ്റപ്പ് (ഒരു തവണ)', '₹3,000', 'നിങ്ങളുടെ പ്രൈസ് ലിസ്റ്റ് ListOut ഐറ്റങ്ങളുമായി മാച്ച് ചെയ്യൽ, സെറ്റപ്പ് കോൾ, തുടങ്ങാൻ 5,000 ഫ്രീ ലൈൻ.'],
+               ['Pay as you go', '5,000 ലൈനിന് ₹999', 'ഒരു ലൈനിന് 20 പൈസ, 1 ഉപകരണം (കൂടുതൽ ഓരോന്നിനും ₹200 / മാസം).'],
+               ['Business', '₹2,999 / മാസം · ₹29,990 / വർഷം', 'മാസം 20,000 ലൈൻ, 2 ഉപകരണം.'],
+               ['Business Pro', '₹5,999 / മാസം · ₹59,990 / വർഷം', 'മാസം 50,000 ലൈൻ, 3 ഉപകരണം, Tally helper, വെണ്ടർ ഓർഡറുകൾ, ഫോട്ടോ / PDF ലിസ്റ്റ് AI വായന, സ്റ്റാഫ് ലോഗിൻ.'],
+               ['Business Max', '₹9,999 / മാസം · ₹99,990 / വർഷം', 'പരിധിയില്ലാത്ത ലൈൻ, 5 ഉപകരണം, ERP സിങ്ക്, ബ്രാഞ്ചുകൾ, മുൻഗണനാ സപ്പോർട്ട്.']] },
+    lv: { en: [['ListOut Vendors', 'Free in the trial', 'Plans for distributors will be shown here before 31 March 2027.']],
+          ml: [['ListOut Vendors', 'ട്രയലിൽ ഫ്രീ', 'ഡിസ്ട്രിബ്യൂട്ടർമാർക്കുള്ള പ്ലാനുകൾ 31 March 2027-ന് മുമ്പ് ഇവിടെ കാണിക്കും.']] }
+  };
+  const NOTE = { lo: { en: 'Prices include GST.', ml: 'വിലകൾ GST ഉൾപ്പെടെ.' },
+                 lc: { en: 'Prices + GST. Welcome offer: 40% off the plan for up to 3 months. Lines left over: 25% move to the next month. Lists never stop coming, even when lines run out.', ml: 'വിലകൾ + GST. വെൽക്കം ഓഫർ: 3 മാസം വരെ പ്ലാനിന് 40% കുറവ്. ബാക്കിയായ ലൈനിന്റെ 25% അടുത്ത മാസത്തേക്ക്. ലൈൻ തീർന്നാലും ലിസ്റ്റുകൾ വന്നുകൊണ്ടിരിക്കും.' },
+                 lv: { en: '', ml: '' } };
   function info() {
-    const m = ml(), w = document.createElement('div');
+    const m = ml(), L = PLANS[APP][m ? 'ml' : 'en'], note = NOTE[APP][m ? 'ml' : 'en'], w = document.createElement('div');
     w.className = 'lx-notr notranslate';
     w.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;font:15px system-ui,-apple-system,sans-serif';
-    w.innerHTML = `<div style="background:#fff;color:#0f172a;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 16px)">
+    w.innerHTML = `<div style="background:#fff;color:#0f172a;width:100%;max-width:520px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 16px)">
       <b style="font-size:18px">🧪 ${m ? 'ട്രയൽ കാലയളവ്' : 'Trial period'}</b>
-      <div style="margin-top:8px;line-height:1.55;color:#334155">${m ? `ഇപ്പോൾ ട്രയൽ ആണ്. എല്ലാ ഫീച്ചറുകളും <b>${endTxt}</b> വരെ ഫ്രീ (ഇനി ${days} ദിവസം). അതിനുശേഷം പ്ലാനുകൾ തുടങ്ങും – തുടങ്ങുന്നതിന് മുമ്പ് ആപ്പിൽ അറിയിക്കും. നിങ്ങളുടെ ലിസ്റ്റുകളും ഡാറ്റയും അതുപോലെ തന്നെ ഉണ്ടാകും.` : `ListOut is in trial. Every feature is free till <b>${endTxt}</b> (${days} days left). Plans start after that – you will be told in the app before they start. Your lists and data stay as they are.`}</div>
+      <div style="margin-top:8px;line-height:1.55;color:#334155">${m ? `ഇപ്പോൾ ട്രയൽ ആണ്. എല്ലാ ഫീച്ചറുകളും <b>${endTxt}</b> വരെ ഫ്രീ (ഇനി ${days} ദിവസം). നിങ്ങളുടെ ലിസ്റ്റുകളും ഡാറ്റയും അതുപോലെ തന്നെ ഉണ്ടാകും.` : `Every feature is free till <b>${endTxt}</b> (${days} days left). Your lists and data stay as they are.`}</div>
+      <div style="margin-top:14px;font-weight:900;font-size:15px">${m ? `${endTxt}-ന് ശേഷമുള്ള പ്ലാനുകൾ` : `Plans after ${endTxt}`}</div>
+      ${L.map(([n, p, d]) => `<div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><b>${n}</b><b style="color:#c2410c">${p}</b></div><div style="font-size:13px;color:#475569;margin-top:3px;line-height:1.45">${d}</div></div>`).join('')}
+      ${note ? `<div style="font-size:12.5px;color:#64748b;margin-top:8px;line-height:1.45">${note}</div>` : ''}
+      <div style="font-size:12.5px;color:#64748b;margin-top:6px;line-height:1.45">${m ? 'പ്ലാൻ തുടങ്ങുന്നതിന് മുമ്പ് ആപ്പിൽ അറിയിക്കും. നിങ്ങൾ തിരഞ്ഞെടുക്കാതെ ഒരു തുകയും ഈടാക്കില്ല.' : 'You will be told in the app before plans start. Nothing is charged unless you choose a plan.'}</div>
       <button type="button" style="width:100%;margin-top:14px;border:0;border-radius:12px;background:#f97316;color:#fff;font:800 15px system-ui,sans-serif;padding:13px">${m ? 'ശരി' : 'OK'}</button></div>`;
     w.onclick = e => { if (e.target === w || e.target.tagName === 'BUTTON') w.remove(); };
     document.body.appendChild(w);
