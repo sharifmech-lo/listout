@@ -69,12 +69,74 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button>
  </div>
  <div id="view"></div>
 </main>
 <div id="toast" role="status"></div>
 
+<script>
+/* ListOut ads: the form to make or change an ad (LO Connect shops, and the ListOut admin for brands). 15 Dec 2026 */
+window.loAdForm = function (host, o) {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const d0 = new Date(), iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const a = Object.assign({ title: '', text: '', img: '', phone: o.phone || '', wa: o.wa || o.phone || '', kw: '', where: { lo: true, item: false, lc: false, lv: false },
+    tgt: { km: 10, lat: null, lng: null, places: o.place || '', trade: '', mine: false }, from: iso(d0), to: iso(new Date(Date.now() + 29 * 864e5)), who: o.who || '', brand: '' }, o.ad || {});
+  a.where = Object.assign({}, a.where); a.tgt = Object.assign({ km: 10 }, a.tgt);
+  const ctr = () => a.tgt.lat != null ? a.tgt.lat + ',' + a.tgt.lng : (o.center || '');
+  const ck = (id, on, t) => `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-weight:500"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"> <span>${t}</span></label>`;
+  host.innerHTML = `<div class="ad-f">
+   ${o.admin ? `<label for="af-who">Advertiser (brand or shop name)</label><input id="af-who" value="${esc(a.who)}" placeholder="e.g. Polycab">` : ''}
+   <label for="af-title">Headline</label><input id="af-title" maxlength="80" value="${esc(a.title)}" placeholder="e.g. 10% off on Polycab wires this week">
+   <label for="af-text">Details (optional)</label><textarea id="af-text" rows="3" maxlength="300" placeholder="Offer, products, address, timing…">${esc(a.text)}</textarea>
+   <label>Picture (optional)</label><div style="display:flex;gap:8px;align-items:center"><input type="file" id="af-img" accept="image/*" style="flex:1"><button type="button" class="btn bo bs" id="af-imgx" style="${a.img ? "" : "display:none"}">Remove</button></div>
+   <img id="af-prev" alt="" src="${esc(a.img)}" style="${a.img ? '' : 'display:none;'}width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-top:6px">
+   <div style="display:flex;gap:8px"><div style="flex:1"><label for="af-ph">Call number</label><input id="af-ph" inputmode="tel" value="${esc(a.phone)}"></div><div style="flex:1"><label for="af-wa">WhatsApp number</label><input id="af-wa" inputmode="tel" value="${esc(a.wa)}"></div></div>
+   <div style="margin-top:12px;font-weight:800">Where to show</div>
+   ${ck('af-lo', a.where.lo, 'ListOut – electricians and plumbers (home screen)')}
+   ${ck('af-item', a.where.item, 'ListOut – next to these items when someone makes a list:')}
+   <input id="af-kw" value="${esc(a.kw)}" placeholder="item words, e.g. jb, polycab wire, mcb" style="margin-top:4px">
+   ${ck('af-lc', a.where.lc, 'LO Connect – shops')}
+   ${ck('af-lv', a.where.lv, 'ListOut Vendors – distributors')}
+   <div style="margin-top:12px;font-weight:800">Who sees it <span style="font-weight:500;font-size:12.5px">(anyone who fits one of these; leave all empty for everyone)</span></div>
+   <div style="display:flex;gap:8px;align-items:flex-end"><div style="flex:0 0 110px"><label for="af-km">Within (km)</label><input id="af-km" type="number" min="0" max="500" value="${esc(a.tgt.km || '')}"></div>
+    <div style="flex:1"><label for="af-ctr">of this place (lat,lng)</label><input id="af-ctr" value="${esc(ctr())}" placeholder="your shop's location"></div></div>
+   <button type="button" class="btn bo bs" id="af-here" style="margin-top:6px">📍 Use where this phone is now</button>
+   <label for="af-pl">Places (comma between)</label><input id="af-pl" value="${esc(a.tgt.places || '')}" placeholder="e.g. Thamarassery, Koduvally, Kozhikode">
+   <label for="af-tr">Trade</label><select id="af-tr"><option value="">Everybody</option><option value="Electrician"${a.tgt.trade === 'Electrician' ? ' selected' : ''}>Electricians</option><option value="Plumber"${a.tgt.trade === 'Plumber' ? ' selected' : ''}>Plumbers</option></select>
+   ${o.admin ? '' : ck('af-mine', a.tgt.mine, 'People who already use my shop (sent lists to it in ListOut)')}
+   <div style="display:flex;gap:8px"><div style="flex:1"><label for="af-from">From</label><input id="af-from" type="date" value="${esc(a.from)}"></div><div style="flex:1"><label for="af-to">To</label><input id="af-to" type="date" value="${esc(a.to)}"></div></div>
+   <div class="mu" style="font-size:12.5px;margin-top:8px">${o.admin ? 'Brand ads you save here go live at once.' : 'Your ad goes live after ListOut gets the payment (UPI or cash) and approves it. The people who see it are never shown to you by name or number – you get the number of views and taps.'}</div>
+   <button type="button" class="btn bp" id="af-save" style="width:100%;margin-top:10px">${o.ad ? 'Save changes' : o.admin ? 'Save – live now' : 'Send for approval'}</button>
+  </div>`;
+  const $ = id => host.querySelector('#' + id);
+  $('af-img').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const im = new Image(); im.src = URL.createObjectURL(f); await im.decode().catch(() => { });
+    const W = Math.min(900, im.naturalWidth || 900), H = Math.round((im.naturalHeight || 500) * W / (im.naturalWidth || 900)), c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').drawImage(im, 0, 0, W, H); let q = 0.72, u = c.toDataURL('image/jpeg', q); while (u.length > 380000 && q > 0.3) { q -= 0.1; u = c.toDataURL('image/jpeg', q); }
+    a.img = u; $('af-prev').src = u; $('af-prev').style.display = ''; $('af-imgx').style.display = '';
+  };
+  $('af-imgx').onclick = () => { a.img = ''; $('af-prev').style.display = 'none'; $('af-imgx').style.display = 'none'; $('af-img').value = ''; };
+  $('af-here').onclick = () => { if (!navigator.geolocation) return; navigator.geolocation.getCurrentPosition(p => { $('af-ctr').value = p.coords.latitude.toFixed(5) + ',' + p.coords.longitude.toFixed(5); }, () => alert('Allow location for this app, then try again'), { enableHighAccuracy: true, timeout: 15000 }); };
+  $('af-save').onclick = () => {
+    const v = id => ($(id) ? $(id).value : '').trim(), m = v('af-ctr').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/), km = parseFloat(v('af-km')) || 0;
+    const out = { title: v('af-title'), text: v('af-text'), img: a.img || '', phone: v('af-ph').replace(/\D/g, '').slice(-10), wa: v('af-wa').replace(/\D/g, '').slice(-10), kw: v('af-kw'),
+      where: { lo: $('af-lo').checked, item: $('af-item').checked, lc: $('af-lc').checked, lv: $('af-lv').checked },
+      tgt: { km: m ? km : 0, lat: m ? +m[1] : null, lng: m ? +m[2] : null, places: v('af-pl'), trade: v('af-tr'), mine: !!($('af-mine') && $('af-mine').checked) },
+      from: v('af-from'), to: v('af-to') };
+    if (o.admin) out.who = v('af-who');
+    if (!out.title) { alert('Write a headline'); return; }
+    if (o.admin && !out.who) { alert('Write the advertiser\'s name'); return; }
+    if (!out.where.lo && !out.where.item && !out.where.lc && !out.where.lv) { alert('Tick where to show the ad'); return; }
+    if (out.where.item && !out.kw) { alert('Write the item words for "next to these items"'); return; }
+    if (km && !m) { alert('Give the place for "within km": tap "Use where this phone is now", or clear the km'); return; }
+    if (out.to && out.from && out.to < out.from) { alert('"To" is before "From"'); return; }
+    o.onSave(out);
+  };
+};
+
+</script>
 <script type="module">
 const ADMINS = ['sharifmech@gmail.com'];
 const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
@@ -125,7 +187,8 @@ function news(alert) {
 }
 async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
-  const [inv, shops, users, adm] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => [])]);
+  const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
+  D.ads = ads; D.hits = {}; hits.forEach(h => { const k = D.hits[h.ad] || (D.hits[h.ad] = { view: 0, click: 0 }); k[h.k] = (k[h.k] || 0) + 1; });
   const RANK = { used: 0, given: 1, notgiven: 2, stopped: 3 }; D.inv = inv.sort((a, b) => (RANK[a.status || 'notgiven'] - RANK[b.status || 'notgiven']) || String(b.given || '').localeCompare(String(a.given || '')) || a.id.localeCompare(b.id)); D.shops = shops; D.users = users; D.adm = Object.fromEntries(adm.map(a => [a.id, a]));
   const used = new Set(inv.filter(i => i.usedBy).map(i => i.usedBy));
   D.shops.forEach(s => { s.vendor = s.kind === 'vendor' || used.has(s.id) || (D.adm['s_' + s.id] || {}).type === 'vendor'; s.inv = inv.find(i => i.usedBy === s.id); });
@@ -151,6 +214,16 @@ function draw() {
     const act = L.filter(s => s.last && Date.now() - s.last < 7 * 864e5).length;
     v.innerHTML = `<div class="stats"><div class="stat"><span>${TAB === 'vendors' ? 'Vendor businesses' : 'LO Connect shops'}</span><b>${L.length}</b></div><div class="stat"><span>Used this week</span><b class="grn">${act}</b></div><div class="stat"><span>Logins</span><b>${L.reduce((n, s) => n + (D.mem[s.id] || []).length, 0)}</b></div></div>${search}
      <div class="tw"><table class="stack"><thead><tr><th>Business</th><th>Code</th><th>Place</th><th>WhatsApp</th><th>Owner</th><th>Logins</th>${TAB === 'vendors' ? '<th>Access code</th>' : ''}<th>Made</th><th>Last active</th></tr></thead><tbody>${L.map(s => { const m = D.mem[s.id] || [], o = m.find(x => x.id === s.owner) || m.find(x => x.role === 'owner') || {}; return `<tr class="cl" data-a="bizOpen" data-i="${esc(s.id)}"><td><b>${esc(nm('s_' + s.id, s.name))}</b>${nm('s_' + s.id) && nm('s_' + s.id) !== s.name ? `<div class="mu">${esc(s.name)}</div>` : ''}${note('s_' + s.id) ? `<div class="mu">${esc(note('s_' + s.id))}</div>` : ''}</td><td class="code">${esc(s.id)}</td><td data-l="Place">${esc(s.place || '')}</td><td data-l="WhatsApp">${esc(s.phone || '')}</td><td data-l="Owner">${esc(o.name || '')}<div class="mu">${esc(o.login || '')}</div></td><td data-l="Logins">${m.length}</td>${TAB === 'vendors' ? `<td data-l="Access code" class="code">${s.inv ? esc(fmtCode(s.inv.id)) : ''}</td>` : ''}<td data-l="Made">${esc(when(s.at))}</td><td data-l="Last active">${s.last ? `<span class="${Date.now() - s.last < 7 * 864e5 ? 'grn' : ''}">${esc(ago(s.last))}</span>` : '<span class="mu">not yet</span>'}</td></tr>`; }).join('') || '<tr><td colspan="9" class="mu">None yet.</td></tr>'}</tbody></table></div>`;
+  }
+  if (TAB === 'ads') {   // 📣 Ads (15 Dec 2026): shops send ads from LO Connect; the admin marks them paid and puts them live. Brand ads are made here.
+    const AST = { pending: ['Waiting', 'y'], live: ['Live', 'g'], stopped: ['Stopped', 'r'], rejected: ['Not approved', 'r'] }, RK = { pending: 0, live: 1, stopped: 2, rejected: 3 };
+    const L = filt((D.ads || []).slice().sort((a, b) => (RK[a.st] ?? 4) - (RK[b.st] ?? 4) || ms(b.at) - ms(a.at)), a => [a.title, a.who, a.code, a.text].join(' '));
+    const tg = t => [t.km && t.lat != null ? t.km + ' km' : '', t.places, t.trade, t.mine && 'its customers'].filter(Boolean).join(' · ') || 'everybody';
+    const wh = w => [w.lo && 'ListOut', w.item && 'items', w.lc && 'LO Connect', w.lv && 'Vendors'].filter(Boolean).join(', ');
+    v.innerHTML = `<div class="stats"><div class="stat"><span>Waiting</span><b>${L.filter(a => a.st === 'pending').length}</b></div><div class="stat"><span>Live</span><b>${L.filter(a => a.st === 'live').length}</b></div><div class="stat"><span>Paid ₹</span><b>${L.reduce((s, a) => s + (a.paid ? +a.amt || 0 : 0), 0).toLocaleString('en-IN')}</b></div></div>
+     ${search}<div class="row" style="margin:0 0 8px"><button class="btn bp" data-a="adNew">＋ Brand ad</button></div>
+     ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Ad</th><th>By</th><th>Shows</th><th>Dates</th><th>Paid</th><th>Status</th><th>Seen / taps</th></tr></thead><tbody>${L.map(a => { const h = (D.hits || {})[a.id] || {}, st = AST[a.st] || AST.pending; return `<tr data-a="adOpen" data-i="${esc(a.id)}" style="cursor:pointer"><td data-l="Ad"><b>${esc(a.title)}</b></td><td data-l="By">${esc(a.who || '')}${a.code ? ' · ' + esc(a.code) : ' · brand'}</td><td data-l="Shows">${esc(wh(a.where || {}))} · ${esc(tg(a.tgt || {}))}</td><td data-l="Dates">${esc(a.from || '')} → ${esc(a.to || '')}</td><td data-l="Paid">${a.paid ? '₹' + esc(a.amt || 0) : '–'}</td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Seen / taps">${h.view || 0} / ${h.click || 0}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card">No ads yet. Shops send ads from LO Connect → My shop → 📣 Ads.</div>'}`;
+    return;
   }
   if (TAB === 'lxcodes') {   // ListOut access codes (14 Dec 2026): kept in adm/lxc_<n>, admin only
     const L0 = lxCodes(), c = k => L0.filter(x => lxSt(x) === k).length;
@@ -179,6 +252,25 @@ const lxUser = x => (D.users || []).filter(u => u.app === 'listout' && u.code ==
 const lxSt = x => lxUser(x) ? 'used' : (x.status === 'given' ? 'given' : 'notgiven');
 const lxMsg = x => `Hello ${x.name || ''},\nYour ListOut access code: *${x.code}*\n\n1. Open https://sharifmech-lo.github.io/listout/\n2. Type your name, WhatsApp number and this access code\n3. Add it to your home screen (Chrome menu ⋮ → Add to Home screen)\n\nThe code is only for you – please do not share it.`;
 const A = {
+  adNew() { const m = sheet('Brand ad', '<div id="adf"></div>'); loAdForm(m.querySelector('#adf'), { admin: true, onSave: async d => { try { await F.addDoc(F.collection(db, 'ads'), Object.assign({ code: '', brand: d.who, by: auth.currentUser.uid, st: 'live', paid: true, amt: 0, note: '', at: F.serverTimestamp() }, d)); closeTop(); toast('Brand ad is live'); await load(); draw(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } } }); },
+  adOpen(id) {
+    const a = D.ads.find(x => x.id === id); if (!a) return; const h = (D.hits || {})[id] || {};
+    const m = sheet(a.title, `${a.img ? `<img src="${esc(a.img)}" alt="" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px">` : ''}
+      <div class="mu" style="margin-top:6px">${esc(a.text || '')}</div>
+      <div class="card" style="margin-top:8px"><b>${esc(a.who || '')}</b>${a.code ? ' · shop ' + esc(a.code) : ' · brand'}<br>📞 ${esc(a.phone || '–')} · WhatsApp ${esc(a.wa || '–')}<br>${esc(a.from || '')} → ${esc(a.to || '')} · seen ${h.view || 0} · taps ${h.click || 0}${a.kw ? '<br>Item words: ' + esc(a.kw) : ''}</div>
+      <label for="ad-amt">Amount paid (₹)</label><input id="ad-amt" type="number" min="0" value="${esc(a.amt || '')}">
+      <label for="ad-note">Note to the shop (e.g. why not approved)</label><input id="ad-note" value="${esc(a.note || '')}">
+      <div class="g2" style="margin-top:12px"><button class="btn bp" data-a="adSet" data-i="${esc(id)}|live">✓ Paid & live</button><button class="btn bo" data-a="adSet" data-i="${esc(id)}|paid">Paid, not live yet</button></div>
+      <div class="g2" style="margin-top:8px"><button class="btn bo" data-a="adSet" data-i="${esc(id)}|stopped">Stop</button><button class="btn bo" data-a="adSet" data-i="${esc(id)}|rejected">Not approved</button></div>
+      <button class="btn bo" style="width:100%;margin-top:8px" data-a="adEdit" data-i="${esc(id)}">Change the ad</button>
+      <button class="btn bo" style="width:100%;margin-top:8px;color:#b91c1c" data-a="adDel" data-i="${esc(id)}">Delete</button>`);
+  },
+  async adSet(x) { const [id, to] = x.split('|'), a = D.ads.find(y => y.id === id), m = [...document.querySelectorAll('.modal')].pop(), amt = +val(m, 'ad-amt') || 0, note = val(m, 'ad-note');
+    const o = Object.assign({}, a); delete o.id; o.note = note; o.amt = amt;
+    if (to === 'paid') { o.paid = true; } else if (to === 'live') { o.paid = true; o.st = 'live'; } else o.st = to;
+    try { await F.setDoc(F.doc(db, 'ads', id), o); closeTop(); toast(to === 'live' ? 'The ad is live' : 'Saved'); await load(); draw(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
+  adEdit(id) { const a = D.ads.find(y => y.id === id); closeTop(); const m = sheet('Change the ad', '<div id="adf"></div>'); loAdForm(m.querySelector('#adf'), { admin: true, ad: a, onSave: async d => { const o = Object.assign({}, a, d); delete o.id; try { await F.setDoc(F.doc(db, 'ads', id), o); closeTop(); toast('Saved'); await load(); draw(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } } }); },
+  async adDel(id) { if (!confirm('Delete this ad?')) return; try { await F.deleteDoc(F.doc(db, 'ads', id)); closeTop(); await load(); draw(); } catch (e) { toast('Could not delete'); } },
   lxAdd() {
     sheet('Add ListOut codes', `<div class="mu">Paste the codes, one per line: number and code (e.g. <b>21 LO-WMU2-TWA9</b>).</div><textarea id="lx-paste" rows="10" style="margin-top:8px;font-family:monospace"></textarea><button class="btn bp" style="width:100%;margin-top:10px" data-a="lxAddGo">Add</button>`);
   },

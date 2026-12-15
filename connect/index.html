@@ -379,6 +379,68 @@ nav .dot{background:var(--or);color:#fff;border-radius:99px;font-size:10px;paddi
 <div id="toast" role="status"></div>
 
 <script>
+/* ListOut ads: the form to make or change an ad (LO Connect shops, and the ListOut admin for brands). 15 Dec 2026 */
+window.loAdForm = function (host, o) {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const d0 = new Date(), iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const a = Object.assign({ title: '', text: '', img: '', phone: o.phone || '', wa: o.wa || o.phone || '', kw: '', where: { lo: true, item: false, lc: false, lv: false },
+    tgt: { km: 10, lat: null, lng: null, places: o.place || '', trade: '', mine: false }, from: iso(d0), to: iso(new Date(Date.now() + 29 * 864e5)), who: o.who || '', brand: '' }, o.ad || {});
+  a.where = Object.assign({}, a.where); a.tgt = Object.assign({ km: 10 }, a.tgt);
+  const ctr = () => a.tgt.lat != null ? a.tgt.lat + ',' + a.tgt.lng : (o.center || '');
+  const ck = (id, on, t) => `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-weight:500"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"> <span>${t}</span></label>`;
+  host.innerHTML = `<div class="ad-f">
+   ${o.admin ? `<label for="af-who">Advertiser (brand or shop name)</label><input id="af-who" value="${esc(a.who)}" placeholder="e.g. Polycab">` : ''}
+   <label for="af-title">Headline</label><input id="af-title" maxlength="80" value="${esc(a.title)}" placeholder="e.g. 10% off on Polycab wires this week">
+   <label for="af-text">Details (optional)</label><textarea id="af-text" rows="3" maxlength="300" placeholder="Offer, products, address, timing…">${esc(a.text)}</textarea>
+   <label>Picture (optional)</label><div style="display:flex;gap:8px;align-items:center"><input type="file" id="af-img" accept="image/*" style="flex:1"><button type="button" class="btn bo bs" id="af-imgx" style="${a.img ? "" : "display:none"}">Remove</button></div>
+   <img id="af-prev" alt="" src="${esc(a.img)}" style="${a.img ? '' : 'display:none;'}width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-top:6px">
+   <div style="display:flex;gap:8px"><div style="flex:1"><label for="af-ph">Call number</label><input id="af-ph" inputmode="tel" value="${esc(a.phone)}"></div><div style="flex:1"><label for="af-wa">WhatsApp number</label><input id="af-wa" inputmode="tel" value="${esc(a.wa)}"></div></div>
+   <div style="margin-top:12px;font-weight:800">Where to show</div>
+   ${ck('af-lo', a.where.lo, 'ListOut – electricians and plumbers (home screen)')}
+   ${ck('af-item', a.where.item, 'ListOut – next to these items when someone makes a list:')}
+   <input id="af-kw" value="${esc(a.kw)}" placeholder="item words, e.g. jb, polycab wire, mcb" style="margin-top:4px">
+   ${ck('af-lc', a.where.lc, 'LO Connect – shops')}
+   ${ck('af-lv', a.where.lv, 'ListOut Vendors – distributors')}
+   <div style="margin-top:12px;font-weight:800">Who sees it <span style="font-weight:500;font-size:12.5px">(anyone who fits one of these; leave all empty for everyone)</span></div>
+   <div style="display:flex;gap:8px;align-items:flex-end"><div style="flex:0 0 110px"><label for="af-km">Within (km)</label><input id="af-km" type="number" min="0" max="500" value="${esc(a.tgt.km || '')}"></div>
+    <div style="flex:1"><label for="af-ctr">of this place (lat,lng)</label><input id="af-ctr" value="${esc(ctr())}" placeholder="your shop's location"></div></div>
+   <button type="button" class="btn bo bs" id="af-here" style="margin-top:6px">📍 Use where this phone is now</button>
+   <label for="af-pl">Places (comma between)</label><input id="af-pl" value="${esc(a.tgt.places || '')}" placeholder="e.g. Thamarassery, Koduvally, Kozhikode">
+   <label for="af-tr">Trade</label><select id="af-tr"><option value="">Everybody</option><option value="Electrician"${a.tgt.trade === 'Electrician' ? ' selected' : ''}>Electricians</option><option value="Plumber"${a.tgt.trade === 'Plumber' ? ' selected' : ''}>Plumbers</option></select>
+   ${o.admin ? '' : ck('af-mine', a.tgt.mine, 'People who already use my shop (sent lists to it in ListOut)')}
+   <div style="display:flex;gap:8px"><div style="flex:1"><label for="af-from">From</label><input id="af-from" type="date" value="${esc(a.from)}"></div><div style="flex:1"><label for="af-to">To</label><input id="af-to" type="date" value="${esc(a.to)}"></div></div>
+   <div class="mu" style="font-size:12.5px;margin-top:8px">${o.admin ? 'Brand ads you save here go live at once.' : 'Your ad goes live after ListOut gets the payment (UPI or cash) and approves it. The people who see it are never shown to you by name or number – you get the number of views and taps.'}</div>
+   <button type="button" class="btn bp" id="af-save" style="width:100%;margin-top:10px">${o.ad ? 'Save changes' : o.admin ? 'Save – live now' : 'Send for approval'}</button>
+  </div>`;
+  const $ = id => host.querySelector('#' + id);
+  $('af-img').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const im = new Image(); im.src = URL.createObjectURL(f); await im.decode().catch(() => { });
+    const W = Math.min(900, im.naturalWidth || 900), H = Math.round((im.naturalHeight || 500) * W / (im.naturalWidth || 900)), c = document.createElement('canvas'); c.width = W; c.height = H;
+    c.getContext('2d').drawImage(im, 0, 0, W, H); let q = 0.72, u = c.toDataURL('image/jpeg', q); while (u.length > 380000 && q > 0.3) { q -= 0.1; u = c.toDataURL('image/jpeg', q); }
+    a.img = u; $('af-prev').src = u; $('af-prev').style.display = ''; $('af-imgx').style.display = '';
+  };
+  $('af-imgx').onclick = () => { a.img = ''; $('af-prev').style.display = 'none'; $('af-imgx').style.display = 'none'; $('af-img').value = ''; };
+  $('af-here').onclick = () => { if (!navigator.geolocation) return; navigator.geolocation.getCurrentPosition(p => { $('af-ctr').value = p.coords.latitude.toFixed(5) + ',' + p.coords.longitude.toFixed(5); }, () => alert('Allow location for this app, then try again'), { enableHighAccuracy: true, timeout: 15000 }); };
+  $('af-save').onclick = () => {
+    const v = id => ($(id) ? $(id).value : '').trim(), m = v('af-ctr').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/), km = parseFloat(v('af-km')) || 0;
+    const out = { title: v('af-title'), text: v('af-text'), img: a.img || '', phone: v('af-ph').replace(/\D/g, '').slice(-10), wa: v('af-wa').replace(/\D/g, '').slice(-10), kw: v('af-kw'),
+      where: { lo: $('af-lo').checked, item: $('af-item').checked, lc: $('af-lc').checked, lv: $('af-lv').checked },
+      tgt: { km: m ? km : 0, lat: m ? +m[1] : null, lng: m ? +m[2] : null, places: v('af-pl'), trade: v('af-tr'), mine: !!($('af-mine') && $('af-mine').checked) },
+      from: v('af-from'), to: v('af-to') };
+    if (o.admin) out.who = v('af-who');
+    if (!out.title) { alert('Write a headline'); return; }
+    if (o.admin && !out.who) { alert('Write the advertiser\'s name'); return; }
+    if (!out.where.lo && !out.where.item && !out.where.lc && !out.where.lv) { alert('Tick where to show the ad'); return; }
+    if (out.where.item && !out.kw) { alert('Write the item words for "next to these items"'); return; }
+    if (km && !m) { alert('Give the place for "within km": tap "Use where this phone is now", or clear the km'); return; }
+    if (out.to && out.from && out.to < out.from) { alert('"To" is before "From"'); return; }
+    o.onSave(out);
+  };
+};
+
+</script>
+<script>
 {
 /* ---------- basics ---------- */
 const $ = id => document.getElementById(id);
@@ -5681,6 +5743,150 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   document.addEventListener('click', async ev => { if (!(ev.target && ev.target.id === 'si-here')) return; try { toast('Finding your location…'); const v = await geo(); const i = $('si-loc'); if (i) i.value = v; toast('Location filled – tap Save to show it in ListOut'); } catch (e) { toast('Could not get the location – allow location for this site'); } });
   setTimeout(async () => { try { if (inClaude || !ACC || !ACC.main || !shop.code || (shop.info && shop.info.loc) || localStorage.getItem('lc_loc_auto')) return; localStorage.setItem('lc_loc_auto', '1'); const v = await geo(); shop.info = Object.assign({}, shop.info || {}, { loc: v, locAuto: 1 }); putShop(); try { const c = $('info-card'); if (c) c.remove(); window.lcInfoCard && window.lcInfoCard(); } catch (e) { } } catch (e) { } }, 20000); }
 
+
+/* LO Connect: 📣 Ads – the shop owner makes ads for electricians, plumbers, customers, shops and distributors (15 Dec 2026).
+   An ad waits until ListOut gets the payment and approves it (admin page → Ads). */
+(function () {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ST = { pending: ['Waiting for payment and approval', '#92400e', '#fef3c7'], live: ['Live', '#166534', '#dcfce7'], stopped: ['Stopped', '#374151', '#e5e7eb'], rejected: ['Not approved', '#991b1b', '#fee2e2'] };
+  let MY = [], HITS = {}, editing = null, formOpen = false;
+  const me = async () => { const m = await authMods(); const u = m.auth.currentUser; return u && !u.isAnonymous ? { F: m.F, db: m.db, uid: u.uid } : null; };
+  async function load() {
+    const x = await me(); if (!x || !ACC || !ACC.code) return;
+    const q = await x.F.getDocs(x.F.query(x.F.collection(x.db, 'ads'), x.F.where('by', '==', x.uid)));
+    MY = q.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(a => a.code === ACC.code).sort((a, b) => String(b.from || '').localeCompare(String(a.from || '')));
+    HITS = {}; try { const h = await x.F.getDocs(x.F.query(x.F.collection(x.db, 'adhit'), x.F.where('own', '==', x.uid))); h.docs.forEach(d => { const v = d.data(), k = HITS[v.ad] || (HITS[v.ad] = { view: 0, click: 0 }); k[v.k] = (k[v.k] || 0) + 1; }); } catch (e) { }
+  }
+  function card(force) {
+    let c = $('ads-card');
+    if (!ACC || !ACC.main || inClaude) { if (c) c.remove(); return; }
+    if (!c) { $('tab-shop').insertAdjacentHTML('beforeend', '<div class="card" id="ads-card"></div>'); c = $('ads-card'); }
+    const where = w => [w.lo && 'ListOut', w.item && 'next to items', w.lc && 'LO Connect', w.lv && 'Vendors'].filter(Boolean).join(', ');
+    const tg = t => [t.km && t.lat != null ? 'within ' + t.km + ' km' : '', t.places, t.trade && t.trade + 's', t.mine && 'my customers'].filter(Boolean).join(' · ') || 'everybody';
+    const H = `<div class="h">📣 Ads – reach electricians, plumbers and shops near you</div>
+     <div class="mu" style="margin:2px 0 8px">Your ad shows in ListOut (and LO Connect / Vendors if you choose) to the people you pick: within some km of your shop, in some places, electricians or plumbers, or people who already send you lists. Paid – it goes live after ListOut approves it.</div>
+     ${MY.map(a => { const s = ST[a.st] || ST.pending, h = HITS[a.id] || {}; return `<div style="border-top:1px solid var(--line);padding:8px 0">
+       <div style="display:flex;gap:8px;align-items:center"><b style="flex:1">${esc(a.title)}</b><span style="font-size:12px;font-weight:800;border-radius:8px;padding:2px 8px;color:${s[1]};background:${s[2]}">${s[0]}</span></div>
+       <div class="mu" style="font-size:12.5px">${esc(a.from || '')} → ${esc(a.to || '')} · ${esc(where(a.where || {}))} · ${esc(tg(a.tgt || {}))}${a.st === 'live' || h.view ? ` · 👁 ${h.view || 0} seen · 👆 ${h.click || 0} taps` : ''}${a.note ? ' · ' + esc(a.note) : ''}</div>
+       <div style="display:flex;gap:6px;margin-top:6px">${a.st !== 'live' && a.st !== 'stopped' ? `<button class="btn bo bs" data-adedit="${esc(a.id)}">Change</button>` : ''}${a.st === 'live' ? `<button class="btn bo bs" data-adstop="${esc(a.id)}">Stop</button>` : ''}${a.st !== 'live' ? `<button class="btn bo bs" data-addel="${esc(a.id)}">Delete</button>` : ''}</div></div>`; }).join('') || '<div class="mu">No ads yet.</div>'}
+     <div id="ads-form" style="margin-top:8px">${formOpen ? '' : '<button class="btn bp" id="ads-new" style="width:100%">＋ New ad</button>'}</div>`;
+    if (!force && c._h === H + formOpen + editing) return;   // the shop screen redraws often: keep what is there (and a half-filled form)
+    c._h = H + formOpen + editing; c.innerHTML = H;
+    if (formOpen) { const f = $('ads-form'), a = editing ? MY.find(x => x.id === editing) : null, l = shop.info && shop.info.loc;
+      loAdForm(f, { ad: a, who: shop.name, phone: shop.phone, wa: shop.phone, place: shop.place || '', center: /,/.test(l || '') ? l : '', onSave: save });
+      f.insertAdjacentHTML('beforeend', '<button class="btn bo" id="ads-cancel" style="width:100%;margin-top:6px">Cancel</button>'); }
+  }
+  async function save(d) {
+    const x = await me(); if (!x) { toast('Sign in to your shop account first'); return; }
+    try {
+      if (editing) { const a = MY.find(y => y.id === editing); await x.F.setDoc(x.F.doc(x.db, 'ads', editing), clean(Object.assign({}, a, d, { st: 'pending', at: x.F.serverTimestamp() }))); }
+      else await x.F.addDoc(x.F.collection(x.db, 'ads'), Object.assign({ code: ACC.code, who: shop.name || '', by: x.uid, st: 'pending', paid: false, amt: 0, brand: '', note: '', at: x.F.serverTimestamp() }, d));
+      formOpen = false; editing = null; await reload(1); card(1); toast('Sent to ListOut for approval. Pay by UPI or cash; it goes live once approved.');
+    } catch (e) { toast(/permission/.test(String(e && e.code)) ? 'Ads need the new Firebase rules – ask ListOut' : 'Could not save – check the internet'); }
+  }
+  const clean = a => { const o = Object.assign({}, a); delete o.id; return o; };
+  document.addEventListener('click', async ev => {
+    const t = ev.target; if (!t || !t.closest) return;
+    if (t.id === 'ads-new') { formOpen = true; editing = null; card(1); return; }
+    if (t.id === 'ads-cancel') { formOpen = false; editing = null; card(1); return; }
+    const e = t.closest('[data-adedit]'); if (e) { editing = e.dataset.adedit; formOpen = true; card(1); return; }
+    const s = t.closest('[data-adstop],[data-addel]'); if (!s) return;
+    const x = await me(); if (!x) return;
+    try {
+      if (s.dataset.adstop) { if (!confirm('Stop this ad now?')) return; const a = MY.find(y => y.id === s.dataset.adstop); await x.F.setDoc(x.F.doc(x.db, 'ads', a.id), clean(Object.assign({}, a, { st: 'stopped' }))); }
+      else { if (!confirm('Delete this ad?')) return; await x.F.deleteDoc(x.F.doc(x.db, 'ads', s.dataset.addel)); }
+      await reload(1); card(1);
+    } catch (er) { toast('Could not change it – check the internet'); }
+  });
+  let lastLoad = 0; const reload = f => { if (!f && Date.now() - lastLoad < 60000) return Promise.resolve(); lastLoad = Date.now(); return load(); };
+  { const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); reload().then(() => card()).catch(() => card()); return r; }; }
+  setTimeout(() => reload(1).then(() => card(1)).catch(() => { }), 5000);
+  // ads for shops (LO Connect): on the Inbox, for the shop's place / location
+  window.LOADS_CFG = {
+    app: 'lc', fb: () => inClaude ? null : lcFb(),
+    ctx: () => { const l = String((shop.info && shop.info.loc) || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); return { place: shop.place || '', ll: l ? { lat: +l[1], lng: +l[2] } : null, codes: [] }; },
+    mount: () => $('tab-inbox'), before: m => m.firstElementChild
+  };
+})();
+/* ListOut ads (15 Dec 2026): approved ads (ads/{id}, st 'live') of shops and brands, shown to the people each ad is for.
+   Who sees an ad is worked out on this phone (trade, place, approximate area, shops used); nothing about the viewer is sent
+   to the advertiser. Only "seen" (once a day) and "tapped" counts go back, with no name or number. */
+(function () {
+  const C = window.LOADS_CFG; if (!C || window._loAds) return; window._loAds = 1;
+  const K = 'lo_ads_c', KX = 'lo_ads_x', esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const day = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const ph = v => String(v || '').replace(/\D/g, '').slice(-10);
+  let ADS = []; try { ADS = JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) { }
+  let hidden = {}; try { hidden = JSON.parse(sessionStorage.getItem(KX) || '{}'); } catch (e) { }
+  const ll = v => { const m = String(v || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); return m ? { lat: +m[1], lng: +m[2] } : null; };
+  function dist(a, b) { const r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(h)); }
+  // is this ad for this viewer? Any one of the ad's targets is enough (area, place, or "people who use my shop")
+  function fits(ad, x) {
+    const d = day(); if (ad.from && d < ad.from) return false; if (ad.to && d > ad.to) return false;
+    const W = ad.where || {}; if (!W[C.app] && !(C.app === 'lo' && W.item)) return false;
+    const t = ad.tgt || {};
+    if (t.trade && x.trade && !String(x.trade).toLowerCase().startsWith(String(t.trade).toLowerCase().slice(0, 5))) return false;
+    const c = t.lat != null && num(t.km) > 0 ? { lat: +t.lat, lng: +t.lng } : null, pl = String(t.places || '').toLowerCase().split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+    if (!c && !pl.length && !t.mine) return true;
+    if (t.mine && (x.codes || []).includes(ad.code)) return true;
+    if (c && x.ll && dist(c, x.ll) <= num(t.km)) return true;
+    if (pl.length && x.place && pl.some(p => String(x.place).toLowerCase().includes(p))) return true;
+    return false;
+  }
+  const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+  async function hit(ad, k) {
+    const key = 'lo_ad_' + k + '_' + ad.id + '_' + day(); if (k === 'view') { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); }
+    try { const fb = await C.fb(); if (!fb) return; await fb.F.addDoc(fb.F.collection(fb.db, 'adhit'), { ad: ad.id, own: ad.by || '', k, app: C.app, d: day(), at: fb.F.serverTimestamp() }); } catch (e) { }
+  }
+  function card(ad, small) {
+    const p = ph(ad.phone), w = ph(ad.wa || ad.phone), msg = encodeURIComponent('Hi, I saw your ad on ListOut: ' + (ad.title || ''));
+    return `<div class="lo-ad" data-ad="${esc(ad.id)}" style="position:relative;border:1.5px solid #fcd34d;background:#fffbeb;border-radius:14px;padding:${small ? '8px 10px' : '10px 12px'};margin:0 0 10px;color:#1f2937;text-align:left">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span style="font-size:11px;font-weight:800;background:#fde68a;color:#92400e;border-radius:6px;padding:1px 6px">Sponsored</span><span style="flex:1;font-size:12.5px;color:#92400e;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ad.who || '')}</span><button type="button" data-adx="${esc(ad.id)}" aria-label="Hide this ad" style="all:unset;cursor:pointer;font-size:16px;color:#92400e;padding:0 4px">✕</button></div>
+      ${ad.img && !small ? `<img src="${esc(ad.img)}" alt="" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;display:block;margin:4px 0 6px">` : ''}
+      <div style="font-weight:800;font-size:${small ? 14 : 16}px;line-height:1.25">${esc(ad.title || '')}</div>
+      ${ad.text ? `<div style="font-size:13.5px;margin-top:2px;line-height:1.35">${esc(ad.text)}</div>` : ''}
+      ${p || w ? `<div style="display:flex;gap:8px;margin-top:8px">${p ? `<a data-adc="${esc(ad.id)}" href="tel:+91${p}" style="flex:1;text-align:center;text-decoration:none;font-weight:800;font-size:14px;border-radius:10px;padding:8px;background:#fff;border:1.5px solid #fcd34d;color:#92400e">📞 Call</a>` : ''}${w ? `<a data-adc="${esc(ad.id)}" target="_blank" rel="noopener" href="https://wa.me/91${w}?text=${msg}" style="flex:1;text-align:center;text-decoration:none;font-weight:800;font-size:14px;border-radius:10px;padding:8px;background:#16a34a;color:#fff">💬 WhatsApp</a>` : ''}</div>` : ''}
+    </div>`;
+  }
+  let pick = {};
+  function draw() {
+    let x = {}; try { x = C.ctx() || {}; } catch (e) { }
+    const ok = ADS.filter(a => !hidden[a.id] && fits(a, x));
+    // the banner: one ad at a time, a different one each time the app opens
+    const m = C.mount && C.mount(); if (m) {
+      let b = m.querySelector(':scope > .lo-ad-b'); const L = ok.filter(a => (a.where || {})[C.app]);
+      if (!L.length) { if (b) b.remove(); }
+      else { if (!b) { b = document.createElement('div'); b.className = 'lo-ad-b'; m.insertBefore(b, C.before ? C.before(m) : m.firstChild); }
+        if (!pick.b || !L.some(a => a.id === pick.b)) pick.b = L[Math.floor(Math.random() * L.length)].id;
+        const ad = L.find(a => a.id === pick.b); if (b.dataset.id !== ad.id) { b.innerHTML = card(ad); b.dataset.id = ad.id; } hit(ad, 'view'); }
+    }
+    // next to the items: ads whose words are in the list being made (ListOut)
+    const mi = C.mountItems && C.mountItems(); if (mi) {
+      let s = mi.querySelector(':scope > .lo-ad-i'); let names = []; try { names = (C.items() || []).map(n => String(n).toLowerCase()).join(' | '); } catch (e) { }
+      const kw = a => String(a.kw || '').toLowerCase().split(',').map(w => w.trim()).filter(w => w.length >= 2);
+      const L = names ? ok.filter(a => (a.where || {}).item && kw(a).some(w => names.includes(w))).slice(0, 2) : [];
+      if (!L.length) { if (s) s.remove(); }
+      else { if (!s) { s = document.createElement('div'); s.className = 'lo-ad-i'; mi.insertBefore(s, C.beforeItems ? C.beforeItems(mi) : mi.firstChild); }
+        const ids = L.map(a => a.id).join(','); if (s.dataset.ids !== ids) { s.innerHTML = L.map(a => card(a, true)).join(''); s.dataset.ids = ids; } L.forEach(a => hit(a, 'view')); }
+    }
+  }
+  async function load() {
+    try { const fb = await C.fb(); if (!fb) return;
+      const q = await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db, 'ads'), fb.F.where('st', '==', 'live')));
+      ADS = q.docs.map(d => Object.assign({ id: d.id }, d.data(), { at: 0 })).filter(a => !a.to || a.to >= day());
+      try { localStorage.setItem(K, JSON.stringify(ADS)); } catch (e) { }
+      draw(); } catch (e) { }
+  }
+  document.addEventListener('click', ev => {
+    const x = ev.target && ev.target.closest && ev.target.closest('[data-adx]');
+    if (x) { ev.preventDefault(); hidden[x.dataset.adx] = 1; try { sessionStorage.setItem(KX, JSON.stringify(hidden)); } catch (e) { } document.querySelectorAll(`.lo-ad[data-ad="${x.dataset.adx}"]`).forEach(e => e.remove()); return; }
+    const c = ev.target && ev.target.closest && ev.target.closest('[data-adc]'); if (c) { const ad = ADS.find(a => a.id === c.dataset.adc); if (ad) hit(ad, 'click'); }
+  });
+  window.loAdsDraw = draw; window.loAdsLoad = load;
+  setTimeout(() => { draw(); load(); }, C.delay || 4000);
+  setInterval(() => { if (!document.hidden) draw(); }, 3000);
+  setInterval(() => { if (!document.hidden) load(); }, 30 * 60000);
+})();
 
 }
 
