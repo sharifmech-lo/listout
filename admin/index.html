@@ -69,7 +69,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -233,12 +233,48 @@ function draw() {
      ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>#</th><th>Code</th><th>Given to</th><th>WhatsApp</th><th>Status</th><th>Using the app</th></tr></thead><tbody>${L.map(x => { const u = lxUser(x), st = lxSt(x); return `<tr class="click" data-a="lxOpen" data-i="${esc(x.id)}"><td data-l="#">${esc(String(x.n))}</td><td data-l="Code"><span class="code">${esc(x.code)}</span></td><td data-l="Given to">${esc(x.name || '')}${x.place ? ' · ' + esc(x.place) : ''}</td><td data-l="WhatsApp">${esc(x.phone || '')}</td><td data-l="Status"><span class="tag ${st === 'used' ? 'g' : st === 'given' ? 'y' : 'n'}">${st === 'used' ? 'In use' : st === 'given' ? 'Given ' + esc(x.given || '') : 'Not given'}</span></td><td data-l="Using">${u ? esc((u.name || u.phone || '') + (u.place ? ', ' + u.place : '')) + ' · ' + esc(ago(ms_(u.last))) : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card mu">No ListOut codes here yet. Tap “+ Add ListOut codes” and paste the codes Claude gave you.</div>'}`;
     return;
   }
+  if (TAB === 'keys') {   // every other code and key we make (15 Dec 2026), in adm/key_<id>, admin only.
+    // Access codes (customer codes, trial codes) are written in full. Secret keys (GitHub, backup password, AI / API keys) are NOT:
+    // only their last 4 letters, where they are used and where the real one is kept – this admin app is a web page.
+    const L0 = keyList(), L = filt(L0, x => [x.sec, x.name, x.code, x.where, x.to, x.phone, x.note].join(' '));
+    const secs = [...new Set(L0.map(x => x.sec))];
+    v.innerHTML = `<div class="stats"><div class="stat"><span>Keys and codes</span><b>${L0.length}</b></div>${secs.map(sc => `<div class="stat"><span>${esc(sc)}</span><b>${L0.filter(x => x.sec === sc).length}</b></div>`).join('')}</div>
+     ${search}<div class="row" style="margin:0 0 8px"><button class="btn bo" data-a="keyNew">+ Add a key or code</button><button class="btn bo" data-a="keyPaste">+ Paste many codes</button></div>
+     ${L.length ? secs.filter(sc => L.some(x => x.sec === sc)).map(sc => `<h3 style="margin:14px 0 6px">${esc(sc)}</h3><div class="tw"><table class="stack"><thead><tr><th>Name</th><th>Code / key</th><th>Used in</th><th>Given to</th><th>Expires</th><th>Status</th></tr></thead><tbody>
+       ${L.filter(x => x.sec === sc).map(x => `<tr class="click" data-a="keyEdit" data-i="${esc(x.id)}"><td data-l="Name"><b>${esc(x.name || '')}</b></td><td data-l="Code / key" style="font-family:monospace">${x.secret ? '••••' + esc(x.last4 || '') : esc(x.code || '')}</td>
+         <td data-l="Used in">${esc(x.where || '')}</td><td data-l="Given to">${esc([x.to, x.phone].filter(Boolean).join(' · '))}</td><td data-l="Expires">${esc(x.expires || '')}</td><td data-l="Status">${esc(x.status || '')}</td></tr>`).join('')}</tbody></table></div>`).join('')
+       : '<div class="card mu">Nothing yet. Add each key or code here when it is made.</div>'}`;
+    return;
+  }
   if (TAB === 'users' || TAB === 'all') {
     const L = filt(D.users.filter(u => TAB === 'all' || u.app === 'listout'), u => [u.name, nm('u_' + u.id), u.phone, u.place, u.trade, u.biz, u.code, u.login].join(' ')).sort((a, b) => ms(b.last) - ms(a.last));
     const act = L.filter(u => Date.now() - ms(u.last) < 7 * 864e5).length, APP = { listout: 'ListOut', connect: 'LO Connect', vendors: 'ListOut Vendors' };
     v.innerHTML = `<div class="stats"><div class="stat"><span>${TAB === 'users' ? 'ListOut users' : 'App logins and phones'}</span><b>${L.length}</b></div><div class="stat"><span>Used this week</span><b class="grn">${act}</b></div>${TAB === 'all' ? Object.keys(APP).map(a => `<div class="stat"><span>${APP[a]}</span><b>${L.filter(u => u.app === a).length}</b></div>`).join('') : ''}</div>${search}
      <div class="tw"><table class="stack"><thead><tr><th>Name</th>${TAB === 'all' ? '<th>App</th><th>Business</th><th>Role</th>' : '<th>Trade</th>'}<th>Phone</th><th>Place</th><th>First</th><th>Last active</th></tr></thead><tbody>${L.map(u => `<tr class="cl" data-a="userOpen" data-i="${esc(u.id)}"><td><b>${esc(nm('u_' + u.id, u.name) || 'No name')}</b>${nm('u_' + u.id) && u.name && nm('u_' + u.id) !== u.name ? `<div class="mu">${esc(u.name)}</div>` : ''}${note('u_' + u.id) ? `<div class="mu">${esc(note('u_' + u.id))}</div>` : ''}</td>${TAB === 'all' ? `<td data-l="App"><span class="tag">${esc(APP[u.app] || u.app)}</span></td><td data-l="Business">${esc(u.biz || '')} <span class="code">${esc(u.code || '')}</span></td><td data-l="Role">${esc(u.role || '')}</td>` : `<td data-l="Trade">${esc(u.trade || '')}</td>`}<td data-l="Phone">${esc(u.phone || u.login || '')}</td><td data-l="Place">${esc(u.place || '')}${u.area ? ` <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.area)}" target="_blank" rel="noopener" title="Approximate area (about 1 km)" onclick="event.stopPropagation()">📍 area</a>` : ''}</td><td data-l="First">${esc(when(u.first))}</td><td data-l="Last active"><span class="${Date.now() - ms(u.last) < 7 * 864e5 ? 'grn' : ''}">${esc(ago(u.last))}</span></td></tr>`).join('') || '<tr><td colspan="8" class="mu">None yet. Phones appear here the next time they open the app.</td></tr>'}</tbody></table></div>`;
   }
+}
+const KEY_SECS = ['ListOut customer codes', 'LO Connect / ERP', 'GitHub', 'Firebase / Google', 'AI and other API keys', 'Domain and Play Store', 'Other'];
+const keyList = () => Object.entries(D.adm || {}).filter(([k]) => k.startsWith('key_')).map(([k, x]) => Object.assign({ id: k }, x)).filter(x => !x.gone)
+  .sort((a, b) => KEY_SECS.indexOf(a.sec) - KEY_SECS.indexOf(b.sec) || String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }));
+function keyForm(x) {
+  x = x || { sec: KEY_SECS[0], status: 'Not given' };
+  return `<label for="k-sec">Section</label><select id="k-sec">${KEY_SECS.map(sc => `<option ${sc === x.sec ? 'selected' : ''}>${esc(sc)}</option>`).join('')}</select>
+    <label for="k-name">Name</label><input id="k-name" value="${esc(x.name || '')}" placeholder="e.g. C21, Shop ERP update key">
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="k-secret" ${x.secret ? 'checked' : ''} style="width:auto"> Secret key (password, GitHub / API key) – keep only its last 4 letters here</label>
+    <label for="k-code">Code (access codes) or the last 4 letters (secret keys)</label><input id="k-code" value="${esc(x.secret ? x.last4 || '' : x.code || '')}" autocomplete="off" spellcheck="false" style="font-family:monospace">
+    <label for="k-where">Used in / where the real key is kept</label><input id="k-where" value="${esc(x.where || '')}" placeholder="e.g. Shop PC ERP → Settings → Update; password manager">
+    <div class="g2"><div><label for="k-to">Given to</label><input id="k-to" value="${esc(x.to || '')}"></div><div><label for="k-ph">WhatsApp</label><input id="k-ph" type="tel" value="${esc(x.phone || '')}"></div></div>
+    <div class="g2"><div><label for="k-exp">Expires</label><input id="k-exp" type="date" value="${esc(x.expires || '')}"></div><div><label for="k-st">Status</label><select id="k-st">${['Not given', 'Given', 'In use', 'Stopped'].map(t => `<option ${t === x.status ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    <label for="k-note">Note</label><textarea id="k-note" rows="2">${esc(x.note || '')}</textarea>`;
+}
+async function keySave(m, id) {
+  const secret = m.querySelector('#k-secret').checked, code = val(m, 'k-code');
+  if (secret && code.length > 6) { toast('For a secret key keep only its last 4 letters here'); return; }
+  const o = { sec: val(m, 'k-sec'), name: val(m, 'k-name'), secret, code: secret ? '' : code, last4: secret ? code.slice(-4) : '', where: val(m, 'k-where'), to: val(m, 'k-to'), phone: val(m, 'k-ph'),
+    expires: val(m, 'k-exp'), status: val(m, 'k-st'), note: val(m, 'k-note'), at: F.serverTimestamp() };
+  if (!o.name) { toast('Write a name'); return; }
+  id = id || 'key_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try { await F.setDoc(F.doc(db, 'adm', id), o, { merge: true }); D.adm[id] = Object.assign(D.adm[id] || {}, o); closeTop(); TAB = 'keys'; draw(); toast('Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
 }
 function sheet(title, html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet"><div class="row" style="margin-bottom:6px"><h2 style="flex:1;font-size:21px">${esc(title)}</h2><button class="btn bo" data-a="close" aria-label="Close">✕</button></div><div class="bd">${html}</div></div>`; m.addEventListener('click', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); return m; }
 const closeTop = () => { const m = [...document.querySelectorAll('.modal')].pop(); if (m) m.remove(); };
@@ -271,6 +307,18 @@ const A = {
     try { await F.setDoc(F.doc(db, 'ads', id), o); closeTop(); toast(to === 'live' ? 'The ad is live' : 'Saved'); await load(); draw(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } },
   adEdit(id) { const a = D.ads.find(y => y.id === id); closeTop(); const m = sheet('Change the ad', '<div id="adf"></div>'); loAdForm(m.querySelector('#adf'), { admin: true, ad: a, onSave: async d => { const o = Object.assign({}, a, d); delete o.id; try { await F.setDoc(F.doc(db, 'ads', id), o); closeTop(); toast('Saved'); await load(); draw(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } } }); },
   async adDel(id) { if (!confirm('Delete this ad?')) return; try { await F.deleteDoc(F.doc(db, 'ads', id)); closeTop(); await load(); draw(); } catch (e) { toast('Could not delete'); } },
+  keyNew() { sheet('Add a key or code', keyForm() + '<button class="btn bp" style="margin-top:12px;width:100%" data-a="keySaveNew">Save</button>'); },
+  keySaveNew(id, el) { return keySave(el.closest('.modal')); },
+  keyEdit(id) { const x = D.adm[id]; sheet(x.name || 'Key', keyForm(x) + `<div class="g2" style="margin-top:12px"><button class="btn bp" data-a="keySaveOld" data-i="${esc(id)}">Save</button><button class="btn bo" data-a="keyDel" data-i="${esc(id)}">Remove</button></div>`); },
+  keySaveOld(id, el) { return keySave(el.closest('.modal'), id); },
+  async keyDel(id) { if (!confirm('Remove this key from the list?')) return; await F.setDoc(F.doc(db, 'adm', id), { gone: true, at: F.serverTimestamp() }, { merge: true }); D.adm[id].gone = true; closeTop(); draw(); },
+  keyPaste() { sheet('Paste many codes', `<label for="kp-sec">Section</label><select id="kp-sec">${KEY_SECS.map(sc => `<option>${esc(sc)}</option>`).join('')}</select>
+    <div class="mu" style="margin-top:8px">One per line: name and code, e.g. <b>C21 LO-C7KD-9QWE</b>. Access codes only – never paste secret keys.</div><textarea id="kp-t" rows="10" style="margin-top:8px;font-family:monospace"></textarea><button class="btn bp" style="margin-top:8px;width:100%" data-a="keyPasteGo">Add these</button>`); },
+  async keyPasteGo(id, el) { const m = el.closest('.modal'), sec = val(m, 'kp-sec'), have = new Set(keyList().map(x => x.code)); let n = 0;
+    for (const l of val(m, 'kp-t').split('\n')) { const mm = l.trim().match(/^(\S+)\s+([A-Z0-9][A-Z0-9-]{5,})$/i); if (!mm || have.has(mm[2].toUpperCase())) continue;
+      const k = 'key_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const o = { sec, name: mm[1], code: mm[2].toUpperCase(), secret: false, status: 'Not given', at: F.serverTimestamp() };
+      await F.setDoc(F.doc(db, 'adm', k), o); D.adm[k] = o; have.add(o.code); n++; }
+    closeTop(); TAB = 'keys'; draw(); toast(n ? n + ' added' : 'Nothing new to add'); },
   lxAdd() {
     sheet('Add ListOut codes', `<div class="mu">Paste the codes, one per line: number and code (e.g. <b>21 LO-WMU2-TWA9</b>).</div><textarea id="lx-paste" rows="10" style="margin-top:8px;font-family:monospace"></textarea><button class="btn bp" style="width:100%;margin-top:10px" data-a="lxAddGo">Add</button>`);
   },
