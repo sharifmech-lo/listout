@@ -2347,6 +2347,12 @@ window.LOADS_CFG = {
   ctx: () => ({ place: (typeof biz !== 'undefined' && biz.place) || '', ll: null, codes: [] }),
   mount: () => document.getElementById('tab-home'), before: m => m.firstElementChild, delay: 6000
 };
+  // whose ad is it: a shop (LO Connect) or a distributor (ListOut Vendors)? from shops/{code}.kind, read once per code
+  const _adKind = {};
+  function adKind(code, fb) { if (code in _adKind) return _adKind[code]; _adKind[code] = undefined; Promise.resolve(fb()).then(x => x && x.F.getDoc(x.F.doc(x.db, 'shops', code))).then(d => { _adKind[code] = d && d.exists() ? (d.data().kind || 'shop') : 'shop'; try { window.loAdsDraw && loAdsDraw(); } catch (e) { } }).catch(() => { _adKind[code] = 'shop'; }); return undefined; }
+  // ListOut Vendors (owner, 16 Dec 2026): never another distributor's ads; brands and shops are fine; your own ad shows to you
+  LOADS_CFG.allow = ad => { if (ad.brand || !ad.code) return true; if (typeof CLOUD !== 'undefined' && CLOUD && ad.code === CLOUD.code) return true; const k = adKind(ad.code, LOADS_CFG.fb); return k !== undefined && k !== 'vendor'; };
+
 
 { const _r = render; render = function () { const x = _r.apply(this, arguments); try { if (window.loAdsDraw) loAdsDraw(); } catch (e) { } return x; }; }
 
@@ -2364,6 +2370,7 @@ window.LOADS_CFG = {
   function dist(a, b) { const r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(h)); }
   // is this ad for this viewer? Any one of the ad's targets is enough (area, place, or "people who use my shop")
   function fits(ad, x) {
+    if (C.allow) { try { if (!C.allow(ad)) return false; } catch (e) { } }
     const d = day(); if (ad.from && d < ad.from) return false; if (ad.to && d > ad.to) return false;
     const W = ad.where || {}; if (!W[C.app] && !(C.app === 'lo' && W.item)) return false;
     const t = ad.tgt || {};

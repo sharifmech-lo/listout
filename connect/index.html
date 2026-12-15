@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-0615">
+<meta name="lo-build" content="20261216-0630">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6211,6 +6211,23 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     ctx: () => { const l = String((shop.info && shop.info.loc) || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); return { place: shop.place || '', ll: l ? { lat: +l[1], lng: +l[2] } : null, codes: [] }; },
     mount: () => $('tab-inbox'), before: m => m.firstElementChild
   };
+  // whose ad is it: a shop (LO Connect) or a distributor (ListOut Vendors)? from shops/{code}.kind, read once per code
+  const _adKind = {};
+  function adKind(code, fb) { if (code in _adKind) return _adKind[code]; _adKind[code] = undefined; Promise.resolve(fb()).then(x => x && x.F.getDoc(x.F.doc(x.db, 'shops', code))).then(d => { _adKind[code] = d && d.exists() ? (d.data().kind || 'shop') : 'shop'; try { window.loAdsDraw && loAdsDraw(); } catch (e) { } }).catch(() => { _adKind[code] = 'shop'; }); return undefined; }
+  /* Ads in LO Connect (owner, 16 Dec 2026): only brands and distributors – never another shop's ads. Pay as you go / Business: on, can be
+     switched off. Business Pro / Max: off unless the shop turns them on. */
+  window.lcAdsOn = () => /^(pro|max)$/.test(String(shop.plan || 'business')) ? shop.adsShow === true : shop.adsHide !== true;
+  LOADS_CFG.allow = ad => { if (!lcAdsOn()) return false; if (ad.brand) return true; if (!ad.code || ad.code === (typeof ACC !== 'undefined' && ACC && ACC.code)) return false; return adKind(ad.code, LOADS_CFG.fb) === 'vendor'; };
+  (function () {
+    function card() { const t = $('tab-shop'); if (!t) return; let c = $('adsopt-card'); if (!c) { t.insertAdjacentHTML('beforeend', '<div class="card" id="adsopt-card"></div>'); c = $('adsopt-card'); }
+      const pm = /^(pro|max)$/.test(String(shop.plan || 'business')), h = `<label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="adsopt-on" ${lcAdsOn() ? 'checked' : ''} style="width:auto"> 📣 Show offers from brands and distributors</label><div class="mu" style="margin-top:4px">Ads of other shops are never shown in LO Connect.${pm ? ' Your plan has no ads unless you turn this on.' : ''}</div>`;
+      if (c._h !== h) { c._h = h; c.innerHTML = h; } }
+    document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'adsopt-on') { const on = ev.target.checked; if (/^(pro|max)$/.test(String(shop.plan || 'business'))) shop.adsShow = on; else shop.adsHide = !on; try { putShop(); } catch (e) { } try { window.loAdsDraw && loAdsDraw(); } catch (e) { } toast(on ? 'Brand and distributor offers on' : 'Ads off'); } });
+    { const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); try { card(); } catch (e) { } return r; }; }
+    setTimeout(() => { try { card(); } catch (e) { } }, 1800);
+    setTimeout(() => { try { if (window.LC_ML) Object.assign(window.LC_ML, { '📣 Show offers from brands and distributors': '📣 ബ്രാൻഡുകളുടെയും ഡിസ്ട്രിബ്യൂട്ടർമാരുടെയും ഓഫറുകൾ കാണിക്കുക', 'Ads of other shops are never shown in LO Connect.': 'മറ്റ് കടകളുടെ പരസ്യം LO Connect-ൽ ഒരിക്കലും കാണിക്കില്ല.', 'Ads of other shops are never shown in LO Connect. Your plan has no ads unless you turn this on.': 'മറ്റ് കടകളുടെ പരസ്യം LO Connect-ൽ ഒരിക്കലും കാണിക്കില്ല. ഇത് ഓൺ ആക്കിയില്ലെങ്കിൽ നിങ്ങളുടെ പ്ലാനിൽ പരസ്യമില്ല.' }); } catch (e) { } }, 0);
+  })();
+
 })();
 /* ListOut ads (15 Dec 2026): approved ads (ads/{id}, st 'live') of shops and brands, shown to the people each ad is for.
    Who sees an ad is worked out on this phone (trade, place, approximate area, shops used); nothing about the viewer is sent
@@ -6226,6 +6243,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   function dist(a, b) { const r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(h)); }
   // is this ad for this viewer? Any one of the ad's targets is enough (area, place, or "people who use my shop")
   function fits(ad, x) {
+    if (C.allow) { try { if (!C.allow(ad)) return false; } catch (e) { } }
     const d = day(); if (ad.from && d < ad.from) return false; if (ad.to && d > ad.to) return false;
     const W = ad.where || {}; if (!W[C.app] && !(C.app === 'lo' && W.item)) return false;
     const t = ad.tgt || {};
