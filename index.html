@@ -751,6 +751,11 @@
  .rv-row-meta { display:flex; gap:5px; margin-top:4px; }
  #print-sheet td, #print-sheet th { padding:7px 5px; }
 </style>
+<style>
+.v122-mode{display:flex;gap:6px;margin:4px 0 8px}.v122-mode button{flex:1;border:1.5px solid #fdba74;background:#fff;color:#9a3412;border-radius:999px;padding:6px 8px;font-weight:800;font-size:12.5px}
+.v122-mode button.on{background:#ea580c;border-color:#ea580c;color:#fff}
+.v122-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 4px}.v122-nav span{font-weight:900;color:#475569}.v122-nav .btn{min-width:96px}
+</style>
 </head>
 <body>
 
@@ -11457,7 +11462,18 @@ function vpRender(card, key) {
   if (sec.show && !sec.show({ s })) return '';
   const open = flat || s.open === si;
   const cnt = (sec.rows || []).reduce((a, r) => a + vpCollectRow(key, r).length, 0);
-  const rows = open ? (sec.rows || []).map(r => vpRenderRow(key, r)).join('') : '';
+  // v122 (owner, 15 Dec 2026): a section with more than 8 items can also be done one item at a time with Next; both ways work
+  const rowHtml = open ? (sec.rows || []).map(r => vpRenderRow(key, r)).filter(Boolean) : [];
+  s.step = s.step || {};
+  let rows = rowHtml.join('');
+  if (open && rowHtml.length > 8) {
+   const on = s.step[si] != null, i = on ? Math.min(Math.max(s.step[si], 0), rowHtml.length - 1) : 0;
+   const bar = `<div class="v122-mode"><button type="button" class="${on ? '' : 'on'}" onclick="vpStepMode('${key}',${si},false)">☰ All ${rowHtml.length}</button><button type="button" class="${on ? 'on' : ''}" onclick="vpStepMode('${key}',${si},true)">▶ One by one</button></div>`;
+   if (on) {
+    const nav = `<div class="v122-nav"><button type="button" class="btn btn-outline btn-sm" ${i === 0 ? 'disabled' : ''} onclick="vpStep('${key}',${si},-1)">◀ Back</button><span>${i + 1} / ${rowHtml.length}</span><button type="button" class="btn btn-primary btn-sm" ${i === rowHtml.length - 1 ? 'disabled' : ''} onclick="vpStep('${key}',${si},1)">Next ▶</button></div>`;
+    rows = bar + rowHtml[i] + nav;
+   } else rows = bar + rows;
+  }
   const added = s.added[si] ? `<div class="v47p-added">✓ Added: ${s.added[si]}</div>` : '';
   const addBtn = open && !sec.noAdd ? `<button type="button" class="btn btn-primary btn-block" style="margin-top:8px;" onclick="vpAdd('${key}',${si})">+ Add ${v47Esc(sec.addLabel || (flat ? 'to List' : sec.t))}</button>` : '';
   if (flat) return `<div id="vps-${key}-${si}">${sec.note ? `<div class="v47p-note">${sec.note}</div>` : ''}${rows}${added}${addBtn}</div>`;
@@ -11487,6 +11503,9 @@ function vpRenderRow(key, r) {
  const rowAdd = r.noRowAdd ? '' : `<div class="v47p-addrow"><button type="button" class="btn btn-primary btn-sm v48-rowadd ${selSum.length ? '' : 'v48-dim'}" onclick="vpAddRow('${key}','${r.k}')">+ Add ${v47Esc(r.ownAdd ? (r.ownAdd === true ? r.name : r.ownAdd) : '')}</button></div>${rs.log ? `<div class="v47p-added">✓ Added: ${rs.log}</div>` : ''}`;
  return `<div class="v47p-row" id="vpr-${key}-${r.k}"><div class="v47p-rn"><span>${v47Esc(r.name)}</span><span class="v47p-u">${v47Esc(r.units ? '' : (r.unitLabel || r.unit || 'Nos'))}</span></div>${r.note ? `<div class="v47p-note">${r.note}</div>` : ''}${sel}${brandHtml}${units}${tilesHtml}${more}${hint}${sum}${rowAdd}</div>`;
 }
+function vpStepMode(key, si, on) { const s = vpState(key); s.step = s.step || {}; if (on) s.step[si] = s.step[si] || 0; else delete s.step[si]; vpRerender(key); }
+function vpStep(key, si, d) { const s = vpState(key); s.step = s.step || {}; s.step[si] = (s.step[si] || 0) + d; vpRerender(key);
+ const el = document.getElementById(`vps-${key}-${si}`); if (el) { const y = el.getBoundingClientRect().top + window.scrollY - 70; window.scrollTo({ top: y, behavior: 'smooth' }); } }
 function vpCard(key) { return document.querySelector(`.item-card[data-v47p="${key}"]`); }
 function vpRerender(key) { const c = vpCard(key); if (c) { const y = window.scrollY; vpRender(c, key); window.scrollTo(0, y); } }
 function vpFindRow(key, rk) { return vpRows(V47P[key]).map(x => x.r).find(r => r.k === rk); }
