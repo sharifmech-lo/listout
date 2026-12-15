@@ -17102,5 +17102,31 @@ window.LOADS_CFG = {
 })();
 
 </script>
+
+<!-- v121 (owner, 15 Dec 2026): a water-ripple on every tap of a button, like touching water -->
+<style>
+.lx-rip{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:0}
+.lx-rip i{position:absolute;border-radius:50%;transform:scale(0);opacity:.5;background:currentColor;animation:lxRip .6s ease-out forwards}
+@keyframes lxRip{to{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.lx-rip{display:none}}
+</style>
+<script>
+(function () {
+ const SEL = 'button, .btn, [role="button"], a.btn, .nav-item, .bottom-nav a, .bottom-nav > *, [onclick]:not(input):not(select):not(textarea):not(body):not(html)';
+ document.addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  const el = e.target.closest && e.target.closest(SEL); if (!el || el.disabled) return;
+  const r = el.getBoundingClientRect(); if (r.width < 24 || r.height < 18 || r.width * r.height > 260000) return;   // not on whole panels
+  const cs = getComputedStyle(el); if (cs.display === 'inline' || cs.display === 'contents') return;
+  if (cs.position === 'static') el.style.position = 'relative';
+  let box = el.querySelector(':scope > .lx-rip');
+  if (!box) { box = document.createElement('span'); box.className = 'lx-rip'; el.appendChild(box); }
+  const d = Math.max(r.width, r.height) * 2.2, dot = document.createElement('i');
+  dot.style.width = dot.style.height = d + 'px';
+  dot.style.left = (e.clientX - r.left - d / 2) + 'px'; dot.style.top = (e.clientY - r.top - d / 2) + 'px';
+  box.appendChild(dot); setTimeout(() => dot.remove(), 650);
+ }, { passive: true });
+})();
+</script>
 </body>
 </html>
