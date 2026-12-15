@@ -12449,7 +12449,7 @@ function v48ValvePanel(M, sizes) {
  V42_FIT['astm-fit'].sizes = V42_FIT['astm-fit'].sizes.filter(small); if (!small(V42_FIT['astm-fit'].def)) V42_FIT['astm-fit'].def = '1"';
  const ap = F('astm-pipe'); if (ap) ap.sizes = ap.sizes.filter(small);
  // 256: PPR PN classes
- const pp = F('ppr-pipe'); if (pp) pp.gauges = ['PN 16', 'PN 10', 'PN 20', 'PN 25'];
+ const pp = F('ppr-pipe'); if (pp) pp.gauges = ['PN 16', 'PN 20'];   // owner, 15 Dec 2026: only PN 16 and PN 20
  // 257: bypass bend
  ['cpvc-fit', 'ppr-fit', 'astm-fit'].forEach(id => { const d = V42_FIT[id]; d.more = ['Bypass Bend', ...d.more.filter(x => x !== 'Bypass Bend')]; });
  // 231: hacksaw blade
