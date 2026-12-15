@@ -1,0 +1,9 @@
+{
+  "port": 9101,
+  "tally": "http://127.0.0.1:9000",
+  "company": "",
+  "voucherType": "Sales Order",
+  "salesLedger": "Sales",
+  "partyGroup": "Sundry Debtors",
+  "cashParty": "Cash"
+}
