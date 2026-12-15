@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261215-1410">
+<meta name="lo-build" content="20261215-1430">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -5954,7 +5954,7 @@ const STD_MAT = ['CPVC', 'UPVC', 'PVC', 'PPR', 'SWR', 'GI', 'MS', 'SS', 'BRASS',
 function stdName(name, size, brand) {
   let n = ' ' + String(name || '').toUpperCase().replace(/\s+/g, ' ') + ' ', ser = [];
   n = n.replace(/\(([^)]*)\)/g, (m, x) => { ser.push(x.trim()); return ' '; });
-  n = n.replace(/\b(SDR\s*\d+(?:\.\d+)?|CLASS\s*[A-D0-9]+|SCH(?:EDULE)?\s*\d+|\d+(?:\.\d+)?\s*KG(?:\/CM2|\/CM²|F)?)\b/g, m => { ser.push(m.replace(/\s+/g, ' ')); return ' '; });
+  n = n.replace(/\b(SDR\s*\d+(?:\.\d+)?|CLASS\s*[A-D0-9]+|SCH(?:EDULE)?\s*\d+|\d+(?:\.\d+)?\s*KG(?:\/CM2|\/CM²|F)?|\d+(?:\.\d+)?\s*BAR|PN\s*-?\s*\d+(?:\.\d+)?)(?![A-Z0-9])/g, m => { ser.push(m.replace(/\s+/g, ' ').replace(/^PN\s*-?\s*/, 'PN')); return ' '; });
   const mats = STD_MAT.filter(m => new RegExp('\\b' + m + '\\b').test(n)); mats.forEach(m => { n = n.replace(new RegExp('\\b' + m + '\\b'), ' '); });
   let B = String(brand || '').toUpperCase().trim();
   STD_RANGE.forEach(r => { const re = new RegExp('\\b' + r + '\\b'); if (re.test(n)) { n = n.replace(re, ' '); if (!new RegExp('\\b' + r + '\\b').test(B)) B = (B + ' ' + r).trim(); } });
@@ -5964,7 +5964,8 @@ function stdName(name, size, brand) {
     if (SW) n = n.replace(/\b([12])\s*W\b/g, '$1 WAY').replace(/\b(\d+)\s+M\b/g, '$1M'); }
   let z = String(size || '').toUpperCase().trim().replace(/\s*(INCH(?:ES)?|IN)\b/g, '"').replace(/["”″]/g, '"');
   z = z.replace(/^(\d+(?:[./]\d+)?)\s*(?:X|\*|INTO|BY|-)\s*(\d+(?:[./]\d+)?)"?$/, '$1"X$2"').replace(/^(\d+(?:\/\d+)?)$/, '$1"');
-  const ser2 = ser.map(x => x.replace(/^(\d+(?:\.\d+)?)\s*KG.*$/, '$1 KG')).filter(Boolean);
+  const ser2 = ser.map(x => x.replace(/^(\d+(?:\.\d+)?)\s*KG.*$/, '$1 KG').replace(/^(\d+(?:\.\d+)?)\s*BAR$/, '$1 BAR')).filter(Boolean);
+  n = n.replace(/(\d)\s*MM\b/g, '$1MM');
   return [B, mats.join(' '), n.replace(/\s+/g, ' ').trim(), z, ser2.join(' ')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 window.lcStdName = stdName;
@@ -6044,6 +6045,8 @@ window.lcStdName = stdName;
     t = t.replace(/\bone\b/g, '1').replace(/\btwo\b/g, '2').replace(/\bthree\b/g, '3').replace(/\bfour\b/g, '4');
     t = t.replace(/\b(\d)\s*-?\s*way\b/g, ' $1way ').replace(/\b(\d+)\s*-?\s*(?:mod(?:ule)?s?|md)\b/g, ' $1mod ');
     if (sw) t = t.replace(/\b([12])\s*w\b/g, ' $1way ').replace(/\b(\d+)\s*m\b/g, ' $1mod ');
+    // pressure: 4 kg = 4 kg/cm² = 4 kgf = 4 bar = PN 4 – one rating
+    t = t.replace(/\bpn\s*-?\s*(\d+(?:\.\d+)?)\b/g, ' $1kg ').replace(/(\d+(?:\.\d+)?)\s*bar\b/g, ' $1kg ');
     t = t.replace(/(\d+(?:\.\d+)?)\s*kg?\s*(?:f\b|\/\s*(?:sq\.?\s*)?cm\s*(?:²|2|sq)?)?/g, ' $1kg ');
     t = t.replace(/(\d)\s*(?:"|inch(?:es)?\b|in\b)/g, '$1 ');
     t = t.replace(/(\d)\s*(?:x|\*|into|by)\s*(?=\d)/g, '$1 ');
