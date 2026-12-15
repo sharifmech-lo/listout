@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261214-1720">
+<meta name="lo-build" content="20261215-1200">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6132,5 +6132,81 @@ document.addEventListener('click',()=>setTimeout(clean,30),true);
 function wrap(el){if(!el||el.type!=='search'||el.closest('form'))return;const f=document.createElement('form');f.setAttribute('autocomplete','off');f.setAttribute('role','search');f.setAttribute('novalidate','');f.style.display='contents';f.addEventListener('submit',ev=>ev.preventDefault());el.setAttribute('autocomplete','off');el.setAttribute('data-lpignore','true');el.setAttribute('data-1p-ignore','');el.setAttribute('data-form-type','other');el.parentNode.insertBefore(f,el);f.appendChild(el)}
 function wrapAll(root){(root||document).querySelectorAll&&(root||document).querySelectorAll('input[type=search]').forEach(wrap)}
 wrapAll();new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.matches&&n.matches('input[type=search]'))wrap(n);else wrapAll(n)}))).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('visibilitychange',()=>setTimeout(clean,100));})();</script>
+<style>
+/* 15 Dec 2026: review screens give the work area the screen – one-line header, bottom bar folded to one line (tap ▴ More to open) */
+.full header .lc-one{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;font-size:16px;cursor:pointer}
+.full header .lc-one b{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.full header .lc-one .mu2{overflow:hidden;text-overflow:ellipsis;opacity:.75;font-weight:600;font-size:13.5px;flex:1 1 auto;min-width:0}
+.full header .lc-one .badge{flex:0 0 auto;font-size:10.5px}
+.full.one header h1,.full.one header .sub{display:none}
+.full.one header .in{padding-top:6px;padding-bottom:6px;align-items:center}
+.full.one header .in>.btn{min-height:36px;padding:4px 12px}
+.sum.mini .in>*:not(.lc-mini){display:none!important}
+.sum.mini{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+.full.sum-mini{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+.lc-mini{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px}
+.lc-mini .t{font-weight:900;font-size:18px;white-space:nowrap}
+.lc-mini .w,.lc-mini .ok{flex:1;min-width:0;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc-mini .w{color:#991b1b}.lc-mini .ok{color:var(--mu,#6b6355)}
+.lc-mini .nx{flex:0 0 auto;border:0;border-radius:10px;background:#1f1a14;color:#F7CD47;font-weight:800;padding:8px 12px;font-size:14px;cursor:pointer}
+.lc-mini .tg{flex:0 0 auto;border:1.5px solid var(--line);border-radius:10px;background:var(--card);font-weight:800;padding:7px 10px;font-size:14px;cursor:pointer;color:var(--ink)}
+.sum:not(.mini) .lc-mini{min-height:36px;margin-bottom:4px;justify-content:flex-end}
+.sum:not(.mini) .lc-mini>:not(.tg){display:none}
+</style>
+<script>
+(function () {
+  const VIEWS = [{ v: 'enq-view', sum: 'ev-sum', title: 'ev-title', sub: 'ev-sub' }, { v: 'po-view', sum: 'pv-sum', title: 'pv-title', sub: 'pv-sub' }];
+  const st = {};   // per screen: bar opened, full names shown
+  const short = s => String(s || '').trim().split(/\s+/)[0];
+  const yr = String(new Date().getFullYear());
+  function headOne(V) {
+    const v = document.getElementById(V.v), h = document.getElementById(V.title), sub = document.getElementById(V.sub); if (!v || !h) return;
+    const S = st[V.v];
+    let one = v.querySelector('.lc-one');
+    if (!one) { one = document.createElement('div'); one.className = 'lc-one'; one.title = 'Tap for the full names'; h.parentNode.insertBefore(one, h); one.onclick = () => { S.full = !S.full; v.classList.toggle('one', !S.full); }; }
+    const badge = h.querySelector('.badge'), name = [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim();
+    const parts = String(sub ? sub.textContent : '').split(' · ').map(p => p.trim()).filter(Boolean).map(p => {
+      const d = p.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (d) return d[3] === yr ? d[1] + '/' + d[2] : p;
+      return p.split(',').map((x, i) => i === 0 && /^[A-Za-z]/.test(x.trim()) && !/\d/.test(x) ? short(x) : x.trim()).join(', ');
+    });
+    one.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = V.v === 'enq-view' ? short(name) || 'Enquiry' : name; one.appendChild(b);
+    if (badge) one.appendChild(badge.cloneNode(true));
+    if (parts.length) { const s = document.createElement('span'); s.className = 'mu2'; s.textContent = '· ' + parts.join(' · '); one.appendChild(s); }
+    v.classList.toggle('one', !S.full);
+  }
+  function sumMini(V) {
+    const sum = document.getElementById(V.sum), box = sum && sum.querySelector('.in'), v = document.getElementById(V.v); if (!box) return;
+    const S = st[V.v];
+    let m = box.querySelector('.lc-mini'); if (m) m.remove();
+    const amt = box.querySelector('.tl.big .amt'), lab = box.querySelector('.tl.big span'), nx = V.v === 'enq-view' && document.getElementById('lc-next-fix');
+    const warn = nx && nx.parentNode ? (nx.parentNode.querySelector('span') || {}).textContent || '' : '';
+    const pv = V.v === 'enq-view' && !warn && document.getElementById('lc-prev-btn');
+    m = document.createElement('div'); m.className = 'lc-mini';
+    m.innerHTML = `<span class="t"></span>${warn ? '<span class="w"></span><button type="button" class="nx">Next ›</button>' : '<span class="ok"></span>' + (pv ? '<button type="button" class="nx pv">👁 Preview</button>' : '')}<button type="button" class="tg" aria-expanded="${S.open}">${S.open ? '▾ Less' : '▴ More'}</button>`;
+    m.querySelector('.t').textContent = amt && amt.textContent.trim() ? amt.textContent : (lab ? lab.textContent : '');
+    if (warn) m.querySelector('.w').textContent = warn.replace(/\s*\(✓ Correct\)/, '');
+    else if (amt && lab && amt.textContent.trim() && V.v !== 'enq-view') m.querySelector('.ok').textContent = lab.textContent;
+    box.insertBefore(m, box.firstChild);
+    sum.classList.toggle('mini', !S.open); if (v) v.classList.toggle('sum-mini', !S.open);
+    m.onclick = ev => {
+      if (ev.target.closest('.pv')) { const b = document.getElementById('lc-prev-btn'); if (b) b.click(); return; }
+      if (ev.target.closest('.nx')) { const b = document.getElementById('lc-next-fix'); if (b) b.click(); return; }
+      S.open = !S.open; sumMini(V);
+    };
+  }
+  // each screen is redrawn by many parts of the app: watch it and fold it again after every redraw
+  VIEWS.forEach(V => {
+    st[V.v] = { open: false, full: false };
+    let busy = false, tm = 0, was = false;
+    const redo = () => { clearTimeout(tm); tm = setTimeout(() => { const v = document.getElementById(V.v); if (!v) return;
+      const isOpen = v.classList.contains('open'); if (isOpen && !was) st[V.v] = { open: false, full: false }; was = isOpen; if (!isOpen) return;
+      busy = true; try { sumMini(V); headOne(V); } catch (er) { console.warn('lc-mini', er); } setTimeout(() => { busy = false; }, 0); }, 30); };
+    const mo = new MutationObserver(() => { if (!busy) redo(); });
+    [V.sum, V.title, V.sub].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { childList: true, subtree: true, characterData: true }); });
+    const v0 = document.getElementById(V.v); if (v0) new MutationObserver(redo).observe(v0, { attributes: true, attributeFilter: ['class'] });
+  });
+})();
+</script>
 </body>
 </html>
