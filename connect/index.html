@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261215-1200">
+<meta name="lo-build" content="20261215-1230">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -5923,6 +5923,146 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   setInterval(() => { if (!document.hidden) load(); }, 30 * 60000);
 })();
 
+
+// ===== 15 Dec 2026: compact review screens, check table =====
+
+(function () {
+  const VIEWS = [{ v: 'enq-view', sum: 'ev-sum', title: 'ev-title', sub: 'ev-sub' }, { v: 'po-view', sum: 'pv-sum', title: 'pv-title', sub: 'pv-sub' }];
+  const st = {};   // per screen: bar opened, full names shown
+  const short = s => String(s || '').trim().split(/\s+/)[0];
+  const yr = String(new Date().getFullYear());
+  function headOne(V) {
+    const v = document.getElementById(V.v), h = document.getElementById(V.title), sub = document.getElementById(V.sub); if (!v || !h) return;
+    const S = st[V.v];
+    let one = v.querySelector('.lc-one');
+    if (!one) { one = document.createElement('div'); one.className = 'lc-one'; one.title = 'Tap for the full names'; h.parentNode.insertBefore(one, h); one.onclick = () => { S.full = !S.full; v.classList.toggle('one', !S.full); }; }
+    const badge = h.querySelector('.badge'), name = [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim();
+    const parts = String(sub ? sub.textContent : '').split(' · ').map(p => p.trim()).filter(Boolean).map(p => {
+      const d = p.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (d) return d[3] === yr ? d[1] + '/' + d[2] : p;
+      return p.split(',').map((x, i) => i === 0 && /^[A-Za-z]/.test(x.trim()) && !/\d/.test(x) ? short(x) : x.trim()).join(', ');
+    });
+    one.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = V.v === 'enq-view' ? short(name) || 'Enquiry' : name; one.appendChild(b);
+    if (badge) one.appendChild(badge.cloneNode(true));
+    if (parts.length) { const s = document.createElement('span'); s.className = 'mu2'; s.textContent = '· ' + parts.join(' · '); one.appendChild(s); }
+    v.classList.toggle('one', !S.full);
+  }
+  function sumMini(V) {
+    const sum = document.getElementById(V.sum), box = sum && sum.querySelector('.in'), v = document.getElementById(V.v); if (!box) return;
+    const S = st[V.v];
+    let m = box.querySelector('.lc-mini'); if (m) m.remove();
+    const amt = box.querySelector('.tl.big .amt'), lab = box.querySelector('.tl.big span'), nx = V.v === 'enq-view' && document.getElementById('lc-next-fix');
+    let warn = nx && nx.parentNode ? (nx.parentNode.querySelector('span') || {}).textContent || '' : '';
+    if (V.v === 'enq-view') { const e = getEnq(openId); if (e) { const it = e.items.filter(x => x.avail), np = it.filter(x => x.price === '' && !e.npOk).length, nc = it.filter(x => x.how === 'check' && x.sc).length;
+      warn = (np || nc) ? '⚠ ' + [np && np + ' no rate', nc && nc + ' to check'].filter(Boolean).join(' · ') : ''; } }
+    const pv = V.v === 'enq-view' && !warn && document.getElementById('lc-prev-btn');
+    m = document.createElement('div'); m.className = 'lc-mini';
+    m.innerHTML = `<span class="t"></span>${warn ? '<span class="w"></span><button type="button" class="nx">Next ›</button>' : '<span class="ok"></span>' + (pv ? '<button type="button" class="nx pv">👁 Preview</button>' : '')}<button type="button" class="tg" aria-expanded="${S.open}">${S.open ? '▾ Less' : '▴ More'}</button>`;
+    m.querySelector('.t').textContent = amt && amt.textContent.trim() ? amt.textContent : (lab ? lab.textContent : '');
+    if (warn) m.querySelector('.w').textContent = warn.replace(/\s*\(✓ Correct\)/, '');
+    else if (amt && lab && amt.textContent.trim() && V.v !== 'enq-view') m.querySelector('.ok').textContent = lab.textContent;
+    box.insertBefore(m, box.firstChild);
+    sum.classList.toggle('mini', !S.open); if (v) v.classList.toggle('sum-mini', !S.open);
+    m.onclick = ev => {
+      if (ev.target.closest('.pv')) { const b = document.getElementById('lc-prev-btn'); if (b) b.click(); return; }
+      if (ev.target.closest('.nx')) { const e = getEnq(openId), np = e && e.items.some(x => x.avail && x.price === '' && !e.npOk), nc = e && e.items.some(x => x.how === 'check' && x.sc);
+        if (nc && window.lcCheckTable) { window.lcCheckTable(); return; }
+        const b = document.getElementById('lc-next-fix') || document.querySelector('#ev-body [data-jump="norate"]') || document.querySelector('#ev-body [data-jump="check"]'); if (b) b.click(); return; }
+      S.open = !S.open; sumMini(V);
+    };
+  }
+  // each screen is redrawn by many parts of the app: watch it and fold it again after every redraw
+  VIEWS.forEach(V => {
+    st[V.v] = { open: false, full: false };
+    let busy = false, tm = 0, was = false;
+    const redo = () => { clearTimeout(tm); tm = setTimeout(() => { const v = document.getElementById(V.v); if (!v) return;
+      const isOpen = v.classList.contains('open'); if (isOpen && !was) st[V.v] = { open: false, full: false }; was = isOpen; if (!isOpen) return;
+      busy = true; try { sumMini(V); headOne(V); if (window.lcCheckRedraw) window.lcCheckRedraw(); } catch (er) { console.warn('lc-mini', er); } setTimeout(() => { busy = false; }, 0); }, 30); };
+    const mo = new MutationObserver(() => { if (!busy) redo(); });
+    [V.sum, V.title, V.sub].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { childList: true, subtree: true, characterData: true }); });
+    const v0 = document.getElementById(V.v); if (v0) new MutationObserver(redo).observe(v0, { attributes: true, attributeFilter: ['class'] });
+  });
+})();
+
+
+(function () {
+  // brands written many ways by shops and workers: one name for each
+  const BR = [['jaquar', 'jaguar', 'jaq', 'jag', 'jg', 'jqr'], ['supreme', 'sup', 'suprme', 'spm'], ['finolex', 'fnx', 'finolax'], ['polycab', 'pcab', 'polycap'], ['havells', 'havels', 'hvl', 'havell'],
+    ['anchor', 'anc', 'ancor'], ['astral', 'astrl'], ['ashirvad', 'ashirwad', 'ashrvd'], ['legrand', 'lgd', 'legrnd'], ['hindware', 'hindwar'], ['parryware', 'parry'], ['prince', 'prnc'], ['kisan', 'kissan'], ['star', 'str']];
+  const BMAP = new Map(); BR.forEach(g => g.forEach(w => BMAP.set(w, g[0])));
+  const STOP = new Set(['pvc', 'nos', 'no', 'pcs', 'pc', 'mtr', 'mtrs', 'meter', 'meters', 'the', 'and', 'with', 'for', 'of', 'x', 'type', 'std', 'standard', 'non', 'brand']);
+  const SYN = { divertor: 'diverter', divrtr: 'diverter', elbo: 'elbow', elb: 'elbow', coupling: 'coupler', socket: 'coupler', cpvc: 'cpvc', upvc: 'upvc', '3way': 'threeway', tap: 'cock', fta: 'fta', mta: 'mta' };
+  const toks = s => String(s || '').toLowerCase().replace(/(\d)\s*(mm|inch|in|")/g, '$1"').replace(/(\d)\/(\d)/g, '$1_$2').replace(/[^a-z0-9"_.]+/g, ' ').trim().split(/\s+/)
+    .filter(Boolean).map(w => BMAP.get(w) || SYN[w] || w).filter(w => !STOP.has(w));
+  const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; };
+  const same = (a, b) => a === b || (a.length >= 3 && b.length >= 3 && !/\d/.test(a + b) && (a.startsWith(b) || b.startsWith(a))) || (a.length >= 5 && b.length >= 5 && !/\d/.test(a + b) && lev1(a, b));
+  // how close the list line is to our item: 0..1; sizes in the list must be in our item's name
+  function score(it, r) {
+    const L = toks([it.brand, it.name, it.size].join(' ')), R = toks(r ? r.name + ' ' + (r.brand || '') : '');
+    if (!L.length || !R.length) return { s: 0, why: 'nothing to compare' };
+    const hit = L.filter(a => R.some(b => same(a, b)));
+    const nums = L.filter(w => /\d/.test(w)), numMiss = nums.filter(n => !R.includes(n));
+    let s = hit.length / L.length; if (numMiss.length) s *= 0.5;
+    const miss = L.filter(a => !hit.includes(a));
+    return { s, why: numMiss.length ? 'size ' + numMiss.join(', ').replace(/_/g, '/') + ' not in our item' : miss.length ? 'not in our item: ' + miss.join(', ').replace(/_/g, '/') : '' };
+  }
+  window.lcMatchScore = score;
+  let tick = {};
+  function rows(e) { return e.items.map((it, i) => ({ it, i })).filter(x => x.it.how === 'check' && x.it.sc); }
+  function draw() {
+    const w = document.getElementById('lc-ct'), e = w && getEnq(openId); if (!w || !e) return;
+    const R = rows(e).map(x => ({ ...x, r: SCX.get(String(x.it.sc)), m: score(x.it, SCX.get(String(x.it.sc))) })).sort((a, b) => a.m.s - b.m.s || a.i - b.i);
+    R.forEach(x => { if (tick[x.i] === undefined) tick[x.i] = x.m.s >= 0.75; });
+    const n = R.filter(x => tick[x.i]).length;
+    w.querySelector('.ct-h b').textContent = R.length ? R.length + ' match' + (R.length > 1 ? 'es' : '') + ' to check' : 'All matches checked ✓';
+    w.querySelector('.ct-b').innerHTML = R.length ? `<table><thead><tr><th>✓</th><th>#</th><th>In the list</th><th>Our item (price list)</th><th class="hide-p">Qty</th><th class="n">Rate</th><th></th></tr></thead><tbody>${R.map(x => `<tr class="${x.m.s < 0.75 ? 'weak' : ''}" data-i="${x.i}">
+      <td class="ck"><input type="checkbox" data-t="${x.i}" ${tick[x.i] ? 'checked' : ''} aria-label="Correct"></td><td class="mu">${x.i + 1}</td>
+      <td>${esc([x.it.name, x.it.size, x.it.brand].filter(Boolean).join(' · '))}</td>
+      <td><span class="sc">${esc(x.r ? x.r.name : '#' + x.it.sc)}</span>${x.m.s < 0.75 && x.m.why ? `<span class="why">⚠ ${esc(x.m.why)}</span>` : ''}</td>
+      <td class="hide-p">${esc(String(x.it.qty || ''))} ${esc(x.it.unit || '')}</td><td class="n">${x.it.price !== '' ? esc(rs(num(x.it.price))) : '—'}</td>
+      <td><button type="button" class="chg" data-c="${x.i}" aria-label="Change"><span class="hide-p">Change</span><span class="show-p">✎</span></button></td></tr>`).join('')}</tbody></table>`
+      : '<div style="padding:30px;text-align:center;font-weight:800">Nothing left to check.</div>';
+    const go = w.querySelector('#ct-go'); go.textContent = n ? `✓ Confirm ${n} ticked` : 'Close'; go.dataset.n = n;
+    w.querySelector('.ct-f .mu').textContent = R.length ? `Ticked = the same item. Orange rows differ – check them. ${R.length - n} not ticked stay to check.` : '';
+  }
+  function open() {
+    const e = getEnq(openId); if (!e) return;
+    let w = document.getElementById('lc-ct'); if (w) w.remove();
+    tick = {};
+    w = document.createElement('div'); w.id = 'lc-ct';
+    w.innerHTML = `<div class="ct-h"><b></b><button type="button" class="btn bo bs" id="ct-x" style="flex:0 0 auto">Close</button></div>
+      <div class="ct-rot">📱↻ <span>Turn the phone sideways to see the whole table</span></div><div class="ct-b"></div>
+      <div class="ct-f"><button type="button" class="btn bo bs" id="ct-all" style="flex:0 0 auto">Tick all</button><span class="mu"></span><button type="button" class="btn bg" id="ct-go" style="flex:0 0 auto"></button></div>`;
+    document.body.appendChild(w);
+    w.addEventListener('click', ev => {
+      const t = ev.target;
+      if (t.closest('#ct-x')) { w.remove(); return; }
+      if (t.closest('#ct-all')) { rows(getEnq(openId)).forEach(x => { tick[x.i] = true; }); draw(); return; }
+      const c = t.closest('[data-c]'); if (c) { A.scPick(+c.dataset.c); return; }
+      if (t.closest('#ct-go')) {
+        const e2 = getEnq(openId), ids = Object.keys(tick).filter(k => tick[k]).map(Number).filter(i => e2.items[i] && e2.items[i].how === 'check');
+        if (!ids.length) { w.remove(); return; }
+        ids.forEach(i => { try { A.scOk(i); } catch (er) { } }); tick = {};
+        toast(ids.length + ' match' + (ids.length > 1 ? 'es' : '') + ' confirmed');
+        if (!rows(getEnq(openId)).length) w.remove(); else draw();
+        return;
+      }
+      const tr = t.closest('tr[data-i]'); if (tr && !t.closest('input')) { const i = +tr.dataset.i; tick[i] = !tick[i]; draw(); }
+    });
+    w.addEventListener('change', ev => { const t = ev.target.closest('[data-t]'); if (t) { tick[+t.dataset.t] = t.checked; draw(); } });
+    draw();
+    try { if (screen.orientation && screen.orientation.lock && document.fullscreenElement) screen.orientation.lock('landscape').catch(() => {}); } catch (er) { }
+  }
+  window.lcCheckTable = open;
+  window.lcCheckRedraw = () => { if (document.getElementById('lc-ct')) draw(); };
+  // "N to check": open the table instead of jumping to the first one
+  document.addEventListener('click', ev => {
+    const j = ev.target && ev.target.closest && ev.target.closest('[data-jump="check"], #lc-next-fix'); if (!j) return;
+    const e = getEnq(openId); if (!e || !rows(e).length) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); open();
+  }, true);
+})();
+
 }
 
 
@@ -6152,61 +6292,26 @@ wrapAll();new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.n
 .lc-mini .tg{flex:0 0 auto;border:1.5px solid var(--line);border-radius:10px;background:var(--card);font-weight:800;padding:7px 10px;font-size:14px;cursor:pointer;color:var(--ink)}
 .sum:not(.mini) .lc-mini{min-height:36px;margin-bottom:4px;justify-content:flex-end}
 .sum:not(.mini) .lc-mini>:not(.tg){display:none}
+</style><style>
+/* 15 Dec 2026: all matches to check in one table – tick and confirm together */
+#lc-ct{position:fixed;inset:0;z-index:55;background:var(--bg);display:flex;flex-direction:column}
+#lc-ct .ct-h{display:flex;align-items:center;gap:8px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));background:#F7CD47;font-weight:900}
+#lc-ct .ct-h b{flex:1;font-size:16px}
+#lc-ct .ct-rot{display:none;align-items:center;gap:8px;background:#fff7ed;border-bottom:1px solid #fed7aa;padding:6px 12px;font-size:13px;font-weight:700;color:#9a3412}
+@media (orientation:portrait) and (max-width:640px){#lc-ct .ct-rot{display:flex}}
+#lc-ct .ct-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+#lc-ct table{width:100%;border-collapse:collapse;font-size:13px}
+#lc-ct th{position:sticky;top:0;background:var(--card);text-align:left;font-size:11.5px;color:var(--mu,#6b6355);padding:6px;border-bottom:2px solid var(--line);z-index:1}
+#lc-ct td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+#lc-ct tr.weak td{background:#fff7ed}
+#lc-ct tr.done td{opacity:.45}
+#lc-ct td.ck{width:34px;text-align:center}#lc-ct td.ck input{width:22px;height:22px;min-height:0;accent-color:#16a34a}
+#lc-ct td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#lc-ct .sc{font-weight:700}#lc-ct .why{font-size:11px;color:#9a3412;display:block}
+#lc-ct .chg{border:1.5px solid var(--line);background:var(--card);border-radius:8px;padding:4px 8px;font-weight:700;font-size:12px;cursor:pointer;color:var(--ink)}
+#lc-ct .ct-f{display:flex;gap:8px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:2px solid #F7CD47;background:var(--card)}
+#lc-ct .ct-f .mu{flex:1;font-size:12.5px}
+#lc-ct .show-p{display:none}@media (orientation:portrait) and (max-width:640px){#lc-ct .hide-p{display:none}#lc-ct .show-p{display:inline}#lc-ct td,#lc-ct th{padding:6px 4px}}
 </style>
-<script>
-(function () {
-  const VIEWS = [{ v: 'enq-view', sum: 'ev-sum', title: 'ev-title', sub: 'ev-sub' }, { v: 'po-view', sum: 'pv-sum', title: 'pv-title', sub: 'pv-sub' }];
-  const st = {};   // per screen: bar opened, full names shown
-  const short = s => String(s || '').trim().split(/\s+/)[0];
-  const yr = String(new Date().getFullYear());
-  function headOne(V) {
-    const v = document.getElementById(V.v), h = document.getElementById(V.title), sub = document.getElementById(V.sub); if (!v || !h) return;
-    const S = st[V.v];
-    let one = v.querySelector('.lc-one');
-    if (!one) { one = document.createElement('div'); one.className = 'lc-one'; one.title = 'Tap for the full names'; h.parentNode.insertBefore(one, h); one.onclick = () => { S.full = !S.full; v.classList.toggle('one', !S.full); }; }
-    const badge = h.querySelector('.badge'), name = [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim();
-    const parts = String(sub ? sub.textContent : '').split(' · ').map(p => p.trim()).filter(Boolean).map(p => {
-      const d = p.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (d) return d[3] === yr ? d[1] + '/' + d[2] : p;
-      return p.split(',').map((x, i) => i === 0 && /^[A-Za-z]/.test(x.trim()) && !/\d/.test(x) ? short(x) : x.trim()).join(', ');
-    });
-    one.innerHTML = '';
-    const b = document.createElement('b'); b.textContent = V.v === 'enq-view' ? short(name) || 'Enquiry' : name; one.appendChild(b);
-    if (badge) one.appendChild(badge.cloneNode(true));
-    if (parts.length) { const s = document.createElement('span'); s.className = 'mu2'; s.textContent = '· ' + parts.join(' · '); one.appendChild(s); }
-    v.classList.toggle('one', !S.full);
-  }
-  function sumMini(V) {
-    const sum = document.getElementById(V.sum), box = sum && sum.querySelector('.in'), v = document.getElementById(V.v); if (!box) return;
-    const S = st[V.v];
-    let m = box.querySelector('.lc-mini'); if (m) m.remove();
-    const amt = box.querySelector('.tl.big .amt'), lab = box.querySelector('.tl.big span'), nx = V.v === 'enq-view' && document.getElementById('lc-next-fix');
-    const warn = nx && nx.parentNode ? (nx.parentNode.querySelector('span') || {}).textContent || '' : '';
-    const pv = V.v === 'enq-view' && !warn && document.getElementById('lc-prev-btn');
-    m = document.createElement('div'); m.className = 'lc-mini';
-    m.innerHTML = `<span class="t"></span>${warn ? '<span class="w"></span><button type="button" class="nx">Next ›</button>' : '<span class="ok"></span>' + (pv ? '<button type="button" class="nx pv">👁 Preview</button>' : '')}<button type="button" class="tg" aria-expanded="${S.open}">${S.open ? '▾ Less' : '▴ More'}</button>`;
-    m.querySelector('.t').textContent = amt && amt.textContent.trim() ? amt.textContent : (lab ? lab.textContent : '');
-    if (warn) m.querySelector('.w').textContent = warn.replace(/\s*\(✓ Correct\)/, '');
-    else if (amt && lab && amt.textContent.trim() && V.v !== 'enq-view') m.querySelector('.ok').textContent = lab.textContent;
-    box.insertBefore(m, box.firstChild);
-    sum.classList.toggle('mini', !S.open); if (v) v.classList.toggle('sum-mini', !S.open);
-    m.onclick = ev => {
-      if (ev.target.closest('.pv')) { const b = document.getElementById('lc-prev-btn'); if (b) b.click(); return; }
-      if (ev.target.closest('.nx')) { const b = document.getElementById('lc-next-fix'); if (b) b.click(); return; }
-      S.open = !S.open; sumMini(V);
-    };
-  }
-  // each screen is redrawn by many parts of the app: watch it and fold it again after every redraw
-  VIEWS.forEach(V => {
-    st[V.v] = { open: false, full: false };
-    let busy = false, tm = 0, was = false;
-    const redo = () => { clearTimeout(tm); tm = setTimeout(() => { const v = document.getElementById(V.v); if (!v) return;
-      const isOpen = v.classList.contains('open'); if (isOpen && !was) st[V.v] = { open: false, full: false }; was = isOpen; if (!isOpen) return;
-      busy = true; try { sumMini(V); headOne(V); } catch (er) { console.warn('lc-mini', er); } setTimeout(() => { busy = false; }, 0); }, 30); };
-    const mo = new MutationObserver(() => { if (!busy) redo(); });
-    [V.sum, V.title, V.sub].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { childList: true, subtree: true, characterData: true }); });
-    const v0 = document.getElementById(V.v); if (v0) new MutationObserver(redo).observe(v0, { attributes: true, attributeFilter: ['class'] });
-  });
-})();
-</script>
 </body>
 </html>
