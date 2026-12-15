@@ -3634,17 +3634,36 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       const body = $('ev-body'), sel = $('e-kind'); if (sel) { const card = sel.closest('.card'); const b = card.querySelector('.badge'); if (b) { b.textContent = '↩️ SALES RETURN'; b.className = 'badge b-no'; } sel.remove(); }
       const c = calc(e), done = !!e.retAt;
       const k = document.createElement('div'); k.className = 'card'; k.id = 'ret-card';
-      k.innerHTML = done ? `<div class="h">✅ Return accepted ${esc(fmtD(e.retAt))}</div><div class="mu" style="margin-top:4px">Stock went back in. Credit to ${esc(e.from || e.customer || 'the customer')}: <b>${esc(rs(e.retTot))}</b></div>
-         <a class="btn bg bb" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(wa(e.fromPhone || e.phone, retText(e)))}">💬 Send credit note on WhatsApp</a>`
-        : `<div class="h">↩️ Sales return from ${esc(e.from || e.customer || 'ListOut')}</div><div class="mu" style="margin-top:4px">Check the material that came back: untick what did not come, correct quantities and rates. Then accept – stock goes back in and the Net Total is the credit.</div>
+      // the return is credited to the customer, whoever brought it back (15 Dec 2026): one customer's material may have been
+      // taken by different electricians or workers, and any of them may bring it back
+      const to = retTo(e), by = e.from && e.from !== to ? e.from : '', hist = custHist(e);
+      k.innerHTML = done ? `<div class="h">✅ Return accepted ${esc(fmtD(e.retAt))}</div><div class="mu" style="margin-top:4px">Stock went back in. Credit to <b>${esc(to || 'the customer')}</b>: <b>${esc(rs(e.retTot))}</b>${by ? ' · brought back by ' + esc(by) : ''}</div>
+         <a class="btn bg bb" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(wa(e.phone || e.fromPhone, retText(e)))}">💬 Send credit note to ${esc(e.phone ? to || 'the customer' : by || 'them')} on WhatsApp</a>
+         ${e.phone && e.fromPhone && e.fromPhone !== e.phone ? `<a class="btn bo bb" style="margin-top:6px" target="_blank" rel="noopener" href="${esc(wa(e.fromPhone, retText(e)))}">💬 Also to ${esc(by || 'who brought it')}</a>` : ''}`
+        : `<div class="h">↩️ Sales return${by ? ' – brought back by ' + esc(by) : ''}</div>
+         <label for="ret-c" style="margin-top:6px">Credit to customer</label><input id="ret-c" list="ret-cl" value="${esc(e.customer || '')}" placeholder="Customer name" autocomplete="off"><datalist id="ret-cl">${custNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+         <input id="ret-cp" inputmode="tel" value="${esc(e.phone || '')}" placeholder="Customer phone" style="margin-top:6px">
+         ${hist.n ? `<div class="mu" style="margin-top:6px">This customer's earlier lists: <b>${hist.n}</b>${hist.by.length ? ' · taken by ' + esc(hist.by.join(', ')) : ''}. A return from any of them is credited to the customer.</div>` : ''}<div class="mu" style="margin-top:4px">Check the material that came back: untick what did not come, correct quantities and rates. Then accept – stock goes back in and the Net Total is the credit.</div>
          <button class="btn bp bb" style="margin-top:8px" id="ret-accept">✓ Accept return · credit ${esc(rs(c.total))}</button>`;
       const first = body.querySelector('.card'); if (first) first.after(k); else body.prepend(k);
     } catch (er) { }
     return r;
   };
+  const retTo = e => e.customer || e.from || '';
+  const nm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' '), p10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+  function custNames() { const m = new Map(); S.e.forEach(x => { if (x.customer && !m.has(nm(x.customer))) m.set(nm(x.customer), x.customer); }); return [...m.values()].sort().slice(0, 300); }
+  // earlier lists of the same customer (by phone, else by name), and who took them
+  function custHist(e) {
+    const ph = p10(e.phone), n = nm(e.customer); if (!ph && !n) return { n: 0, by: [] };
+    const L = S.e.filter(x => x.id !== e.id && enqKind(x) !== 'return' && (ph ? p10(x.phone) === ph : nm(x.customer) === n));
+    return { n: L.length, by: [...new Set(L.map(x => x.from).filter(Boolean))].slice(0, 6) };
+  }
+  document.addEventListener('change', ev => { const t = ev.target; if (!t || (t.id !== 'ret-c' && t.id !== 'ret-cp')) return; const e = getEnq(openId); if (!e || e.retAt) return;
+    if (t.id === 'ret-c') { e.customer = t.value.trim(); if (!p10(e.phone)) { const m = S.e.find(x => x.id !== e.id && nm(x.customer) === nm(e.customer) && p10(x.phone)); if (m) e.phone = m.phone; } } else e.phone = t.value.trim();
+    save('e', e); renderEnq(); });
   function retText(e) {
     const L = ['*CREDIT NOTE – SALES RETURN*' + (shop.name ? ' – ' + shop.name : '')];
-    if (e.from || e.customer) L.push('To: ' + (e.from || e.customer));
+    if (retTo(e)) L.push('To: ' + retTo(e)); if (e.from && e.from !== retTo(e)) L.push('Brought back by: ' + e.from);
     L.push('Date: ' + fmtD(e.retAt || todayISO())); L.push('');
     e.items.filter(it => it.avail && num(it.qty) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, bOf(it)].filter(Boolean).join(' ')} – ${num(it.qty)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
     L.push(''); L.push('Credit: ' + rs(e.retTot != null ? e.retTot : calc(e).total));
@@ -3655,7 +3674,9 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const e = getEnq(openId); if (!e || e.retAt) return;
     const lines = e.items.filter(it => it.avail && num(it.qty) > 0).map(it => ({ k: skKey(it), qty: r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name }));
     if (!lines.length) { toast('Nothing ticked as returned'); return; }
-    mvPut({ id: 'r-' + e.id, type: 'ret', date: todayISO(), ref: 'Return · ' + (e.from || e.customer || ''), lines });
+    { const c = $('ret-c'), p = $('ret-cp'); if (c) e.customer = c.value.trim(); if (p) e.phone = p.value.trim(); }
+    if (!retTo(e)) { toast('Write the customer this return is credited to'); return; }
+    mvPut({ id: 'r-' + e.id, type: 'ret', date: todayISO(), ref: 'Return · ' + retTo(e) + (e.from && e.from !== retTo(e) ? ' (by ' + e.from + ')' : ''), lines });
     e.retAt = todayISO(); e.retTot = calc(e).total; e.status = 'closed'; save('e', e); renderEnq(); renderEnqs(); toast('Return accepted – stock back in');
   });
 

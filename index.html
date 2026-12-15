@@ -14998,8 +14998,8 @@ function lxStatusB(s) {
   if (r.c == null) { r.c = (document.getElementById('cust-name') || {}).value || ''; r.cp = (document.getElementById('cust-phone') || {}).value || ''; }
   const f = (id, k, ph, t) => `<input id="${id}" data-rt="${k}" value="${esc(r[k] || '')}" placeholder="${ph}" ${t ? 'inputmode="tel"' : ''} style="width:100%;box-sizing:border-box;border:1.5px solid #fecaca;border-radius:10px;padding:9px;font-size:14.5px;margin:3px 0 6px">`;
   return `<div style="border:1.5px solid #fca5a5;background:#fef2f2;border-radius:12px;padding:10px;margin-top:8px"><div style="font-weight:900;color:#b91c1c;margin-bottom:4px">↩️ Whose return is this?</div>
-   <div style="font-size:12px;font-weight:800;color:#7f1d1d">Customer</div>${f('rt-c', 'c', 'Customer name')}${f('rt-cp', 'cp', 'Customer phone', 1)}
-   <div style="font-size:12px;font-weight:800;color:#7f1d1d">Electrician / plumber who brought it</div>${f('rt-e', 'e', 'Name')}${f('rt-ep', 'ep', 'Phone', 1)}
+   <div style="font-size:12px;font-weight:800;color:#7f1d1d">Customer – the return is credited to this customer</div>${f('rt-c', 'c', 'Customer name')}${f('rt-cp', 'cp', 'Customer phone', 1)}
+   <div style="font-size:12px;font-weight:800;color:#7f1d1d">Brought back by (electrician, plumber or their worker – may not be who took it)</div>${f('rt-e', 'e', 'Name')}${f('rt-ep', 'ep', 'Phone', 1)}
    <div style="font-size:12px;font-weight:800;color:#7f1d1d">Sold on bill no. (optional)</div>${f('rt-b', 'b', 'e.g. INV-1042')}</div>`;
  }
  document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-rt]'); if (!t) return; const r = window._v50Ret = window._v50Ret || {}; r[t.dataset.rt] = /p$/.test(t.dataset.rt) ? t.value.replace(/\D/g, '').slice(-10) : t.value; });
