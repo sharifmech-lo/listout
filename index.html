@@ -6046,6 +6046,9 @@ function lxApplyCatalogPrefs() {
 }
 document.addEventListener('change', e => { const t = e.target; if (t && t.id && t.id.startsWith('b-') && t.tagName === 'SELECT') setBrandPref('cat:' + t.id.slice(2), t.value); }, true);
 
+// SS threaded rod comes in 1 m lengths (owner, 15 Dec 2026): choosing SS on the Threaded Rod card sets the unit to Nos (1m)
+document.addEventListener('change', e => { const t = e.target; if (!t || t.id !== 'b-sup-trod') return; const u = document.getElementById('u-sup-trod'); if (!u) return;
+ const want = t.value === 'SS' ? 'Nos (1m)' : 'Nos (2m)'; if (u.value !== want && Array.from(u.options).some(o => o.value === want)) { u.value = want; u.dispatchEvent(new Event('change', { bubbles: true })); } });
 // ================= v37: CATALOG SIZE BLOCKS (PVC Junction Box, PVC Conduit Fittings) =================
 const CAT_SB = {
  jb: { sizeBlock:true, name:'PVC Junction Box', sizes:['20 mm','25 mm','16 mm'], fields:[ { key:'jb', label:'Brand', values:EL_JB_BRANDS, pref:'JB' }, { key:'col', label:'Colour', values:['Black','Ivory'] }, { key:'isi', label:'Standard', values:['ISI','Non ISI'] } ],
@@ -12715,7 +12718,7 @@ V47P.esup = {
  title: 'Electrical Supports', flat: true,
  secs: [ { t: 'Electrical Supports', rows: [
   { k: 'cc', name: 'Slotted C Channel', noBrand: true, units: ['Lengths (2.5m)', 'Meters'], sel: [ { k: 'th', label: 'Thickness', opts: ['1.2 mm', '1.5 mm', '2 mm'] }, { k: 'm', label: 'Material', opts: ['GI', 'SS'] } ], tiles: ['41x21 mm', '41x41 mm'], compact: true, out: c => ({ name: `Slotted C Channel [${c.rs.sel.m}] [${c.rs.sel.th}]`, size: c.tile.v, unit: c.unit }) },
-  { k: 'tr', name: 'Threaded Rod', noBrand: true, units: ['Nos (2m)', 'Nos (1m)'], sel: [ { k: 'm', label: 'Material', opts: ['GI', 'SS', 'MS'] } ], tiles: ['8 mm', '10 mm', '12 mm', '6 mm'], compact: true, out: c => ({ name: 'Threaded Rod', size: c.tile.v, brand: c.rs.sel.m, unit: c.unit }),
+  { k: 'tr', name: 'Threaded Rod', noBrand: true, units: ['Nos (2m)', 'Nos (1m)'], sel: [ { k: 'm', label: 'Material', opts: ['GI', 'SS', 'MS'], onChange: (c, v) => { c.rs.unit = v === 'SS' ? 'Nos (1m)' : 'Nos (2m)'; } } ],   /* SS rod comes in 1 m lengths (owner, 15 Dec 2026) */ tiles: ['8 mm', '10 mm', '12 mm', '6 mm'], compact: true, out: c => ({ name: 'Threaded Rod', size: c.tile.v, brand: c.rs.sel.m, unit: c.unit }),
    link: c => [{ name: 'Shell Anchor Fastener', brand: '', size: c.tile.v, qty: c.qty, unit: 'Nos' }] },
   { k: 'an', name: 'Anchor Bolt / Shell Anchor', noBrand: true, sel: [ { k: 'ty', label: 'Type', opts: ['Anchor Bolt', 'Shell Anchor Fastener'] } ], tiles: ['6 mm', '8 mm', '10 mm', '12 mm'], compact: true, out: c => ({ name: c.rs.sel.ty, size: c.tile.v, unit: 'Nos' }) },
   { k: 'nw', name: 'Nut & Washers', noBrand: true, sel: [ { k: 'm', label: 'Material', opts: ['GI', 'SS', 'MS'] }, { k: 'sz', label: 'Size', opts: ['8 mm', '10 mm', '12 mm', '6 mm'] } ], tiles: ['Nut', 'Washer', 'Heavy Washer'], compact: true, out: c => ({ name: c.tile.v, size: c.rs.sel.sz, brand: c.rs.sel.m, unit: 'Nos' }) },
