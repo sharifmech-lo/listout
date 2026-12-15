@@ -14566,21 +14566,36 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
 // ===================== at Send: ask for customer details once (they go on quotations and invoices); Skip is fine =====================
 (function () {
  const hasCust = () => ((document.getElementById('cust-name') || {}).value || '').trim() || ((document.getElementById('cust-phone') || {}).value || '').trim();
+ // owner, 15 Dec 2026: no customer form when a list starts; at Send only the name and number are asked, right here
  const ask = () => new Promise(res => {
   const w = document.createElement('div'); w.className = 'v50-kind';
-  w.innerHTML = `<div class="bx"><div style="font-size:17px;font-weight:900">👤 Add customer details?</div>
-   <div style="font-size:13px;color:#64748b;margin:4px 0 12px">Name, number and site go on the shop's quotation and bill. You can skip this.</div>
-   <button type="button" class="btn btn-primary btn-block" data-r="add" style="margin-bottom:8px">Add customer details</button>
+  w.innerHTML = `<div class="bx"><div style="font-size:17px;font-weight:900">👤 Customer name &amp; number</div>
+   <div style="font-size:13px;color:#64748b;margin:4px 0 10px">They go on the shop's quotation and bill. You can skip this.</div>
+   <label style="font-size:12px;font-weight:800">Customer name</label><input type="text" id="sq-name" autocomplete="name" placeholder="e.g. Nizam Eranjamav" style="margin-bottom:8px">
+   <label style="font-size:12px;font-weight:800">Mobile number</label><input type="tel" id="sq-phone" inputmode="numeric" maxlength="10" placeholder="e.g. 9847000000" style="margin-bottom:12px">
+   <button type="button" class="btn btn-primary btn-block" data-r="add" style="margin-bottom:8px">Save &amp; send</button>
    <button type="button" class="btn btn-outline btn-block" data-r="skip">Skip – send without</button></div>`;
   document.body.appendChild(w);
-  w.addEventListener('click', e => { const b = e.target.closest('button'); if (e.target === w) { w.remove(); res('cancel'); return; } if (!b) return; w.remove(); res(b.dataset.r); });
+  setTimeout(() => { const n = w.querySelector('#sq-name'); if (n) n.focus(); }, 50);
+  w.addEventListener('click', e => {
+   const b = e.target.closest('button'); if (e.target === w) { w.remove(); res('cancel'); return; } if (!b) return;
+   if (b.dataset.r === 'add') {
+    const nm = w.querySelector('#sq-name').value.trim(), ph = w.querySelector('#sq-phone').value.replace(/\D/g, '').slice(-10);
+    if (!nm && !ph) { toast('Write the name or number, or tap Skip'); return; }
+    if (ph && ph.length !== 10) { toast('Enter a 10-digit mobile number'); return; }
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set('cust-name', nm); set('cust-phone', ph);
+    try { syncDefaultWhatsapp('cust'); } catch (er) { } try { syncTopCustomerBanner(); } catch (er) { } try { lxRenderTo(); } catch (er) { }
+    w.remove(); res('saved'); return;
+   }
+   w.remove(); res(b.dataset.r);
+  });
  });
  const gate = fn => async function () {
   if (!hasCust() && !window._lxCustSkipped) {
    const r = await ask();
-   if (r === 'add') { openNewListModal(true); window._lxCustThen = () => fn.apply(this, arguments); return; }
    if (r === 'cancel') return;
-   window._lxCustSkipped = true;
+   if (r === 'skip') window._lxCustSkipped = true;
   }
   return fn.apply(this, arguments);
  };
@@ -14589,8 +14604,35 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
  coSendAs = gate(coSendAs);
  // after saving the customer from that question, carry on with the send
  const _c = confirmNewList; confirmNewList = function () { const r = _c.apply(this, arguments); const t = window._lxCustThen; window._lxCustThen = null; if (t && hasCust()) setTimeout(t, 300); return r; };
- // a new list asks again
- const _o = openNewListModal; openNewListModal = function (edit) { if (!edit) window._lxCustSkipped = false; return _o.apply(this, arguments); };
+ // a new list asks again; and a new list starts at once, without the customer form (owner, 15 Dec 2026).
+ // "Add customer details" on the Send screen still opens the full form (edit mode).
+ const _o = openNewListModal; openNewListModal = function (edit) {
+  if (!edit) window._lxCustSkipped = false;
+  const r = _o.apply(this, arguments);
+  if (!edit) { confirmNewList(); }
+  return r;
+ };
+})();
+
+// ===================== customer & project details at any time while making the list (owner, 15 Dec 2026) =====================
+// the customer box at the top right of the header opens the details (customer tab and project details tab); the list stays as it is
+(function () {
+ const box = document.getElementById('hdr-cust-right'); if (!box) return;
+ box.style.cursor = 'pointer'; box.title = 'Customer & project details';
+ box.addEventListener('click', () => openNewListModal(true));
+ const _s = syncTopCustomerBanner;
+ syncTopCustomerBanner = function () {
+  const r = _s.apply(this, arguments);
+  const rName = document.getElementById('hdr-right-cust-name');
+  const has = ['cust-name', 'site-loc', 'bldg-cfg'].some(id => ((document.getElementById(id) || {}).value || '').trim());
+  if (!has && hasStartedNewList && rName) {
+   rName.textContent = '👤 + Customer'; rName.style.display = '';
+   rName.style.cssText += ';border:1.5px solid rgba(255,255,255,.7);border-radius:999px;padding:3px 9px';
+   box.style.display = 'flex';
+  } else if (rName) { rName.style.border = ''; rName.style.padding = ''; rName.style.borderRadius = ''; }
+  return r;
+ };
+ const _c = confirmNewList; confirmNewList = function () { const r = _c.apply(this, arguments); try { syncTopCustomerBanner(); } catch (e) { } return r; };
 })();
 
 // ===================== quotations from LO Connect shops arrive here while ListOut is open =====================
