@@ -13467,7 +13467,14 @@ const LX_CONNECT_URL = 'https://sharifmech-lo.github.io/listout/connect/';
 function lcB64(o) { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function lcUnB64(c) { c = String(c).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/=]/g, ''); while (c.length % 4) c += '='; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c), ch => ch.charCodeAt(0)))); }
 function lcOn() { return localStorage.getItem('lo_lc_link') !== '0'; }
-function lcPayload() { const o = lcPayload0(); if (window.LX_INSHOP) { o.f = (window.LX_INSHOP.name || 'Shop staff') + ' · staff'; o.p = ''; } return o; }
+function lcPayload() {
+ const o = lcPayload0(); if (window.LX_INSHOP) { o.f = (window.LX_INSHOP.name || 'Shop staff') + ' · staff'; o.p = ''; }
+ if (o.k === 'return') { const r = window._v50Ret || {}; o.r = { c: r.c || '', cp: r.cp || '', e: r.e || '', ep: r.ep || '', b: r.b || '' };
+  if (!o.c && r.c) { o.c = r.c; o.cp = r.cp || ''; }
+  const w = lxRetWords(r); if (w) o.n = [w, o.n].filter(Boolean).join(' · '); }
+ return o;
+}
+function lxRetWords(r) { r = r || {}; return [r.c && 'Customer: ' + r.c + (r.cp ? ' (' + r.cp + ')' : ''), r.e && 'Electrician: ' + r.e + (r.ep ? ' (' + r.ep + ')' : ''), r.b && 'Bill: ' + r.b].filter(Boolean).join(' · '); }
 function lcPayload0() {
  const v = id => (document.getElementById(id)?.value || '').trim();
  const nb = !!window._v47NoBrand;
@@ -14578,6 +14585,7 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
   return fn.apply(this, arguments);
  };
  lxSendSelected = gate(lxSendSelected);
+ { const _rs = lxSendSelected; lxSendSelected = async function () { if (window._v50Kind === 'return') { const r = window._v50Ret || {}; if (!String(r.c || '').trim() && !String(r.e || '').trim()) { toast('Whose return is it? Write the customer or the electrician'); const i = document.getElementById('rt-c'); if (i) i.focus(); return; } } return _rs.apply(this, arguments); }; }
  coSendAs = gate(coSendAs);
  // after saving the customer from that question, carry on with the send
  const _c = confirmNewList; confirmNewList = function () { const r = _c.apply(this, arguments); const t = window._lxCustThen; window._lxCustThen = null; if (t && hasCust()) setTimeout(t, 300); return r; };
@@ -14980,8 +14988,21 @@ function lxStatusB(s) {
   const k = window._v50Kind, nb = !!window._v47NoBrand, ln = lcOn();
   box.innerHTML = `<div class="co-sec-title">Send as</div><div class="co-seg2" style="grid-template-columns:1fr 1fr 1fr"><button type="button" data-ok="order" class="${k === 'order' ? 'on' : ''}">🛒 Order</button><button type="button" data-ok="rfq" class="${k === 'rfq' ? 'on' : ''}">💬 Quotation</button><button type="button" data-ok="return" class="${k === 'return' ? 'on' : ''}">↩️ Return</button></div>${k === 'return' ? '<div style="font-size:12.5px;color:#9a3412;margin:2px 0 6px">Put the material going back to the shop in this list. The shop checks it and sends a credit note.</div>' : ''}
    <div class="co-sec-title">Brands</div><div class="co-seg2"><button type="button" data-ob="1" class="${!nb ? 'on' : ''}">With Brands</button><button type="button" data-ob="0" class="${nb ? 'on' : ''}">Without Brands</button></div>
+   ${k === 'return' ? retHtml() : ''}
    <label class="lx-to" style="margin-top:6px"><input type="checkbox" data-ol="1" ${ln ? 'checked' : ''}><span class="t"><b>🔗 Add LO Connect link</b><small>In the WhatsApp message, for shops not on LO Connect</small></span></label>`;
  }
+ // a sales return says whose it is: the customer, the electrician who brought it, and the bill it was sold on (15 Dec 2026)
+ function retHtml() {
+  const r = window._v50Ret = window._v50Ret || {};
+  if (r.e == null && !window.LX_INSHOP) { r.e = localStorage.getItem('lo_user_name') || ''; r.ep = (localStorage.getItem('lo_user_phone') || '').replace(/\D/g, '').slice(-10); }
+  if (r.c == null) { r.c = (document.getElementById('cust-name') || {}).value || ''; r.cp = (document.getElementById('cust-phone') || {}).value || ''; }
+  const f = (id, k, ph, t) => `<input id="${id}" data-rt="${k}" value="${esc(r[k] || '')}" placeholder="${ph}" ${t ? 'inputmode="tel"' : ''} style="width:100%;box-sizing:border-box;border:1.5px solid #fecaca;border-radius:10px;padding:9px;font-size:14.5px;margin:3px 0 6px">`;
+  return `<div style="border:1.5px solid #fca5a5;background:#fef2f2;border-radius:12px;padding:10px;margin-top:8px"><div style="font-weight:900;color:#b91c1c;margin-bottom:4px">↩️ Whose return is this?</div>
+   <div style="font-size:12px;font-weight:800;color:#7f1d1d">Customer</div>${f('rt-c', 'c', 'Customer name')}${f('rt-cp', 'cp', 'Customer phone', 1)}
+   <div style="font-size:12px;font-weight:800;color:#7f1d1d">Electrician / plumber who brought it</div>${f('rt-e', 'e', 'Name')}${f('rt-ep', 'ep', 'Phone', 1)}
+   <div style="font-size:12px;font-weight:800;color:#7f1d1d">Sold on bill no. (optional)</div>${f('rt-b', 'b', 'e.g. INV-1042')}</div>`;
+ }
+ document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-rt]'); if (!t) return; const r = window._v50Ret = window._v50Ret || {}; r[t.dataset.rt] = /p$/.test(t.dataset.rt) ? t.value.replace(/\D/g, '').slice(-10) : t.value; });
  function mount() {
   const to = document.getElementById('co-to'), btn = document.querySelector('#view-export button[onclick="lxSendSelected()"]');
   if (!to || !btn) return;
