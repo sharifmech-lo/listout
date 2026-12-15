@@ -6553,7 +6553,7 @@ setTimeout(() => { try { lcPlanCard(); } catch (e) { } lcPlanAlert(); lcDevCount
   const kindOf = e => (typeof enqKind === 'function' ? enqKind(e) : (e.kind || 'rfq'));
   window.lcBuyer = function (cid) {
     const c = cid && getCon(cid); const mk = (c && c.bm) || '', cr = (c && c.bc) || '';
-    const L = S.e.filter(e => e.cid === cid && kindOf(e) !== 'return').sort((a, b) => b.received - a.received).slice(0, 25);
+    const L = S.e.filter(e => e.cid === cid && kindOf(e) !== 'return').sort((a, b) => b.received - a.received).slice(0, 10);
     const orders = L.filter(e => kindOf(e) === 'order' || e.status === 'confirmed').length;
     const asked = L.filter(e => kindOf(e) === 'rfq' && e.status !== 'new').length;
     const base = Math.max(asked, orders), pct = base ? Math.round(orders / base * 100) : 0;
