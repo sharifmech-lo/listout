@@ -11114,6 +11114,7 @@ function v47BuildIndex() {
 _v47Idx = out; return out;
 }
 function v47Search(qRaw) {
+ if (/[\u0D00-\u0D7F]/.test(qRaw || '') && typeof v119MlToEn === 'function') qRaw = v119MlToEn(qRaw);   // v120: Malayalam from the keyboard too
  const q = v47Norm(qRaw).trim(); if (!q) return [];
  if (!_v47Idx) v47BuildIndex();
  const toks = q.split(/[^a-z0-9."\/+-]+/).filter(Boolean);
@@ -11307,20 +11308,29 @@ function v47Voice() {
  if (_v47Rec) { v47VoiceStop(); return; }
  if (!SR || v47IosApp()) { if (q) q.focus(); toast('Tap the 🎤 on your keyboard and speak'); return; }
  const ml = v119Lang() === 'ml';
- let said = '';   // what was heard before the phone paused, kept when listening starts again
+ let said = '', heard = false;   // what was heard before the phone paused, kept when listening starts again
  const start = () => {
-  const r = new SR(); _v47Rec = r; r.lang = ml ? 'ml-IN' : 'en-IN'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  const r = new SR(); _v47Rec = r; r.lang = ml ? 'ml-IN' : 'en-IN'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  r.onaudiostart = () => { heard = true; mic && mic.classList.add('on'); };
   r.onresult = ev => { if (_v47Rec !== r) return; const t = Array.from(ev.results).map(x => x[0].transcript).join(' ');
    if (q) { const all = (said + ' ' + t).trim(); q.value = v47NumWords((ml ? v119MlToEn(all) : all).toLowerCase()); v47SearchRun(); }
    r._last = t; };
   r.onerror = ev => { if (_v47Rec !== r) return; if (ev.error === 'no-speech' || ev.error === 'aborted') return;   // silence: keep listening
-   v47VoiceStop(); toast(ev.error === 'not-allowed' ? 'Allow microphone to use voice search' : ev.error === 'language-not-supported' ? 'Malayalam voice is not on this phone – tap EN' : 'Could not hear — try again'); };
+   v47VoiceStop(); v120KeyMic(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Microphone is blocked for ListOut (' + ev.error + ')' : ev.error === 'language-not-supported' ? 'Malayalam voice is not on this phone' : 'Voice did not start (' + ev.error + ')'); };
   // the phone stops by itself after a pause: start again until the 🎤 is tapped
-  r.onend = () => { if (_v47Rec !== r) return; if (r._last) said = (said + ' ' + r._last).trim(); try { start(); } catch (e) { v47VoiceStop(); } };
+  r.onend = () => { if (_v47Rec !== r) return; if (!heard) { v47VoiceStop(); v120KeyMic('The microphone did not open'); return; }
+   if (r._last) said = (said + ' ' + r._last).trim(); r._last = ''; try { start(); } catch (e) { v47VoiceStop(); } };
   r.start();
  };
- try { mic && mic.classList.add('on'); start(); v47VoiceArm(); toast(ml ? 'Listening (Malayalam) – tap 🎤 to stop' : 'Listening (English) – tap 🎤 to stop'); }
- catch (e) { v47VoiceStop(); if (q) q.focus(); toast('Tap the 🎤 on your keyboard and speak'); }
+ try { mic && mic.classList.add('on'); start(); v47VoiceArm(); toast(ml ? 'Listening (Malayalam) – tap 🎤 to stop' : 'Listening (English) – tap 🎤 to stop');
+  setTimeout(() => { if (_v47Rec && !heard) { v47VoiceStop(); v120KeyMic('The microphone did not open'); } }, 4000); }
+ catch (e) { v47VoiceStop(); v120KeyMic('Voice did not start'); }
+}
+// when the phone's voice service does not open (some phones, apps opened inside another app): the keyboard's own 🎤 works,
+// and Malayalam from it is turned into item words by the search (v120)
+function v120KeyMic(why) {
+ const q = document.getElementById('v47-sq'); if (q) { q.focus(); q.select && q.select(); }
+ toast((why ? why + '. ' : '') + 'Tap the 🎤 on your keyboard and speak – Malayalam works too', 6000);
 }
 // the ML / EN chip beside the mic
 (function () {
