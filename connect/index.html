@@ -5744,6 +5744,41 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   setTimeout(async () => { try { if (inClaude || !ACC || !ACC.main || !shop.code || (shop.info && shop.info.loc) || localStorage.getItem('lc_loc_auto')) return; localStorage.setItem('lc_loc_auto', '1'); const v = await geo(); shop.info = Object.assign({}, shop.info || {}, { loc: v, locAuto: 1 }); putShop(); try { const c = $('info-card'); if (c) c.remove(); window.lcInfoCard && window.lcInfoCard(); } catch (e) { } } catch (e) { } }, 20000); }
 
 
+/* LO Connect: 🧾 Pick items – ListOut's list maker inside LO Connect for the shop's people (15 Dec 2026).
+   Staff pick items, make a list, quotation request, order or sales return, and send it: it lands in the shop's Inbox (the admin),
+   marked with their name. Handwritten lists can still be typed or photographed in Add list. The owner can switch the window off. */
+(function () {
+  const on = () => !(shop.info && shop.info.inshop === false);
+  function tile() {
+    const t = document.querySelector('#tab-add .tiles'); if (!t) return;
+    let b = $('tile-inshop');
+    if (!b) { t.insertAdjacentHTML('afterbegin', `<button class="tile" id="tile-inshop" data-a="inshop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><path d="m17 16 2 2 3-4"/></svg><b>Pick items (ListOut)</b><i>Staff: make a list or return</i></button>`); b = $('tile-inshop'); }
+    b.style.display = on() ? '' : 'none';
+  }
+  function ownerSwitch() {
+    let c = $('inshop-card');
+    if (!ACC || !ACC.main || inClaude) { if (c) c.remove(); return; }
+    if (!c) { $('tab-shop').insertAdjacentHTML('beforeend', '<div class="card" id="inshop-card"></div>'); c = $('inshop-card'); }
+    const h = `<div class="h">🧾 List window for staff</div><label style="display:flex;gap:8px;align-items:flex-start;font-weight:500"><input type="checkbox" id="inshop-on" ${on() ? 'checked' : ''} style="width:auto;margin-top:3px"> <span>Staff can open ListOut's list maker here (Add list → Pick items): pick items, make a list, quotation request, order or sales return, and send it to this shop's Inbox with their name.</span></label>`;
+    if (c._h !== h) { c._h = h; c.innerHTML = h; }
+  }
+  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'inshop-on') { shop.info = Object.assign({}, shop.info || {}, { inshop: ev.target.checked }); putShop(); tile(); toast(ev.target.checked ? 'Staff can use the list window' : 'List window switched off'); } });
+  function open() {
+    if (inClaude) { toast('Open LO Connect from its link (not inside Claude) to use this'); return; }
+    if (!shop.code) { toast('Put the shop online first (My shop → sign in) – lists go to the shop\'s Inbox'); return; }
+    try { localStorage.setItem('lo_inshop', JSON.stringify({ code: shop.code, shop: shop.name || '', phone: shop.phone || '', place: shop.place || '', name: (ACC && (ACC.name || ACC.login)) || 'Shop staff', at: Date.now() })); } catch (e) { }
+    const o = document.createElement('div'); o.id = 'inshop-ov';
+    o.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9000;background:#fff;display:flex;flex-direction:column;overflow:hidden';
+    o.innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--y,#f5c518);color:#1f2937"><b style="flex:1;font-size:14px;line-height:1.25">🏪 List for ${esc(shop.name || 'the shop')}<br><span style="font-weight:500;font-size:12.5px">Send it (order, quotation request or return) – it comes to this shop's Inbox</span></b><button type="button" class="btn bd bs" id="inshop-x" style="flex:none;width:auto;min-width:0">✕ Close</button></div>
+      <iframe src="../?inshop=1" title="ListOut list maker" style="flex:1;border:0;width:100%"></iframe>`;
+    document.body.appendChild(o);
+    o.querySelector('#inshop-x').onclick = () => o.remove();
+  }
+  A.inshop = open;
+  { const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); tile(); ownerSwitch(); return r; }; }
+  setTimeout(() => { tile(); ownerSwitch(); }, 1500);
+})();
+
 /* LO Connect: 📣 Ads – the shop owner makes ads for electricians, plumbers, customers, shops and distributors (15 Dec 2026).
    An ad waits until ListOut gets the payment and approves it (admin page → Ads). */
 (function () {

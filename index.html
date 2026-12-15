@@ -2689,6 +2689,18 @@ function lxCodeEntry(code) {
 const LX_CODE_REQUIRED = true;
 const LX_OWNER_H = '1iri4s974u3';
 function lxAccessOk() { if (!LX_CODE_REQUIRED) return true; try { if (localStorage.getItem('lo_owner') === LX_OWNER_H) return true; } catch (e) {} try { const h = localStorage.getItem('lo_access'); return !!LX_ACCESS.find(a => a.h === h); } catch (e) { return false; } }
+// In the shop (15 Dec 2026): LO Connect opens ListOut in its own window (?inshop=1) for the shop's staff. Their lists go
+// straight to the shop's LO Connect inbox (the shop's admin), marked with the staff member's name. No access code needed there.
+window.LX_INSHOP = (() => { try { if (new URLSearchParams(location.search).get('inshop') !== '1' || window.top === window) return null; const s = JSON.parse(localStorage.getItem('lo_inshop') || 'null'); return s && s.code && Date.now() - s.at < 12 * 36e5 ? s : null; } catch (e) { return null; } })();
+if (window.LX_INSHOP) {
+ const _ok = lxAccessOk; lxAccessOk = function () { return true; };
+ try {
+  const s = window.LX_INSHOP, all = JSON.parse(localStorage.getItem('lo_shops') || '[]');
+  if (!localStorage.getItem('lo_user_name')) localStorage.setItem('lo_user_name', s.name || 'Shop staff');
+  let x = all.find(a => a.lc === s.code); if (!x) { x = { id: 'sh_' + Date.now(), name: s.shop || ('Shop ' + s.code), phone: String(s.phone || '').replace(/\D/g, '').slice(-10), place: s.place || '', type: 'Electrical' }; all.push(x); }
+  x.lc = s.code; x.lcAt = Date.now(); x.staff = true; localStorage.setItem('lo_shops', JSON.stringify(all)); if (x.phone) localStorage.setItem('lo_last_shop', x.phone);
+ } catch (e) { }
+}
 function lxUid() { try { const h = localStorage.getItem('lo_access'); const a = LX_ACCESS.find(x => x.h === h); return a ? ` • ID ${a.n}` : ''; } catch (e) { return ''; } }
 function lxCodeTyped(v) { const a = lxCodeEntry(v); const n = document.getElementById('login-name'); if (a && a.name && n && !n.value.trim()) { n.value = a.name; toast('Welcome, ' + a.name); } }
 function lxShowLogin() {
@@ -13455,7 +13467,8 @@ const LX_CONNECT_URL = 'https://sharifmech-lo.github.io/listout/connect/';
 function lcB64(o) { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 function lcUnB64(c) { c = String(c).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/=]/g, ''); while (c.length % 4) c += '='; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c), ch => ch.charCodeAt(0)))); }
 function lcOn() { return localStorage.getItem('lo_lc_link') !== '0'; }
-function lcPayload() {
+function lcPayload() { const o = lcPayload0(); if (window.LX_INSHOP) { o.f = (window.LX_INSHOP.name || 'Shop staff') + ' · staff'; o.p = ''; } return o; }
+function lcPayload0() {
  const v = id => (document.getElementById(id)?.value || '').trim();
  const nb = !!window._v47NoBrand;
  return {
@@ -13789,6 +13802,7 @@ async function lxShopCodes(force) {
  const all = getShops(); let ch = false;
  for (const s of all) {
   const ph = lxPh(s.phone); if (ph.length !== 10) continue;
+  if (s.staff && s.lc) continue;   // the shop a staff member works in keeps its code
   if (!force && s.lcAt && Date.now() - s.lcAt < (s.lc ? 86400000 : 120000)) continue;
   try {   // one number can have more than one shop account (an old one): use the newest
    const q = await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db, 'shops'), fb.F.where('phone', '==', ph), fb.F.limit(5)));
@@ -13800,7 +13814,7 @@ async function lxShopCodes(force) {
 }
 const lxKey = s => s.id || lxPh(s.phone);
 const lxCustWa = () => lxPh(document.getElementById('cust-whatsapp')?.value || document.getElementById('cust-phone')?.value);
-const lxAlsoWa = () => (localStorage.getItem('lo_also_wa') || '1') === '1';
+const lxAlsoWa = () => !window.LX_INSHOP && (localStorage.getItem('lo_also_wa') || '1') === '1';   // in the shop window lists go only to the shop's inbox
 function lxRenderTo() { setTimeout(() => { try { v47NavSync(); } catch (e) { } }, 0); return lxRenderTo0.apply(this, arguments); }
 function lxRenderTo0() {
  const box = document.getElementById('co-to'); if (!box) return;
@@ -16857,8 +16871,8 @@ window.LOADS_CFG = {
     let codes = []; try { codes = (JSON.parse(localStorage.getItem('lo_shops') || '[]') || []).map(s => s && s.lc).filter(Boolean); } catch (e) { }
     return { trade: c.trade || '', place: c.place || '', ll: a ? { lat: +a[1], lng: +a[2] } : null, codes };
   },
-  mount: () => document.getElementById('view-catalog'), before: m => document.getElementById('home-mylists-row') || m.firstElementChild,
-  mountItems: () => { const v = document.getElementById('view-list'); return v && v.querySelector(':scope > .card'); },
+  mount: () => window.LX_INSHOP ? null : document.getElementById('view-catalog'), before: m => document.getElementById('home-mylists-row') || m.firstElementChild,
+  mountItems: () => { if (window.LX_INSHOP) return null; const v = document.getElementById('view-list'); return v && v.querySelector(':scope > .card'); },
   beforeItems: m => document.getElementById('list-empty') || m.children[1] || null,
   items: () => (typeof cart !== 'undefined' ? cart : []).map(i => [i.name, i.brand, i.size].filter(Boolean).join(' '))
 };
