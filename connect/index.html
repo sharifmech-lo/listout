@@ -654,16 +654,16 @@ function score(it, p) {
   const sa = nsz(it.size), sb = nsz(p.size); if (sa && sb) sc += sa === sb ? 0.3 : -0.6; else if (sa !== sb) sc -= 0.1;
   // brand (owner, 15 Dec 2026: a Supreme pipe from ListOut was quoted as a Star or Astral pipe). Many price lists keep the brand in the
   // item name ("STAR PVC PIPE 6KG") with no brand column, so the name is read for it too. Same brand: plus; another brand: no match.
-  const bk = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const ba = bk(it.brand);
-  if (ba) {
-    const bb = bk(p.brand), pn = toks(p.name).map(bk);
-    const same = (bb && (bb === ba || bb.startsWith(ba) || ba.startsWith(bb))) || pn.some(t => t.length >= 2 && (t === ba || (t.length >= 4 && (t.startsWith(ba) || ba.startsWith(t)))));
-    if (same) sc += 0.3;
-    else if (bb || pn.some(t => shopBrands().has(t))) sc -= 0.9;   // another brand's item
-    else sc -= 0.05;                                                // the shop item has no brand at all
-  }
+  const ba = bkey(it.brand);
+  if (ba) sc += sameBrand(ba, p) ? 0.3 : -0.9;   // another brand's item (or one with no brand) is never the match
   return sc;
+}
+const bkey = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// the shop item's brand: its brand column, or a known brand word in its name ("STAR PVC PIPE 6KG")
+function brandOfShop(p) { const bb = bkey(p.brand); if (bb) return bb; const t = toks(p.name).map(bkey).find(w => shopBrands().has(w)); return t || ''; }
+function sameBrand(ba, p) {
+  const bb = bkey(p.brand), pn = toks(p.name).map(bkey);
+  return !!((bb && (bb === ba || bb.startsWith(ba) || ba.startsWith(bb))) || pn.some(t => t.length >= 2 && (t === ba || (t.length >= 4 && (t.startsWith(ba) || ba.startsWith(t))))));
 }
 // the brands this shop's price list has (brand column, and the first word of names that start with a known brand)
 let _shopBr = null, _shopBrN = -1;
@@ -674,7 +674,15 @@ function shopBrands() {
   _shopBrN = S.p.length; return _shopBr;
 }
 function ranked(it, n) { return S.p.map(p => ({ p, s: score(it, p) })).filter(x => x.s > 0.15).sort((a, b) => b.s - a.s).slice(0, n); }
-function bestMatch(it) { const r = ranked(it, 1)[0]; return r && r.s >= 0.62 ? r.p : null; }
+// the price is filled only for exactly what came in the list (owner, 15 Dec 2026): same size, and the same brand when the list names one.
+// With no brand in the list, it is filled only when the shop's close matches are all of one brand; otherwise the shop chooses.
+function bestMatch(it) {
+  const r = ranked(it, 6), top = r[0]; if (!top || top.s < 0.62) return null;
+  const sa = nsz(it.size), sb = nsz(top.p.size); if (sa && sa !== sb) return null;
+  if (bkey(it.brand)) return sameBrand(bkey(it.brand), top.p) ? top.p : null;
+  const near = r.filter(x => x.s >= top.s - 0.12), brands = new Set(near.map(x => brandOfShop(x.p)));
+  return brands.size > 1 ? null : top.p;
+}
 function applyMatch(it, p, how) { it.price = p.price; it.matched = p.id; it.how = how; if (p.gst != null && p.gst !== '') it.gst = p.gst; if (!it.unit && p.unit) it.unit = p.unit; }
 function autoFill(e, onlyEmpty) { let n = 0; e.items.forEach(it => { if (onlyEmpty && it.price !== '') return; const m = bestMatch(it); if (m) { applyMatch(it, m, 'auto'); n++; } }); return n; }
 
