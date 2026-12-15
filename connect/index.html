@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261215-1300">
+<meta name="lo-build" content="20261215-1320">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2706,6 +2706,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && cos
 { const _ra2 = renderAll; renderAll = function () { const r = _ra2.apply(this, arguments); try { costBtn(); } catch (e) { } return r; }; }
 (function () { const st0 = document.createElement('style'); st0.textContent = '#ev-sum [data-a="copyQ"]{display:none!important}#ev-sum .g3:has([data-a="copyQ"]){grid-template-columns:repeat(2,minmax(0,1fr))}'; document.head.appendChild(st0); })();   // quotations go only as image or PDF for now – no text
 (function () { const st = document.createElement('style'); st.textContent = '#cost-eye{white-space:nowrap;min-width:38px;padding:6px 9px!important;font-size:17px!important}#cost-eye.on{background:#b91c1c;color:#fff;border-color:#b91c1c}'; document.head.appendChild(st); })();
+{ const box = $('tab-shop'); if (box && !$('tpl-card')) box.insertAdjacentHTML('beforeend', '<div class="card" id="tpl-card"><div class="row"><div><div class="h">📋 Item master template</div><div class="mu">Excel sheet to list your items (name, material, size, brand, series, unit, GST, rates, stock). Fill it and keep it for import.</div></div><a class="btn bo bs" href="LO-Item-Master-Template.xlsx" download="LO Item Master Template.xlsx" style="flex:0 0 auto;text-decoration:none">⬇ Excel</a></div></div>'); }
 { const box = $('tab-shop'); if (box && !$('upd-card')) box.insertAdjacentHTML('beforeend', '<div class="card" id="upd-card"><div class="row"><div><div class="h">App version</div><div class="mu">' + esc((document.querySelector('meta[name=lo-build]') || {}).content || '') + '</div></div><button class="btn bo bs" onclick="loCheckUpdate()" style="flex:0 0 auto">🔄 Check for updates</button></div></div>'); }
 /* ---- tell the ListOut user when their quotation is ready (they see it next time ListOut is open) ---- */
 { const _wq = writeQuoteLink; writeQuoteLink = function (e) {
