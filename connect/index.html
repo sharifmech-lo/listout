@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-0530">
+<meta name="lo-build" content="20261216-0600">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6543,6 +6543,67 @@ setTimeout(() => { try { lcPlanCard(); } catch (e) { } lcPlanAlert(); lcDevCount
     const e = getEnq(openId); if (!e || !rows(e).length) return;
     ev.preventDefault(); ev.stopImmediatePropagation(); open();
   }, true);
+})();
+
+/* 16 Dec 2026: how likely a list turns into an order – a mark on every enquiry, from that electrician's own history in this shop.
+   🟢 orders often · 🟡 sometimes · 🔴 mostly asks rates only (to compare) · ⚪ new, not enough history.
+   The shop can add: credit (clearing old dues / credit stopped) and its own mark (always quote / don't quote). Kept on the contact. */
+(function () {
+  if (typeof S === 'undefined' || typeof enqCard !== 'function') return;
+  const kindOf = e => (typeof enqKind === 'function' ? enqKind(e) : (e.kind || 'rfq'));
+  window.lcBuyer = function (cid) {
+    const c = cid && getCon(cid); const mk = (c && c.bm) || '', cr = (c && c.bc) || '';
+    const L = S.e.filter(e => e.cid === cid && kindOf(e) !== 'return').sort((a, b) => b.received - a.received).slice(0, 25);
+    const orders = L.filter(e => kindOf(e) === 'order' || e.status === 'confirmed').length;
+    const asked = L.filter(e => kindOf(e) === 'rfq' && e.status !== 'new').length;
+    const base = Math.max(asked, orders), pct = base ? Math.round(orders / base * 100) : 0;
+    const lastO = L.find(e => kindOf(e) === 'order' || e.status === 'confirmed');
+    const st = { orders, asked, pct, lists: L.length, last: lastO ? lastO.received : 0 };
+    let lv, why;
+    if (mk === 'g') { lv = 'g'; why = 'You marked: always quote'; }
+    else if (mk === 'r') { lv = 'r'; why = "You marked: don't quote"; }
+    else if (cr === 'stop') { lv = 'r'; why = 'Credit stopped'; }
+    else if (base < 3) { lv = cr === 'clearing' ? 'y' : 'n'; why = base ? `${orders} order${orders === 1 ? '' : 's'} from ${base} quote${base === 1 ? '' : 's'} – not enough yet` : 'First lists – no history yet'; }
+    else { lv = pct >= 40 ? 'g' : pct >= 15 ? 'y' : 'r'; why = `${orders} order${orders === 1 ? '' : 's'} from ${base} quotes (${pct}%)`; if (cr === 'clearing' && lv === 'r') lv = 'y'; }
+    if (cr === 'clearing' && mk !== 'r') why += ' · clearing old dues';
+    return { lv, why, st, mk, cr };
+  };
+  const LBL = { g: ['🟢', 'Orders often', '#dcfce7', '#166534'], y: ['🟡', 'Sometimes orders', '#fef9c3', '#854d0e'], r: ['🔴', 'Mostly asks rates only', '#fee2e2', '#991b1b'], n: ['⚪', 'New – no history', '#f1f5f9', '#475569'] };
+  const pill = b => { const l = LBL[b.lv]; return `<span class="badge" style="background:${l[2]};color:${l[3]}">${l[0]} <span>${l[1]}</span></span>`; };
+  // list card
+  const _card = enqCard;
+  enqCard = function (e) {
+    let h = _card.apply(this, arguments);
+    if (kindOf(e) !== 'rfq' || !e.cid) return h;
+    const b = lcBuyer(e.cid);
+    return h.replace(/(<div class="mu">\d+ items · )/, `<div style="margin:3px 0 1px">${pill(b)}</div>$1`);
+  };
+  // enquiry view
+  const _re = renderEnq;
+  renderEnq = function () {
+    const r = _re.apply(this, arguments);
+    try {
+      const e = getEnq(openId); const body = $('ev-body'); if (!e || !body || !e.cid || kindOf(e) === 'return') return r;
+      const b = lcBuyer(e.cid), l = LBL[b.lv], c = getCon(e.cid) || {};
+      const adv = { g: 'Quote this list – this person usually buys.', y: 'Your choice – quote if you have time or want the customer.', r: 'Mostly compares rates and buys only some items – quote only if you want to.', n: 'New buyer – quote, and see.' }[b.lv];
+      body.insertAdjacentHTML('afterbegin', `<div class="card" id="lc-buyer" style="border:1.5px solid ${l[3]}33;background:${l[2]}"><div class="row" style="align-items:center"><div style="flex:1"><div class="h" style="color:${l[3]}">${l[0]} <span>${esc(l[1])}</span></div><div class="mu">${esc(b.why)}${b.st.last ? ' · last order ' + esc(new Date(b.st.last).toLocaleDateString('en-IN')) : ''}</div></div></div>
+        <div class="mu" style="margin-top:4px;color:${l[3]}">${esc(adv)}</div>
+        <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="lcb-cr">Credit</label><select id="lcb-cr"><option value="">Normal</option><option value="clearing" ${b.cr === 'clearing' ? 'selected' : ''}>Clearing old dues</option><option value="stop" ${b.cr === 'stop' ? 'selected' : ''}>Credit stopped</option></select></div>
+        <div><label style="margin-top:0" for="lcb-mk">My mark</label><select id="lcb-mk"><option value="">Auto (from history)</option><option value="g" ${b.mk === 'g' ? 'selected' : ''}>🟢 Always quote</option><option value="r" ${b.mk === 'r' ? 'selected' : ''}>🔴 Don't quote</option></select></div></div>
+        <div class="mu" style="margin-top:6px">For ${esc(c.name || e.from || 'this person')} – all their lists.${b.lv === 'r' ? ' Not quoting? Set Status to Closed.' : ''}</div></div>`);
+      const setC = (k, v) => { const cc = getCon(e.cid); if (!cc) return; cc[k] = v; save('c', cc); renderEnq(); try { renderEnqs(); } catch (er) { } };
+      $('lcb-cr').onchange = ev => setC('bc', ev.target.value);
+      $('lcb-mk').onchange = ev => setC('bm', ev.target.value);
+      if (typeof window.lcTranslate === 'function') try { window.lcTranslate($('lc-buyer')); } catch (er) { }
+    } catch (er) { console.error(er); }
+    return r;
+  };
+  const W = { 'Orders often': 'ഓർഡർ ചെയ്യുന്ന ആൾ', 'Sometimes orders': 'ചിലപ്പോൾ ഓർഡർ ചെയ്യും', 'Mostly asks rates only': 'റേറ്റ് മാത്രം ചോദിക്കുന്ന ആൾ', 'New – no history': 'പുതിയ ആൾ – മുൻ വിവരമില്ല',
+    'Credit': 'ക്രെഡിറ്റ്', 'Normal': 'സാധാരണ', 'Clearing old dues': 'പഴയ കുടിശ്ശിക തീർത്തുകൊണ്ടിരിക്കുന്നു', 'Credit stopped': 'ക്രെഡിറ്റ് നിർത്തി', 'My mark': 'എന്റെ മാർക്ക്', 'Auto (from history)': 'ഓട്ടോ (മുൻ വിവരം നോക്കി)', '🟢 Always quote': '🟢 എപ്പോഴും ക്വട്ടേഷൻ കൊടുക്കുക', "🔴 Don't quote": '🔴 ക്വട്ടേഷൻ വേണ്ട',
+    'Quote this list – this person usually buys.': 'ക്വട്ടേഷൻ കൊടുക്കുക – ഇദ്ദേഹം സാധാരണ വാങ്ങുന്ന ആളാണ്.', 'Your choice – quote if you have time or want the customer.': 'നിങ്ങളുടെ തീരുമാനം – സമയമുണ്ടെങ്കിലോ കസ്റ്റമറെ വേണമെങ്കിലോ ക്വട്ടേഷൻ കൊടുക്കാം.',
+    'Mostly compares rates and buys only some items – quote only if you want to.': 'മിക്കവാറും റേറ്റ് താരതമ്യം ചെയ്യാൻ മാത്രം; കുറച്ച് ഐറ്റം മാത്രം വാങ്ങും – വേണമെങ്കിൽ മാത്രം ക്വട്ടേഷൻ കൊടുക്കുക.', 'New buyer – quote, and see.': 'പുതിയ ആൾ – ക്വട്ടേഷൻ കൊടുത്ത് നോക്കാം.',
+    'You marked: always quote': 'നിങ്ങൾ മാർക്ക് ചെയ്തു: എപ്പോഴും ക്വട്ടേഷൻ', "You marked: don't quote": 'നിങ്ങൾ മാർക്ക് ചെയ്തു: ക്വട്ടേഷൻ വേണ്ട', 'First lists – no history yet': 'ആദ്യ ലിസ്റ്റുകൾ – മുൻ വിവരമില്ല' };
+  setTimeout(() => { try { if (window.LC_ML) Object.assign(window.LC_ML, W); } catch (e) { } try { renderEnqs(); } catch (e) { } }, 0);
 })();
 
 }
