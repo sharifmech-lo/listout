@@ -11124,15 +11124,25 @@ function v47Search(qRaw) {
   else wordToks.push(t);
  }
  const res = [];
- _v47Idx.forEach(e => {
-  if (!wordToks.length) return;
-  if (!wordToks.every(w => v47TokMatch(w, e.words) || (e.sizes || []).some(s => v47SizeKey(s).includes(w)))) return;
+ // v119: a brand said or typed ("supreme pipe", "finolex wire") matches the item's brands; and when no item has every word,
+ // items with all but one word are shown (spoken lists carry extra words like "pipe" in "pvc pipe bend")
+ const isBrand = (w, e) => w.length >= 3 && (e.brands || []).some(b => String(b).toLowerCase().replace(/[^a-z0-9]/g, '').startsWith(w));
+ const coreSz = sizeToks.some(t => /core$/.test(t));   // "2 core wire": the multi-core items are named cable
+ const hit = (w, e) => (coreSz && w === 'wire' && e.words.includes('cable')) || v47TokMatch(w, e.words) || (e.sizes || []).some(s => v47SizeKey(s).includes(w)) || isBrand(w, e);
+ let need = wordToks.length;
+ const pass = () => _v47Idx.forEach(e => {
+  if (!wordToks.length && !sizeToks.some(t => e.nflat.includes(t.replace(/[^a-z0-9]/g, '')))) return;   // only a size like "2 core"
+  if (wordToks.length && wordToks.filter(w => hit(w, e)).length < need) return;
+  if (need < wordToks.length && !wordToks.some(w => v47TokMatch(w, e.nwords))) return;
   let size = '';
   if (sizeToks.length) { const keys = (e.sizes || []).map(v47SizeKey); const sk = sizeToks.map(s => s.replace(/"$/, '')); const hit = (e.sizes || []).find((s, k) => sk.some(x => keys[k] === x || keys[k] === x + 'mm' || keys[k] === x + '"' || keys[k].replace(/"$/, '') === x || keys[k].startsWith(x + 'x') || keys[k] === x + 'a' || keys[k] === x + 'sqmm')); if (hit) size = hit; }
   const exact = wordToks.filter(w => e.nwords.includes(w)).length * 3 + wordToks.filter(w => e.words.includes(w)).length;
-  const nameNum = sizeToks.filter(t => e.nflat.includes(t.replace(/[^a-z0-9]/g, ''))).length * 3;
-  res.push({ e, size, score: exact + nameNum + (size ? 4 : 0) - e.name.length / 100 });
+  const nameNum = sizeToks.filter(t => { const k = t.replace(/[^a-z0-9]/g, ''); return e.nflat.includes(k) || (/mm$/.test(k) && e.nflat.includes(k.replace(/mm$/, 'sqmm'))); }).length * (coreSz ? 6 : 4);
+  const brand = wordToks.some(w => isBrand(w, e)) ? 2 : 0, allw = wordToks.filter(w => hit(w, e)).length;
+  res.push({ e, size, score: exact + nameNum + brand + allw * 2 + (size ? 4 : 0) - e.name.length / 100 });
  });
+ pass();
+ if (!res.length && wordToks.length >= 2) { need = wordToks.length - 1; pass(); }
  res.sort((a, b) => b.score - a.score);
  const items = res.slice(0, 12).map(r => ({ kind: 'item', e: r.e, size: r.size }));
  const qq = String(qRaw || '').trim().toLowerCase();
@@ -11233,7 +11243,7 @@ async function v47QuickAddGo() {
  toast(`Added: ${name} ${ent.size !== '-' ? ent.size : ''} – ${qty} ${e.unit}`);
 }
 // ---- 126: voice search ----
-// v57: never let the mic hang. Stops after 8 s of silence, stops when anything else is tapped,
+// v57: never let the mic hang. Stops when anything else is tapped (v119: no 8-second cut),
 // and on an iPhone home-screen app (where Apple's voice engine often hangs) uses the keyboard mic instead.
 let _v47Rec = null, _v47RecT = null;
 function v47IosApp() {
@@ -11247,23 +11257,81 @@ function v47VoiceStop() {
  const mic = document.getElementById('v47-mic'); mic && mic.classList.remove('on');
  if (r) { try { r.onresult = r.onerror = r.onend = null; r.abort(); } catch (e) { try { r.stop(); } catch (e2) {} } }
 }
-function v47VoiceArm() { clearTimeout(_v47RecT); _v47RecT = setTimeout(() => { if (_v47Rec) { v47VoiceStop(); toast('Could not hear — try again'); } }, 8000); }
+// v119 (owner, 15 Dec 2026): Malayalam too, and no 8-second cut. Listens until the 🎤 is tapped again (or 90 s), in Malayalam
+// (ml-IN) or English – the small ML / EN chip beside the mic switches it. Malayalam words are turned into the English item words.
+const V119_ML = [
+ ['ഒരു', '1'], ['ഒന്നര', '1.5'], ['രണ്ടര', '2.5'], ['ഒന്നേകാൽ', '1.25'],
+ ['സിപിവിസി', 'cpvc'], ['പിവിസി', 'pvc'], ['പിപിആർ', 'ppr'], ['യുപിവിസി', 'upvc'], ['എഎസ്ടിഎം', 'astm'], ['എ എസ് ടി എം', 'astm'], ['ജിഐ', 'gi'], ['എംസിബി', 'mcb'], ['ആർസിസിബി', 'rccb'], ['ഇഎൽസിബി', 'elcb'], ['എൽഇഡി', 'led'], ['ഡിബി', 'db'],
+ ['പൈപ്പുകൾ', 'pipe'], ['പൈപ്പ്', 'pipe'], ['പൈപ്പ', 'pipe'], ['വയറുകൾ', 'wire'], ['വയർ', 'wire'], ['വയറ്', 'wire'], ['കേബിൾ', 'cable'], ['കേബിള്', 'cable'], ['കോർ', 'core'], ['കോറ്', 'core'], ['ഫ്ലാറ്റ്', 'flat'], ['ഫ്ലെക്സിബിൾ', 'flexible'],
+ ['എൽബോ', 'elbow'], ['എൽബൊ', 'elbow'], ['ബെൻഡ്', 'bend'], ['ടീ', 'tee'], ['കപ്ലർ', 'coupler'], ['കപ്ലിംഗ്', 'coupling'], ['സോക്കറ്റ്', 'socket'], ['റിഡ്യൂസർ', 'reducer'], ['റെഡ്യൂസർ', 'reducer'], ['ബുഷ്', 'bush'], ['ക്യാപ്പ്', 'cap'], ['പ്ലഗ്', 'plug'], ['യൂണിയൻ', 'union'], ['നിപ്പിൾ', 'nipple'], ['ക്ലാമ്പ്', 'clamp'], ['ക്ലിപ്പ്', 'clip'], ['സാഡിൽ', 'saddle'], ['ബ്രാസ്', 'brass'], ['ത്രെഡ്', 'thread'], ['എംടിഎ', 'mta'], ['എഫ്ടിഎ', 'fta'],
+ ['വാൽവ്', 'valve'], ['ബോൾ', 'ball'], ['ഗേറ്റ്', 'gate'], ['ടാപ്പ്', 'tap'], ['പൈലർ ടാപ്പ്', 'pillar tap'], ['കോക്ക്', 'cock'], ['ആംഗിൾ', 'angle'], ['ഷവർ', 'shower'], ['മിക്സർ', 'mixer'], ['ബേസിൻ', 'basin'], ['ക്ലോസറ്റ്', 'closet'], ['ടാങ്ക്', 'tank'], ['ഫ്ലോട്ട്', 'float'], ['ട്രാപ്പ്', 'trap'], ['ഗ്രേറ്റിംഗ്', 'grating'], ['സൊല്യൂഷൻ', 'solvent'], ['സോൾവെന്റ്', 'solvent'], ['ടെഫ്ലോൺ', 'teflon'], ['ടേപ്പ്', 'tape'],
+ ['സ്വിച്ചുകൾ', 'switch'], ['സ്വിച്ച്', 'switch'], ['സോക്കറ്റ്', 'socket'], ['ബോക്സ്', 'box'], ['ബോർഡ്', 'board'], ['പ്ലേറ്റ്', 'plate'], ['മോഡുലാർ', 'modular'], ['ബൾബ്', 'bulb'], ['ലൈറ്റ്', 'light'], ['ട്യൂബ്', 'tube'], ['പാനൽ', 'panel'], ['ഫാൻ', 'fan'], ['സീലിംഗ്', 'ceiling'], ['എക്സ്ഹോസ്റ്റ്', 'exhaust'], ['റെഗുലേറ്റർ', 'regulator'], ['ഹോൾഡർ', 'holder'], ['കോൺഡ്യൂട്ട്', 'conduit'], ['കൺഡ്യൂട്ട്', 'conduit'], ['ബെൽ', 'bell'], ['ഇൻഡിക്കേറ്റർ', 'indicator'], ['ഐസൊലേറ്റർ', 'isolator'], ['ചേഞ്ച് ഓവർ', 'changeover'], ['എർത്തിംഗ്', 'earthing'], ['ലഗ്', 'lug'], ['ഗ്ലാൻഡ്', 'gland'], ['ടൈ', 'tie'],
+ ['ഇഞ്ച്', 'inch'], ['ഇഞ്ചിന്റെ', 'inch'], ['എംഎം', 'mm'], ['എം എം', 'mm'], ['സ്ക്വയർ', 'sq'], ['മീറ്റർ', 'm'], ['മീറ്ററ്', 'm'], ['അര', 'half'], ['മുക്കാൽ', '0.75'], ['കാൽ', 'quarter'], ['കിലോ', 'kg'], ['കെജി', 'kg'], ['ഗേജ്', 'gauge'], ['വാട്ട്', 'watt'], ['ആമ്പ്', 'amp'], ['ആംപിയർ', 'amp'], ['പോയിന്റ്', 'point'],
+ ['സുപ്രീം', 'supreme'], ['ആസ്ട്രൽ', 'astral'], ['അസ്ട്രൽ', 'astral'], ['ഫിനോലക്സ്', 'finolex'], ['ഫിനൊലക്സ്', 'finolex'], ['പ്രിൻസ്', 'prince'], ['അശീർവാദ്', 'ashirvad'], ['ആശീർവാദ്', 'ashirvad'], ['പോളിക്യാബ്', 'polycab'], ['വി ഗാർഡ്', 'v-guard'], ['വിഗാർഡ്', 'v-guard'], ['ഹാവൽസ്', 'havells'], ['ആങ്കർ', 'anchor'], ['ലെഗ്രാൻഡ്', 'legrand'], ['സ്നൈഡർ', 'schneider'], ['ജാഗ്വാർ', 'jaquar'], ['ഹിൻഡ്വെയർ', 'hindware'], ['സെറ', 'cera'], ['പാരിവെയർ', 'parryware'], ['ആർ ആർ', 'rr'], ['കെഇഐ', 'kei'], ['ക്രോംപ്ടൺ', 'crompton'], ['ബജാജ്', 'bajaj'], ['ഓറിയന്റ്', 'orient'], ['ഉഷ', 'usha'], ['ഫിലിപ്സ്', 'philips'], ['വിപ്രോ', 'wipro'], ['സിസ്ക', 'syska'],
+];
+// any Malayalam letters left over are written in English letters, so a brand or word said in English still finds the item
+const V119_C = { 'ക': 'k', 'ഖ': 'kh', 'ഗ': 'g', 'ഘ': 'gh', 'ങ': 'ng', 'ച': 'ch', 'ഛ': 'chh', 'ജ': 'j', 'ഝ': 'jh', 'ഞ': 'nj', 'ട': 't', 'ഠ': 'th', 'ഡ': 'd', 'ഢ': 'dh', 'ണ': 'n', 'ത': 'th', 'ഥ': 'th', 'ദ': 'd', 'ധ': 'dh', 'ന': 'n', 'പ': 'p', 'ഫ': 'f', 'ബ': 'b', 'ഭ': 'bh', 'മ': 'm', 'യ': 'y', 'ര': 'r', 'റ': 'r', 'ല': 'l', 'ള': 'l', 'ഴ': 'zh', 'വ': 'v', 'ശ': 'sh', 'ഷ': 'sh', 'സ': 's', 'ഹ': 'h' };
+const V119_V = { 'അ': 'a', 'ആ': 'aa', 'ഇ': 'i', 'ഈ': 'ee', 'ഉ': 'u', 'ഊ': 'oo', 'ഋ': 'ru', 'എ': 'e', 'ഏ': 'e', 'ഐ': 'ai', 'ഒ': 'o', 'ഓ': 'o', 'ഔ': 'au' };
+const V119_S = { 'ാ': 'a', 'ി': 'i', 'ീ': 'ee', 'ു': 'u', 'ൂ': 'oo', 'ൃ': 'ru', 'െ': 'e', 'േ': 'e', 'ൈ': 'ai', 'ൊ': 'o', 'ോ': 'o', 'ൌ': 'au', 'ൗ': 'au', 'ം': 'm', 'ഃ': 'h' };
+const V119_CH = { 'ൺ': 'n', 'ൻ': 'n', 'ർ': 'r', 'ൽ': 'l', 'ൾ': 'l', 'ൿ': 'k' };
+function v119Translit(w) {
+ let o = '';
+ for (let i = 0; i < w.length; i++) {
+  const c = w[i], nx = w[i + 1];
+  if (V119_C[c]) { o += V119_C[c]; if (nx === '്') { i++; if (i === w.length - 1) o += ''; } else if (V119_S[nx]) { o += V119_S[nx]; i++; } else o += 'a'; }
+  else if (V119_V[c]) o += V119_V[c]; else if (V119_S[c]) o += V119_S[c]; else if (V119_CH[c]) o += V119_CH[c]; else if (c === '്') { } else o += c;
+ }
+ return o;
+}
+function v119MlToEn(t) {
+ const NUM = typeof V48_NUM === 'object' ? V48_NUM : {};
+ let s = ' ' + String(t || '').replace(/\s+/g, ' ') + ' ';
+ V119_ML.filter(x => x[0].includes(' ')).forEach(([w, e]) => { s = s.split(' ' + w + ' ').join(' ' + e + ' '); });   // phrases like "എം എം"
+ const dict = V119_ML.filter(x => !x[0].includes(' ')).sort((a, b) => b[0].length - a[0].length);
+ return s.trim().split(' ').map(w => {
+  if (!/[ഀ-ൿ]/.test(w)) return w;
+  if (NUM[w] != null) return String(NUM[w]);
+  const ex = dict.find(x => x[0] === w); if (ex) return ex[1];
+  const pre = dict.find(x => x[0].length >= 3 && w.startsWith(x[0])); if (pre) return pre[1];   // പൈപ്പിന്റെ → pipe
+  const n = Object.keys(NUM).find(k => k.length >= 3 && w.startsWith(k)); if (n) return String(NUM[n]);
+  return v119Translit(w);
+ }).join(' ').replace(/\b0\.5 inch\b/g, 'half inch').replace(/\b0\.75 inch\b/g, '3/4"').replace(/\b0\.25 inch\b/g, '1/4"');
+}
+const v119Lang = () => { try { return localStorage.getItem('lo_srch_lang') === 'en' ? 'en' : 'ml'; } catch (e) { return 'ml'; } };
+function v47VoiceArm() { clearTimeout(_v47RecT); _v47RecT = setTimeout(() => { if (_v47Rec) v47VoiceStop(); }, 90000); }   // safety only: 90 s
 function v47Voice() {
  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; const mic = document.getElementById('v47-mic');
  const q = document.getElementById('v47-sq');
  if (_v47Rec) { v47VoiceStop(); return; }
  if (!SR || v47IosApp()) { if (q) q.focus(); toast('Tap the 🎤 on your keyboard and speak'); return; }
- try {
-  const r = new SR(); _v47Rec = r; r.lang = 'en-IN'; r.interimResults = true; r.maxAlternatives = 1;
-  mic && mic.classList.add('on');
-  r.onresult = ev => { if (_v47Rec !== r) return; const t = Array.from(ev.results).map(x => x[0].transcript).join(' '); if (q) { q.value = v47NumWords(t.toLowerCase()); v47SearchRun(); } v47VoiceArm(); };
-  r.onerror = ev => { if (_v47Rec !== r) return; v47VoiceStop(); toast(ev.error === 'not-allowed' ? 'Allow microphone to use voice search' : 'Could not hear — try again'); };
-  r.onend = () => { if (_v47Rec === r) v47VoiceStop(); };
-  r.start(); v47VoiceArm();
- } catch (e) { v47VoiceStop(); if (q) q.focus(); toast('Tap the 🎤 on your keyboard and speak'); }
+ const ml = v119Lang() === 'ml';
+ let said = '';   // what was heard before the phone paused, kept when listening starts again
+ const start = () => {
+  const r = new SR(); _v47Rec = r; r.lang = ml ? 'ml-IN' : 'en-IN'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  r.onresult = ev => { if (_v47Rec !== r) return; const t = Array.from(ev.results).map(x => x[0].transcript).join(' ');
+   if (q) { const all = (said + ' ' + t).trim(); q.value = v47NumWords((ml ? v119MlToEn(all) : all).toLowerCase()); v47SearchRun(); }
+   r._last = t; };
+  r.onerror = ev => { if (_v47Rec !== r) return; if (ev.error === 'no-speech' || ev.error === 'aborted') return;   // silence: keep listening
+   v47VoiceStop(); toast(ev.error === 'not-allowed' ? 'Allow microphone to use voice search' : ev.error === 'language-not-supported' ? 'Malayalam voice is not on this phone – tap EN' : 'Could not hear — try again'); };
+  // the phone stops by itself after a pause: start again until the 🎤 is tapped
+  r.onend = () => { if (_v47Rec !== r) return; if (r._last) said = (said + ' ' + r._last).trim(); try { start(); } catch (e) { v47VoiceStop(); } };
+  r.start();
+ };
+ try { mic && mic.classList.add('on'); start(); v47VoiceArm(); toast(ml ? 'Listening (Malayalam) – tap 🎤 to stop' : 'Listening (English) – tap 🎤 to stop'); }
+ catch (e) { v47VoiceStop(); if (q) q.focus(); toast('Tap the 🎤 on your keyboard and speak'); }
 }
+// the ML / EN chip beside the mic
+(function () {
+ const put = () => { const mic = document.getElementById('v47-mic'); if (!mic || document.getElementById('v119-lang')) return !!mic;
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'v119-lang'; b.title = 'Voice language';
+  b.style.cssText = 'border:1.5px solid #fdba74;background:#fff7ed;color:#9a3412;font-weight:900;font-size:11px;border-radius:999px;padding:3px 7px;margin-left:4px;cursor:pointer;flex:none';
+  const paint = () => { b.textContent = v119Lang() === 'ml' ? 'മല' : 'EN'; }; paint();
+  b.onclick = e => { e.preventDefault(); try { localStorage.setItem('lo_srch_lang', v119Lang() === 'ml' ? 'en' : 'ml'); } catch (er) { } paint(); if (_v47Rec) { v47VoiceStop(); v47Voice(); } else toast(v119Lang() === 'ml' ? 'Voice: Malayalam' : 'Voice: English'); };
+  mic.insertAdjacentElement('afterend', b); return true; };
+ if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 1000); setTimeout(() => clearInterval(t), 30000); }
+})();
 // any tap outside the mic button, or leaving the app, stops listening
-document.addEventListener('pointerdown', e => { if (_v47Rec && !(e.target.closest && e.target.closest('#v47-mic'))) v47VoiceStop(); }, true);
+document.addEventListener('pointerdown', e => { if (_v47Rec && !(e.target.closest && e.target.closest('#v47-mic, #v119-lang'))) v47VoiceStop(); }, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden && _v47Rec) v47VoiceStop(); });
 
 
