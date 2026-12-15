@@ -81,7 +81,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
    <div class="mu">You become the owner. Your staff sign in on their own phones with your business code. You need an access code from ListOut to start.</div>
    <form id="f-cnew">
     <label for="cn-inv">Access code from ListOut</label><input id="cn-inv" required autocapitalize="characters" autocomplete="off" placeholder="LV-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:1px">
-    <label for="cn-biz">Business name</label><input id="cn-biz" required placeholder="e.g. Malabar Electrical Agencies">
+    <label for="cn-biz">Business name</label><input id="cn-biz" required placeholder="e.g. Bright Line Electrical Agencies">
     <div class="g2"><div><label for="cn-ph">WhatsApp number</label><input id="cn-ph" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 digits"></div><div><label for="cn-place">Place</label><input id="cn-place"></div></div>
     <label for="cn-name">Your name</label><input id="cn-name" required>
     <label for="cn-em">Your email (to sign in and to reset a forgotten password)</label><input id="cn-em" type="email" autocomplete="email" required>
@@ -127,7 +127,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
    <h2 style="font-size:22px">Set up your business</h2>
    <div class="mu">You become the owner. Add staff logins later.</div>
    <form id="f-setup">
-    <label for="s-biz">Business name</label><input id="s-biz" required placeholder="e.g. Malabar Electrical Agencies">
+    <label for="s-biz">Business name</label><input id="s-biz" required placeholder="e.g. Bright Line Electrical Agencies">
     <label for="s-ph">WhatsApp number</label><input id="s-ph" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits">
     <label for="s-name">Your name</label><input id="s-name" required>
     <div class="g2"><div><label for="s-u">Username</label><input id="s-u" required autocapitalize="none" autocomplete="username"></div><div><label for="s-p">Password</label><input id="s-p" type="password" required minlength="4" autocomplete="new-password"></div></div>
@@ -269,7 +269,7 @@ window.loAdForm = function (host, o) {
    <div style="display:flex;gap:8px;align-items:flex-end"><div style="flex:0 0 110px"><label for="af-km">Within (km)</label><input id="af-km" type="number" min="0" max="500" value="${esc(a.tgt.km || '')}"></div>
     <div style="flex:1"><label for="af-ctr">of this place (lat,lng)</label><input id="af-ctr" value="${esc(ctr())}" placeholder="your shop's location"></div></div>
    <button type="button" class="btn bo bs" id="af-here" style="margin-top:6px">📍 Use where this phone is now</button>
-   <label for="af-pl">Places (comma between)</label><input id="af-pl" value="${esc(a.tgt.places || '')}" placeholder="e.g. Thamarassery, Koduvally, Kozhikode">
+   <label for="af-pl">Places (comma between)</label><input id="af-pl" value="${esc(a.tgt.places || '')}" placeholder="e.g. Thrissur, Kottayam, Kannur">
    <label for="af-tr">Trade</label><select id="af-tr"><option value="">Everybody</option><option value="Electrician"${a.tgt.trade === 'Electrician' ? ' selected' : ''}>Electricians</option><option value="Plumber"${a.tgt.trade === 'Plumber' ? ' selected' : ''}>Plumbers</option><option value="MEP Contractor"${a.tgt.trade === 'MEP Contractor' ? ' selected' : ''}>MEP contractors</option></select>
    ${o.admin || o.noMine ? '' : ck('af-mine', a.tgt.mine, 'People who already use my shop (sent lists to it in ListOut)')}
    <div style="display:flex;gap:8px"><div style="flex:1"><label for="af-from">From</label><input id="af-from" type="date" value="${esc(a.from)}"></div><div style="flex:1"><label for="af-to">To</label><input id="af-to" type="date" value="${esc(a.to)}"></div></div>
@@ -1041,7 +1041,7 @@ function routeSheet(r) {
   RT = JSON.parse(JSON.stringify(r)); RT.order = RT.order || S.shops.filter(s => s.routeId === r.id).map(s => s.id);
   const edit = can('shops'), b = sheet(r.name || 'New route');
   const dd = (id, arr) => `<div class="days">${DAYS.map((d, i) => `<label><input type="checkbox" data-dd="${id}" value="${i}"${(arr || []).includes(i) ? ' checked' : ''} ${edit ? '' : 'disabled'}><span>${d}</span></label>`).join('')}</div>`;
-  b.innerHTML = `<label for="re-name">Route name</label><input id="re-name" value="${esc(RT.name)}" placeholder="e.g. Mukkam – Areekode" ${edit ? '' : 'disabled'}>
+  b.innerHTML = `<label for="re-name">Route name</label><input id="re-name" value="${esc(RT.name)}" placeholder="e.g. Kakkanad – Aluva" ${edit ? '' : 'disabled'}>
    <label for="re-area">Areas</label><input id="re-area" value="${esc(RT.area)}" ${edit ? '' : 'disabled'}>
    <label>Order days (ask shops for orders)</label>${dd('orderDays', RT.orderDays)}
    <label>Delivery days</label>${dd('delivDays', RT.delivDays)}
@@ -2156,16 +2156,16 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && stack.le
 /* ================= sample data ================= */
 async function loadDemo() {
   const t = today(), ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
-  biz = Object.assign(JSON.parse(JSON.stringify(BIZ0)), { name: 'Malabar Electro Distributors', phone: '9447000000', place: 'Kozhikode', address: 'Mavoor Road, Kozhikode', gstin: '32AAAAA0000A1Z5', upi: 'malabarelectro@upi' }); putBiz();
+  biz = Object.assign(JSON.parse(JSON.stringify(BIZ0)), { name: 'Bright Line Distributors', phone: '9000000000', place: 'Edappally, Ernakulam', address: 'NH Bypass, Edappally, Ernakulam', gstin: '32AAAAA0000A1Z5', upi: 'brightline@upi' }); putBiz();
   const owner = { id: uid(), name: 'Demo Owner', login: 'demo', role: 'owner', perms: [], active: true, added: t }; await setPw(owner, '1234'); put('users', owner);
   const staff = { id: uid(), name: 'Anu (salesman)', login: 'anu', role: 'sales', perms: ROLES.sales[1].slice(), active: true, added: t }; await setPw(staff, '1234'); put('users', staff);
   ['Polycab', 'Finolex', 'Havells', 'Anchor', 'Astral'].forEach(n => put('brands', { id: uid(), name: n }));
   const P_ = [['FR wire 90 m', '1.5 sqmm', 'Polycab', 'Wires', 'Coil', 1390, 1180, 40, 10, [{ min: 10, rate: 1350 }], null, null, 30], ['FR wire 90 m', '2.5 sqmm', 'Polycab', 'Wires', 'Coil', 2210, 1890, 25, 8, [{ min: 10, rate: 2150 }], null, null, 30], ['FR wire 90 m', '1.5 sqmm', 'Finolex', 'Wires', 'Coil', 1420, 1210, 6, 10, [], null, null, 40], ['MCB SP 16A C curve', '', 'Havells', 'Switchgear', 'Nos', 182, 150, 120, 30, [{ min: 24, rate: 172 }], { buy: 12, get: 1 }, null, 3], ['Ceiling fan 1200 mm', 'Efficiencia', 'Havells', 'Fans', 'Nos', 2350, 2010, 14, 5, [], null, { label: 'Season offer', rate: 2250, from: ago(5), to: iso(new Date(Date.now() + 10 * 864e5)) }, 2], ['Modular switch 6A', 'Roma', 'Anchor', 'Switches', 'Nos', 38, 29, 600, 100, [{ min: 100, rate: 35 }], null, null, 40], ['CPVC pipe 3 m', '3/4"', 'Astral', 'Pipes', 'Length', 310, 262, 80, 20, [], null, null, 40], ['CPVC elbow 90°', '3/4"', 'Astral', 'Fittings', 'Nos', 22, 16, 900, 200, [{ min: 200, rate: 20 }], { buy: 100, get: 5 }, null, 40]];
   P_.forEach(r => put('products', { id: uid(), name: r[0], size: r[1], brand: r[2], cat: r[3], unit: r[4], rate: r[5], cost: r[6], stock: r[7], min: r[8], slabs: r[9], free: r[10] || { buy: '', get: '' }, offer: r[11] || { rate: '' }, gst: 18, hsn: r[3] === 'Wires' ? '8544' : r[3] === 'Pipes' || r[3] === 'Fittings' ? '3917' : '8536', active: true, added: ago(r[12]) }));
   S.products.forEach((p, i) => { p.lv = { sp: Math.round(num(p.rate) * .96), dl: Math.round(num(p.rate) * .93) }; put('products', p); });
-  const r1 = { id: uid(), name: 'Mukkam – Areekode', area: 'Mukkam, Kodiyathur, Areekode', orderDays: [new Date().getDay()], delivDays: [(new Date().getDay() + 1) % 7], staff: 'Anu', order: [] };
-  const r2_ = { id: uid(), name: 'Kunnamangalam', area: 'Kunnamangalam, Koduvally', orderDays: [(new Date().getDay() + 3) % 7], delivDays: [(new Date().getDay() + 4) % 7], staff: 'Anu', order: [] };
-  const sh = [['Al Ameen Electricals', 'Ashraf', '9400000001', 'Mukkam', r1, 11.3215, 75.9965], ['Chakkingal Traders', 'Basheer', '9400000002', 'Karuthaparamba', r1, 11.3188, 75.9981], ['Green Line Sanitary', 'Rajesh', '9400000003', 'Areekode', r1, 11.2367, 76.0518], ['City Electricals', 'Sunil', '9400000004', 'Kunnamangalam', r2_, 11.3046, 75.8789]].map(s => { const o = { id: uid(), name: s[0], person: s[1], phone: s[2], place: s[3], routeId: s[4].id, lat: s[5], lng: s[6], days: 30, limit: 50000, added: ago(60), level: s[0] === 'Al Ameen Electricals' ? 'dl' : s[0] === 'Chakkingal Traders' ? 'sp' : '', rates: s[0] === 'Chakkingal Traders' ? { [S.products[6].id]: 295 } : {} }; s[4].order.push(o.id); put('shops', o); return o; });
+  const r1 = { id: uid(), name: 'Kakkanad – Aluva', area: 'Kakkanad, Thrikkakara, Aluva', orderDays: [new Date().getDay()], delivDays: [(new Date().getDay() + 1) % 7], staff: 'Anu', order: [] };
+  const r2_ = { id: uid(), name: 'Vyttila', area: 'Vyttila, Kadavanthra', orderDays: [(new Date().getDay() + 3) % 7], delivDays: [(new Date().getDay() + 4) % 7], staff: 'Anu', order: [] };
+  const sh = [['Star Electricals', 'Ashraf', '9000000001', 'Kakkanad', r1, 10.0159, 76.3419], ['Nova Traders', 'Biju', '9000000002', 'Thrikkakara', r1, 10.0346, 76.3290], ['Blue Wave Sanitary', 'Rajesh', '9000000003', 'Aluva', r1, 10.1004, 76.3570], ['Metro Electricals', 'Sunil', '9000000004', 'Vyttila', r2_, 9.9673, 76.3210]].map(s => { const o = { id: uid(), name: s[0], person: s[1], phone: s[2], place: s[3], routeId: s[4].id, lat: s[5], lng: s[6], days: 30, limit: 50000, added: ago(60), level: s[0] === 'Star Electricals' ? 'dl' : s[0] === 'Nova Traders' ? 'sp' : '', rates: s[0] === 'Nova Traders' ? { [S.products[6].id]: 295 } : {} }; s[4].order.push(o.id); put('shops', o); return o; });
   put('routes', r1); put('routes', r2_);
   const pr = S.products;
   const mk = (kind, s, lines, date, extra) => { const d = Object.assign({ id: uid(), kind, no: nextNo(kind), date, shopId: s.id, items: lines.map(([i, qn]) => lineFrom(pr[i], qn, date, s.id)), note: '', status: kind === 'invoice' ? 'open' : 'draft', by: owner.name, posted: [] }, extra || {}); d.tot = totals(d).tot; if (kind === 'invoice' || kind === 'dn') postInvoice(d); put('docs', d); return d; };
@@ -2175,7 +2175,7 @@ async function loadDemo() {
   put('money', { id: uid(), k: 'in', no: nextNo('in'), date: ago(20), shopId: sh[0].id, amt: 20000, mode: 'UPI', ref: 'UTR 4123', by: owner.name });
   put('money', { id: uid(), k: 'in', no: nextNo('in'), date: t, shopId: sh[1].id, amt: 5000, mode: 'Cash', by: owner.name });
   put('money', { id: uid(), k: 'out', no: nextNo('out'), date: t, head: 'Fuel & vehicle', party: 'HP pump', amt: 1800, mode: 'Cash', by: owner.name });
-  const lp = 'LP1:' + b64({ v: 1, k: 'po', no: 'PO-17', d: t, x: '', n: 'Send with Thursday delivery', s: { n: 'Green Line Sanitary', p: '9400000003', g: '', a: 'Areekode' }, i: [['CPVC elbow 90', '3/4"', 'Astral', 150, 'Nos'], ['FR wire', '1.5 sqmm', 'Polycab', 5, 'Coil'], ['Gate valve', '1"', 'Zoloto', 4, 'Nos']] });
+  const lp = 'LP1:' + b64({ v: 1, k: 'po', no: 'PO-17', d: t, x: '', n: 'Send with Thursday delivery', s: { n: 'Blue Wave Sanitary', p: '9000000003', g: '', a: 'Aluva' }, i: [['CPVC elbow 90', '3/4"', 'Astral', 150, 'Nos'], ['FR wire', '1.5 sqmm', 'Polycab', 5, 'Coil'], ['Gate valve', '1"', 'Zoloto', 4, 'Nos']] });
   ME = owner; readLP(lp);
 }
 
@@ -2242,7 +2242,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v32';
+const APPV = 'v33';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
