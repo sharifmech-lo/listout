@@ -406,7 +406,7 @@ window.loAdForm = function (host, o) {
     <div style="flex:1"><label for="af-ctr">of this place (lat,lng)</label><input id="af-ctr" value="${esc(ctr())}" placeholder="your shop's location"></div></div>
    <button type="button" class="btn bo bs" id="af-here" style="margin-top:6px">📍 Use where this phone is now</button>
    <label for="af-pl">Places (comma between)</label><input id="af-pl" value="${esc(a.tgt.places || '')}" placeholder="e.g. Thamarassery, Koduvally, Kozhikode">
-   <label for="af-tr">Trade</label><select id="af-tr"><option value="">Everybody</option><option value="Electrician"${a.tgt.trade === 'Electrician' ? ' selected' : ''}>Electricians</option><option value="Plumber"${a.tgt.trade === 'Plumber' ? ' selected' : ''}>Plumbers</option></select>
+   <label for="af-tr">Trade</label><select id="af-tr"><option value="">Everybody</option><option value="Electrician"${a.tgt.trade === 'Electrician' ? ' selected' : ''}>Electricians</option><option value="Plumber"${a.tgt.trade === 'Plumber' ? ' selected' : ''}>Plumbers</option><option value="MEP Contractor"${a.tgt.trade === 'MEP Contractor' ? ' selected' : ''}>MEP contractors</option></select>
    ${o.admin || o.noMine ? '' : ck('af-mine', a.tgt.mine, 'People who already use my shop (sent lists to it in ListOut)')}
    <div style="display:flex;gap:8px"><div style="flex:1"><label for="af-from">From</label><input id="af-from" type="date" value="${esc(a.from)}"></div><div style="flex:1"><label for="af-to">To</label><input id="af-to" type="date" value="${esc(a.to)}"></div></div>
    <div class="mu" style="font-size:12.5px;margin-top:8px">${o.admin ? 'Brand ads you save here go live at once.' : 'Your ad goes live after ListOut gets the payment (UPI or cash) and approves it. The people who see it are never shown to you by name or number – you get the number of views and taps.'}</div>
@@ -5825,7 +5825,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     const d = day(); if (ad.from && d < ad.from) return false; if (ad.to && d > ad.to) return false;
     const W = ad.where || {}; if (!W[C.app] && !(C.app === 'lo' && W.item)) return false;
     const t = ad.tgt || {};
-    if (t.trade && x.trade && !String(x.trade).toLowerCase().startsWith(String(t.trade).toLowerCase().slice(0, 5))) return false;
+    if (t.trade && x.trade && !String(x.trade).toLowerCase().includes(String(t.trade).toLowerCase().slice(0, 5)) && !/mep|contractor/i.test(x.trade)) return false;   // an electrician & plumber sees both; an MEP contractor sees all
     const c = t.lat != null && num(t.km) > 0 ? { lat: +t.lat, lng: +t.lng } : null, pl = String(t.places || '').toLowerCase().split(/[,\n]/).map(s => s.trim()).filter(Boolean);
     if (!c && !pl.length && !t.mine) return true;
     if (t.mine && (x.codes || []).includes(ad.code)) return true;
