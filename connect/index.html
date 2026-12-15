@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261215-1500">
+<meta name="lo-build" content="20261215-1800">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -36,7 +36,7 @@ body{margin:0;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,san
 .bp{background:var(--or);color:#fff}.bd{background:light-dark(#0f172a,#e2e8f0);color:light-dark(#fff,#0f172a)}.bg{background:var(--gr);color:#fff}
 .bo{background:var(--card);color:var(--ink);border:1.5px solid var(--inl)}.bs{min-height:36px;padding:7px 10px;font-size:12.5px;border-radius:9px}.bb{width:100%}
 .btn[disabled]{opacity:.5;pointer-events:none}
-input,select,textarea{width:100%;padding:10px 11px;border:1.5px solid var(--inl);border-radius:10px;font:16px inherit;background:var(--in);color:var(--ink)}
+input,select,textarea{width:100%;padding:10px 11px;border:1.5px solid var(--inl);border-radius:10px;font-family:inherit;font-size:16px;background:var(--in);color:var(--ink)}
 textarea{min-height:120px;resize:vertical}
 label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin:10px 0 4px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
@@ -56,6 +56,7 @@ label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin:10p
 .gst{font-size:17px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700}
 .gst::placeholder{text-transform:none;letter-spacing:0;font-weight:400;font-size:14px}
 .logo{width:34px;height:34px;flex:0 0 auto;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
 </style>
 
 </head>
@@ -4839,6 +4840,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const R = r2(e.items.reduce((a, it) => a + room(it), 0)), costN = e.items.filter(it => it.avail && it.price !== '' && !(it.sc && num(it.cost) > 0)).length;
     const fd = sub > 0 ? D / sub : 0, under = e.items.filter(it => it.avail && it.price !== '' && it.sc && num(it.cost) > 0 && num(it.price) * (1 - fd) < num(it.cost));   // a flat % would sell these below cost
     const tCost = e.items.reduce((a, it) => a + (it.avail && it.price !== '' && it.sc && num(it.cost) > 0 ? num(it.cost) * num(it.qty) : 0), 0), costedSale = e.items.reduce((a, it) => a + (it.avail && it.price !== '' && it.sc && num(it.cost) > 0 ? num(it.price) * num(it.qty) : 0), 0), loss = D > costedSale - tCost + 0.005 && tCost > 0;
+    try { document.activeElement && document.activeElement.blur(); } catch (er) { }   // the keyboard closes before the sheet opens
     const ow = $('lc-final-s'); if (ow) ow.remove();
     const w = document.createElement('div'); w.id = 'lc-final-s'; w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
     w.innerHTML = `<div class="card" style="width:min(520px,100%);margin:0;border-radius:18px 18px 0 0;padding:16px;max-height:90vh;overflow:auto">
