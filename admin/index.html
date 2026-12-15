@@ -82,7 +82,7 @@ window.loAdForm = function (host, o) {
   const d0 = new Date(), iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const a = Object.assign({ title: '', text: '', img: '', phone: o.phone || '', wa: o.wa || o.phone || '', kw: '', where: { lo: true, item: false, lc: false, lv: false },
     tgt: { km: 10, lat: null, lng: null, places: o.place || '', trade: '', mine: false }, from: iso(d0), to: iso(new Date(Date.now() + 29 * 864e5)), who: o.who || '', brand: '' }, o.ad || {});
-  a.where = Object.assign({}, a.where); a.tgt = Object.assign({ km: 10 }, a.tgt);
+  a.where = Object.assign({}, a.where); a.tgt = Object.assign({}, a.tgt); if (!o.ad && !o.center) a.tgt.km = '';   // no place known yet: no km until one is given
   const ctr = () => a.tgt.lat != null ? a.tgt.lat + ',' + a.tgt.lng : (o.center || '');
   const ck = (id, on, t) => `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-weight:500"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"> <span>${t}</span></label>`;
   host.innerHTML = `<div class="ad-f">
@@ -104,7 +104,7 @@ window.loAdForm = function (host, o) {
    <button type="button" class="btn bo bs" id="af-here" style="margin-top:6px">📍 Use where this phone is now</button>
    <label for="af-pl">Places (comma between)</label><input id="af-pl" value="${esc(a.tgt.places || '')}" placeholder="e.g. Thamarassery, Koduvally, Kozhikode">
    <label for="af-tr">Trade</label><select id="af-tr"><option value="">Everybody</option><option value="Electrician"${a.tgt.trade === 'Electrician' ? ' selected' : ''}>Electricians</option><option value="Plumber"${a.tgt.trade === 'Plumber' ? ' selected' : ''}>Plumbers</option></select>
-   ${o.admin ? '' : ck('af-mine', a.tgt.mine, 'People who already use my shop (sent lists to it in ListOut)')}
+   ${o.admin || o.noMine ? '' : ck('af-mine', a.tgt.mine, 'People who already use my shop (sent lists to it in ListOut)')}
    <div style="display:flex;gap:8px"><div style="flex:1"><label for="af-from">From</label><input id="af-from" type="date" value="${esc(a.from)}"></div><div style="flex:1"><label for="af-to">To</label><input id="af-to" type="date" value="${esc(a.to)}"></div></div>
    <div class="mu" style="font-size:12.5px;margin-top:8px">${o.admin ? 'Brand ads you save here go live at once.' : 'Your ad goes live after ListOut gets the payment (UPI or cash) and approves it. The people who see it are never shown to you by name or number – you get the number of views and taps.'}</div>
    <button type="button" class="btn bp" id="af-save" style="width:100%;margin-top:10px">${o.ad ? 'Save changes' : o.admin ? 'Save – live now' : 'Send for approval'}</button>
