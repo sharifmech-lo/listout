@@ -10543,7 +10543,8 @@ function v47RenderProfExtra() {
  const box = document.getElementById('v47-prof-extra'); if (!box) return;
  const p = v47Prof();
  box.innerHTML = `<div class="grid-2" style="gap:8px;">
-   <div><label>Work</label><select id="v47p-job">${['Electrician & Plumber', 'MEP Contractor'].map(o => `<option ${lxJob(p.job) === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+   <div><label>Work</label><select id="v47p-job">${['Electrician & Plumber', 'MEP Contractor'].map(o => `<option ${lxJob(p.job) === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:700"><input type="checkbox" ${localStorage.getItem('lo_notif_off') === '1' ? '' : 'checked'} onchange="localStorage.setItem('lo_notif_off', this.checked ? '0' : '1'); toast(this.checked ? 'Notifications on' : 'Notifications off')" style="width:auto"> 🔔 Notifications (sound, vibration, phone alerts)</label></div>
    <div><label>Email</label><input type="email" id="v47p-email" value="${v47Esc(p.email)}" placeholder="Optional"></div>
    <div><label>GST No.</label><input type="text" id="v47p-gst" value="${v47Esc(p.gst)}" placeholder="Optional"><div class="v47-muted"><input type="checkbox" id="v47p-inv-gst" ${p.inv.gst ? 'checked' : ''}> Show on invoice</div></div>
    <div><label>UPI ID</label><input type="text" id="v47p-upi" value="${v47Esc(p.upi)}" placeholder="e.g. name@okaxis"><div class="v47-muted"><input type="checkbox" id="v47p-inv-upi" ${p.inv.upi ? 'checked' : ''}> Show on invoice</div></div>
@@ -14758,6 +14759,7 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
   document.body.appendChild(b);
  }
  function notify(r, what) {
+  if (localStorage.getItem('lo_notif_off') === '1') return;   // notifications switched off in the profile (16 Dec 2026)
   const body = (r.shop || 'A shop') + ' sent ' + (what || 'a quotation') + (r.cust ? ' for ' + r.cust : '');
   beep(); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
   if (window.Notification && Notification.permission === 'granted' && document.hidden) {
@@ -17609,7 +17611,7 @@ function lxSugRec(id, d) { try { const a = JSON.parse(localStorage.getItem('lo_m
    w.innerHTML = `<div style="background:#fff;width:min(520px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px">
     <div style="display:flex;align-items:center;gap:8px"><b style="font-size:17px;flex:1">💡 My suggestions</b><button type="button" class="btn btn-sm btn-outline" data-x="1">✕</button></div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0">${[['Suggested', a.length], ['Approved', ok], ['Points', pts]].map(([l, v]) => `<div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:900">${v}</div><div style="font-size:12px;color:#64748b">${l}</div></div>`).join('')}</div>
-    <div style="font-size:12.5px;color:#475569;margin-bottom:10px">${PTS_SENT} point for each item you add, ${PTS_OK} points when ListOut approves it for everybody. Points can be turned into ListOut credit later.</div>
+    <div style="font-size:12.5px;color:#475569;margin-bottom:10px">${PTS_SENT} point for each item you add, ${PTS_OK} points when ListOut approves it for everybody. 1 point = 1 Pro credit, to use for PRO features.</div>
     ${a.length ? a.slice().reverse().map(x => `<div style="display:flex;gap:8px;border-bottom:1px solid #f1f5f9;padding:6px 0;font-size:13.5px"><span style="flex:1">${x.name}${x.size ? ' · ' + x.size : ''}</span><span style="font-size:12px;color:${okSet.has(x.id) ? '#15803d' : '#94a3b8'}">${okSet.has(x.id) ? '✓ Approved' : 'Waiting'}</span></div>`).join('') : '<div style="font-size:13px;color:#64748b">No suggestions yet. Add a new item, brand or fitting in ListOut and it comes here.</div>'}</div>`; };
   draw(); document.body.appendChild(w);
   w.addEventListener('click', e => { if (e.target === w || e.target.dataset.x) w.remove(); });
@@ -17655,7 +17657,7 @@ function lxSugRec(id, d) { try { const a = JSON.parse(localStorage.getItem('lo_m
 try { Object.assign(LX_ML_UI, { '➕ Add a fitting': '➕ ഫിറ്റിങ് ചേർക്കുക', 'PH:Fitting name, e.g. Wall Mixer Body': 'ഫിറ്റിങ്ങിന്റെ പേര്, ഉദാ: Wall Mixer Body', 'PH:Size': 'സൈസ്', "It goes into this bathroom's list, and to ListOut as a suggestion for everybody.": 'ഇത് ഈ ബാത്റൂമിന്റെ ലിസ്റ്റിൽ വരും, എല്ലാവർക്കുമുള്ള നിർദ്ദേശമായി ListOut-ലേക്കും പോകും.', 'Type the fitting name': 'ഫിറ്റിങ്ങിന്റെ പേര് ടൈപ്പ് ചെയ്യുക',
   '💡 My suggestions': '💡 എന്റെ നിർദ്ദേശങ്ങൾ', '💡 Open my suggestions': '💡 എന്റെ നിർദ്ദേശങ്ങൾ തുറക്കുക', 'New items, brands and fittings you added – how many ListOut approved, and your points.': 'നിങ്ങൾ ചേർത്ത പുതിയ ഐറ്റങ്ങൾ, ബ്രാൻഡുകൾ, ഫിറ്റിങ്ങുകൾ – ListOut അംഗീകരിച്ചവ എത്ര, നിങ്ങളുടെ പോയിന്റുകൾ.',
   'Suggested': 'നിർദ്ദേശിച്ചത്', 'Approved': 'അംഗീകരിച്ചത്', 'Points': 'പോയിന്റ്', '✓ Approved': '✓ അംഗീകരിച്ചു', 'Waiting': 'കാത്തിരിക്കുന്നു',
-  '1 point for each item you add, 10 points when ListOut approves it for everybody. Points can be turned into ListOut credit later.': 'ചേർക്കുന്ന ഓരോ ഐറ്റത്തിനും 1 പോയിന്റ്, ListOut എല്ലാവർക്കുമായി അംഗീകരിച്ചാൽ 10 പോയിന്റ്. പോയിന്റുകൾ പിന്നീട് ListOut ക്രെഡിറ്റ് ആക്കി മാറ്റാം.',
+  '1 point for each item you add, 10 points when ListOut approves it for everybody. 1 point = 1 Pro credit, to use for PRO features.': 'ചേർക്കുന്ന ഓരോ ഐറ്റത്തിനും 1 പോയിന്റ്, ListOut എല്ലാവർക്കുമായി അംഗീകരിച്ചാൽ 10 പോയിന്റ്. 1 പോയിന്റ് = 1 Pro ക്രെഡിറ്റ്, PRO സൗകര്യങ്ങൾക്ക് ഉപയോഗിക്കാം.',
   'No suggestions yet. Add a new item, brand or fitting in ListOut and it comes here.': 'നിർദ്ദേശങ്ങൾ ഇതുവരെ ഇല്ല. ListOut-ൽ പുതിയ ഐറ്റമോ ബ്രാൻഡോ ഫിറ്റിങ്ങോ ചേർത്താൽ ഇവിടെ വരും.',
   'Food': 'ഭക്ഷണം', 'Food allowance (extra)': 'ഭക്ഷണ അലവൻസ് (കൂലിക്ക് പുറമെ)', 'Food included in the wage': 'ഭക്ഷണം കൂലിയിൽ ഉൾപ്പെടെ', 'No food': 'ഭക്ഷണമില്ല', '× meals': '× നേരം', 'each worker': 'ഓരോ ജോലിക്കാരനും', 'Food is included in the wage.': 'ഭക്ഷണം കൂലിയിൽ ഉൾപ്പെടെയാണ്.' }); } catch (e) { }
 </script>

@@ -1204,7 +1204,7 @@ window.vidOpen = vidOpen;
 function menuSheet() {
   const b = sheet(ME.name + ' · ' + roleName(ME)), items = [];
   if (can('notify')) items.push(['notify', 'Notify shops: new products, offers, order day', 'new']);
-  items.push(['demoVid', '▶ Demo video: how ListOut Vendors works (2 min)']); if (CLOUD && ME.role === 'owner') items.push(['lvAds', '📣 Ads: reach shops, electricians and plumbers near you']); items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
+  items.push(['notifTog', (localStorage.getItem('lv_notif_off') === '1' ? '🔕 Notifications: off – tap to turn on' : '🔔 Notifications: on – tap to turn off')]); items.push(['demoVid', '▶ Demo video: how ListOut Vendors works (2 min)']); if (CLOUD && ME.role === 'owner') items.push(['lvAds', '📣 Ads: reach shops, electricians and plumbers near you']); items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
   if (can('products')) items.push(['supply', 'Item catalogue: what I supply']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
   if (can('users')) items.push(['users', 'Logins & roles']); if (CLOUD && (ME.role === 'owner' || can('users'))) items.push(['trk', 'Staff tracking: location & shop visits · PRO']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
   if (CLOUD && window.Notification && Notification.permission !== 'granted') items.unshift(['notifOn', 'Turn on notifications: new orders, goods received']);
@@ -1835,7 +1835,8 @@ async function cloudMyPw(oldPw, newPw) { const { Au, auth } = FB; const u = auth
 
 /* ================= STRAIGHT TO LO CONNECT: documents through the shared inbox (no WhatsApp step) ================= */
 function vNotify(body) {
-  toast(body); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
+  toast(body); if (localStorage.getItem('lv_notif_off') === '1') return;   // switched off in Menu (16 Dec 2026)
+  try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
   try { if (window.Notification && Notification.permission === 'granted' && document.hidden) { const opt = { body, icon: 'icons/icon-192.png', tag: 'lo-vendors' }; if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('ListOut Vendors', opt) : new Notification('ListOut Vendors', opt)).catch(() => { }); else new Notification('ListOut Vendors', opt); } } catch (e) { }
 }
 function listenInbox() {
@@ -1979,6 +1980,7 @@ const A = {
   moneyOpen(id) { const m = get('money', id); if (m) moneySheet(m); },
   moneySaveWa() { A.moneySave(true); },
   demoVid() { closeSheet(); vidOpen(); },
+  notifTog() { const off = localStorage.getItem('lv_notif_off') === '1'; localStorage.setItem('lv_notif_off', off ? '0' : '1'); closeSheet(); toast(off ? 'Notifications on' : 'Notifications off'); },
   rcptSent() { if (MN && get('money', MN.id)) rcptApp(get('money', MN.id)); },
   moneySave(sendWa) {
     const m = MN, amt = num(val('me-amt')); if (!amt) { toast('Type the amount'); return; }
@@ -2240,7 +2242,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v31';
+const APPV = 'v32';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

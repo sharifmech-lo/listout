@@ -2073,7 +2073,8 @@ function writeQuoteLink(e) {
 function beep() { try { const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(0.25, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.5); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.5); } catch (e) { } }
 function notifyNew(n, who) {
   const body = n === 1 ? 'New list' + (who ? ' from ' + who : '') : n + ' new lists from ListOut';
-  toast('📨 ' + body); beep(); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
+  toast('📨 ' + body); if (localStorage.getItem('lc_notif_off') === '1') return;   // switched off in My shop (16 Dec 2026)
+  beep(); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
   if (window.Notification && Notification.permission === 'granted' && document.hidden) {
     const opt = { body, icon: 'icons/icon-192.png', tag: 'lo-inbox' };
     if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('LO Connect', opt) : new Notification('LO Connect', opt)).catch(() => { });
@@ -6101,6 +6102,15 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   });
   { const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); try { card(); } catch (e) { } return r; }; }
   setTimeout(() => { try { card(); } catch (e) { } }, 1600);
+})();
+/* 🔔 Notifications on / off for this phone (16 Dec 2026), on by default */
+(function () {
+  function card() { let c = $('notif-card'); const t = $('tab-shop'); if (!t) return; if (!c) { t.insertAdjacentHTML('beforeend', '<div class="card" id="notif-card"></div>'); c = $('notif-card'); }
+    const on = localStorage.getItem('lc_notif_off') !== '1', h = `<label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="notif-on" ${on ? 'checked' : ''} style="width:auto"> 🔔 Notifications on this phone – sound, vibration and phone alerts for new lists and answers</label>`;
+    if (c._h !== h) { c._h = h; c.innerHTML = h; } }
+  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'notif-on') { localStorage.setItem('lc_notif_off', ev.target.checked ? '0' : '1'); toast(ev.target.checked ? 'Notifications on' : 'Notifications off'); } });
+  { const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); try { card(); } catch (e) { } return r; }; }
+  setTimeout(() => { try { card(); } catch (e) { } }, 1700);
 })();
 
 /* LO Connect: 🧾 Pick items – ListOut's list maker inside LO Connect for the shop's people (15 Dec 2026).
