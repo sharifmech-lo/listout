@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261215-1400">
+<meta name="lo-build" content="20261215-1410">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -330,10 +330,6 @@ nav .dot{background:var(--or);color:#fff;border-radius:99px;font-size:10px;paddi
   <div id="pm-cost-w"><label for="pm-cost">Buying cost (Rs.)</label><input id="pm-cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="optional"></div>
   <div><label for="pm-gst">GST %</label><input id="pm-gst" type="number" inputmode="decimal" min="0" max="28" placeholder="default"></div>
  </div>
- <div id="pm-std" style="margin-top:10px;background:#FFF6D6;border:1px dashed #E0B53A;border-radius:12px;padding:9px 11px;display:none">
-  <div style="font-size:12px;font-weight:800;color:#8a6d1a">Name to use in your billing software (SincA)</div>
-  <div style="display:flex;gap:8px;align-items:center;margin-top:4px"><b id="pm-std-n" style="flex:1;font-size:15px;letter-spacing:.2px;word-break:break-word"></b><button type="button" class="btn bo bs" id="pm-std-c" style="flex:0 0 auto">Copy</button></div>
-  <div class="mu" style="font-size:12px;margin-top:3px">Brand · Material · Item · Size · Series. Add it with exactly this name – the next upload matches it by itself.</div></div>
  <label for="pm-sid">Usual supplier</label><select id="pm-sid"></select>
  <div class="g2" style="margin-top:12px"><button class="btn bo" data-a="closeModal" data-i="price-modal">Cancel</button><button class="btn bp" data-a="priceSave">Save</button></div>
  <button class="btn bo bb" id="pm-del" style="margin-top:8px;color:var(--rd)" data-a="priceDel">Delete item</button>
@@ -2710,7 +2706,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && cos
 { const _ra2 = renderAll; renderAll = function () { const r = _ra2.apply(this, arguments); try { costBtn(); } catch (e) { } return r; }; }
 (function () { const st0 = document.createElement('style'); st0.textContent = '#ev-sum [data-a="copyQ"]{display:none!important}#ev-sum .g3:has([data-a="copyQ"]){grid-template-columns:repeat(2,minmax(0,1fr))}'; document.head.appendChild(st0); })();   // quotations go only as image or PDF for now – no text
 (function () { const st = document.createElement('style'); st.textContent = '#cost-eye{white-space:nowrap;min-width:38px;padding:6px 9px!important;font-size:17px!important}#cost-eye.on{background:#b91c1c;color:#fff;border-color:#b91c1c}'; document.head.appendChild(st); })();
-{ const box = $('tab-shop'); if (box && !$('tpl-card')) box.insertAdjacentHTML('beforeend', '<div class="card" id="tpl-card"><div class="row"><div><div class="h">📋 Item master template</div><div class="mu">Excel sheet to list your items (name, material, size, brand, series, unit, GST, rates, stock). Fill it and keep it for import.</div><div style="margin-top:6px;font-size:12.5px;background:#FFF6D6;border-radius:8px;padding:6px 8px"><b>New item in your billing software?</b> Name it in this order: <b>BRAND MATERIAL ITEM SIZE SERIES</b> – e.g. <b>SUPREME CPVC PIPE 3/4" SDR 11</b>, <b>ASTRAL CPVC REDUCER 1"X3/4"</b>. Then the next upload matches it by itself. (Add item here shows the name to use.)</div></div><a class="btn bo bs" href="LO-Item-Master-Template.xlsx" download="LO Item Master Template.xlsx" style="flex:0 0 auto;text-decoration:none">⬇ Excel</a></div></div>'); }
+{ const box = $('tab-shop'); if (box && !$('tpl-card')) box.insertAdjacentHTML('beforeend', '<div class="card" id="tpl-card"><div class="row"><div><div class="h">📋 Item master template</div><div class="mu">Excel sheet to list your items (name, material, size, brand, series, unit, GST, rates, stock). Fill it and keep it for import.</div><div style="margin-top:6px;font-size:12.5px;background:#FFF6D6;border-radius:8px;padding:6px 8px"><b>New item in your billing software?</b> Name it in this order: <b>BRAND MATERIAL ITEM SIZE SERIES</b> – e.g. <b>SUPREME CPVC PIPE 3/4" SDR 11</b>, <b>ASTRAL CPVC REDUCER 1"X3/4"</b>. Then the next upload matches it by itself.</div></div><a class="btn bo bs" href="LO-Item-Master-Template.xlsx" download="LO Item Master Template.xlsx" style="flex:0 0 auto;text-decoration:none">⬇ Excel</a></div></div>'); }
 { const box = $('tab-shop'); if (box && !$('upd-card')) box.insertAdjacentHTML('beforeend', '<div class="card" id="upd-card"><div class="row"><div><div class="h">App version</div><div class="mu">' + esc((document.querySelector('meta[name=lo-build]') || {}).content || '') + '</div></div><button class="btn bo bs" onclick="loCheckUpdate()" style="flex:0 0 auto">🔄 Check for updates</button></div></div>'); }
 /* ---- tell the ListOut user when their quotation is ready (they see it next time ListOut is open) ---- */
 { const _wq = writeQuoteLink; writeQuoteLink = function (e) {
@@ -5972,13 +5968,6 @@ function stdName(name, size, brand) {
   return [B, mats.join(' '), n.replace(/\s+/g, ' ').trim(), z, ser2.join(' ')].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 window.lcStdName = stdName;
-{
-  const upd = () => { const box = $('pm-std'); if (!box) return; const v = stdName($('pm-name').value, $('pm-size').value, $('pm-brand').value);
-    box.style.display = $('pm-name').value.trim() ? '' : 'none'; $('pm-std-n').textContent = v; };
-  ['pm-name', 'pm-size', 'pm-brand'].forEach(id => { const el = $(id); if (el) el.addEventListener('input', upd); });
-  const _op = openPrice; openPrice = function () { const r = _op.apply(this, arguments); try { upd(); } catch (er) { } return r; };
-  const cb = $('pm-std-c'); if (cb) cb.onclick = () => { const t = $('pm-std-n').textContent; try { navigator.clipboard.writeText(t).then(() => toast('Copied: ' + t)); } catch (er) { toast(t); } };
-}
 // ===== 15 Dec 2026: compact review screens, check table =====
 
 (function () {
