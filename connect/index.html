@@ -3205,6 +3205,110 @@ function netSheet(html) { let m = $('nt-modal'); if (!m) { document.body.insertA
 function netSheetClose() { const m = $('nt-modal'); if (m) m.classList.remove('open'); }
 window.loNet = { NET, shopSet: o => Object.assign(shop, o), dot: netDot };   // for checks from the browser console
 
+/* ===== LO Connect ERP from anywhere (15 Dec 2026) =====
+   A shop with LO Connect ERP: the ERP on the shop PC links to the shop's cloud with its own login (the owner marks it here).
+   "Open ERP" then shows the ERP's own screens inside this app – on the shop WiFi or anywhere else. Every ERP call goes as a
+   request to shops/{code}/erpq; the shop PC runs it as the ERP login linked to this person's LO Connect login (same rights)
+   and writes the answer back. "Print at shop" in the ERP prints on the shop's printer. */
+const ERP = { link: null, online: false, at: 0, ui: null };
+async function erpState() {
+  if (!ACC || !ACC.code) { ERP.link = null; return ERP; }
+  try { const { F, db } = await authMods();
+    const [l, st] = await Promise.all([F.getDoc(F.doc(db, 'shops', ACC.code, 'erpcfg', 'link')), F.getDoc(F.doc(db, 'shops', ACC.code, 'erpst', 'state'))]);
+    ERP.link = l.exists() ? l.data() : null; ERP.at = st.exists() ? st.data().at || 0 : 0; ERP.online = ERP.at > Date.now() - 3 * 60000;
+  } catch (e) { }
+  return ERP;
+}
+async function renderErpCard() {
+  if (inClaude || !ACC) { const c0 = $('erp-card'); if (c0) c0.remove(); return; }
+  let c = $('erp-card');
+  if (!c) { const a = $('acct-card'); if (!a) return; a.insertAdjacentHTML('afterend', '<div class="card" id="erp-card"></div>'); c = $('erp-card'); }
+  await erpState();
+  const ago = ERP.at ? Math.round((Date.now() - ERP.at) / 60000) : null;
+  c.innerHTML = `<div class="row"><div class="h">🖥 LO Connect ERP</div>${ERP.link ? `<span class="badge ${ERP.online ? 'b-g' : 'b-c'}" style="flex:0 0 auto">${ERP.online ? 'shop PC online' : 'shop PC offline'}</span>` : ''}</div>
+    ${ERP.link ? `<div class="mu" style="margin:4px 0 10px">Bills, estimates, purchase orders, customers, items, collection, reports – from anywhere, with your ERP rights. "Print at shop" prints on the shop printer.${!ERP.online && ago != null ? ' Last seen ' + (ago < 120 ? ago + ' min' : Math.round(ago / 60) + ' h') + ' ago.' : ''}</div>
+      <button class="btn bp bb" data-a="erpOpen">Open ERP</button>`
+    : `<div class="mu" style="margin:4px 0 10px">If your shop uses LO Connect ERP on the shop PC, link it here to use it from this app anywhere.</div>`}
+    ${ACC.main ? `<details style="margin-top:10px"><summary class="mu">Owner: which login is the ERP?</summary><div class="mu" style="font-size:13px;margin:6px 0">1. Add a login (e.g. <b>erp</b>) with every right. 2. In the ERP: Settings → Phones &amp; cloud link → shop code ${esc(ACC.code)}, that login and its password. 3. Choose it here.</div>
+      <select id="erp-login"><option value="">– not linked –</option></select><button class="btn bd bb" style="margin-top:8px" data-a="erpLinkSave">Save</button></details>` : ''}`;
+  if (ACC.main) { try { const { F, db } = await authMods(); const q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members'));
+    const sel = $('erp-login'); if (sel) sel.innerHTML = '<option value="">– not linked –</option>' + q.docs.map(d => `<option value="${esc(d.id)}" data-l="${esc(d.data().login || '')}" ${ERP.link && ERP.link.uid === d.id ? 'selected' : ''}>${esc(d.data().name || '')} (${esc(d.data().login || '')})</option>`).join(''); } catch (e) { } }
+}
+A.erpLinkSave = async () => {
+  const sel = $('erp-login'); if (!sel) return;
+  try { const { F, db } = await authMods(); const ref = F.doc(db, 'shops', ACC.code, 'erpcfg', 'link');
+    if (!sel.value) await F.deleteDoc(ref); else await F.setDoc(ref, { uid: sel.value, login: sel.selectedOptions[0].dataset.l || '', at: Date.now() });
+    toast(sel.value ? 'ERP login saved – the ERP connects within a minute' : 'ERP link removed'); renderErpCard(); } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
+};
+{ const _ra = renderAcct; renderAcct = function () { _ra.apply(this, arguments); renderErpCard(); }; }
+
+// gzip + base64 (from the ERP) → text
+async function erpUnzip(b64) {
+  const bin = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+  return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+// the ERP's screens, from the cloud (kept on this phone until the ERP changes them)
+async function erpFiles() {
+  const { F, db } = await authMods();
+  const meta = await F.getDoc(F.doc(db, 'shops', ACC.code, 'erpui', 'meta'));
+  if (!meta.exists()) throw new Error('The ERP has not connected yet');
+  const m = meta.data();
+  try { const c = JSON.parse(localStorage.getItem('lo_erpui') || 'null'); if (c && c.v === m.v) return c; } catch (e) { }
+  const get = async (f, n) => { let z = ''; for (let i = 0; i < n; i++) { const d = await F.getDoc(F.doc(db, 'shops', ACC.code, 'erpui', f + '_' + i)); z += d.data().z; } return erpUnzip(z); };
+  const out = { v: m.v, html: await get('index_html', m.parts.html), js: await get('app_js', m.parts.js), css: await get('app_css', m.parts.css) };
+  try { localStorage.setItem('lo_erpui', JSON.stringify(out)); } catch (e) { }
+  return out;
+}
+// one ERP call through the cloud: { status, json }
+async function erpCall(m, p, b) {
+  const { F, db, Au, auth } = await authMods();
+  const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return { status: 401, json: { error: 'Sign in to the shop account first' } };
+  const data = { uid, m, p, st: 'new', at: Date.now() }; if (b != null) data.b = typeof b === 'string' ? b : JSON.stringify(b);
+  const ref = await F.addDoc(F.collection(db, 'shops', ACC.code, 'erpq'), data);
+  return await new Promise(res => {
+    let un = null; const t = setTimeout(() => { if (un) un(); res({ status: 504, json: { error: ERP.online ? 'The shop PC did not answer in time' : 'The shop PC is offline – is it on and online?' } }); }, ERP.online ? 60000 : 25000);
+    un = F.onSnapshot(ref, async d => {
+      const x = d.data(); if (!x || x.st !== 'done') return;
+      clearTimeout(t); un();
+      try { let z = x.z || ''; if (!z && x.parts) for (let i = 0; i < x.parts; i++) z += (await F.getDoc(F.doc(db, 'shops', ACC.code, 'erpq', ref.id, 'parts', String(i)))).data().z;
+        const text = z ? await erpUnzip(z) : ''; let json = null; try { json = text ? JSON.parse(text) : null; } catch (e) { json = { error: text.slice(0, 200) }; }
+        res({ status: x.code, json });
+      } catch (e) { res({ status: 500, json: { error: e.message } }); }
+      F.deleteDoc(ref).catch(() => { });
+    }, e => { clearTimeout(t); res({ status: 500, json: { error: e.code || e.message } }); });
+  });
+}
+// the ERP screens in a sandboxed frame (no access to this app or its sign-in); its calls come out by message
+function erpShow(files, call) {
+  document.getElementById('erp-w')?.remove();
+  const shim = `<script>(function(){var n=0,W={};addEventListener('message',function(e){var d=e.data;if(d&&d.loR&&W[d.id]){W[d.id]({status:d.status,json:d.json});delete W[d.id];}});
+    window.LO_RELAY=function(m,p,b){return new Promise(function(r){var id=++n;W[id]=r;parent.postMessage({loQ:1,id:id,m:m,p:p,b:b===undefined?null:JSON.stringify(b)},'*');});};})();<\/script>`;
+  const html = files.html.replace(/<link rel="stylesheet" href="\/app\/app.css">/, () => '<style>' + files.css + '</style>')
+    .replace(/<script type="module" src="\/app\/app.js"><\/script>/, () => shim + '<script type="module">' + files.js.replace(/<\/script/gi, '<\\/script') + '<\/script>');
+  document.body.insertAdjacentHTML('beforeend', `<div id="erp-w" style="position:fixed;inset:0;z-index:3000;background:#fff;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top));background:#1d1b16;color:#fff;font-size:14px">
+      <b style="flex:1">🖥 LO Connect ERP <span id="erp-net" style="font-weight:400;opacity:.75;font-size:12px"></span></b><button id="erp-x" style="background:#fff2;color:#fff;border:0;border-radius:8px;padding:6px 12px;font:inherit">Close</button></div>
+    <iframe id="erp-f" sandbox="allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads" style="flex:1;border:0;width:100%" title="LO Connect ERP"></iframe></div>`);
+  const f = $('erp-f'); let busy = 0;
+  const net = () => { const e = $('erp-net'); if (e) e.textContent = busy ? '· working at the shop PC…' : ''; };
+  const onMsg = async e => {
+    if (e.source !== f.contentWindow || !e.data || !e.data.loQ) return;
+    const q = e.data; busy++; net();
+    const r = await call(q.m, q.p, q.b).catch(er => ({ status: 500, json: { error: er.message } }));
+    busy--; net();
+    f.contentWindow && f.contentWindow.postMessage({ loR: 1, id: q.id, status: r.status, json: r.json }, '*');
+  };
+  addEventListener('message', onMsg);
+  $('erp-x').onclick = () => { removeEventListener('message', onMsg); $('erp-w').remove(); };
+  f.srcdoc = html;
+}
+A.erpOpen = async () => {
+  toast('Opening the ERP…');
+  try { await erpState(); const files = await erpFiles(); erpShow(files, erpCall); if (!ERP.online) toast('The shop PC looks offline – screens may not load'); }
+  catch (e) { toast('Could not open the ERP: ' + (e.code || e.message)); }
+};
+window.loErp = { show: erpShow, unzip: erpUnzip };   // used by the screen tests
+
 function renderStock() {
   const m = stockMap(), keys = new Set([...m.keys()]), sc = showCost();
   let low = 0, neg = 0, val = 0;
