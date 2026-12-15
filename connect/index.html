@@ -2090,7 +2090,7 @@ async function startInbox() {
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') return;
       const v = ch.doc.data();
-      try { const d = v2ToDraft(JSON.parse(v.p)); const e = addEnquiry(d, 'direct'); e.direct = 1; e.lxBy = v.by || ''; save('e', e); n++; who = d.from || v.fn || ''; } catch (er) { }
+      try { const o0 = JSON.parse(v.p); if (o0 && o0.k === 'bpr') { if (window.lcBprIn) lcBprIn(o0, v); F.deleteDoc(ch.doc.ref).catch(() => { }); return; } const d = v2ToDraft(o0); const e = addEnquiry(d, 'direct'); e.direct = 1; e.lxBy = v.by || ''; save('e', e); n++; who = d.from || v.fn || ''; } catch (er) { }
       F.deleteDoc(ch.doc.ref).catch(() => { });
     });
     renderOnline(); if (n) { renderAll(); notifyNew(n, who); }
@@ -2374,6 +2374,7 @@ startInbox = async function () {
         if (/^L[VRFM]1:/.test(String(v.p || ''))) { vendorIn(v); return; }   // from ListOut Vendors
         try {
           if (S.e.some(x => x.id === 'x' + id)) return;
+          { const o = JSON.parse(v.p); if (o && o.k === 'bpr') { if (window.lcBprIn) lcBprIn(o, v); return; } }   // an answer about brands, not a list
           const had = new Set(S.e.map(x => x.id)), dd = v2ToDraft(JSON.parse(v.p)), e = addEnquiry(dd, 'direct');
           if (had.has(e.id)) return;                                         // same list already here
           clearTimeout(pend['e_' + e.id]); S.e = S.e.filter(x => x !== e); e.id = 'x' + id; S.e.unshift(e);   // one id on every device
@@ -5985,6 +5986,122 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   document.addEventListener('click', async ev => { if (!(ev.target && ev.target.id === 'si-here')) return; try { toast('Finding your location…'); const v = await geo(); const i = $('si-loc'); if (i) i.value = v; toast('Location filled – tap Save to show it in ListOut'); } catch (e) { toast('Could not get the location – allow location for this site'); } });
   setTimeout(async () => { try { if (inClaude || !ACC || !ACC.main || !shop.code || (shop.info && shop.info.loc) || localStorage.getItem('lc_loc_auto')) return; localStorage.setItem('lc_loc_auto', '1'); const v = await geo(); shop.info = Object.assign({}, shop.info || {}, { loc: v, locAuto: 1 }); putShop(); try { const c = $('info-card'); if (c) c.remove(); window.lcInfoCard && window.lcInfoCard(); } catch (e) { } } catch (e) { } }, 20000); }
 
+
+/* Brands (16 Dec 2026):
+   1. The shop's brands (from its price list) go to sbrands/CODE, so ListOut can tell the electrician before sending which brands this shop does not keep.
+   2. 🔁 Brand check before the quotation: the shop proposes its brands for lines it does not keep (Havells → Polycab …) and asks the
+      electrician in his ListOut app; his answer (OK / keep my brands, with a comment) comes back here. Then the shop quotes. */
+(function () {
+  const sqb = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const shopBrands = () => { const m = new Map(); SC.forEach(r => { const b = String(r.brand || '').trim(); if (b && !m.has(sqb(b))) m.set(sqb(b), b); }); return [...m.values()].sort((a, b) => a.localeCompare(b)); };
+  async function publish() {
+    try {
+      if (inClaude || !shop.code || !SC.length) return; const B = shopBrands().slice(0, 400), h = B.join('|');
+      if (localStorage.getItem('lc_sb_h') === shop.code + h && Date.now() - num(localStorage.getItem('lc_sb_at')) < 7 * 864e5) return;
+      const m = await authMods(); if (!m.auth.currentUser) return;
+      await m.F.setDoc(m.F.doc(m.db, 'sbrands', shop.code), { b: B, n: shop.name || '', at: m.F.serverTimestamp() });
+      localStorage.setItem('lc_sb_h', shop.code + h); localStorage.setItem('lc_sb_at', Date.now());
+    } catch (e) { }
+  }
+  setTimeout(publish, 9000); setInterval(publish, 30 * 60000);
+  // lines whose brand is not in the shop's price list (or that the shop already changed)
+  function bpLines(e) {
+    const have = new Set(shopBrands().map(sqb));
+    return e.items.map((it, i) => ({ it, i })).filter(({ it }) => { const b = it.brandWas || it.brand; return b && !/^(any|no brand|-)$/i.test(b) && (it.brandWas || !have.has(sqb(b))); });
+  }
+  let BP = {};
+  function card(e) {
+    let c = $('bp-card'); const L = e && e.lxBy && enqKind(e) !== 'return' ? bpLines(e) : [];
+    if (!L.length) { if (c) c.remove(); return; }
+    if (!c) { const body = $('ev-body'); if (!body) return; const k = document.createElement('div'); k.className = 'card'; k.id = 'bp-card'; const f = body.querySelector('.card'); if (f) f.after(k); else body.prepend(k); c = k; }
+    const B = shopBrands(), P = BP[e.id] || (BP[e.id] = {}), r = e.bpr;
+    c.innerHTML = `<div class="h">🔁 Brand check before the quotation</div>
+      <div class="mu">${L.length} line${L.length > 1 ? 's' : ''} ask for a brand you do not keep. Propose yours and ask ${esc(e.from || 'the electrician')} in his ListOut app; quote after he answers.</div>
+      ${L.map(({ it, i }) => { const asked = it.brandWas || it.brand, cur = P[i] != null ? P[i] : (it.brandWas ? it.brand : ''); return `<div style="border-top:1px solid var(--line);padding:6px 0"><b>${esc([it.name, it.size].filter(Boolean).join(' '))}</b> <span class="mu">· ${esc(num(it.qty))} ${esc(it.unit || '')}</span>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span class="mu" style="flex:none">${esc(asked)} →</span><select data-bpl="${i}" style="flex:1"><option value="">keep ${esc(asked)}</option>${B.map(b => `<option${sqb(b) === sqb(cur) ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select></div></div>`; }).join('')}
+      <input id="bp-note" placeholder="Note (optional), e.g. Polycab is ISI and in stock today" style="margin-top:6px">
+      <button class="btn bp bb" id="bp-send" style="margin-top:8px">📲 Ask ${esc(e.from || 'the electrician')}: OK with these brands?</button>
+      ${e.bp ? `<div class="mu" style="margin-top:6px">Asked ${esc(new Date(e.bp.at).toLocaleDateString('en-IN'))}${r ? '' : ' – waiting for the answer'}</div>` : ''}
+      ${r ? `<div style="margin-top:6px;padding:8px;border-radius:10px;background:${r.ok === 'yes' ? 'light-dark(#e8f5ec,#12301d)' : 'light-dark(#fef2f2,#3b1212)'}"><b>${r.ok === 'yes' ? '✓ ' + esc(e.from || 'He') + ' is OK with your brands' : '✗ ' + esc(e.from || 'He') + ' wants the brands he asked for'}</b>${r.t ? '<br>💬 ' + esc(r.t) : ''}<div class="mu">${r.ok === 'yes' ? 'The proposed brands are on the lines now – check the rates and send the quotation.' : 'Quote his brands (type the rates) or call him.'}</div></div>` : ''}`;
+  }
+  { const _re = renderEnq; renderEnq = function () { const r = _re.apply(this, arguments); try { card(getEnq(openId)); } catch (er) { } return r; }; }
+  document.addEventListener('change', ev => { const t = ev.target; if (t && t.dataset && t.dataset.bpl != null) { const e = getEnq(openId); if (e) (BP[e.id] = BP[e.id] || {})[t.dataset.bpl] = t.value; } });
+  document.addEventListener('click', async ev => {
+    if (!ev.target.closest || !ev.target.closest('#bp-send')) return;
+    const e = getEnq(openId); if (!e) return; if (!LCFB || !e.lxBy) { toast('This list did not come from the ListOut app'); return; }
+    const P = BP[e.id] || {}; document.querySelectorAll('[data-bpl]').forEach(s => { P[s.dataset.bpl] = s.value; });
+    const lines = bpLines(e).map(({ it, i }) => [i, [it.name, it.size].filter(Boolean).join(' '), it.brandWas || it.brand, P[i] != null ? P[i] : (it.brandWas ? it.brand : ''), num(it.qty), it.unit || '']);
+    if (!lines.some(l => l[3])) { toast('Pick at least one brand to propose'); return; }
+    const pay = { kd: 'bp', l: lines, text: ($('bp-note') || {}).value || '', sh: shop.name, sp: ph10(shop.phone), cd: (ACC && ACC.code) || shop.code || '', lg: shop.logo || '', c: e.customer, q: e.docNo || '', d: e.docNo, dt: today() };
+    try {
+      const m = await authMods(), { F, db } = m, uid = (m.auth.currentUser || {}).uid || LCFB.uid, id = shortId(8), code = (ACC && ACC.code) || shop.code;
+      await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify(pay), by: uid, at: F.serverTimestamp() });
+      if (code) await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() });
+      e.bp = { at: Date.now(), l: lines }; delete e.bpr; save('e', e); renderEnq(); toast('Asked ' + (e.from || 'the electrician') + ' about the brands');
+    } catch (er) { console.warn('brand check not sent', er); toast('Could not send. Check the internet.'); }
+  });
+  // his answer (from ListOut, through the inbox): { v:2, k:'bpr', d: list no., ok: 'yes'|'no', t: comment }
+  window.lcBprIn = function (o, v) {
+    const e = S.e.find(x => x.docNo && x.docNo === o.d && (!v.by || !x.lxBy || x.lxBy === v.by)) || S.e.find(x => x.docNo && x.docNo === o.d); if (!e) return;
+    e.bpr = { ok: o.ok === 'yes' ? 'yes' : 'no', t: String(o.t || '').slice(0, 500), at: Date.now() };
+    if (e.bpr.ok === 'yes' && e.bp) e.bp.l.forEach(([i, , asked, to]) => { const it = e.items[i]; if (!it || !to) return; it.brandWas = asked; it.brand = to; it.sc = ''; it.price = ''; const m = bestMatch(it); if (m) applyMatch(it, m, 'auto'); });
+    save('e', e); renderAll(); if (openId === e.id) renderEnq();
+    try { notifyNew(1, (e.from || 'ListOut') + (e.bpr.ok === 'yes' ? ' – OK with your brands' : ' – wants his brands')); } catch (er) { toast((e.from || 'He') + (e.bpr.ok === 'yes' ? ' is OK with your brands' : ' wants his brands')); }
+  };
+})();
+
+/* LO Connect: 📲 Shop QR (16 Dec 2026) – the shop's own QR / link. An electrician scans it: ListOut opens (or installs), the shop is saved,
+   and lists come straight here. Print a table card with the ListOut, LO Connect and ListOut Vendors logos. */
+(function () {
+  let QRL = null; const loadQR = () => QRL || (QRL = new Promise((res, rej) => { if (window.qrcode) return res(window.qrcode); const s = document.createElement('script'); s.src = '../lib/qrcode.js'; s.onload = () => res(window.qrcode); s.onerror = rej; document.head.appendChild(s); }));
+  const link = () => new URL('../#shop=' + shop.code, location.href).href;
+  const svg = (txt, px) => { const q = window.qrcode(0, 'M'); q.addData(txt); q.make(); return q.createSvgTag({ cellSize: Math.max(2, Math.floor(px / (q.getModuleCount() + 8))), margin: 4, scalable: true }); };
+  function card() {
+    let c = $('qr-card');
+    if (!shop.code || inClaude) { if (c) c.remove(); return; }
+    if (!c) { $('tab-shop').insertAdjacentHTML('beforeend', '<div class="card" id="qr-card"></div>'); c = $('qr-card'); }
+    if (c._k === shop.code + '|' + shop.name) return; c._k = shop.code + '|' + shop.name;
+    c.innerHTML = `<div class="h">📲 Your shop QR – electricians connect in one scan</div>
+      <div class="mu">Put it on your counter. An electrician or plumber scans it with the phone camera: ListOut opens (and installs), your shop is saved in it, and their lists come straight to your Inbox – no searching, no access code.</div>
+      <div id="qr-box" style="width:180px;margin:10px auto"></div><div class="mu" style="text-align:center;word-break:break-all;font-size:12px">${esc(link())}</div>
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn bp" id="qr-print" style="flex:1">🖨 Print table card</button><button class="btn bo" id="qr-share" style="flex:1">Share link</button></div>`;
+    loadQR().then(() => { const b = $('qr-box'); if (b) b.innerHTML = svg(link(), 180); }).catch(() => { });
+  }
+  // the table card opens over the app (no pop-up), with its own Print button; printing shows only the card
+  function printCard() {
+    if (!window.qrcode) { toast('One moment – try again'); loadQR(); return; }
+    const logo = (src, t) => `<div class="lg"><img src="${src}" alt=""><span>${t}</span></div>`;
+    let o = $('qrprint'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'qrprint';
+    o.innerHTML = `<style>
+      #qrprint{position:fixed;inset:0;z-index:9500;background:#e5e7eb;overflow:auto;padding:12px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Malayalam",sans-serif;color:#111}
+      #qrprint .np{display:flex;gap:8px;justify-content:center;margin:0 0 10px}#qrprint .np button{font-size:16px;padding:10px 22px;border-radius:10px;border:0;background:#111;color:#fff;font-weight:700}#qrprint .np .x{background:#fff;color:#111}
+      #qrprint .c{width:132mm;max-width:100%;margin:0 auto;background:#fff;border:2.5mm solid #f5b301;border-radius:8mm;overflow:hidden;display:flex;flex-direction:column}
+      #qrprint .top{background:#f5b301;padding:5mm 4mm 4mm;text-align:center}#qrprint .lgs{display:flex;justify-content:center;gap:7mm}#qrprint .lg{display:flex;flex-direction:column;align-items:center;gap:1.5mm;font-size:3.2mm;font-weight:800}#qrprint .lg img{width:15mm;height:15mm;border-radius:3.5mm;background:#fff}
+      #qrprint .k{font-size:6.2mm;font-weight:900;margin-top:3mm}#qrprint .mid{padding:5mm 6mm;text-align:center}
+      #qrprint .sh{font-size:7.5mm;font-weight:900;line-height:1.15}#qrprint .pl{font-size:4mm;color:#444;margin-top:1mm}#qrprint .qr{width:72mm;max-width:80%;margin:5mm auto 3mm}#qrprint .qr svg{width:100%;height:auto;display:block}
+      #qrprint .s{font-size:4.6mm;font-weight:800}#qrprint .ml{font-size:4.2mm;margin-top:2mm;line-height:1.45}#qrprint .st{display:flex;gap:3mm;margin-top:4mm;font-size:3.3mm;text-align:left}#qrprint .st div{flex:1;background:#fff8e1;border-radius:3mm;padding:2mm}
+      #qrprint .ft{background:#111;color:#fff;text-align:center;font-size:3.2mm;padding:2.5mm}
+      @media print{@page{size:A5 portrait;margin:8mm} body>*:not(#qrprint){display:none!important} #qrprint{position:static;background:#fff;padding:0;overflow:visible} #qrprint .np{display:none}}
+      </style>
+      <div class="np"><button type="button" onclick="print()">🖨 Print</button><button type="button" class="x" id="qrprint-x">Close</button></div>
+      <div class="c"><div class="top"><div class="lgs">${logo('../icons/icon-192.png', 'ListOut')}${logo('icons/icon-192.png', 'LO Connect')}${logo('../vendors/icons/icon-192.png', 'ListOut Vendors')}</div><div class="k">ListOut CONNECTED SHOP</div></div>
+      <div class="mid"><div class="sh">${esc(shop.name || '')}</div><div class="pl">${esc([shop.place, shop.phone].filter(Boolean).join(' · '))}</div>
+      <div class="qr">${svg(link(), 280)}</div>
+      <div class="s">Scan with your phone camera – send your material list straight to us</div>
+      <div class="ml">ഫോൺ ക്യാമറ കൊണ്ട് സ്കാൻ ചെയ്യൂ – നിങ്ങളുടെ മെറ്റീരിയൽ ലിസ്റ്റ് നേരെ ഞങ്ങൾക്ക്, ക്വട്ടേഷൻ നിങ്ങളുടെ ഫോണിൽ</div>
+      <div class="st"><div><b>1 · Scan</b><br>ListOut opens / installs</div><div><b>2 · Make your list</b><br>items, brands, quantity</div><div><b>3 · Send</b><br>get our quotation fast</div></div></div>
+      <div class="ft">ListOut · LO Connect · ListOut Vendors – electricians, shops and distributors, connected</div></div>`;
+    document.body.appendChild(o); o.querySelector('#qrprint-x').onclick = () => o.remove();
+  }
+  document.addEventListener('click', ev => {
+    const t = ev.target; if (!t) return;
+    if (t.id === 'qr-print') printCard();
+    if (t.id === 'qr-share') { const l = link(), msg = 'Send your material lists straight to ' + (shop.name || 'our shop') + ' with ListOut: ' + l; if (navigator.share) navigator.share({ text: msg }).catch(() => { }); else window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank'); }
+  });
+  { const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); try { card(); } catch (e) { } return r; }; }
+  setTimeout(() => { try { card(); } catch (e) { } }, 1600);
+})();
 
 /* LO Connect: 🧾 Pick items – ListOut's list maker inside LO Connect for the shop's people (15 Dec 2026).
    Staff pick items, make a list, quotation request, order or sales return, and send it: it lands in the shop's Inbox (the admin),

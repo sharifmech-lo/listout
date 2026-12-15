@@ -2695,6 +2695,11 @@ const LX_OWNER_H = '1iri4s974u3';
 function lxAccessOk() { if (!LX_CODE_REQUIRED) return true; try { if (localStorage.getItem('lo_owner') === LX_OWNER_H) return true; } catch (e) {} try { const h = localStorage.getItem('lo_access'); return !!LX_ACCESS.find(a => a.h === h); } catch (e) { return false; } }
 // In the shop (15 Dec 2026): LO Connect opens ListOut in its own window (?inshop=1) for the shop's staff. Their lists go
 // straight to the shop's LO Connect inbox (the shop's admin), marked with the staff member's name. No access code needed there.
+// Shop QR (16 Dec 2026): every LO Connect shop has a QR / link (…/listout/#shop=CODE). Scanning it opens ListOut, saves that shop
+// (lists go straight to it) and lets a new electrician in without an access code: the shop invited them.
+window.LX_SHOPQR = (() => { try { const m = (location.hash || '').match(/[#&]shop=([A-Z0-9]{6})\b/i); return m ? m[1].toUpperCase() : null; } catch (e) { return null; } })();
+if (window.LX_SHOPQR) { try { if (!localStorage.getItem('lo_access_shop')) localStorage.setItem('lo_access_shop', window.LX_SHOPQR); } catch (e) { } }
+{ const _ok0 = lxAccessOk; lxAccessOk = function () { try { if (localStorage.getItem('lo_access_shop')) return true; } catch (e) { } return _ok0.apply(this, arguments); }; }
 window.LX_INSHOP = (() => { try { if (new URLSearchParams(location.search).get('inshop') !== '1' || window.top === window) return null; const s = JSON.parse(localStorage.getItem('lo_inshop') || 'null'); return s && s.code && Date.now() - s.at < 12 * 36e5 ? s : null; } catch (e) { return null; } })();
 if (window.LX_INSHOP) {
  const _ok = lxAccessOk; lxAccessOk = function () { return true; };
@@ -2710,14 +2715,14 @@ function lxCodeTyped(v) { const a = lxCodeEntry(v); const n = document.getElemen
 function lxShowLogin() {
  const m = document.getElementById('login-modal');
  ['name','phone','whatsapp','license','extra'].forEach(k => { const el = document.getElementById('login-' + k); const v = localStorage.getItem('lo_user_' + k); if (el && v && !el.value) el.value = v; });
- const cw = document.getElementById('login-code-wrap'); if (cw) cw.style.display = LX_CODE_REQUIRED ? '' : 'none';
+ const cw = document.getElementById('login-code-wrap'); if (cw) cw.style.display = LX_CODE_REQUIRED && !localStorage.getItem('lo_access_shop') ? '' : 'none';
  m.classList.add('open');
 }
 
 function submitLogin() {
  const codeEl = document.getElementById('login-code');
  const acc = lxCodeEntry(codeEl ? codeEl.value : '');
- if (!acc && LX_CODE_REQUIRED) { toast('Enter a valid Access Code'); codeEl && codeEl.focus(); return; }
+ if (!acc && LX_CODE_REQUIRED && !localStorage.getItem('lo_access_shop')) { toast('Enter a valid Access Code'); codeEl && codeEl.focus(); return; }
  if (acc) { try { localStorage.setItem('lo_access', acc.h); localStorage.setItem('lo_role', acc.role === 'cust' ? 'customer' : ''); } catch (e) {} }
  if (acc && acc.name && !document.getElementById('login-name').value.trim()) document.getElementById('login-name').value = acc.name;
  if (!document.getElementById('login-name').value.trim()) { toast('Please enter your name'); return; }
@@ -14767,7 +14772,7 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
     snap.docChanges().forEach(ch => {
      if (ch.type === 'removed' || seen.has(ch.doc.id)) return; seen.add(ch.doc.id);
      const r = ch.doc.data(), ref = ch.doc.ref;
-     F.getDoc(F.doc(db, 'links', r.q)).then(d => { let what = ''; if (d.exists()) { const q = JSON.parse(d.data().p); q.dt = q.dt || new Date().toLocaleDateString('en-IN'); lxQuoteStore(q, r.q); what = q.kd === 'msg' ? 'a message' : q.kd === 'bill' ? 'an invoice (' + (q.bt || 'bill') + ')' : q.k === 'order' ? 'an order confirmation' : 'a quotation'; } notify(r, what); banner(r, () => { location.hash = 'q=' + r.q; }, what); })
+     F.getDoc(F.doc(db, 'links', r.q)).then(d => { let what = ''; if (d.exists()) { const q = JSON.parse(d.data().p); q.dt = q.dt || new Date().toLocaleDateString('en-IN'); lxQuoteStore(q, r.q); what = q.kd === 'bp' ? 'a question about brands' : q.kd === 'msg' ? 'a message' : q.kd === 'bill' ? 'an invoice (' + (q.bt || 'bill') + ')' : q.k === 'order' ? 'an order confirmation' : 'a quotation'; } notify(r, what); banner(r, () => { location.hash = 'q=' + r.q; }, what); })
       .catch(() => { notify(r); banner(r, () => { location.hash = 'q=' + r.q; }); });
      F.deleteDoc(ref).catch(() => { });          // shown once; the quotation itself stays in My quotations after View
     });
@@ -17913,6 +17918,135 @@ window.LOADS_CFG = {
   dot.style.left = (e.clientX - r.left - d / 2) + 'px'; dot.style.top = (e.clientY - r.top - d / 2) + 'px';
   box.appendChild(dot); setTimeout(() => dot.remove(), 650);
  }, { passive: true });
+})();
+</script>
+<script>
+/* Brands (16 Dec 2026): before a list goes to an LO Connect shop, ListOut checks the brands against the brands the shop keeps
+   (sbrands/CODE) and says which ones the shop does not keep – change them here, or send anyway and let the shop propose.
+   A shop's "🔁 brand check" (kd 'bp') opens here with OK / keep my brands and a comment; the answer goes back to the shop. */
+(function () {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sqb = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const noB = b => !b || /^(any|no brand|without brand|-)$/i.test(String(b).trim());
+  async function shopBrands(code) {
+    const k = 'lo_sb_' + code; try { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 6 * 36e5) return c.b; } catch (e) { }
+    try { const fb = await Promise.race([lxFb(), new Promise((_, r) => setTimeout(r, 5000))]); const d = await fb.F.getDoc(fb.F.doc(fb.db, 'sbrands', code)); const b = d.exists() ? (d.data().b || []) : null; localStorage.setItem(k, JSON.stringify({ t: Date.now(), b })); return b; } catch (e) { return null; }
+  }
+  function ask(shopName, miss, have) {
+    return new Promise(res => {
+      const w = document.createElement('div'); w.className = 'v50-kind';
+      const sel = b => `<select data-bb="${esc(b)}" style="flex:1;padding:8px;border-radius:10px;border:1.5px solid #cbd5e1;font-size:14px"><option value="">keep ${esc(b)}</option>${have.map(h => `<option>${esc(h)}</option>`).join('')}</select>`;
+      w.innerHTML = `<div class="bx"><div style="font-size:16px;font-weight:900">🔎 ${esc(shopName)} does not keep</div>
+        <div style="color:#64748b;font-size:13px;margin:2px 0 10px">Change these brands to ones the shop keeps, or send as it is – the shop can suggest another brand before quoting.</div>
+        ${miss.map(([b, n]) => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><b style="flex:0 0 40%">${esc(b)} <span style="color:#64748b;font-weight:500">(${n} item${n > 1 ? 's' : ''})</span></b>${sel(b)}</div>`).join('')}
+        ${have.length ? `<div style="color:#64748b;font-size:12px;margin-top:6px">They keep: ${esc(have.slice(0, 25).join(', '))}${have.length > 25 ? '…' : ''}</div>` : ''}
+        <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn btn-outline" style="flex:1" data-x="0">Cancel</button><button type="button" class="btn btn-primary" style="flex:2" data-x="1">Send</button></div></div>`;
+      w.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-x]'); if (!b) return; const ch = {}; w.querySelectorAll('[data-bb]').forEach(s => { if (s.value) ch[s.dataset.bb] = s.value; }); w.remove(); res(b.dataset.x === '1' ? ch : null); });
+      document.body.appendChild(w);
+    });
+  }
+  { const _s = lxSendSelected; lxSendSelected = async function () {
+      try {
+        if (!window.claude && _lxTo && cart.length && !window._v47NoBrand && window._v50Kind !== 'return') {
+          const shops = getShops().filter(s => _lxTo.shops.has(lxKey(s)) && s.lc);
+          for (const s of shops) {
+            const have = await shopBrands(s.lc); if (!have || !have.length) continue;
+            const H = new Set(have.map(sqb)), cnt = new Map();
+            cart.forEach(i => { if (!noB(i.brand) && !H.has(sqb(i.brand))) cnt.set(i.brand, (cnt.get(i.brand) || 0) + 1); });
+            if (!cnt.size) continue;
+            const ch = await ask(s.name || 'This shop', [...cnt.entries()], have); if (!ch) return;
+            let n = 0; cart.forEach(i => { if (ch[i.brand]) { i.brandAsked = i.brand; i.brand = ch[i.brand]; n++; } });
+            if (n) { try { updateCartUI(); } catch (e) { } toast(n + ' item' + (n > 1 ? 's' : '') + ' changed to the shop\'s brands'); }
+          }
+        }
+      } catch (e) { }
+      return _s.apply(this, arguments);
+  }; }
+  // the shop's brand question
+  { const _show = lcQuoteShow; lcQuoteShow = function (q) {
+      if (!q || q.kd !== 'bp') return _show.apply(this, arguments);
+      const w = document.createElement('div'); w.className = 'v50-kind';
+      w.innerHTML = `<div class="bx"><div style="font-size:16px;font-weight:900">🔁 ${esc(q.sh || 'The shop')} asks about brands</div>
+        <div style="color:#64748b;font-size:12.5px;margin:2px 0 10px">${esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}</div>
+        ${(q.l || []).map(l => `<div style="border-top:1px solid #e2e8f0;padding:7px 0"><b>${esc(l[1])}</b> <span style="color:#64748b">· ${esc(l[4])} ${esc(l[5] || '')}</span><div>You asked <b>${esc(l[2])}</b>${l[3] ? ` → they have <b style="color:#166534">${esc(l[3])}</b>` : ' – they will quote it'}</div></div>`).join('')}
+        ${q.text ? `<div style="white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:8px 10px;margin-top:6px">💬 ${esc(q.text)}</div>` : ''}
+        <textarea id="bp-t" rows="2" placeholder="Your comment (optional)" style="width:100%;box-sizing:border-box;margin-top:10px;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px;font-size:14px"></textarea>
+        <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn btn-outline" style="flex:1" data-x="no">Keep my brands</button><button type="button" class="btn btn-primary" style="flex:1" data-x="yes">✓ OK, use these</button></div>
+        <button type="button" class="btn btn-outline" style="width:100%;margin-top:8px" data-x="0">Later</button></div>`;
+      w.addEventListener('click', async e => {
+        const b = e.target.closest && e.target.closest('button[data-x]'); if (!b) { if (e.target === w) w.remove(); return; }
+        if (b.dataset.x === '0') { w.remove(); return; }
+        const t = (w.querySelector('#bp-t') || {}).value || '';
+        try { const fb = await lxFb(); await fb.F.addDoc(fb.F.collection(fb.db, 'inbox'), { to: q.cd, by: fb.uid, p: JSON.stringify({ v: 2, k: 'bpr', d: q.d || q.q || '', ok: b.dataset.x, t: t.slice(0, 500), f: localStorage.getItem('lo_user_name') || '' }), fn: localStorage.getItem('lo_user_name') || '', at: fb.F.serverTimestamp() });
+          w.remove(); toast(b.dataset.x === 'yes' ? 'Told ' + (q.sh || 'the shop') + ': OK with their brands' : 'Told ' + (q.sh || 'the shop') + ': keep your brands'); }
+        catch (er) { toast('Could not send – check the internet'); }
+      });
+      document.body.appendChild(w);
+  }; }
+})();
+
+/* Shop QR (16 Dec 2026): scan a shop's QR (or open its link) → that LO Connect shop is saved and lists go straight to it. */
+(function () {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NEWU = !localStorage.getItem('lo_user_name');   // new to ListOut: offer the "how it works" video with the welcome
+  async function connect(code, fromScan) {
+    if (window.claude) return;
+    try {
+      const fb = await lxFb(), d = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', code));
+      if (!d.exists() || d.data().kind === 'vendor') { if (localStorage.getItem('lo_access_shop') === code && !localStorage.getItem('lo_access')) localStorage.removeItem('lo_access_shop'); toast('This QR is not an LO Connect shop'); return; }
+      const v = d.data(), all = getShops(), ph = String(v.phone || '').replace(/\D/g, '').slice(-10);
+      let x = all.find(s => s.lc === code) || (ph && all.find(s => String(s.phone || '').replace(/\D/g, '').slice(-10) === ph));
+      if (!x) { x = { id: 'sh_' + Date.now(), name: v.name || ('Shop ' + code), phone: ph, place: v.place || '', type: 'Electrical' }; all.push(x); }
+      Object.assign(x, { lc: code, lcAt: Date.now(), viaQr: 1 }); if (!x.name) x.name = v.name; if (!x.place) x.place = v.place || '';
+      localStorage.setItem('lo_shops', JSON.stringify(all)); if (x.phone) localStorage.setItem('lo_last_shop', x.phone);
+      try { if (typeof renderShops === 'function') renderShops(); } catch (e) { }
+      banner(x.name);
+    } catch (e) { toast('Could not reach the shop – check the internet and scan again'); }
+  }
+  function banner(name) {
+    const b = document.createElement('div');
+    b.style.cssText = 'position:fixed;left:10px;right:10px;top:10px;z-index:99999;background:#166534;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:14.5px;line-height:1.35';
+    b.innerHTML = `✅ <b>Connected to ${esc(name)}</b><br>Make your list and tap Send – it goes straight to the shop, and their quotation comes back here.<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">${NEWU ? '<button type="button" data-v="1" style="all:unset;cursor:pointer;background:#f97316;color:#fff;font-weight:800;border-radius:10px;padding:6px 14px">▶ How ListOut works (2 min)</button>' : ''}<button type="button" data-v="0" style="all:unset;cursor:pointer;background:#fff;color:#166534;font-weight:800;border-radius:10px;padding:6px 14px">OK</button></div>`;
+    b.querySelectorAll('button').forEach(x => x.onclick = () => { b.remove(); if (x.dataset.v === '1' && window.lxTutPlay) lxTutPlay('1'); });
+    document.body.appendChild(b); setTimeout(() => b.remove(), NEWU ? 40000 : 15000);
+  }
+  // 📷 scanner: the phone's own QR reader where there is one, else jsQR
+  let jsqr = null; const loadJsQR = () => jsqr || (jsqr = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'lib/jsQR.js'; s.onload = () => res(window.jsQR); s.onerror = rej; document.head.appendChild(s); }));
+  async function scan() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Open your phone camera and point it at the shop QR'); return; }
+    const o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff';
+    o.innerHTML = `<video playsinline muted style="width:100%;max-height:75vh;object-fit:cover"></video><div style="padding:12px;text-align:center;font-size:15px">Point at the shop's ListOut QR</div><button type="button" style="all:unset;cursor:pointer;background:#fff;color:#111;font-weight:800;border-radius:12px;padding:10px 26px">Close</button>`;
+    document.body.appendChild(o); const v = o.querySelector('video'); let st = null, done = false;
+    const stop = () => { done = true; try { st && st.getTracks().forEach(t => t.stop()); } catch (e) { } o.remove(); };
+    o.querySelector('button').onclick = stop;
+    try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); v.srcObject = st; await v.play(); }
+    catch (e) { stop(); toast('Allow the camera for ListOut, or open your phone camera and point it at the QR'); return; }
+    const bd = 'BarcodeDetector' in window ? new BarcodeDetector({ formats: ['qr_code'] }) : null, J = bd ? null : await loadJsQR().catch(() => null);
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    const tick = async () => {
+      if (done) return; let txt = '';
+      try {
+        if (bd) { const r = await bd.detect(v); txt = r[0] && r[0].rawValue || ''; }
+        else if (J && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0); const r = J(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height); txt = r ? r.data : ''; }
+      } catch (e) { }
+      const m = txt.match(/[#&?]shop=([A-Z0-9]{6})\b/i);
+      if (m) { stop(); const code = m[1].toUpperCase(); try { if (!localStorage.getItem('lo_access_shop')) localStorage.setItem('lo_access_shop', code); } catch (e) { } connect(code, true); return; }
+      if (txt) toast('That QR is not a ListOut shop QR');
+      setTimeout(tick, 250);
+    };
+    tick();
+  }
+  window.lxScanShopQR = scan;
+  // the button: on the home screen and in "Send to"
+  function mount() {
+    const r = document.getElementById('home-mylists-row');
+    if (r && !document.getElementById('lx-qr-btn') && !window.LX_INSHOP && !window.claude) r.insertAdjacentHTML('beforebegin', '<button type="button" id="lx-qr-btn" onclick="lxScanShopQR()" class="no-print" style="width:100%;margin:0 0 10px;padding:11px;border-radius:12px;border:1.5px dashed #ea580c;background:#fff7ed;color:#9a3412;font-weight:800;font-size:15px">📷 Scan a shop\'s QR – connect to the shop</button>');
+    const t = document.getElementById('co-to');
+    if (t && !document.getElementById('lx-qr-btn2') && !window.LX_INSHOP && !window.claude) t.insertAdjacentHTML('afterend', '<button type="button" id="lx-qr-btn2" onclick="lxScanShopQR()" style="width:100%;margin:6px 0 4px;padding:9px;border-radius:10px;border:1.5px dashed #ea580c;background:#fff7ed;color:#9a3412;font-weight:800;font-size:14px">📷 Scan the shop\'s QR to add it</button>');
+  }
+  setInterval(mount, 1500); setTimeout(mount, 300);
+  if (window.LX_SHOPQR) { const code = window.LX_SHOPQR; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } setTimeout(() => connect(code), 1200); }
 })();
 </script>
 </body>
