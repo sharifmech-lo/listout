@@ -652,8 +652,26 @@ function score(it, p) {
   let inter = 0; a.forEach(t => { if (b.has(t)) inter++; });
   let sc = (inter / Math.min(a.size, b.size)) * 0.6 + (inter / (a.size + b.size - inter)) * 0.4;
   const sa = nsz(it.size), sb = nsz(p.size); if (sa && sb) sc += sa === sb ? 0.3 : -0.6; else if (sa !== sb) sc -= 0.1;
-  const ba = String(it.brand || '').toLowerCase().trim(), bb = String(p.brand || '').toLowerCase().trim(); if (ba && bb) sc += ba === bb ? 0.15 : -0.25;
+  // brand (owner, 15 Dec 2026: a Supreme pipe from ListOut was quoted as a Star or Astral pipe). Many price lists keep the brand in the
+  // item name ("STAR PVC PIPE 6KG") with no brand column, so the name is read for it too. Same brand: plus; another brand: no match.
+  const bk = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ba = bk(it.brand);
+  if (ba) {
+    const bb = bk(p.brand), pn = toks(p.name).map(bk);
+    const same = (bb && (bb === ba || bb.startsWith(ba) || ba.startsWith(bb))) || pn.some(t => t.length >= 2 && (t === ba || (t.length >= 4 && (t.startsWith(ba) || ba.startsWith(t)))));
+    if (same) sc += 0.3;
+    else if (bb || pn.some(t => shopBrands().has(t))) sc -= 0.9;   // another brand's item
+    else sc -= 0.05;                                                // the shop item has no brand at all
+  }
   return sc;
+}
+// the brands this shop's price list has (brand column, and the first word of names that start with a known brand)
+let _shopBr = null, _shopBrN = -1;
+function shopBrands() {
+  if (_shopBr && _shopBrN === S.p.length) return _shopBr;
+  const known = ['supreme', 'star', 'astral', 'prince', 'finolex', 'ashirvad', 'kisan', 'sudhakar', 'jain', 'apollo', 'oriplast', 'tirupati', 'polycab', 'havells', 'anchor', 'legrand', 'schneider', 'lt', 'gm', 'goldmedal', 'rr', 'kei', 'vguard', 'crompton', 'bajaj', 'orient', 'usha', 'philips', 'wipro', 'syska', 'surya', 'jaquar', 'jaguar', 'hindware', 'cera', 'parryware', 'watertec', 'runs', 'livo', 'lovi', 'sharon', 'fybros', 'luker', 'conty', 'grafdoer', 'atomberg', 'salzer', 'esdee', 'rtc', 'sany', 'indigo', 'toya', 'biocon', 'jobson', 'savic', 'tiso', 'shk'];
+  _shopBr = new Set(known.concat(S.p.map(x => String(x.brand || '').toLowerCase().replace(/[^a-z0-9]/g, '')).filter(x => x.length >= 2)));
+  _shopBrN = S.p.length; return _shopBr;
 }
 function ranked(it, n) { return S.p.map(p => ({ p, s: score(it, p) })).filter(x => x.s > 0.15).sort((a, b) => b.s - a.s).slice(0, n); }
 function bestMatch(it) { const r = ranked(it, 1)[0]; return r && r.s >= 0.62 ? r.p : null; }
