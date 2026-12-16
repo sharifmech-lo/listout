@@ -321,7 +321,10 @@ const daysSince = s => Math.floor((pd(today()) - pd(s)) / 864e5);
 const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
 // the long LO Connect code is not sent in WhatsApp messages (14 Dec 2026): when the shop is on LO Connect it reaches them through the app
 const noCode = t => String(t || '').replace(/\n*LO Connect code[^\n]*:[ \t]*\n?L[A-Z]\d:[A-Za-z0-9+\/=_-]+\s*/g, '\n').trim();
-const wa = (p, t) => { p = ph10(p); return 'https://wa.me/' + (p.length === 10 ? '91' + p : '') + '?text=' + encodeURIComponent(noCode(t)); };
+// every message and document that leaves the app carries this mark (17 Dec 2026)
+const PBY = 'ListOut Vendors · Powered by ListOut';
+const pby = t => { t = String(t || '').trim(); return t && !t.includes(PBY) ? t + '\n\n_' + PBY + '_' : t; };
+const wa = (p, t) => { p = ph10(p); return 'https://wa.me/' + (p.length === 10 ? '91' + p : '') + '?text=' + encodeURIComponent(pby(noCode(t))); };
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const UNITS = ['Nos', 'Mtr', 'Coil', 'Roll', 'Box', 'Pkt', 'Set', 'Length', 'Kg', 'Ltr', 'Pair', 'Bundle'];
 function b64(o) { const bytes = new TextEncoder().encode(JSON.stringify(o)); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin); }
@@ -340,8 +343,15 @@ const S = {}; KINDS.forEach(k => { S[k] = ld(PFX + k, []); });
 let biz = Object.assign({}, BIZ0, ld(PFX + 'biz', {}));
 let COL = null, DL = null, ME = null;
 const IMG = {};
-function put(k, rec) { const a = S[k], i = a.findIndex(x => x.id === rec.id); if (i < 0) a.push(rec); else a[i] = rec; sv(PFX + k, a); cloudPut(k, rec); rPut(k + '_' + rec.id, Object.assign({ _k: k }, rec)); }
+function put(k, rec) { const a = S[k], i = a.findIndex(x => x.id === rec.id); if (k === 'products' && i >= 0 && a[i] !== rec) pchgNote(rec, a[i].rate); if (i < 0) a.push(rec); else a[i] = rec; sv(PFX + k, a); cloudPut(k, rec); rPut(k + '_' + rec.id, Object.assign({ _k: k }, rec)); }
 function del(k, id) { S[k] = S[k].filter(x => x.id !== id); sv(PFX + k, S[k]); cloudDel(k, id); rDel(k + '_' + id); }
+// Price changes (17 Dec 2026): a change of a product's normal rate is kept here (first old rate, newest rate)
+// until the shops are told with Notify shops → Price change. Going back to the old rate drops it.
+const PCK = () => PFX + 'pchg';
+function pchgNote(p, oldRate) { const o = num(oldRate), n = num(p.rate); if (!(o > 0) || !(n > 0) || o === n) return; const L = ld(PCK(), {}), x = L[p.id];
+  if (x) { if (x.o === n) delete L[p.id]; else { x.n = n; x.at = today(); } } else L[p.id] = { o, n, at: today() }; sv(PCK(), L); }
+function pchgList() { const L = ld(PCK(), {}); return Object.keys(L).map(id => Object.assign({ id, p: get('products', id) }, L[id])).filter(x => x.p && x.p.active !== false && num(x.p.rate) > 0).map(x => Object.assign(x, { n: num(x.p.rate), pc: Math.round((num(x.p.rate) - x.o) / x.o * 1000) / 10 })).filter(x => x.n !== x.o); }
+function pchgClear(ids) { const L = ld(PCK(), {}); ids.forEach(id => delete L[id]); sv(PCK(), L); }
 function putBiz() { sv(PFX + 'biz', biz); cloudBiz(); rPut('biz_main', Object.assign({ _k: 'biz' }, biz)); }
 function rPut(key, o) { if (COL) COL(key).set(JSON.parse(JSON.stringify(o))).catch(() => { }); }
 function rDel(key) { if (COL) COL(key).delete().catch(() => { }); }
@@ -763,6 +773,7 @@ function rHome() {
   if (can('accounts')) st.push(['Due from shops', rs(out), 'money', 'dues']); st.push(['Low stock', lw + (lw === 1 ? ' item' : ' items'), 'prod', 'low']);
   H.push(`<div class="stats">${st.map(s => `<button class="stat" data-a="tab" data-i="${s[2]}" data-s="${s[3]}"><span>${s[0]}</span><b>${s[1]}</b></button>`).join('')}</div>`);
   const asks = S.shops.filter(x => x.ask);
+  { const pc = can('notify') ? pchgList() : [], up = pc.filter(x => x.pc > 0).length; if (pc.length) H.push(`<div class="card" style="border-left:5px solid var(--o);display:flex;gap:10px;align-items:center"><div style="flex:1"><b>📢 Price changes not told to shops</b><div class="mu">${up ? '⬆️ ' + up + ' up' : ''}${up && pc.length - up ? ' · ' : ''}${pc.length - up ? '⬇️ ' + (pc.length - up) + ' down' : ''}</div></div><button class="btn bp" style="flex:none" data-a="notify" data-i="pchg">Tell shops</button></div>`); }
   if (asks.length && can('notify')) H.push(`<div class="sh"><h2>Asking for your price list</h2><span class="tag">${asks.length}</span></div>` + asks.map(x => `<div class="card li"><div class="m"><b>${esc(x.name)}</b><span class="mu">${esc([x.place, fmtD(x.ask)].filter(Boolean).join(' · '))} · from LO Connect</span></div><button class="btn bp" style="flex:none" data-a="notify" data-i="prices:" data-s="${x.id}">Send price list</button></div>`).join(''));
   const newO = S.docs.filter(d => d.kind === 'order' && d.status === 'new');
   if (can('orders')) { H.push(`<div class="sh"><h2>New orders</h2>${newO.length ? `<span class="tag">${newO.length}</span>` : ''}</div>`); H.push(newO.length ? newO.map(docRow).join('') : '<div class="card empty">No new orders. Orders from LO Connect arrive as a WhatsApp message: tap Paste order.</div>'); }
@@ -953,6 +964,7 @@ function actR() {
     if (canSave()) A_.push(`<button class="btn bo" data-a="docPdf">PDF</button>`);
     if (DESK && DESK.window) A_.push(`<button class="btn bo" data-a="docPrint">Print</button>`);
   }
+  if (saved && D.kind === 'order') A_.push('<button class="btn bb" data-a="orderTeam">👥 Send to my team</button>');
   if (saved && D.kind === 'order') { A_.push(`<a class="btn bg" href="${esc(wa(s && s.phone, confirmText(get('docs', id))))}" target="_blank" rel="noopener" data-a="orderAccept">${D.status === 'new' ? 'Accept & confirm to shop' : 'Send confirmation again'}${CLOUD && s && s.lc ? ' (WhatsApp + app)' : ''}</a>`); if (can('quotes')) A_.push('<button class="btn bo" data-a="convert" data-i="quote">Make quotation</button>'); if (can('dn') && D.status !== 'done') A_.push('<button class="btn bb" data-a="convert" data-i="dn">Make delivery note</button>'); if (can('invoices') && D.status !== 'done') A_.push('<button class="btn bo" data-a="convert" data-i="invoice">Invoice without delivery note</button>'); }
   if (saved && D.kind === 'dn') { if (D.status === 'open') A_.push('<button class="btn bo" data-a="dnRecv">Shop received all</button>'); if (can('invoices')) A_.push('<button class="btn bb" data-a="convert" data-i="invoice">Make invoice</button>'); A_.push('<button class="btn bx" data-a="docCancel">Cancel delivery note</button>'); }
   if (saved && D.kind === 'quote') { A_.push(`<select id="de-st" aria-label="Quotation status">${['draft', 'sent', 'won', 'lost'].map(x => `<option value="${x}"${D.status === x ? ' selected' : ''}>${ST[x][0]}</option>`).join('')}</select>`); if (can('invoices')) A_.push('<button class="btn bb" data-a="convert" data-i="invoice">Make invoice</button>'); }
@@ -1117,7 +1129,7 @@ function notifySheet(kind, shopId) {
   let type = kind.split(':')[0], rid = kind.split(':')[1] || '';
   NT = { type, rid, shopIds: shopId ? [shopId] : null, pids: null, text: '', sent: {} };
   const b = sheet('Notify shops');
-  b.innerHTML = `<div class="seg">${[['prices', 'Price list'], ['new', 'New products'], ['offer', 'Offers & schemes'], ['order', 'Order reminder'], ['text', 'Message']].map(t => `<button data-nt="${t[0]}" class="${t[0] === type ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+  b.innerHTML = `<div class="seg">${[['pchg', 'Price change ↑↓'], ['prices', 'Price list'], ['new', 'New products'], ['offer', 'Offers & schemes'], ['order', 'Order reminder'], ['text', 'Message']].map(t => `<button data-nt="${t[0]}" class="${t[0] === type ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
    <label for="nt-to">Send to</label><select id="nt-to"><option value="">All shops (${S.shops.length})</option>${S.routes.map(r => `<option value="${r.id}">${esc(r.name)} (${S.shops.filter(s => s.routeId === r.id).length})</option>`).join('')}${shopId ? `<option value="shop" selected>${esc((get('shops', shopId) || {}).name)}</option>` : ''}</select>
    <div id="nt-body"></div><div id="nt-send"></div>
    <div class="mu" style="margin-top:10px">Each message opens WhatsApp for one shop: send it, come back, tap the next. Messages carry an LF1 code so LO Connect can list the items for the shop.</div>`;
@@ -1130,13 +1142,24 @@ function notifySheet(kind, shopId) {
 let ntT; function ntSendLater() { clearTimeout(ntT); ntT = setTimeout(ntSend, 400); }
 function ntProducts() {
   const A = S.products.filter(p => p.active !== false);
+  if (NT.type === 'pchg') return pchgList().map(x => x.p);
   if (NT.type === 'new') return A.filter(isNew);
   if (NT.type === 'offer') return A.filter(p => schemeText(p).length);
   return [];
 }
 function ntBody() {
   const e = q('#nt-body'); const t = NT.type;
-  if (t === 'new' || t === 'offer') { const L = ntProducts(); if (!NT.pids) NT.pids = L.map(p => p.id); const all = t === 'new' ? S.products.filter(p => p.active !== false).sort((a, b) => (b.added || '').localeCompare(a.added || '')) : L;
+  if (t === 'pchg') { const L = pchgList(); if (!NT.pids) NT.pids = L.map(x => x.id); NT.eff = NT.eff || today();
+    const row = x => `<label class="tick"><input type="checkbox" data-np="${x.id}"${NT.pids.includes(x.id) ? ' checked' : ''}><span style="flex:1">${esc(pName(x.p))} <span class="mu">${esc(x.p.brand || '')}</span><span class="mu" style="display:block">${rs(x.o)} → <b>${rs(x.n)}</b>/${esc(x.p.unit || 'Nos')}</span></span><span class="tag ${x.pc > 0 ? 'r' : 'g'}">${x.pc > 0 ? '↑ +' : '↓ '}${x.pc}%</span></label>`;
+    const up = L.filter(x => x.pc > 0), dn = L.filter(x => x.pc < 0);
+    e.innerHTML = L.length ? `<label for="nt-eff">New rates from</label><input id="nt-eff" type="date" value="${esc(NT.eff)}">
+      <div class="card" style="padding:4px 12px;max-height:300px;overflow:auto">${up.length ? `<div class="mu" style="margin-top:8px;font-weight:700">⬆️ Price increase (${up.length})</div>${up.map(row).join('')}` : ''}${dn.length ? `<div class="mu" style="margin-top:8px;font-weight:700">⬇️ Price decrease (${dn.length})</div>${dn.map(row).join('')}` : ''}</div>
+      <div class="mu">Each shop gets its own rate. In LO Connect the new rates go straight into your price list there.</div>
+      <button class="btn bo" style="width:100%;margin-top:8px" data-a="pchgDone">✓ Shops told – clear these ${NT.pids.length} changes</button>`
+      : '<div class="card empty">No price changes waiting. When you change a product\'s rate (product, Rates sheet or Excel import), it comes here so you can tell your shops.</div>';
+    const ef = q('#nt-eff'); if (ef) ef.onchange = () => { NT.eff = ef.value; ntSend(); };
+  }
+  else if (t === 'new' || t === 'offer') { const L = ntProducts(); if (!NT.pids) NT.pids = L.map(p => p.id); const all = t === 'new' ? S.products.filter(p => p.active !== false).sort((a, b) => (b.added || '').localeCompare(a.added || '')) : L;
     e.innerHTML = `<label>Products in the message</label><div class="card" style="padding:4px 12px;max-height:260px;overflow:auto">${all.length ? all.slice(0, 60).map(p => `<label class="tick"><input type="checkbox" data-np="${p.id}"${NT.pids.includes(p.id) ? ' checked' : ''}>${esc(pName(p))} <span class="mu">${esc(p.brand || '')} · ${rs(priceFor(p, 1))}</span>${isNew(p) ? '<span class="tag">New</span>' : ''}</label>`).join('') : `<div class="empty">${t === 'new' ? 'No products added in the last 15 days.' : 'No products have a scheme yet.'}</div>`}</div>`; }
   else if (t === 'prices') e.innerHTML = `<label for="nt-br">Brands</label><select id="nt-br"><option value="">All brands (${S.products.filter(p => p.active !== false).length} items)</option>${brandList().map(b => `<option${NT.brand === b ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select><div class="card mu" style="margin-top:8px">Each shop gets the list with its own rates: shop special rates, then its price level, then normal rates, with schemes. In LO Connect the shop opens the list and orders from it; the order comes back to you as a normal LO Connect order.</div>`;
   else if (t === 'order') e.innerHTML = `<div class="card mu">Each shop gets its own list: the items it bought from you before, with today's rates and schemes, and asks whether it needs any. Shops with no bills yet get your scheme items.</div>`;
@@ -1148,6 +1171,10 @@ function itemLine(p, s) { const sc = schemeText(p, s); return '• ' + pName(p) 
 function ntMsg(s) {
   const t = NT.type, hi = 'Dear ' + (s.person || s.name) + ',';
   if (t === 'text') return NT.text ? hi + '\n' + NT.text + '\n\n– ' + biz.name : '';
+  if (t === 'pchg') { const L = pchgList().filter(x => (NT.pids || []).includes(x.id)); if (!L.length) return '';
+    const ln = x => { const r = priceFor(x.p, 1, NT.eff || today(), s), b = baseRate(x.p, s); return '• ' + pName(x.p) + (x.p.brand ? ' – ' + x.p.brand : '') + ': ' + (b.src === 'Normal rate' ? rs(x.o) + ' → ' : '') + '*' + rs(r) + '*/' + (x.p.unit || 'Nos') + ' (' + (x.pc > 0 ? '+' : '') + x.pc + '%)'; };
+    const up = L.filter(x => x.pc > 0), dn = L.filter(x => x.pc < 0), eff = NT.eff && NT.eff !== today() ? 'from ' + fmtD(NT.eff) : 'from today';
+    return ['*Price change – ' + biz.name + '*', hi, 'Our rates change ' + eff + ':', ...(up.length ? ['', '⬆️ *Price increase*', ...up.map(ln)] : []), ...(dn.length ? ['', '⬇️ *Price decrease*', ...dn.map(ln)] : []), '', up.length && !dn.length ? 'Orders placed before the new rates start are billed at the old rates.' : 'Reply with quantities to order.', '', 'LO Connect code:', lf1('pchg', L.map(x => x.p), s)].join('\n'); }
   if (t === 'prices') { const L = S.products.filter(p => p.active !== false && (!NT.brand || (p.brand || '').toLowerCase() === NT.brand.toLowerCase())).sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name)); if (!L.length) return ''; const sh = L.slice(0, 25); return ['*Price list – ' + biz.name + '*' + (NT.brand ? ' · ' + NT.brand : ''), 'For ' + s.name + ' · ' + fmtD(today()), '', ...sh.map(p => itemLine(p, s)), ...(L.length > sh.length ? ['…and ' + (L.length - sh.length) + ' more items.'] : []), '', 'Open this message in LO Connect to see all rates and order in a few taps.', '', 'LO Connect code:', lr1(s, L)].join('\n'); }
   let items = t === 'order' ? shopBought(s.id, 12) : (NT.pids || []).map(id => get('products', id)).filter(Boolean);
   if (t === 'order' && !items.length) items = S.products.filter(p => p.active !== false && schemeText(p).length).slice(0, 10);
@@ -1187,8 +1214,42 @@ function printDoc(x) {
    <table><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th>${dn ? '' : `<th class="n">Rate</th><th class="n">${G ? 'GST' : 'Disc'}</th><th class="n">Amount</th>`}</tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}${num(it.free) ? ` (+${num(it.free)} free)` : ''}</td><td>${esc(it.hsn || '')}</td><td class="n">${dn ? num(it.qty) + num(it.free) : num(it.qty)} ${esc(it.unit || '')}</td>${dn ? '' : `<td class="n">${money(it.rate)}</td><td class="n">${G ? num(it.gst) + '%' : num(it.disc) ? num(it.disc) + '%' : ''}</td><td class="n">${money(lineAmt(it))}</td>`}</tr>`).join('')}</table>
    ${dn ? '<p style="margin-top:30px">Received the above goods in good condition.<br><br>Signature: ____________________</p>' : `<table class="tt">${G ? `<tr><td>Amount</td><td class="n">${money(t.sub)}</td></tr>${t.inter ? `<tr><td>IGST</td><td class="n">${money(t.tax)}</td></tr>` : `<tr><td>CGST</td><td class="n">${money(t.tax / 2)}</td></tr><tr><td>SGST</td><td class="n">${money(t.tax / 2)}</td></tr>`}` : ''}${t.round ? `<tr><td>Round off</td><td class="n">${money(t.round)}</td></tr>` : ''}<tr><th>Total ₹</th><th class="n">${money(t.tot)}</th></tr>${showBal(x) ? balRows(x).map(([a, v], i) => `<tr>${i === 2 ? `<th>${a} ₹</th><th class="n">${money(v)}</th>` : `<td>${a}</td><td class="n">${money(v)}</td>`}</tr>`).join('') : ''}</table>`}
    ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${E ? '<p>This is an estimate, not a tax invoice.</p>' : `${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`}`;
+  el.insertAdjacentHTML('beforeend', `<p style="text-align:center;font-size:10px;color:#777;margin-top:24px">${esc(PBY)}</p>`);
   document.body.classList.add('printing');
   DESK.window.print().catch(() => toast('Printing is busy – click in the window and try again')).finally(() => document.body.classList.remove('printing'));
+}
+
+/* ================= ORDER TO MY TEAM (17 Dec 2026) =================
+ * An order from a shop goes on to the godown / delivery / sales team: WhatsApp (with or without rates), PDF or Excel to
+ * download, or the phone's / computer's Share. Team WhatsApp numbers are kept on this device (PFX + 'team').
+ */
+let OT = null;
+function orderTeamSheet(d) {
+  if (!d) return; const sh = get('shops', d.shopId) || {}, T = ld(PFX + 'team', []);
+  OT = { d, rates: () => !!(q('#ot-r') && q('#ot-r').checked), name: () => 'Order ' + d.no + ' ' + (sh.name || ''),
+    txt: () => { const R = OT.rates(), L = ['*ORDER ' + d.no + '* – ' + (sh.name || '') + (sh.place ? ', ' + sh.place : ''), 'Date: ' + fmtD(d.date) + (d.poNo ? ' · Their order ' + d.poNo : '') + (sh.phone ? ' · ' + sh.phone : ''), ''];
+      d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – *' + (num(it.qty) + num(it.free)) + ' ' + (it.unit || '') + '*' + (num(it.free) ? ' (incl. ' + num(it.free) + ' free)' : '') + (R ? ' × ' + rs(it.rate) + ' = ' + rs(lineAmt(it)) : '')));
+      if (R) { L.push(''); L.push('*Total: ' + rs(totals(d).tot) + '*'); } if (d.note) { L.push(''); L.push('Note: ' + d.note); } if (q('#ot-m') && val('ot-m')) { L.push(''); L.push('👉 ' + val('ot-m')); } return L.join('\n'); },
+    pdf: async () => { const J = await pdfLib(), p = new J({ unit: 'mm', format: 'a4' }), R = OT.rates(); pdfHead(p, 'ORDER', d.no + '  ·  ' + fmtD(d.date)); let y = 38;
+      p.setFont('helvetica', 'bold'); p.setFontSize(10); p.text('Shop: ' + (sh.name || ''), 12, y); p.setFont('helvetica', 'normal'); p.setFontSize(9); y += 5; p.text([sh.place, sh.phone, d.poNo ? 'Their order ' + d.poNo : ''].filter(Boolean).join('  ·  '), 12, y); y += 9;
+      const hd = () => { p.setFillColor(234, 240, 255); p.rect(10, y - 4.5, 190, 7, 'F'); p.setFont('helvetica', 'bold'); p.text('#', 12, y); p.text('Item', 20, y); p.text('Qty', 118, y); if (R) { p.text('Rate', 158, y, { align: 'right' }); p.text('Amount', 182, y, { align: 'right' }); } p.text('Packed', 200, y, { align: 'right' }); p.setFont('helvetica', 'normal'); y += 7; }; hd();
+      d.items.forEach((it, i) => { const nm = p.splitTextToSize([it.name, it.size, it.brand].filter(Boolean).join(' ') + (num(it.free) ? '  (incl. ' + num(it.free) + ' free)' : ''), 94); if (y + nm.length * 4.2 > 275) { p.addPage(); y = 20; hd(); }
+        p.text(String(i + 1), 12, y); p.text(nm, 20, y); p.setFont('helvetica', 'bold'); p.text((num(it.qty) + num(it.free)) + ' ' + (it.unit || ''), 118, y); p.setFont('helvetica', 'normal'); if (R) { p.text(money(it.rate), 158, y, { align: 'right' }); p.text(money(lineAmt(it)), 182, y, { align: 'right' }); } p.rect(193, y - 3.2, 4, 4); y += nm.length * 4.2 + 2.5; });
+      y += 2; if (R) { p.setFont('helvetica', 'bold'); p.text('Total Rs. ' + money(totals(d).tot), 198, y, { align: 'right' }); p.setFont('helvetica', 'normal'); y += 7; }
+      if (d.note) { p.text('Note: ' + d.note, 12, y); y += 6; } if (val('ot-m')) { p.text(p.splitTextToSize('To the team: ' + val('ot-m'), 186), 12, y); y += 6; }
+      p.text('Packed by: ____________________      Checked by: ____________________', 12, Math.max(y + 14, 250)); pdfFoot(p); return p.output('blob'); } };
+  const b = sheet('Send order to my team');
+  b.innerHTML = `<div class="mu">Order <b>${esc(d.no)}</b> from <b>${esc(sh.name || '')}</b> · ${d.items.length} items. Send it to your godown, delivery or sales team.</div>
+   <label class="tick" style="border:0"><input type="checkbox" id="ot-r"> Show rates and amounts</label>
+   <label for="ot-m">Message to the team <span style="font-weight:400">(optional)</span></label><input id="ot-m" placeholder="e.g. Pack today – delivery tomorrow morning">
+   <div class="sh"><h2 style="font-size:18px">WhatsApp</h2></div>
+   ${T.map((m, i) => `<div class="ln row"><b style="flex:1">${esc(m.name)}<span class="mu" style="display:block;font-weight:400">${esc(m.phone)}</span></b><button class="btn bg" style="flex:none" data-a="otWa" data-i="${i}">WhatsApp</button><button class="btn bx" style="flex:none;min-width:44px" data-a="otDel" data-i="${i}" aria-label="Remove ${esc(m.name)}">✕</button></div>`).join('')}
+   <button class="btn bg" style="width:100%;margin-top:6px" data-a="otWa" data-i="-1">WhatsApp – choose a person or team group</button>
+   <details style="margin-top:8px"><summary class="mu" style="cursor:pointer">＋ Save a team member's WhatsApp number</summary><div class="g2"><input id="ot-n" placeholder="Name, e.g. Godown – Rajesh"><input id="ot-p" inputmode="numeric" maxlength="10" placeholder="10 digits"></div><button class="btn bo" style="width:100%;margin-top:6px" data-a="otAdd">Save</button></details>
+   <div class="sh"><h2 style="font-size:18px">File</h2></div>
+   <div class="g3"><button class="btn bo" data-a="otPdf">⬇ PDF</button><button class="btn bo" data-a="otXl">⬇ Excel</button><button class="btn bo" data-a="otCopy">Copy</button></div>
+   <button class="btn bb" style="width:100%;margin-top:8px" data-a="otShare">Share… (PDF to any app)</button>
+   <div class="mu" style="margin-top:8px">The PDF and Excel have a “Packed ✓” column for the godown. On the Windows app the files go to your Downloads.</div>`;
 }
 
 /* ================= PDF ================= */
@@ -1202,7 +1263,8 @@ function pdfHead(d, title, right, plain) {
   d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(title, W - 12, 12, { align: 'right' }); d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text(right, W - 12, 18, { align: 'right' });
   d.setTextColor(20, 26, 46);
 }
-async function savePdf(d, name) { try { await saveBlob(name, d.output('blob')); } catch (e) { toast('The PDF was not saved'); } }
+function pdfFoot(d) { const n = d.getNumberOfPages(); for (let i = 1; i <= n; i++) { d.setPage(i); d.setFont('helvetica', 'normal'); d.setFontSize(7.5); d.setTextColor(120, 128, 150); d.text(PBY + (n > 1 ? '   ·   page ' + i + ' of ' + n : ''), 105, 292, { align: 'center' }); } d.setTextColor(20, 26, 46); }
+async function savePdf(d, name) { try { pdfFoot(d); await saveBlob(name, d.output('blob')); } catch (e) { toast('The PDF was not saved'); } }
 async function docPdf(x) {
   const J = await pdfLib(), d = new J({ unit: 'mm', format: 'a4' }), s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax;
   pdfHead(d, docTitle(x).toUpperCase(), x.no + '  ·  ' + fmtD(x.date), isEst(x));
@@ -1582,8 +1644,8 @@ let RG = [];
 function rgSave() {
   const ch = {};
   top().querySelectorAll('[data-rg]').forEach(e => { (ch[e.dataset.rg] = ch[e.dataset.rg] || {})[e.dataset.k] = e.value.trim(); });
-  Object.keys(ch).forEach(id => { const p = get('products', id); if (!p) return; const v = ch[id];
-    ['rate', 'mrp', 'cost', 'spr'].forEach(k => { if (v[k] != null) p[k] = v[k] === '' ? '' : num(v[k]); });
+  Object.keys(ch).forEach(id => { const p = get('products', id); if (!p) return; const v = ch[id], r0 = p.rate;
+    ['rate', 'mrp', 'cost', 'spr'].forEach(k => { if (v[k] != null) p[k] = v[k] === '' ? '' : num(v[k]); }); pchgNote(p, r0);
     Object.keys(v).filter(k => k.startsWith('lv:')).forEach(k => { p.lv = p.lv || {}; if (num(v[k]) > 0) p.lv[k.slice(3)] = num(v[k]); else delete p.lv[k.slice(3)]; });
     put('products', p); if (v.stock != null && v.stock !== '' && num(v.stock) !== num(p.stock)) adjStock(id, r2(num(v.stock) - num(p.stock)), 'Opening stock');
   });
@@ -1967,7 +2029,7 @@ const A = {
     if (P.brand && !S.brands.find(b => b.name.toLowerCase() === P.brand.toLowerCase())) put('brands', { id: uid(), name: P.brand });
     const was = old ? num(old.stock) : 0; P.stock = was; if (!old) P.added = today();
     put('products', P); if (stockNow !== was && (can('stock') || !old)) adjStock(P.id, r2(stockNow - was), old ? 'Stock correction' : 'Opening stock');
-    closeSheet(); render(); toast(old ? 'Product saved' : 'Product added' + (can('notify') ? ' – tell shops from Home' : ''));
+    closeSheet(); render(); toast(old && num(old.rate) !== num(P.rate) && num(old.rate) > 0 ? 'Rate ' + (num(P.rate) > num(old.rate) ? 'increased' : 'decreased') + (can('notify') ? ' – tell shops from Home → Price changes' : '') : old ? 'Product saved' : 'Product added' + (can('notify') ? ' – tell shops from Home' : ''));
   },
   prodDel() { confirmBox('Delete ' + P.name + '? Old bills keep their lines.', () => { del('products', P.id); setImg(P.id, null); closeSheet(); render(); }, 'Delete'); },
   brands: brandsSheet,
@@ -1985,7 +2047,7 @@ const A = {
   lineMatch(i) { const it = D.items[+i]; const t = q('#de-q'); t.value = [it.name, it.size].join(' '); resR(t.value); t.scrollIntoView({ block: 'center' }); D._replace = +i; toast('Pick the product for "' + it.name + '"'); },
   docSave() { if (D._replace != null) delete D._replace; if (!saveDoc()) return; const d = get('docs', D.id); closeSheet(); docSheet(d); render(); toast(KN[d.kind] + ' ' + d.no + ' saved'); },
   docSent() { const d = get('docs', D.id); if (d.kind === 'quote' && d.status === 'draft') { d.status = 'sent'; put('docs', d); D.status = 'sent'; render(); } alsoApp(get('shops', d.shopId), lv1(d), () => { d.appAt = Date.now(); put('docs', d); }); },
-  docCopy() { const d = get('docs', D.id); navigator.clipboard.writeText(noCode(docText(d))).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  docCopy() { const d = get('docs', D.id); navigator.clipboard.writeText(pby(noCode(docText(d)))).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
   docPdf() { docPdf(get('docs', D.id)).catch(() => toast('PDF needs internet the first time')); },
   orderAccept() { const d = get('docs', D.id); if (d.status === 'new') d.status = 'accepted'; d.confAt = Date.now(); put('docs', d); alsoApp(get('shops', d.shopId), lv1(d)); setTimeout(() => { if (top()) { closeSheet(); docSheet(d); } render(); }, 600); toast('Order accepted – confirmation sent'); },
   convert(kind) {
@@ -2019,7 +2081,7 @@ const A = {
   stmt(id) { stmtSheet(id); },
   shopRates(id) { shopRatesSheet(id); },
   lvAdd() { const e = q('#bz-lv'); e.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:6px"><input data-lvn="${uid()}" placeholder="e.g. Contractor" style="flex:1" aria-label="Price level name"></div>`); e.lastElementChild.querySelector('input').focus(); },
-  copyTxt() { navigator.clipboard.writeText(STMT.txt).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  copyTxt() { navigator.clipboard.writeText(pby(STMT.txt)).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
   stmtPdf() { stmtPdf().catch(() => toast('PDF needs internet the first time')); },
   /* routes */
   routeOpen(id) { closeAll(); const r = get('routes', id); if (r) routeSheet(r); },
@@ -2052,6 +2114,21 @@ const A = {
   moneyDel() { confirmBox('Delete ' + MN.no + '?', () => { del('money', MN.id); closeAll(); render(); }, 'Delete'); },
   /* notify */
   notify(i, el) { closeAll(); notifySheet(i || 'new', el && el.dataset.s); },
+  pchgDone() { const ids = (NT && NT.pids) || []; if (!ids.length) return; confirmBox('Clear these ' + ids.length + ' price changes from the list? Do it after the shops are told.', () => { pchgClear(ids); NT.pids = null; ntBody(); render(); toast('Price changes cleared'); }, 'Clear'); },
+  orderTeam() { orderTeamSheet(get('docs', D.id)); },
+  otWa(i) { const T = ld(PFX + 'team', []), m = T[+i]; const u = wa(m ? m.phone : '', OT.txt()); if (!window.open(u, '_blank')) location.href = u; },
+  otAdd() { const n = val('ot-n'), ph = ph10(val('ot-p')); if (!n || ph.length !== 10) { toast('Type the name and a 10-digit WhatsApp number'); return; } const T = ld(PFX + 'team', []); T.push({ name: n, phone: ph }); sv(PFX + 'team', T); closeSheet(); orderTeamSheet(OT.d); },
+  otDel(i) { const T = ld(PFX + 'team', []); T.splice(+i, 1); sv(PFX + 'team', T); closeSheet(); orderTeamSheet(OT.d); },
+  otCopy() { navigator.clipboard.writeText(pby(OT.txt())).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  async otShare() { try { const f = new File([await OT.pdf()], OT.name() + '.pdf', { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: OT.name(), text: pby(OT.txt()) }); else if (navigator.share) await navigator.share({ title: OT.name(), text: pby(OT.txt()) }); else toast('Sharing is not offered here – use PDF or Excel'); } catch (e) { if (e && e.name !== 'AbortError') toast('Could not share: ' + (e.message || e)); } },
+  async otPdf() { try { await saveBlob(OT.name() + '.pdf', await OT.pdf()); toast('PDF saved'); } catch (e) { toast('PDF needs internet the first time'); } },
+  async otXl() { try { const X = await xlsxLib(), d = OT.d, sh = get('shops', d.shopId) || {}, R = OT.rates();
+      const rows = [[biz.name || ''], ['ORDER ' + d.no, '', 'Date', fmtD(d.date)], ['Shop', sh.name || '', 'Place', sh.place || ''], ['Phone', sh.phone || '', 'Their order no', d.poNo || ''], [], ['#', 'Item', 'Size', 'Brand', 'Qty', 'Unit'].concat(R ? ['Rate', 'Amount'] : []).concat(['Packed ✓'])]
+        .concat(d.items.map((it, i) => [i + 1, it.name, it.size || '', it.brand || '', num(it.qty) + num(it.free), it.unit || ''].concat(R ? [num(it.rate), lineAmt(it)] : []).concat([''])));
+      if (R) rows.push([], ['', '', '', '', '', '', 'Total', totals(d).tot]); if (d.note) rows.push([], ['Note', d.note]); rows.push([], [PBY]);
+      const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 5 }, { wch: 34 }, { wch: 12 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 12 }, { wch: 10 }];
+      const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Order'); await saveBlob(OT.name() + '.xlsx', new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); toast('Excel saved'); }
+    catch (e) { toast('Excel needs internet the first time'); } },
   /* settings, users */
   connect: connectSheet, impRun,
   async docApp(_, btn) { const d = get('docs', D.id), s = get('shops', d.shopId); if (btn) btn.disabled = true; const lc = await shopLc(s, true); if (!lc) { toast(s.name + ' does not use LO Connect online yet – send it on WhatsApp'); if (btn) btn.disabled = false; return; }

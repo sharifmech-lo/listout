@@ -3613,7 +3613,7 @@ A.skExport = async () => {
     const items = (d.i || []).map(r => ({ id: r[6] || (r[0] + '|' + (r[1] || '') + '|' + (r[2] || '')), name: r[0], size: r[1] || '', brand: r[2] || '', unit: normUnit(r[3]), rate: num(r[4]), sch: r[5] || '', sl: [], fr: 0 }));
     v.pl = v.pl || { d: d.d || todayISO(), at: Date.now(), i: [] };
     items.forEach(n => { const o = v.pl.i.find(x => x.id === n.id || (x.name === n.name && x.size === n.size && x.brand === n.brand)); if (o) { o.rate = n.rate; o.sch = n.sch; n.id = o.id; n.sl = o.sl; n.fr = o.fr; } else v.pl.i.push(n); });
-    v.news = { at: Date.now(), t: d.t, ids: items.map(x => x.id) }; save('v', v); renderAll(); const what = ({ new: 'new products', offer: 'offers', order: 'order day list' }[d.t] || 'offer list');
+    v.news = { at: Date.now(), t: d.t, ids: items.map(x => x.id) }; save('v', v); renderAll(); const what = ({ new: 'new products', offer: 'offers', order: 'order day list', pchg: 'price change – new rates' }[d.t] || 'offer list');
     if (quiet) return { v, msg: what + ', ' + items.length + ' items' }; openPl(v.id, items.map(x => x.id)); toast(v.name + ': ' + what); return true;
   };
   document.body.insertAdjacentHTML('beforeend', `<div class="modal" id="pl-modal"><div class="sheet">
