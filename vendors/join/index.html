@@ -78,20 +78,22 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 110px}
  </div>
 
  <div class="card"><h3>🚚 Route and days · റൂട്ട്, ദിവസങ്ങൾ</h3>
+  <label>How do you sell? · വിൽപ്പന രീതി</label><div class="chips one" id="r-smode"><span class="chip" data-v="route">Daily route sales – fixed days</span><span class="chip" data-v="any">Any day – order and delivery any day (no fixed day)</span></div>
+  <div class="mu" id="r-anyt" hidden style="margin-top:4px">No fixed day: order, visit and delivery days are not needed. ഓർഡർ, വിസിറ്റ്, ഡെലിവറി ദിവസങ്ങൾ പൂരിപ്പിക്കേണ്ട.</div>
   <label>Route · റൂട്ട്</label><div class="chips one" id="r-rmode"><span class="chip" data-v="fixed">Fixed route / areas</span><span class="chip" data-v="none">No fixed route – all areas</span></div>
   <input id="r-area" placeholder="Areas you cover, e.g. Thrissur town, Kunnamkulam, Guruvayur" style="margin-top:6px">
-  <label>Working days · പ്രവൃത്തി ദിവസങ്ങൾ</label><div class="chips" data-days="work"></div>
+  <div class="rd"><label>Working days · പ്രവൃത്തി ദിവസങ്ങൾ</label><div class="chips" data-days="work"></div></div>
   <label>Off day / holiday · അവധി ദിവസം</label><div class="chips" data-days="off"></div>
   <label>Can shops contact you on Sunday / off day? · ഞായറാഴ്ച ബന്ധപ്പെടാമോ</label><div class="chips one" id="r-sun"><span class="chip" data-v="yes">Yes, any time</span><span class="chip" data-v="morning">Yes, morning only</span><span class="chip" data-v="urgent">Only urgent – phone call</span><span class="chip" data-v="wa">WhatsApp only (reply next day)</span><span class="chip" data-v="no">No</span></div>
-  <label>When can shops order? · ഓർഡർ എപ്പോൾ</label><div class="chips one" id="r-omode"><span class="chip" data-v="any">Order any working day</span><span class="chip" data-v="daily">Daily order</span><span class="chip" data-v="weekly">Weekly – fixed days</span><span class="chip" data-v="visit">When salesman visits</span></div>
-  <div id="r-oday"><label>Order days</label><div class="chips" data-days="order"></div></div>
-  <div class="g2"><div><label>Orders taken per week</label><input id="r-times" inputmode="numeric" placeholder="e.g. 2"></div><div><label>Order cut-off time</label><input id="r-cut" placeholder="e.g. 11 am"></div></div>
-  <label>Visit days – when your salesman visits</label><div class="chips" data-days="visit"></div>
-  <label>Delivery · ഡെലിവറി</label><div class="chips one" id="r-dmode"><span class="chip" data-v="same">Same day</span><span class="chip" data-v="same-next">Same day or next day</span><span class="chip" data-v="next">Next day</span><span class="chip" data-v="1day">Within 1 day</span><span class="chip" data-v="2day">Within 2 days</span><span class="chip" data-v="nearest">Nearest possible day</span><span class="chip" data-v="fixed">Fixed delivery days</span></div>
+  <div class="rd"><label>When can shops order? · ഓർഡർ എപ്പോൾ</label><div class="chips one" id="r-omode"><span class="chip" data-v="any">Order any working day</span><span class="chip" data-v="daily">Daily order</span><span class="chip" data-v="weekly">Weekly – fixed days</span><span class="chip" data-v="visit">When salesman visits</span></div></div>
+  <div id="r-oday" class="rd"><label>Order days</label><div class="chips" data-days="order"></div></div>
+  <div class="g2 rd"><div><label>Orders taken per week</label><input id="r-times" inputmode="numeric" placeholder="e.g. 2"></div><div><label>Order cut-off time</label><input id="r-cut" placeholder="e.g. 11 am"></div></div>
+  <div class="rd"><label>Visit days – when your salesman visits</label><div class="chips" data-days="visit"></div>
+  <label>Delivery · ഡെലിവറി</label><div class="chips one" id="r-dmode"><span class="chip" data-v="same">Same day</span><span class="chip" data-v="same-next">Same day or next day</span><span class="chip" data-v="next">Next day</span><span class="chip" data-v="1day">Within 1 day</span><span class="chip" data-v="2day">Within 2 days</span><span class="chip" data-v="nearest">Nearest possible day</span><span class="chip" data-v="fixed">Fixed delivery days</span></div></div>
   <label>How is material delivered? · ഡെലിവറി എങ്ങനെ</label><div class="chips one" id="r-dby"><span class="chip" data-v="own">Own vehicle – direct</span><span class="chip" data-v="parcel">Parcel / transport service</span><span class="chip" data-v="both">Both</span><span class="chip" data-v="pickup">Shop picks up</span></div>
   <input id="r-parcel" placeholder="Parcel / transport service name (if any), e.g. VRL, local lorry service" style="margin-top:6px">
-  <div id="r-dday"><label>Delivery days</label><div class="chips" data-days="deliv"></div></div>
-  <div class="g2"><div><label>Delivery after order (days)</label><input id="r-lead" inputmode="numeric" placeholder="e.g. 1"></div><div><label>Minimum order ₹</label><input id="r-min" inputmode="numeric"></div></div>
+  <div id="r-dday" class="rd"><label>Delivery days</label><div class="chips" data-days="deliv"></div></div>
+  <div class="g2"><div class="rd"><label>Delivery after order (days)</label><input id="r-lead" inputmode="numeric" placeholder="e.g. 1"></div><div><label>Minimum order ₹</label><input id="r-min" inputmode="numeric"></div></div>
   <div class="g2"><div><label>Credit days for shops</label><input id="r-credit" inputmode="numeric" placeholder="e.g. 30"></div><div><label>Salesmen</label><input id="r-sales" inputmode="numeric"></div></div>
  </div>
 
@@ -173,9 +175,11 @@ document.addEventListener('click', e => {
 document.querySelectorAll('[data-days]').forEach(d => d.innerHTML = DAYS.map(x => chip('d', x)).join('') + (d.dataset.days === 'off' ? '' : '<span class="chip" data-wk="1">Every working day</span>'));
 // "Every working day": the working days ticked above (else Mon–Sat)
 const wkDays = () => { const w = [...document.querySelectorAll('[data-days="work"] [data-d].on')].map(x => x.dataset.d); return w.length ? w : DAYS.slice(0, 6); };
-function rShow() { const o = ons('r-omode')[0], d = ons('r-dmode')[0], r = ons('r-rmode')[0];
-  $('r-oday').hidden = o === 'any' || o === 'daily'; $('r-dday').hidden = !!d && d !== 'fixed'; const by = ons('r-dby')[0]; $('r-parcel').hidden = by === 'own' || by === 'pickup'; $('r-area').placeholder = r === 'none' ? 'Optional – e.g. all of Thrissur and Ernakulam districts' : 'Areas you cover, e.g. Thrissur town, Kunnamkulam, Guruvayur'; }
-document.addEventListener('click', e => { if (e.target.closest('#r-omode,#r-dmode,#r-rmode,#r-dby')) rShow(); });
+function rShow() { const o = ons('r-omode')[0], d = ons('r-dmode')[0], r = ons('r-rmode')[0], any = ons('r-smode')[0] === 'any';
+  $('r-oday').hidden = o === 'any' || o === 'daily'; $('r-dday').hidden = !!d && d !== 'fixed';
+  // any day (17 Dec 2026): no fixed day to order, visit or deliver – the day fields are hidden and not saved
+  document.querySelectorAll('.rd').forEach(x => { if (any) x.hidden = true; else if (x.id !== 'r-oday' && x.id !== 'r-dday') x.hidden = false; }); $('r-anyt').hidden = !any; const by = ons('r-dby')[0]; $('r-parcel').hidden = by === 'own' || by === 'pickup'; $('r-area').placeholder = r === 'none' ? 'Optional – e.g. all of Thrissur and Ernakulam districts' : 'Areas you cover, e.g. Thrissur town, Kunnamkulam, Guruvayur'; }
+document.addEventListener('click', e => { if (e.target.closest('#r-omode,#r-dmode,#r-rmode,#r-dby,#r-smode')) rShow(); });
 
 // office and godown location: phone GPS or a Maps link (17 Dec 2026)
 const LOC = { o: null, g: null };
@@ -203,7 +207,8 @@ function collect() {
     by, biz: { name: v('c-name').slice(0, 100), gstin: v('c-gst').toUpperCase().replace(/\s/g, '').slice(0, 15), phone: ph10(v('c-phone')), addr: v('c-addr').slice(0, 300), place: v('c-place').slice(0, 60), dist: v('c-dist').slice(0, 40), email: v('c-email').slice(0, 80), type: v('c-type'), inv: IC, willing: WILL, loc: LOC.o, map: v('o-map').slice(0, 200),
       godown: { mode: ons('g-mode')[0] || '', addr: v('g-addr').slice(0, 300), place: v('g-place').slice(0, 60), phone: ph10(v('g-phone')), loc: LOC.g, map: v('g-map').slice(0, 200) } },
     people: P.filter(p => p.name || p.phone), pri: PRI, groups, otherp: v('c-otherp').slice(0, 500),
-    route: { rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: days('work'), off: days('off'), sun: ons('r-sun')[0] || '', omode: ons('r-omode')[0] || '', order: days('order'), dmode: ons('r-dmode')[0] || '', dby: ons('r-dby')[0] || '', parcel: v('r-parcel').slice(0, 80), times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
+    route: ons('r-smode')[0] === 'any' ? { smode: 'any', rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: [], off: days('off'), sun: ons('r-sun')[0] || '', omode: 'any', order: [], dmode: 'any', dby: ons('r-dby')[0] || '', parcel: v('r-parcel').slice(0, 80), times: '', cut: '', visit: [], deliv: [], lead: '', min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) }
+    : { smode: ons('r-smode')[0] || '', rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: days('work'), off: days('off'), sun: ons('r-sun')[0] || '', omode: ons('r-omode')[0] || '', order: days('order'), dmode: ons('r-dmode')[0] || '', dby: ons('r-dby')[0] || '', parcel: v('r-parcel').slice(0, 80), times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
     sys: { acct: v('s-acct'), years: v('s-years').slice(0, 5), other: v('s-other').slice(0, 60), app: ons('s-app')[0] || '', appname: v('s-appname').slice(0, 120), plist: ons('s-plist'),
       rel: BY[by] ? { rate: +(ons('rl-rate')[0] || 0), say: v('rl-say').slice(0, 300), since: v('rl-since').slice(0, 4), vol: v('rl-vol').replace(/[^\d]/g, '').slice(0, 10), ord: v('rl-ord').slice(0, 4), items: v('rl-items').slice(0, 150), rec: recs(), pl: ons('rl-pl')[0] || '', plink: v('rl-plink').slice(0, 300), add: v('rl-add').slice(0, 80), cd: v('rl-cd').slice(0, 80), sch: v('rl-sch').slice(0, 600), app: ons('rl-app')[0] || '' } : null },
     notes: v('c-notes').slice(0, 1500)

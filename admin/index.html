@@ -169,7 +169,7 @@ try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'
 // 🔔 what is new since the last visit: ListOut users, LO Connect / Vendors businesses (14 Dec 2026)
 let _newsKey = '';
 // vendor form route: plain words for route, working days, order and delivery (17 Dec 2026)
-const VRO = { dby: { own: 'Own vehicle', parcel: 'Parcel service', both: 'Own vehicle + parcel', pickup: 'Shop picks up' }, sun: { yes: 'Yes, any time', morning: 'Yes, morning only', urgent: 'Only urgent – phone call', wa: 'WhatsApp only, reply next day', no: 'No' }, rmode: { fixed: 'Fixed route', none: 'No fixed route – all areas' }, omode: { any: 'Any working day', daily: 'Daily', weekly: 'Weekly', visit: 'When salesman visits' }, dmode: { same: 'Same day', 'same-next': 'Same / next day', next: 'Next day', '1day': 'Within 1 day', '2day': 'Within 2 days', nearest: 'Nearest possible day', fixed: 'Fixed days' } };
+const VRO = { dby: { own: 'Own vehicle', parcel: 'Parcel service', both: 'Own vehicle + parcel', pickup: 'Shop picks up' }, sun: { yes: 'Yes, any time', morning: 'Yes, morning only', urgent: 'Only urgent – phone call', wa: 'WhatsApp only, reply next day', no: 'No' }, smode: { route: 'Daily route sales', any: 'Any day – no fixed day' }, rmode: { fixed: 'Fixed route', none: 'No fixed route – all areas' }, omode: { any: 'Any working day', daily: 'Daily', weekly: 'Weekly', visit: 'When salesman visits' }, dmode: { any: 'Any day', same: 'Same day', 'same-next': 'Same / next day', next: 'Next day', '1day': 'Within 1 day', '2day': 'Within 2 days', nearest: 'Nearest possible day', fixed: 'Fixed days' } };
 const vrMapUrl = o => o && o.loc && o.loc.lat ? `https://maps.google.com/?q=${o.loc.lat},${o.loc.lng}` : o && o.map ? (/^https?:\/\//.test(o.map) ? o.map : 'https://' + o.map) : '';
 const vrMap = (k, o) => { const u = vrMapUrl(o); return u ? `<tr><td class="mu" style="width:38%">${esc(k)}</td><td><a href="${esc(u)}" target="_blank" rel="noopener">📍 Open in Maps ↗</a></td></tr>` : ''; };
 // 📦 stock a vendor recommends → the buying shop's LO Connect (vrec/{form id}), 17 Dec 2026
@@ -198,7 +198,7 @@ async function vrSend(x, quiet) {
 }
 const vrDays = a => (a || []).length === 7 ? 'Every day' : (a || []).join('/') === 'Mon/Tue/Wed/Thu/Fri/Sat' ? 'Mon–Sat' : (a || []).join('/');
 function vrR(r) { r = r || {}; const om = VRO.omode[r.omode] || '', dm = VRO.dmode[r.dmode] || '';
-  return { route: [VRO.rmode[r.rmode] || '', r.area].filter(Boolean).join(' – '), work: vrDays(r.work), off: (r.off || []).join('/'), sun: VRO.sun[r.sun] || '', dby: [VRO.dby[r.dby] || '', r.parcel].filter(Boolean).join(' – '),
+  return { route: [VRO.smode[r.smode] || '', VRO.rmode[r.rmode] || '', r.area].filter(Boolean).join(' – '), work: vrDays(r.work), off: (r.off || []).join('/'), sun: VRO.sun[r.sun] || '', dby: [VRO.dby[r.dby] || '', r.parcel].filter(Boolean).join(' – '),
     order: [om, (r.omode === 'any' || r.omode === 'daily') ? '' : vrDays(r.order)].filter(Boolean).join(': '),
     deliv: [dm, (!r.dmode || r.dmode === 'fixed') ? vrDays(r.deliv) : ''].filter(Boolean).join(': ') }; }
 function news(alert) {
