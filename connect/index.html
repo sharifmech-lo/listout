@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-1300">
+<meta name="lo-build" content="20261216-1930">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -482,10 +482,16 @@ const getEnq = id => S.e.find(e => e.id === id), getPo = id => S.o.find(o => o.i
 let COL = null, chain = Promise.resolve(); const pend = {};
 function setSync(s) { const c = $('sync'); c.className = 'chip' + (s === 'on' ? ' on' : ''); c.textContent = s === 'on' ? 'Synced' : s === 'err' ? 'Sync paused' : 'On this phone'; if (s === 'on') $('bk-note').textContent = 'Saved on this phone and in your Claude account, so it opens on your other devices too.'; }
 function queue(fn) { chain = chain.then(fn).catch(() => setSync('err')); }
-function rPut(key, obj) { if (!COL) return; clearTimeout(pend[key]); pend[key] = setTimeout(() => { const v = JSON.parse(JSON.stringify(obj)); queue(() => COL.doc(key).set(v)); }, 500); }
-function rDel(key) { if (!COL) return; clearTimeout(pend[key]); queue(() => COL.doc(key).delete()); }
+// what this device saved but the cloud has not confirmed yet (16 Dec 2026: a list from ListOut popped up and then vanished –
+// the shop account reloaded from the cloud before the new list had been written there, and the reload wiped it)
+const UNS = new Set(ld('lc_unsynced', []));
+const unsSave = () => svl('lc_unsynced', [...UNS].slice(-500));
+function rPut(key, obj) { if (!COL) return; UNS.add(key); unsSave(); clearTimeout(pend[key]); pend[key] = setTimeout(() => { const v = JSON.parse(JSON.stringify(obj)); queue(() => Promise.resolve(COL.doc(key).set(v)).then(() => { UNS.delete(key); unsSave(); })); }, 500); }
+function rDel(key) { if (!COL) return; clearTimeout(pend[key]); UNS.delete(key); unsSave(); queue(() => COL.doc(key).delete()); }
 function save(k, obj) { svl(K[k], S[k]); if (obj) rPut(k + '_' + obj.id, Object.assign({ _k: k }, obj)); }
-function remove(k, id) { S[k] = S[k].filter(x => x.id !== id); svl(K[k], S[k]); rDel(k + '_' + id); }
+const DELE = new Set(ld('lc_del_e', []));   // lists deleted on purpose (any device), so a list from ListOut is never brought back after a delete
+const delMark = id => { DELE.add(id); svl('lc_del_e', [...DELE].slice(-800)); };
+function remove(k, id) { if (k === 'e') delMark(id); S[k] = S[k].filter(x => x.id !== id); svl(K[k], S[k]); rDel(k + '_' + id); }
 function putShop() { svl('so_shop', shop); rPut('shop', Object.assign({ _k: 's' }, shop)); }
 const strip = o => { const c = JSON.parse(JSON.stringify(o)); delete c._k; return c; };
 async function initDb() {
@@ -2299,6 +2305,7 @@ function applyShared(key, data, del) {
   if (k === 's') { if (!del && data) { shop = Object.assign({}, SHOP0, strip(data)); if (typeof ACC !== 'undefined' && ACC && ACC.code) shop.code = ACC.code; svl('so_shop', shop); } return; }
   if (!K[k]) return;
   const id = key.slice(k.length + 1);
+  if (del && k === 'e') delMark(id);
   S[k] = S[k].filter(x => x.id !== id);
   if (!del && data) { let v = strip(data); if (k === 'e') v = fixEnq(v); if (k === 'o') v = fixPo(v); S[k].push(v); }
   if (k === 'e') S.e.sort((a, b) => b.received - a.received);
@@ -2335,9 +2342,11 @@ async function accStart(code) {
     if (shop.name) await COL.doc('shop').set(Object.assign({ _k: 's' }, shop)).catch(() => { });
     for (const k of Object.keys(K)) for (const x of S[k]) await COL.doc(k + '_' + x.id).set(Object.assign({ _k: k }, x)).catch(() => { });
   } else if (all.length) {
-    Object.keys(K).forEach(k => { S[k] = []; });
+    // keep what this device saved and the cloud does not have yet (a list that just came in), then send it up again
+    const inCloud = new Set(all.map(d => d.id)), keep = {};
+    Object.keys(K).forEach(k => { keep[k] = S[k].filter(x => UNS.has(k + '_' + x.id) && !inCloud.has(k + '_' + x.id)); S[k] = []; });
     all.forEach(d => { try { applyShared(d.id, JSON.parse(d.data().d), false); } catch (e) { } });
-    Object.keys(K).forEach(k => svl(K[k], S[k]));
+    Object.keys(K).forEach(k => { keep[k].forEach(x => { S[k].push(x); rPut(k + '_' + x.id, Object.assign({ _k: k }, x)); }); if (k === 'e') S.e.sort((a, b) => b.received - a.received); svl(K[k], S[k]); });
   }
   if (_accUnsub) _accUnsub();
   const unsubs = cols.map(col => F.onSnapshot(col, snap => {
@@ -2385,7 +2394,9 @@ startInbox = async function () {
       if (o && o.k === 'grn') { once(ref, w => { try { const e = addEnquiry(v2ToDraft(JSON.parse(w.p)), 'direct'); e.direct = 1; save('e', e); renderAll(); } catch (er) { } }); return; }
       const at = v.at && v.at.toMillis ? v.at.toMillis() : 0;
       if (at && Date.now() - at > KEEP) { if (accCan('sales')) F.deleteDoc(ref).catch(() => { }); mark(id); return; }   // old: every device has had it
-      if (seen.includes(id) || S.e.some(x => x.id === 'x' + id) || !o) { mark(id); return; }
+      // a list marked as received here but missing from the inbox (lost before it reached the cloud), and not deleted, comes back
+      const lost = seen.includes(id) && o && !S.e.some(x => x.id === 'x' + id) && !DELE.has('x' + id);
+      if ((seen.includes(id) && !lost) || S.e.some(x => x.id === 'x' + id) || !o) { mark(id); return; }
       try {
         const had = new Set(S.e.map(x => x.id)), dd = v2ToDraft(o), e = addEnquiry(dd, 'direct');
         mark(id);
