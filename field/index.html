@@ -102,7 +102,7 @@ if (auth.authStateReady) await auth.authStateReady();
 if (!auth.currentUser) await Au.signInAnonymously(auth);
 const uid = () => auth.currentUser.uid;
 
-const SW = ['Tally', 'SincA', 'Busy', 'Marg', 'Vyapar', 'Zoho Books', 'GoFrugal', 'Excel / manual book', 'None', 'Other'];
+const SW = ['Tally', 'SincA', 'Adia', 'Busy', 'Marg', 'Vyapar', 'Zoho Books', 'GoFrugal', 'Excel / manual book', 'None', 'Other'];
 const BILLS = ['Below 300', '300 – 1,000', '1,000 – 3,000', '3,000 – 10,000', 'Above 10,000'];
 const TURN = ['Below ₹5 lakh', '₹5 – 15 lakh', '₹15 – 50 lakh', '₹50 lakh – 1 crore', 'Above ₹1 crore'];
 const TRADES = ['Electrical', 'Plumbing', 'Hardware', 'Sanitary', 'Paints'];
