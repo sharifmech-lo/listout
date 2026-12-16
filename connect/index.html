@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-2310">
+<meta name="lo-build" content="20261217-0345">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -67,6 +67,31 @@ details.ehd>summary{grid-column:1/-1}
 
 </head>
 <body>
+<!-- "Loading…" wherever the app is waiting (owner, 17 Dec 2026): a screen while the app opens, and a bar + "Loading…" at the top
+     whenever something it asked for takes longer than half a second (the cloud's always-open connection is not counted) -->
+<div id="lo-boot" style="position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#fffbef;font:800 16px system-ui,sans-serif;color:#7c2d12">
+ <div style="width:44px;height:44px;border-radius:50%;border:5px solid #fde68a;border-top-color:#df6438;animation:loSpin .8s linear infinite"></div><div>Loading…</div></div>
+<style>@keyframes loSpin{to{transform:rotate(360deg)}}@keyframes loBar{0%{left:-40%}100%{left:100%}}
+#lo-busy{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483001;overflow:hidden;pointer-events:none;display:none}
+#lo-busy i{position:absolute;top:0;width:40%;height:3px;background:#df6438;animation:loBar 1s ease-in-out infinite}
+#lo-busy b{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);background:#131a2e;color:#fff;font:800 12.5px system-ui,sans-serif;padding:5px 12px;border-radius:999px;box-shadow:0 4px 14px #0003}
+#lo-busy.on{display:block}</style>
+<div id="lo-busy"><i></i><b>⏳ Loading…</b></div>
+<script>(function () {
+ var boot = document.getElementById('lo-boot'), gone = false;
+ function hideBoot() { if (gone || !boot) return; gone = true; boot.style.transition = 'opacity .25s'; boot.style.opacity = '0'; setTimeout(function () { boot.remove(); }, 300); }
+ if (document.readyState === 'complete') setTimeout(hideBoot, 50); else window.addEventListener('load', function () { setTimeout(hideBoot, 50); });
+ setTimeout(hideBoot, 12000);   // never left on screen
+ var n = 0, t = null, bar = document.getElementById('lo-busy');
+ function show() { if (n > 0 && bar) bar.classList.add('on'); }
+ function on() { n++; if (!t) t = setTimeout(function () { t = null; show(); }, 500); }
+ function off() { n = Math.max(0, n - 1); if (!n) { clearTimeout(t); t = null; if (bar) bar.classList.remove('on'); } }
+ var skip = /firestore\.googleapis\.com|\/channel\?|google-analytics|googletagmanager|fonts\.g|gstatic\.com/;
+ if (window.fetch) { var f = window.fetch; window.fetch = function (u) { var s = String(u && u.url || u || ''); if (skip.test(s)) return f.apply(this, arguments);
+  on(); var p; try { p = f.apply(this, arguments); } catch (e) { off(); throw e; } return p.then(function (r) { off(); return r; }, function (e) { off(); throw e; }); }; }
+ window.loBusy = function (yes) { yes ? on() : off(); };   // for any other wait: loBusy(true) … loBusy(false)
+})();</script>
+
 
 <style>
 header{background:var(--dark);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));position:sticky;top:0;z-index:20;border-bottom:3px solid var(--or)}
