@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-1030">
+<meta name="lo-build" content="20261216-1045">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6036,7 +6036,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   const shopBrands = () => { const m = new Map(); SC.forEach(r => { const b = String(r.brand || '').trim(); if (b && !m.has(sqb(b))) m.set(sqb(b), b); }); return [...m.values()].sort((a, b) => a.localeCompare(b)); };
   async function publish() {
     try {
-      if (inClaude || !shop.code || !SC.length) return; const B = shopBrands().slice(0, 400), h = B.join('|');
+      if (inClaude || !shop.code || !SC.length) return; const B = shopBrands().slice(0, 4000), h = B.join('|');   // was 400: a big price list has more, and brands after the first 400 (A–Z) were "not kept" (16 Dec 2026)
       if (localStorage.getItem('lc_sb_h') === shop.code + h && Date.now() - num(localStorage.getItem('lc_sb_at')) < 7 * 864e5) return;
       const m = await authMods(); if (!m.auth.currentUser) return;
       await m.F.setDoc(m.F.doc(m.db, 'sbrands', shop.code), { b: B, n: shop.name || '', at: m.F.serverTimestamp() });
