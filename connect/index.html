@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-1950">
+<meta name="lo-build" content="20261216-2000">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6087,9 +6087,18 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   }
   setTimeout(publish, 9000); setInterval(publish, 30 * 60000);
   // lines whose brand is not in the shop's price list (or that the shop already changed)
+  // a brand the shop keeps: same spelling, one name starting the other (Cooper / Cooper Tapes), or the brand written
+  // inside the item names of the price list (16 Dec 2026: "Cooper" teflon tape was asked about though the shop keeps it)
+  function keptBrand(b) {
+    const k = sqb(b); if (!k) return true; const have = shopBrands().map(sqb);
+    if (have.includes(k)) return true;
+    if (k.length >= 3 && have.some(h => h.length >= 3 && (h.startsWith(k) || k.startsWith(h)))) return true;
+    if (k.length < 3) return false;
+    const re = new RegExp('(^|[^a-z0-9])' + String(b).toLowerCase().trim().replace(/[^a-z0-9]+/g, '[^a-z0-9]*') + '($|[^a-z0-9])');
+    return SC.some(r => re.test(String(r.name || '').toLowerCase()));
+  }
   function bpLines(e) {
-    const have = new Set(shopBrands().map(sqb));
-    return e.items.map((it, i) => ({ it, i })).filter(({ it }) => { const b = it.brandWas || it.brand; return b && !/^(any|no brand|-)$/i.test(b) && (it.brandWas || !have.has(sqb(b))); });
+    return e.items.map((it, i) => ({ it, i })).filter(({ it }) => { const b = it.brandWas || it.brand; return b && !/^(any|no brand|-)$/i.test(b) && !keptBrand(b); });
   }
   let BP = {};
   function card(e) {
