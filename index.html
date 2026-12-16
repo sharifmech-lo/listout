@@ -2689,7 +2689,29 @@ function lxCodeEntry(code) {
  const raw = String(code || '').trim();
  if (raw && lxHash(raw.toUpperCase().replace(/[^A-Z0-9]/g, ''), 9191) === LX_OWNER_H) { try { localStorage.setItem('lo_owner', LX_OWNER_H); } catch (e) {} return { h: 'owner', n: 0, name: '' }; }
  if (raw.startsWith('*')) { const d = raw.replace(/\D/g, '').slice(-10); const ph = lxHash(d, 7272); return LX_ACCESS.find(a => a.ph && a.ph === ph) || null; }
- const h = lxHash(raw.toUpperCase().replace(/[^A-Z0-9]/g, ''), 7171); return LX_ACCESS.find(a => a.h === h) || null;
+ const nc = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''), h = lxHash(nc, 7171); return LX_ACCESS.find(a => a.h === h) || LX_ACCESS.find(a => a.on && a.on === nc) || null;
+}
+// Codes made online by the ListOut marketing team (17 Dec 2026): LO-XXXX-XXXX, kept in lxinv/{LOXXXXXXXX}.
+// Checked online once at sign-in; after that this phone remembers it like the codes above.
+try { const o = JSON.parse(localStorage.getItem('lo_access_on') || 'null'); if (o && o.on && o.h) LX_ACCESS.push({ h: o.h, n: o.on, on: o.on, name: '', ph: '' }); } catch (e) { }
+{ const _slOn = submitLogin; let busy = false;
+  submitLogin = async function () {
+    const el = document.getElementById('login-code'), nc = String(el ? el.value : '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (/^LO[A-Z0-9]{8}$/.test(nc) && !lxCodeEntry(nc)) {
+      if (busy) return; busy = true;
+      try {
+        const fb = await lxFb(), ref = fb.F.doc(fb.db, 'lxinv', nc), d = await fb.F.getDoc(ref);
+        if (!d.exists()) { toast('Enter a valid Access Code'); return; }
+        if (d.data().status === 'stopped') { toast('This access code was stopped. Ask ListOut.'); return; }
+        const e = { h: 'on' + nc.toLowerCase(), n: nc, on: nc, name: '', ph: '' }; LX_ACCESS.push(e);
+        try { localStorage.setItem('lo_access_on', JSON.stringify({ h: e.h, on: nc })); } catch (x) { }
+        const v = id => ((document.getElementById(id) || {}).value || '').trim();
+        fb.F.updateDoc(ref, { uid: fb.uid, usedAt: fb.F.serverTimestamp(), usedName: v('login-name').slice(0, 60), usedPhone: v('login-phone').replace(/\D/g, '').slice(-10), status: 'used' }).catch(() => { });
+      } catch (x) { toast('No internet – connect and try again'); return; }
+      finally { busy = false; }
+    }
+    return _slOn.apply(this, arguments);
+  };
 }
 // Access code check. Set to true to ask for the Access Code again.
 const LX_CODE_REQUIRED = true;

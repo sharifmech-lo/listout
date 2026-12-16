@@ -69,7 +69,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Field</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -190,6 +190,8 @@ async function load() {
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
   try { D.vreg = (await all('vreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.vreg = D.vreg || []; }
   try { const [fv, fc, si] = await Promise.all([all('fvisit'), all('fmcodes'), all('shopinv')]); D.fv = fv.sort((x, y) => ms_(y.at) - ms_(x.at)); D.fc = fc; D.si = si; } catch (e) { D.fv = D.fv || []; D.fc = D.fc || []; D.si = D.si || []; }
+  // 🧭 Marketing (17 Dec 2026): routes for the field staff and ListOut codes made online (lxinv)
+  [D.rt, D.lxi] = await Promise.all([all('froute').catch(() => D.rt || []), all('lxinv').catch(() => D.lxi || [])]);
   D.ads = ads; D.hits = {}; hits.forEach(h => { const k = D.hits[h.ad] || (D.hits[h.ad] = { view: 0, click: 0 }); k[h.k] = (k[h.k] || 0) + 1; });
   const RANK = { used: 0, given: 1, notgiven: 2, stopped: 3 }; D.inv = inv.sort((a, b) => (RANK[a.status || 'notgiven'] - RANK[b.status || 'notgiven']) || String(b.given || '').localeCompare(String(a.given || '')) || a.id.localeCompare(b.id)); D.shops = shops; D.users = users; D.adm = Object.fromEntries(adm.map(a => [a.id, a]));
   const used = new Set(inv.filter(i => i.usedBy).map(i => i.usedBy));
@@ -243,6 +245,7 @@ function draw() {
     return;
   }
   if (TAB === 'field') {   // 🧭 Field marketing (16 Dec 2026): shop visits from the ListOut Field app (field/), staff codes, shop IDs made for shops
+    if (MS !== 'visits') { v.innerHTML = mkNav() + (MS === 'routes' ? rtView() : MS === 'team' ? tmView() : mcView()); return; }
     const L0 = D.fv || [], made = id => (D.shops || []).find(x => x.id === id);
     const L = filt(L0, x => [x.shop && x.shop.name, x.shop && x.shop.place, x.shop && x.shop.dist, x.shop && x.shop.phone, x.sw && x.sw.billing, x.sw && x.sw.acct, x.fmName, x.inv, x.interest].join(' '));
     const cnt = f => { const m = {}; L0.forEach(x => { const k = f(x) || '–'; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
@@ -261,6 +264,7 @@ function draw() {
        <td data-l="LO Connect">${x.inv ? `<span class="code">${esc(x.inv)}</span> ${made(x.inv) ? '<span class="grn">✓ made</span>' : '<span class="mu">link sent</span>'}` : ''}</td>
        <td data-l="By">${esc(x.fmName || '')}<br><span class="mu">${esc(new Date(ms_(x.at)).toLocaleDateString('en-IN'))}</span></td></tr>`; }).join('')}</tbody></table></div>`
        : '<div class="card mu">No shop visits yet. Make a field staff code, then the staff open the Field app and add shops.</div>'}`;
+    v.insertAdjacentHTML('afterbegin', mkNav());
     return;
   }
   if (TAB === 'lxcodes') {   // ListOut access codes (14 Dec 2026): kept in adm/lxc_<n>, admin only
@@ -496,6 +500,210 @@ const A = {
   userOpen(id) { const u = D.users.find(x => x.id === id); sheet(u.name || 'User', `<div class="mu">${esc([u.app, u.trade, u.phone || u.login, u.place].filter(Boolean).join(' · '))}${u.biz ? ' · ' + esc(u.biz) + ' <span class="code">' + esc(u.code) + '</span>' : ''}<br>First ${esc(when(u.first))} · last ${esc(when(u.last))}</div>${noteForm('u_' + id, u.name)}<button class="btn bp" style="width:100%;margin-top:12px" data-a="userSave" data-i="${esc(id)}">Save</button>`); },
   async userSave(id) { const m = [...document.querySelectorAll('.modal')].pop(); await saveNote(m, 'u_' + id); closeTop(); draw(); toast('Saved'); }
 };
+/* ================= 🧭 Marketing (17 Dec 2026) =================
+ * Visits (from the Field app), Routes (shops planned for a staff member on a day: froute/{id}), Team (field staff codes
+ * and what each one did) and Codes: ListOut (lxinv, checked online by ListOut), ListOut Vendors (invites) and
+ * LO Connect shop IDs (shopinv), made here or by the staff, given to a staff member (fm) and then to a person.
+ */
+let MS = 'visits', MCF = '', MCS = '';
+const MK = {
+  LO: { name: 'ListOut', who: 'Electrician / plumber', col: 'lxinv', fmt: id => id.replace(/^(LO)(\w{4})(\w{4})$/, '$1-$2-$3') },
+  LV: { name: 'ListOut Vendors', who: 'Distributor / vendor', col: 'invites', fmt: id => fmtCode(id) },
+  LC: { name: 'LO Connect', who: 'Shop', col: 'shopinv', fmt: id => id }
+};
+const MST = { notgiven: ['Not given', 'n'], given: ['Given', 'y'], used: ['In use', 'g'], stopped: ['Stopped', 'r'] };
+const SITE = new URL('../', location.href).href;
+const fmN = c => ((D.fc || []).find(x => x.id === c) || {}).name || c || '';
+const mcAll = () => [].concat((D.lxi || []).map(x => Object.assign({ kind: 'LO' }, x)), (D.inv || []).map(x => Object.assign({ kind: 'LV' }, x)), (D.si || []).map(x => Object.assign({ kind: 'LC' }, x)))
+  .sort((a, b) => ms_(b.made || b.at) - ms_(a.made || a.at));
+const mcSt = c => c.kind === 'LC' ? (c.usedBy ? 'used' : c.status === 'stopped' ? 'stopped' : c.status || (c.name || c.phone ? 'given' : 'notgiven')) : (c.status || 'notgiven');
+const mcUser = c => c.kind === 'LO' ? (D.users || []).filter(u => u.app === 'listout' && u.code === 'L' + c.id).sort((a, b) => ms_(b.last) - ms_(a.last))[0] : null;
+function mcMsg(c) {
+  const f = MK[c.kind].fmt(c.id), nm = c.person || c.owner || c.name || '';
+  if (c.kind === 'LO') return `Hello ${nm},\nYour ListOut access code: *${f}*\n\n1. Open ${SITE}\n2. Type your name, WhatsApp number and this access code\n3. Add it to your home screen (Chrome menu ⋮ → Add to Home screen)\n\nThe code is only for you – please do not share it.\n– ListOut`;
+  if (c.kind === 'LV') return msg(c);
+  return `Hello ${nm},\nYour LO Connect shop ID${c.name ? ' for *' + c.name + '*' : ''}: *${f}*\n\nOpen this link on your phone, check the details, add your email and a password:\n${SITE}connect/#inv=${f}\n\nElectricians' lists will then come straight to your shop.\n– ListOut`;
+}
+const staffOpts = (sel, none) => (none ? `<option value="">${none}</option>` : '') + (D.fc || []).filter(c => c.active || c.id === sel).map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.name || c.id)}</option>`).join('');
+function mkNav() {
+  const t = today(), rt = (D.rt || []).filter(r => r.date === t);
+  const b = (k, l) => `<button class="btn ${MS === k ? 'bn' : 'bo'}" data-a="msub" data-i="${k}">${l}</button>`;
+  return `<div class="row" style="margin-bottom:10px">${b('visits', '🏪 Shop visits')}${b('routes', '🗺️ Routes' + (rt.length ? ' · today ' + rt.length : ''))}${b('team', '👥 Team')}${b('codes', '🔑 Codes')}<a class="btn bo" href="../field/" target="_blank">Open the Field app ↗</a></div>`;
+}
+// ---- Routes
+const rtDone = r => (r.stops || []).filter(s => s.st || s.v).length;
+function rtView() {
+  const t = today(), L = filt((D.rt || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))), r => [r.name, r.area, fmN(r.fm), r.date, (r.stops || []).map(s => s.n + ' ' + s.p).join(' ')].join(' '));
+  const tdy = (D.rt || []).filter(r => r.date === t), st = tdy.reduce((n, r) => n + (r.stops || []).length, 0), dn = tdy.reduce((n, r) => n + rtDone(r), 0);
+  return `<div class="stats"><div class="stat"><span>Routes today</span><b>${tdy.length}</b></div><div class="stat"><span>Shops today</span><b>${st}</b></div><div class="stat"><span>Done today</span><b class="grn">${dn}</b></div><div class="stat"><span>Coming</span><b>${(D.rt || []).filter(r => r.date > t).length}</b></div></div>
+   <div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search route, staff, place, shop" value="${esc(Q)}" style="flex:1"><button class="btn bp" data-a="rtOpen" data-i="">＋ New route</button><button class="btn bo" data-a="reload">Refresh</button></div>
+   ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Date</th><th>Staff</th><th>Route</th><th>Shops</th><th>Done</th><th>Visits made</th></tr></thead><tbody>${L.map(r => { const S = r.stops || [], d = rtDone(r); return `<tr class="cl" data-a="rtOpen" data-i="${esc(r.id)}"><td data-l="Date"><b${r.date === t ? ' class="grn"' : ''}>${esc(r.date === t ? 'Today' : r.date || '')}</b></td><td data-l="Staff">${esc(fmN(r.fm))}</td><td data-l="Route"><b>${esc(r.name || '')}</b>${r.area ? `<div class="mu">${esc(r.area)}</div>` : ''}</td><td data-l="Shops">${S.length}</td><td data-l="Done"><span class="tag ${d === S.length && S.length ? 'g' : d ? 'y' : 'n'}">${d}/${S.length}</span></td><td data-l="Visits">${S.filter(s => s.v).length}</td></tr>`; }).join('')}</tbody></table></div>`
+     : '<div class="card mu">No routes yet. Tap “＋ New route”: pick the staff member and the day, add the shops (type them, or pick shops to visit again), then send it on WhatsApp.</div>'}`;
+}
+let RT = null;
+function rtStops() {
+  const box = [...document.querySelectorAll('.modal')].pop().querySelector('#rt-stops');
+  box.innerHTML = RT.stops.length ? RT.stops.map((s, i) => `<div class="row" style="margin-top:6px;align-items:flex-start;flex-wrap:nowrap" data-si="${i}"><b style="width:22px;padding-top:9px">${i + 1}</b>
+    <div style="flex:1;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px"><input data-f="n" placeholder="Shop name" value="${esc(s.n || '')}"><input data-f="p" placeholder="Place" value="${esc(s.p || '')}"><input data-f="ph" placeholder="Phone" inputmode="numeric" value="${esc(s.ph || '')}"><input data-f="note" placeholder="Note for the staff" value="${esc(s.note || '')}" style="grid-column:1/4"></div>
+    <div style="display:flex;flex-direction:column;gap:4px">${s.v ? '<span class="tag g">visited</span>' : s.st ? `<span class="tag n">${esc(s.st)}</span>` : ''}<button class="btn bo" style="min-height:34px;padding:2px 9px" data-a="rtMv" data-i="${i}|-1">↑</button><button class="btn bo" style="min-height:34px;padding:2px 9px;color:var(--rd)" data-a="rtRm" data-i="${i}">✕</button></div></div>`).join('') : '<div class="mu" style="margin-top:6px">No shops yet.</div>';
+}
+function rtRead() { const m = [...document.querySelectorAll('.modal')].pop(); m.querySelectorAll('[data-si]').forEach(r => { const s = RT.stops[+r.dataset.si]; r.querySelectorAll('[data-f]').forEach(i => { s[i.dataset.f] = i.value.trim(); }); s.ph = ph10(s.ph); }); return m; }
+function rtPick() {
+  // shops to see again: next visit due by the route day, or hot / warm; and LO Connect shop IDs not used yet
+  const d = RT.date || today(), have = new Set(RT.stops.map(s => s.prev).filter(Boolean));
+  return (D.fv || []).filter(x => !have.has(x.id) && ((x.next && x.next <= d) || x.interest === 'hot' || x.interest === 'warm'))
+    .sort((a, b) => String(a.next || '9').localeCompare(String(b.next || '9'))).slice(0, 60);
+}
+Object.assign(A, {
+  msub(k) { MS = k; Q = ''; draw(); },
+  rtOpen(id) {
+    const r = (D.rt || []).find(x => x.id === id); RT = r ? JSON.parse(JSON.stringify(r)) : { fm: '', date: today(), name: '', area: '', note: '', stops: [] }; RT.stops = RT.stops || [];
+    const P = rtPick();
+    sheet(r ? 'Route – ' + (r.name || r.date) : 'New route', `<div class="g2"><div><label for="rt-fm">Staff</label><select id="rt-fm">${staffOpts(RT.fm, '– choose –')}</select></div><div><label for="rt-date">Day</label><input id="rt-date" type="date" value="${esc(RT.date)}"></div></div>
+      <div class="g2"><div><label for="rt-name">Route name</label><input id="rt-name" value="${esc(RT.name)}" placeholder="e.g. Thamarassery – Koduvally"></div><div><label for="rt-area">Area</label><input id="rt-area" value="${esc(RT.area)}" placeholder="places on the way"></div></div>
+      <label for="rt-note">Note for the staff</label><textarea id="rt-note" rows="2" placeholder="e.g. Talk to the owners; give ListOut codes to electricians you meet">${esc(RT.note)}</textarea>
+      <h3 style="margin:14px 0 2px">Shops on this route</h3><div id="rt-stops"></div>
+      <label for="rt-paste">Add shops – one per line: <b>shop name, place, phone</b></label><textarea id="rt-paste" rows="3" placeholder="Ajmi Electricals, Koduvally, 9846012345&#10;New Star Hardware, Thamarassery"></textarea>
+      <button class="btn bo" style="margin-top:6px" data-a="rtAdd">＋ Add these shops</button>
+      ${P.length ? `<details style="margin-top:12px"><summary style="font-weight:700;cursor:pointer">Shops to visit again (${P.length})</summary>${P.map(x => { const s = x.shop || {}; return `<label style="display:flex;gap:8px;font-weight:500;color:var(--ink);margin:6px 0"><input type="checkbox" data-pv="${esc(x.id)}" style="width:auto"> <span><b>${esc(s.name || '')}</b> · ${esc(s.place || '')} ${x.interest ? `<span class="tag ${x.interest === 'hot' ? 'r' : 'y'}">${esc(x.interest)}</span>` : ''}<br><span class="mu">${x.next ? 'next ' + esc(x.next) + ' · ' : ''}${esc(x.fmName || '')}</span></span></label>`; }).join('')}<button class="btn bo" data-a="rtAddPv">＋ Add the ticked shops</button></details>` : ''}
+      <div class="g2" style="margin-top:16px"><button class="btn bp" data-a="rtSave" data-i="${esc(id || '')}">Save route</button><button class="btn bg" data-a="rtSave" data-i="${esc(id || '')}|wa">Save & WhatsApp staff</button></div>
+      ${r ? `<button class="btn bo" style="width:100%;margin-top:8px;color:var(--rd)" data-a="rtDel" data-i="${esc(id)}">Delete this route</button>` : ''}`);
+    rtStops();
+  },
+  rtAdd() { const m = rtRead(), t = val(m, 'rt-paste'); t.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(l => { const p = l.split(/\s*[,|–-]\s*(?=\S)/); const phone = (l.match(/\d[\d\s]{8,}\d/) || [''])[0]; RT.stops.push({ n: p[0] || '', p: (p[1] && !/^\d/.test(p[1]) ? p[1] : ''), ph: ph10(phone) }); }); m.querySelector('#rt-paste').value = ''; rtStops(); },
+  rtAddPv() { const m = rtRead(); m.querySelectorAll('[data-pv]:checked').forEach(c => { const x = (D.fv || []).find(y => y.id === c.dataset.pv), s = (x && x.shop) || {}; RT.stops.push({ n: s.name || '', p: s.place || '', ph: s.phone || '', prev: x.id, lat: s.lat || null, lng: s.lng || null, note: x.next ? 'Visit again' : '' }); c.closest('label').remove(); }); rtStops(); },
+  rtRm(i) { rtRead(); RT.stops.splice(+i, 1); rtStops(); },
+  rtMv(a) { rtRead(); const [i] = a.split('|').map(Number); if (i > 0) { const t = RT.stops[i]; RT.stops[i] = RT.stops[i - 1]; RT.stops[i - 1] = t; } rtStops(); },
+  async rtSave(a) {
+    const [id, wa] = String(a || '').split('|'), m = rtRead();
+    if (val(m, 'rt-paste')) A.rtAdd();
+    const o = { fm: val(m, 'rt-fm'), date: val(m, 'rt-date'), name: val(m, 'rt-name'), area: val(m, 'rt-area'), note: val(m, 'rt-note'), stops: RT.stops.filter(s => s.n || s.p).map(s => Object.fromEntries(Object.entries(s).filter(([, v]) => v !== '' && v != null))), upd: F.serverTimestamp() };
+    if (!o.fm) { toast('Choose the staff member'); return; } if (!o.date) { toast('Choose the day'); return; } if (!o.stops.length) { toast('Add at least one shop'); return; }
+    o.fmName = fmN(o.fm); if (!o.name) o.name = o.area || [...new Set(o.stops.map(s => s.p).filter(Boolean))].slice(0, 3).join(' – ') || 'Route';
+    try {
+      let rid = id; if (rid) await F.setDoc(F.doc(db, 'froute', rid), o, { merge: true }); else { o.at = F.serverTimestamp(); rid = (await F.addDoc(F.collection(db, 'froute'), o)).id; }
+      if (wa) { const c = (D.fc || []).find(x => x.id === o.fm) || {}, d = new Date(o.date + 'T00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
+        const t = `Hello ${c.name || ''},\nYour route for *${d}*: *${o.name}*\n\n${o.stops.map((s, i) => `${i + 1}. ${s.n}${s.p ? ', ' + s.p : ''}${s.ph ? ' – ' + s.ph : ''}${s.note ? ' (' + s.note + ')' : ''}`).join('\n')}${o.note ? '\n\n' + o.note : ''}\n\nOpen ListOut Field → 🗺️ Route: ${SITE}field/`;
+        window.open('https://wa.me/' + (c.phone ? '91' + c.phone : '') + '?text=' + encodeURIComponent(t), '_blank', 'noopener'); }
+      closeTop(); await load(); draw(); toast('Route saved');
+    } catch (e) { toast('Not saved: ' + (e.code || e.message) + (/perm/i.test(String(e.code)) ? ' – publish the new Firestore rules' : '')); }
+  },
+  async rtDel(id) { if (!confirm('Delete this route?')) return; try { await F.deleteDoc(F.doc(db, 'froute', id)); closeTop(); await load(); draw(); toast('Deleted'); } catch (e) { toast('Not deleted: ' + (e.code || e.message)); } },
+});
+// ---- Team
+function tmView() {
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0); const t = today(), C = mcAll();
+  const L = (D.fc || []).slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || String(a.name).localeCompare(String(b.name)));
+  return `<div class="stats"><div class="stat"><span>Active staff</span><b>${L.filter(c => c.active).length}</b></div><div class="stat"><span>Visits today</span><b>${(D.fv || []).filter(x => ms_(x.at) >= +t0).length}</b></div><div class="stat"><span>Visits this week</span><b>${(D.fv || []).filter(x => ms_(x.at) >= Date.now() - 7 * 864e5).length}</b></div><div class="stat"><span>Codes with staff, not given</span><b>${C.filter(c => c.fm && mcSt(c) === 'notgiven').length}</b></div></div>
+   <div class="row" style="margin-bottom:8px"><button class="btn bp" data-a="fcList">👤 Staff codes – add / stop</button><button class="btn bo" data-a="reload">Refresh</button></div>
+   ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Staff</th><th>Today's route</th><th>Visits today / all</th><th>Hot · warm</th><th>Codes: with them · given · in use</th><th>Accounts made</th><th>Last visit</th></tr></thead><tbody>${L.map(c => {
+     const V = (D.fv || []).filter(x => x.fm === c.id), R = (D.rt || []).filter(r => r.fm === c.id && r.date === t), K = C.filter(x => x.fm === c.id), last = V[0];
+     const acc = V.filter(x => x.inv && (D.shops || []).some(s => s.id === x.inv)).length + K.filter(x => x.kind === 'LV' && x.usedBy).length;
+     return `<tr><td data-l="Staff"><b>${esc(c.name || '')}</b>${c.active ? '' : ' <span class="tag r">stopped</span>'}<div class="mu"><span class="code">${esc(c.id)}</span> ${esc(c.phone || '')}</div></td>
+      <td data-l="Today">${R.length ? R.map(r => `<span style="color:var(--b);font-weight:700;cursor:pointer" data-a="rtOpen" data-i="${esc(r.id)}">${esc(r.name)}</span> <span class="tag ${rtDone(r) === (r.stops || []).length ? 'g' : 'y'}">${rtDone(r)}/${(r.stops || []).length}</span>`).join('<br>') : '<span class="mu">–</span>'}</td>
+      <td data-l="Visits">${V.filter(x => ms_(x.at) >= +t0).length} / ${V.length}</td><td data-l="Hot · warm">${V.filter(x => x.interest === 'hot').length} · ${V.filter(x => x.interest === 'warm').length}</td>
+      <td data-l="Codes">${K.filter(x => mcSt(x) === 'notgiven').length} · ${K.filter(x => mcSt(x) === 'given').length} · <b class="grn">${K.filter(x => mcSt(x) === 'used').length}</b></td><td data-l="Accounts">${acc}</td>
+      <td data-l="Last visit">${last ? esc((last.shop || {}).name || '') + '<div class="mu">' + esc(ago(last.at)) + '</div>' : '<span class="mu">–</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
+     : '<div class="card mu">No field staff yet. Tap “Staff codes” and make one code per person.</div>'}`;
+}
+// ---- Codes
+function mcView() {
+  const A0 = mcAll(), L0 = A0.filter(c => (!MCF || c.kind === MCF) && (!MCS || (MCS === '-' ? !c.fm : c.fm === MCS)));
+  const L = filt(L0, c => [c.id, MK[c.kind].fmt(c.id), c.name, c.person, c.owner, c.phone, c.place, fmN(c.fm), c.usedName, c.usedBy, c.note].join(' ')), n = s => L0.filter(c => mcSt(c) === s).length;
+  const chip = (k, l, on) => `<button class="btn ${on ? 'bn' : 'bo'}" style="min-height:34px;padding:4px 11px" data-a="mcF" data-i="${k}">${l}</button>`;
+  return `<div class="stats"><div class="stat"><span>Codes</span><b>${L0.length}</b></div><div class="stat"><span>Not given</span><b>${n('notgiven')}</b></div><div class="stat"><span>Given</span><b>${n('given')}</b></div><div class="stat"><span>In use</span><b class="grn">${n('used')}</b></div><div class="stat"><span>Stopped</span><b>${n('stopped')}</b></div></div>
+   <div class="row" style="margin-bottom:8px">${chip('', 'All apps', !MCF)}${Object.keys(MK).map(k => chip(k, MK[k].name + ' ' + A0.filter(c => c.kind === k).length, MCF === k)).join('')}
+    <select id="mc-s" data-a2="mcS" style="width:auto;min-width:160px"><option value="">All staff</option><option value="-"${MCS === '-' ? ' selected' : ''}>Not with staff</option>${(D.fc || []).map(c => `<option value="${esc(c.id)}"${MCS === c.id ? ' selected' : ''}>${esc(c.name || c.id)}</option>`).join('')}</select></div>
+   <div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search code, name, phone, place, staff" value="${esc(Q)}" style="flex:1"><button class="btn bp" data-a="mcMake">＋ Make codes</button><button class="btn bo" data-a="mcCsv">⬇ CSV</button></div>
+   ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>App</th><th>Code</th><th>With staff</th><th>Given to</th><th>WhatsApp · place</th><th>Status</th><th>Using it</th></tr></thead><tbody>${L.map(c => { const st = MST[mcSt(c)] || MST.notgiven, u = mcUser(c), s = c.usedBy && (D.shops || []).find(x => x.id === c.usedBy);
+     return `<tr class="cl" data-a="mcOpen" data-i="${c.kind}|${esc(c.id)}"><td data-l="App"><span class="tag">${esc(MK[c.kind].name)}</span></td><td class="code">${esc(MK[c.kind].fmt(c.id))}</td><td data-l="Staff">${esc(fmN(c.fm)) || '<span class="mu">–</span>'}</td>
+      <td data-l="Given to"><b>${esc(c.person || c.owner || c.name || '')}</b>${c.name && c.name !== (c.person || c.owner) ? `<div class="mu">${esc(c.name)}</div>` : ''}</td><td data-l="WhatsApp">${esc([c.phone, c.place].filter(Boolean).join(' · '))}</td>
+      <td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span>${c.given ? `<div class="mu">${esc(c.given)}</div>` : ''}</td>
+      <td data-l="Using">${u ? esc((u.name || u.phone || '') + (u.place ? ', ' + u.place : '')) + ' · ' + esc(ago(u.last)) : c.usedName || c.usedBy ? esc(c.usedName || (s && s.name) || '') + (c.usedBy && c.kind !== 'LO' ? ` <span class="code">${esc(c.kind === 'LC' ? c.id : c.usedBy)}</span>` : '') + (s && s.last ? '<div class="mu">' + esc(ago(s.last)) + '</div>' : '') : '<span class="mu">–</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
+     : '<div class="card mu">No codes here. Tap “＋ Make codes” to make a set and give them to a staff member, or the staff make them in the Field app.</div>'}`;
+}
+document.addEventListener('change', ev => { if (ev.target.id === 'mc-s') { MCS = ev.target.value; draw(); } });
+async function mcNewId(k, taken) {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let i = 0; i < 10; i++) { const r = crypto.getRandomValues(new Uint8Array(k === 'LC' ? 6 : 8)), id = (k === 'LC' ? '' : k) + Array.from(r, x => a[x % 32]).join('');
+    if (taken.has(id)) continue; if (k === 'LC') { const s = await F.getDoc(F.doc(db, 'shops', id)); if (s.exists()) continue; } taken.add(id); return id; }
+  throw new Error('try again');
+}
+Object.assign(A, {
+  mcF(k) { MCF = k || ''; draw(); },
+  mcMake() {
+    sheet('Make access codes', `<label>App</label><select id="mm-k">${Object.keys(MK).map(k => `<option value="${k}">${MK[k].name} – for ${MK[k].who.toLowerCase()}</option>`).join('')}</select>
+      <div class="g2"><div><label for="mm-n">How many</label><input id="mm-n" type="number" min="1" max="50" value="10"></div><div><label for="mm-fm">Give them to staff</label><select id="mm-fm">${staffOpts('', '– keep with admin –')}</select></div></div>
+      <label for="mm-note">Note <small>(batch, area)</small></label><input id="mm-note" placeholder="e.g. Koduvally electricians">
+      <div class="mu" style="margin-top:8px">The staff member sees them in the Field app → 🔑 Codes, writes who gets each one and sends it on WhatsApp. ListOut codes made here work in ListOut once the app update is live.</div>
+      <button class="btn bp" style="width:100%;margin-top:12px" data-a="mcMakeGo">Make codes</button>`);
+  },
+  async mcMakeGo(_, el) {
+    const m = [...document.querySelectorAll('.modal')].pop(), k = val(m, 'mm-k'), n = Math.min(50, Math.max(1, +val(m, 'mm-n') || 1)), fm = val(m, 'mm-fm'), note = val(m, 'mm-note');
+    const taken = new Set(mcAll().map(c => c.id)); el.disabled = true; let made = 0;
+    try {
+      for (let i = 0; i < n; i++) {
+        const id = await mcNewId(k, taken), o = { status: 'notgiven', note, by: auth.currentUser.uid };
+        if (fm) { o.fm = fm; o.fmName = fmN(fm); }
+        if (k === 'LC') Object.assign(o, { name: '', phone: '', place: '', owner: '', at: F.serverTimestamp() }); else o.made = F.serverTimestamp();
+        await F.setDoc(F.doc(db, MK[k].col, id), o); made++;
+      }
+      closeTop(); await load(); draw(); toast(made + ' ' + MK[k].name + ' codes made' + (fm ? ' for ' + fmN(fm) : ''));
+    } catch (e) { el.disabled = false; toast((made ? made + ' made, then: ' : 'Not made: ') + (e.code || e.message) + (/perm/i.test(String(e.code)) ? ' – publish the new Firestore rules' : '')); if (made) { await load(); draw(); } }
+  },
+  mcOpen(a) {
+    const [k, id] = String(a).split('|'), c = mcAll().find(x => x.kind === k && x.id === id); if (!c) return; const st = mcSt(c), u = mcUser(c);
+    sheet(MK[k].name + ' code', `<div class="card" style="margin-top:0;background:#fffbea"><span class="code" style="font-size:20px">${esc(MK[k].fmt(id))}</span> <span class="tag ${MST[st][1]}">${MST[st][0]}</span>
+       ${k === 'LC' ? `<div class="mu" style="word-break:break-all">${esc(SITE + 'connect/#inv=' + id)}</div>` : ''}
+       ${u ? `<div class="mu">Using ListOut: ${esc(u.name || '')} ${esc(u.phone || '')}${u.place ? ', ' + esc(u.place) : ''} · ${esc(ago(u.last))}</div>` : ''}${c.usedName || c.usedBy ? `<div class="mu">Used by ${esc(c.usedName || '')} ${esc(c.usedBy || '')} ${esc(when(c.usedAt))}</div>` : ''}
+       <div class="mu">Made ${esc(when(c.made || c.at))}${c.fmName && c.by !== auth.currentUser.uid ? ' by ' + esc(c.fmName) : ''}${c.visit ? ' · at a shop visit' : ''}</div></div>
+      <label for="mc-fm">With staff</label><select id="mc-fm">${staffOpts(c.fm, '– with admin –')}</select>
+      ${k !== 'LO' ? `<label for="mc-name">${k === 'LV' ? 'Business name' : 'Shop name'}</label><input id="mc-name" value="${esc(c.name || '')}">` : ''}
+      <div class="g2"><div><label for="mc-person">${k === 'LC' ? 'Owner' : k === 'LV' ? 'Contact person' : 'Name'}</label><input id="mc-person" value="${esc(c.person || c.owner || (k === 'LO' ? c.name : '') || '')}"></div><div><label for="mc-phone">WhatsApp</label><input id="mc-phone" inputmode="numeric" maxlength="10" value="${esc(c.phone || '')}"></div></div>
+      <div class="g2"><div><label for="mc-place">Place</label><input id="mc-place" value="${esc(c.place || '')}"></div><div><label for="mc-st">Status</label><select id="mc-st" ${st === 'used' ? 'disabled' : ''}>${Object.keys(MST).filter(s => s !== 'used' || st === 'used').map(s => `<option value="${s}"${s === st ? ' selected' : ''}>${MST[s][0]}</option>`).join('')}</select></div></div>
+      ${k === 'LV' ? `<label for="mc-products">Products / brands</label><input id="mc-products" value="${esc(c.products || '')}">` : ''}
+      <label for="mc-note">Note</label><input id="mc-note" value="${esc(c.note || '')}">
+      <div class="g2" style="margin-top:12px"><button class="btn bp" data-a="mcSave" data-i="${k}|${esc(id)}">Save</button><button class="btn bg" data-a="mcSave" data-i="${k}|${esc(id)}|wa">Save & WhatsApp</button></div>
+      <button class="btn bo" style="width:100%;margin-top:8px" data-a="mcCopy" data-i="${k}|${esc(id)}">Copy the message with the code</button>`);
+  },
+  async mcSave(a) {
+    const [k, id, wa] = String(a).split('|'), c = mcAll().find(x => x.kind === k && x.id === id), m = [...document.querySelectorAll('.modal')].pop();
+    const o = { fm: val(m, 'mc-fm'), phone: ph10(val(m, 'mc-phone')), place: val(m, 'mc-place'), note: val(m, 'mc-note') }; o.fmName = o.fm ? fmN(o.fm) : '';
+    if (k === 'LC') { o.name = val(m, 'mc-name'); o.owner = val(m, 'mc-person'); } else { o.person = val(m, 'mc-person'); o.name = k === 'LV' ? val(m, 'mc-name') : o.person; }
+    if (k === 'LV') o.products = val(m, 'mc-products');
+    if (mcSt(c) !== 'used') { o.status = val(m, 'mc-st') || 'notgiven'; if (o.status === 'notgiven' && (o.phone || o.person || o.owner)) o.status = 'given'; if (o.status === 'given' && !c.given) o.given = today(); }
+    if (wa && o.phone.length !== 10) { toast('Type a 10-digit WhatsApp number'); return; }
+    try { await F.setDoc(F.doc(db, MK[k].col, id), o, { merge: true }); Object.assign(c, o); const src = k === 'LO' ? D.lxi : k === 'LV' ? D.inv : D.si, x = src.find(y => y.id === id); if (x) Object.assign(x, o);
+      if (wa) window.open('https://wa.me/91' + o.phone + '?text=' + encodeURIComponent(mcMsg(Object.assign({}, c, o))), '_blank', 'noopener');
+      closeTop(); draw(); toast(wa ? 'Saved – WhatsApp opened' : 'Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
+  },
+  mcCopy(a) { const [k, id] = String(a).split('|'), c = mcAll().find(x => x.kind === k && x.id === id); navigator.clipboard.writeText(mcMsg(c)).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
+  mcCsv() {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = mcAll().map(c => { const u = mcUser(c); return [MK[c.kind].name, MK[c.kind].fmt(c.id), fmN(c.fm), c.name, c.person || c.owner, c.phone, c.place, MST[mcSt(c)][0], c.given, u ? u.name + ' ' + (u.phone || '') : c.usedName || '', c.usedBy || '', c.note, when(c.made || c.at)].map(q).join(','); });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [['App', 'Code', 'With staff', 'Name / business', 'Person', 'WhatsApp', 'Place', 'Status', 'Date given', 'Used by', 'Business code', 'Note', 'Made'].map(q).join(',')].concat(rows).join('\n')], { type: 'text/csv' })); a.download = 'ListOut marketing codes ' + today() + '.csv'; a.click();
+  },
+  // the visit sheet and CSV with the fields added on 17 Dec 2026
+  fvOpen(id) {
+    const x = (D.fv || []).find(y => y.id === id); if (!x) return; const s = x.shop || {}, w = x.sw || {}, st = x.staff || {}, b = x.biz || {}, P = x.photos || {}, dt = w.data || {};
+    const row = (k, v) => v || v === 0 ? `<tr><td class="mu" style="width:42%">${esc(k)}</td><td>${esc(Array.isArray(v) ? v.join(', ') : v)}</td></tr>` : '';
+    const rt = x.route && (D.rt || []).find(r => r.id === x.route.id);
+    sheet(s.name || 'Shop visit', `${P.shop || P.card || P.gst ? `<div class="row">${['shop', 'card', 'gst'].filter(k => P[k]).map(k => `<a href="${esc(P[k])}" target="_blank" style="width:31%"><img src="${esc(P[k])}" alt="${k}" style="width:100%;border-radius:10px"></a>`).join('')}</div>` : ''}
+      <table>${row('Owner', s.owner)}${row('WhatsApp', s.phone)}${row('Phone', s.ph2)}${row('Email', s.mail)}${row('Place', [s.place, s.dist].filter(Boolean).join(', '))}${row('Address', s.addr)}${row('Location', s.lat ? s.lat.toFixed(5) + ', ' + s.lng.toFixed(5) : '')}${row('Trade', s.trade)}${row('GST', [s.gst, s.gstin].filter(Boolean).join(' · '))}
+      ${row('Owners / managers / accounts / sales / others', [st.owners, st.managers, st.accounts, st.sales, st.others].map(v => v ?? '–').join(' / '))}${row('Systems (PCs) · mobiles', (x.pcs ?? '–') + ' · ' + (x.mobiles ?? '–'))}
+      ${(x.people || []).map(p => row(p.role, [p.name, p.phone].filter(Boolean).join(' · '))).join('')}
+      ${row('Billing software', w.billing)}${row('Accounting software', w.acct)}${row('Other', w.other)}${row('Runs', w.where)}${row('Using for (years)', w.years)}${row('Paid', w.cost ? '₹' + w.cost : '')}${row('How paid', [w.plan, w.pyears ? w.pyears + ' years' : ''].filter(Boolean).join(' · '))}${row('Users / licences', w.users)}${row('Extra charges a year', w.extra ? '₹' + w.extra + (w.extrat ? ' – ' + w.extrat : '') : w.extrat)}
+      ${row('Software dealer', w.dealer)}${row('API / connect', w.api)}${row('Data – items / stock', dt.items)}${row('Data – sales (supply)', dt.sales)}${row('Data – purchase', dt.purchase)}${row('Their view', w.note)}
+      ${row('Bills a month', b.bills)}${row('Turnover a month', b.turnover)}${row('Electricians', b.elec ?? (b.plum == null ? b.pros : null))}${row('Plumbers', b.plum)}${row('Contractors', b.contr)}${row('Lists come by', b.how)}${row('Willing to use LO Connect', b.willing)}
+      ${row('Interest', x.interest)}${row('Next visit', x.next)}${row('Notes', x.notes)}${row('LO Connect shop ID', x.inv)}${row('Route', rt ? rt.name + ' · ' + rt.date : '')}${row('By', x.fmName + ' · ' + new Date(ms_(x.at)).toLocaleString('en-IN'))}</table>`);
+  },
+  fvCsv() {
+    const H = ['Date', 'By', 'Shop', 'Owner', 'WhatsApp', 'Phone', 'Email', 'Place', 'District', 'Address', 'Lat', 'Lng', 'Trade', 'GST', 'GSTIN', 'Owners', 'Managers', 'Accounts', 'Sales staff', 'Others', 'Systems (PCs)', 'Mobiles', 'People', 'Billing software', 'Accounting software', 'Other software', 'Runs', 'Years', 'Paid', 'How paid', 'For years', 'Users', 'Extra a year', 'Extras', 'Dealer', 'API', 'Data items', 'Data sales', 'Data purchase', 'Their view', 'Bills a month', 'Turnover a month', 'Electricians', 'Plumbers', 'Contractors', 'Lists come by', 'Willing LO Connect', 'Interest', 'Next visit', 'Notes', 'Shop ID'];
+    const q = v => '"' + String(v == null ? '' : Array.isArray(v) ? v.join('/') : v).replace(/"/g, '""') + '"';
+    const rows = (D.fv || []).map(x => { const s = x.shop || {}, w = x.sw || {}, st = x.staff || {}, b = x.biz || {}, dt = w.data || {}; return [new Date(ms_(x.at)).toLocaleDateString('en-IN'), x.fmName, s.name, s.owner, s.phone, s.ph2, s.mail, s.place, s.dist, s.addr, s.lat, s.lng, s.trade, s.gst, s.gstin, st.owners, st.managers, st.accounts, st.sales, st.others, x.pcs, x.mobiles, (x.people || []).map(p => p.role + ': ' + p.name + ' ' + p.phone).join('; '), w.billing, w.acct, w.other, w.where, w.years, w.cost, w.plan, w.pyears, w.users, w.extra, w.extrat, w.dealer, w.api, dt.items, dt.sales, dt.purchase, w.note, b.bills, b.turnover, b.elec ?? (b.plum == null ? b.pros : ''), b.plum, b.contr, b.how, b.willing, x.interest, x.next, x.notes, x.inv].map(q).join(','); });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [H.map(q).join(',')].concat(rows).join('\n')], { type: 'text/csv' })); a.download = 'ListOut shop visits ' + today() + '.csv'; a.click();
+  }
+});
 document.addEventListener('click', ev => {
   const t = ev.target.closest('.tabs button'); if (t) { TAB = t.dataset.t; draw(); return; }
   const el = ev.target.closest('[data-a]'); if (!el || !A[el.dataset.a]) return; if (el.tagName !== 'A') ev.preventDefault(); A[el.dataset.a](el.dataset.i, el);
