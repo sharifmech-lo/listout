@@ -168,6 +168,13 @@ async function start() {
 try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) { }
 // 🔔 what is new since the last visit: ListOut users, LO Connect / Vendors businesses (14 Dec 2026)
 let _newsKey = '';
+// vendor form route: plain words for route, working days, order and delivery (17 Dec 2026)
+const VRO = { rmode: { fixed: 'Fixed route', none: 'No fixed route – all areas' }, omode: { any: 'Any working day', daily: 'Daily', weekly: 'Weekly', visit: 'When salesman visits' }, dmode: { same: 'Same day', 'same-next': 'Same / next day', next: 'Next day', '1day': 'Within 1 day', '2day': 'Within 2 days', nearest: 'Nearest possible day', fixed: 'Fixed days' } };
+const vrDays = a => (a || []).length === 7 ? 'Every day' : (a || []).join('/') === 'Mon/Tue/Wed/Thu/Fri/Sat' ? 'Mon–Sat' : (a || []).join('/');
+function vrR(r) { r = r || {}; const om = VRO.omode[r.omode] || '', dm = VRO.dmode[r.dmode] || '';
+  return { route: [VRO.rmode[r.rmode] || '', r.area].filter(Boolean).join(' – '), work: vrDays(r.work),
+    order: [om, (r.omode === 'any' || r.omode === 'daily') ? '' : vrDays(r.order)].filter(Boolean).join(': '),
+    deliv: [dm, (!r.dmode || r.dmode === 'fixed') ? vrDays(r.deliv) : ''].filter(Boolean).join(': ') }; }
 function news(alert) {
   const K = 'adm_seen', ms = t => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : +new Date(t) || 0;
   let seen = +localStorage.getItem(K) || 0; if (!seen) { seen = Date.now() - 864e5; localStorage.setItem(K, String(seen)); }
@@ -239,7 +246,7 @@ function draw() {
      ${search}${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Vendor</th><th>Primary contact</th><th>Place</th><th>Groups</th><th>Order · visit · delivery</th><th>Software</th><th>For</th><th>Access code</th><th>Date</th></tr></thead><tbody>${L.map(x => { const b = x.biz || {}, p = pr(x), r = x.route || {}, i = x.code ? (D.inv || []).find(y => y.id === x.code) : null; return `<tr class="cl" data-a="vrOpen" data-i="${esc(x.id)}">
       <td data-l="Vendor"><b>${esc(b.name || '')}</b><br><span class="mu">${esc(b.gstin || 'no GSTIN')}</span></td><td data-l="Primary contact">${esc(p.name || '')}<br><span class="mu">${esc([p.pos, p.phone].filter(Boolean).join(' · '))}</span></td>
       <td data-l="Place">${esc([b.place, b.dist].filter(Boolean).join(', '))}</td><td data-l="Groups">${Object.keys(x.groups || {}).length}</td>
-      <td data-l="Days">${esc([(r.order || []).join('/'), (r.visit || []).join('/'), (r.deliv || []).join('/')].map(z => z || '–').join(' · '))}</td><td data-l="Software">${esc([x.sys && x.sys.acct, x.sys && x.sys.app && x.sys.app !== 'No' ? 'app' : ''].filter(Boolean).join(' · '))}</td>
+      <td data-l="Days">${(() => { const t = vrR(r); return esc(['Order ' + (t.order || '–'), 'Visit ' + (vrDays(r.visit) || '–'), 'Delivery ' + (t.deliv || '–')].join(' · ')); })()}</td><td data-l="Software">${esc([x.sys && x.sys.acct, x.sys && x.sys.app && x.sys.app !== 'No' ? 'app' : ''].filter(Boolean).join(' · '))}</td>
       <td data-l="For">${esc(x.by || '')}</td><td data-l="Access code">${x.code ? `<span class="code">${esc(fmtCode(x.code))}</span> ${i && i.usedBy ? '<span class="grn">✓ joined</span>' : ''}` : ''}</td><td data-l="Date">${esc(new Date(ms_(x.at)).toLocaleDateString('en-IN'))}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<div class="card mu">No vendor forms yet. Send the form link to vendors.</div>'}`;
     return;
@@ -337,7 +344,7 @@ const A = {
     const grp = Object.entries(x.groups || {}).map(([g, o]) => `<div class="card" style="margin:6px 0"><b>${esc(g)}</b><div class="mu">Items: ${esc((o.items || []).join(', ') || '–')}</div><div class="mu">Brands: ${esc((o.brands || []).join(', ') || '–')}</div></div>`).join('');
     sheet(b.name || 'Vendor form', `<table>${row('GSTIN', b.gstin)}${row('Phone', b.phone)}${row('Email', b.email)}${row('Type', b.type)}${row('Address', b.addr)}${row('Place', [b.place, b.dist].filter(Boolean).join(', '))}
       ${(x.people || []).map((p, i) => row((i === (x.pri || 0) ? '★ Primary – ' : 'Contact – ') + (p.pos || ''), [p.name, p.phone, p.email].filter(Boolean).join(' · '))).join('')}
-      ${row('Areas / route', r.area)}${row('Order days', (r.order || []).join(', '))}${row('Orders a week', r.times)}${row('Cut-off', r.cut)}${row('Visit days', (r.visit || []).join(', '))}${row('Delivery days', (r.deliv || []).join(', '))}${row('Delivery after (days)', r.lead)}${row('Minimum order ₹', r.min)}${row('Credit days', r.credit)}${row('Salesmen', r.sales)}
+      ${(() => { const t = vrR(r); return row('Route', t.route) + row('Working days', t.work) + row('Ordering', t.order); })()}${row('Orders a week', r.times)}${row('Cut-off', r.cut)}${row('Visit days', vrDays(r.visit))}${row('Delivery', vrR(r).deliv)}${row('Delivery after (days)', r.lead)}${row('Minimum order ₹', r.min)}${row('Credit days', r.credit)}${row('Salesmen', r.sales)}
       ${row('Accounting software', [sy.acct, sy.other, sy.years ? sy.years + ' yr' : ''].filter(Boolean).join(' · '))}${row('Order app', [sy.app, sy.appname].filter(Boolean).join(' – '))}${row('Price list', (sy.plist || []).join(', '))}${row('Other products', x.otherp)}${row('Notes', x.notes)}${row('For', x.by)}</table>
       <h3 style="margin-top:12px">Products</h3>${grp || '<div class="mu">–</div>'}
       ${x.code ? `<div class="card"><b>Access code ${esc(fmtCode(x.code))}</b><div class="mu">Made from this form. When the vendor types it in ListOut Vendors, the business is filled from this form.</div></div>` : `<button class="btn bp" style="width:100%;margin-top:10px" data-a="vrCode" data-i="${esc(x.id)}">🔑 Make access code and send on WhatsApp</button>`}`);
@@ -354,10 +361,10 @@ const A = {
     } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
   },
   vrCsv() {
-    const H = ['Date', 'Vendor', 'GSTIN', 'Phone', 'Email', 'Type', 'Address', 'Place', 'District', 'Primary contact', 'Position', 'Contact phone', 'Other contacts', 'Groups', 'Items', 'Brands', 'Other products', 'Areas', 'Order days', 'Orders a week', 'Visit days', 'Delivery days', 'Delivery after', 'Min order', 'Credit days', 'Salesmen', 'Software', 'Order app', 'Price list', 'Notes', 'For', 'Access code'];
+    const H = ['Date', 'Vendor', 'GSTIN', 'Phone', 'Email', 'Type', 'Address', 'Place', 'District', 'Primary contact', 'Position', 'Contact phone', 'Other contacts', 'Groups', 'Items', 'Brands', 'Other products', 'Route', 'Working days', 'Ordering', 'Orders a week', 'Visit days', 'Delivery', 'Delivery after', 'Min order', 'Credit days', 'Salesmen', 'Software', 'Order app', 'Price list', 'Notes', 'For', 'Access code'];
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const rows = (D.vreg || []).map(x => { const b = x.biz || {}, r = x.route || {}, sy = x.sys || {}, pp = x.people || [], p = pp[x.pri || 0] || {}, g = x.groups || {};
-      return [new Date(ms_(x.at)).toLocaleDateString('en-IN'), b.name, b.gstin, b.phone, b.email, b.type, b.addr, b.place, b.dist, p.name, p.pos, p.phone, pp.filter(z => z !== p).map(z => [z.name, z.pos, z.phone].filter(Boolean).join(' ')).join('; '), Object.keys(g).join(', '), Object.entries(g).map(([k, o]) => k + ': ' + (o.items || []).join('/')).join('; '), Object.entries(g).map(([k, o]) => k + ': ' + (o.brands || []).join('/')).join('; '), x.otherp, r.area, (r.order || []).join('/'), r.times, (r.visit || []).join('/'), (r.deliv || []).join('/'), r.lead, r.min, r.credit, r.sales, [sy.acct, sy.other].filter(Boolean).join(' '), [sy.app, sy.appname].filter(Boolean).join(' – '), (sy.plist || []).join('/'), x.notes, x.by, x.code].map(q).join(','); });
+      return [new Date(ms_(x.at)).toLocaleDateString('en-IN'), b.name, b.gstin, b.phone, b.email, b.type, b.addr, b.place, b.dist, p.name, p.pos, p.phone, pp.filter(z => z !== p).map(z => [z.name, z.pos, z.phone].filter(Boolean).join(' ')).join('; '), Object.keys(g).join(', '), Object.entries(g).map(([k, o]) => k + ': ' + (o.items || []).join('/')).join('; '), Object.entries(g).map(([k, o]) => k + ': ' + (o.brands || []).join('/')).join('; '), x.otherp, vrR(r).route, vrR(r).work, vrR(r).order, r.times, vrDays(r.visit), vrR(r).deliv, r.lead, r.min, r.credit, r.sales, [sy.acct, sy.other].filter(Boolean).join(' '), [sy.app, sy.appname].filter(Boolean).join(' – '), (sy.plist || []).join('/'), x.notes, x.by, x.code].map(q).join(','); });
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + [H.map(q).join(',')].concat(rows).join('\n')], { type: 'text/csv' })); a.download = 'ListOut-vendor-forms.csv'; a.click();
   },
   fcList() {
