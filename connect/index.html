@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-0815">
+<meta name="lo-build" content="20261216-0900">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2360,28 +2360,39 @@ function accPerms() {
   show('pm-cost-w', showCost());
   if (!accCan('sales')) { const t = ['orders', 'contacts', 'prices'].find(x => $('nv-' + x).style.display !== 'none'); if (t) A.tab(t); }
 }
-/* inbox: with several devices only one imports each list (a transaction removes it) */
+/* inbox (16 Dec 2026): a list sent from ListOut reaches EVERY device of the shop at the same time, and the shop's ERP too.
+   Each device takes it in (one id on every device, 'x' + the inbox id) and rings; the list stays in the inbox for 3 days so
+   phones that are off get it when they open, then a device removes it. Each device remembers what it already took in,
+   so a list deleted here never comes back. Answers about brands (bpr), goods received (grn) and ListOut Vendors messages
+   are still taken in once (by the first device). */
 startInbox = async function () {
   if (!shop.code || _inboxUnsub) return;
   let fb; try { fb = await lcFb(); } catch (e) { setNet('err'); return; }
   const { F, db } = fb;
+  const SK = 'lc_inbox_seen_' + shop.code;
+  let seen; try { seen = JSON.parse(localStorage.getItem(SK) || '[]'); } catch (e) { seen = []; }
+  const mark = id => { if (seen.includes(id)) return; seen.push(id); if (seen.length > 600) seen = seen.slice(-500); try { localStorage.setItem(SK, JSON.stringify(seen)); } catch (e) { } };
+  const KEEP = 3 * 86400000;
+  const once = (ref, fn) => F.runTransaction(db, async tx => { const d = await tx.get(ref); if (!d.exists()) return null; tx.delete(ref); return d.data(); }).then(v => { if (v) fn(v); }).catch(() => { });
   _inboxCode = shop.code; _inboxUnsub = F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', shop.code)), snap => {
     netState = 'on';
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') return;
-      const ref = ch.doc.ref, id = ch.doc.id;
-      F.runTransaction(db, async tx => { const d = await tx.get(ref); if (!d.exists()) return null; tx.delete(ref); return d.data(); }).then(v => {
-        if (!v) return;
-        if (/^L[VRFM]1:/.test(String(v.p || ''))) { vendorIn(v); return; }   // from ListOut Vendors
-        try {
-          if (S.e.some(x => x.id === 'x' + id)) return;
-          { const o = JSON.parse(v.p); if (o && o.k === 'bpr') { if (window.lcBprIn) lcBprIn(o, v); return; } }   // an answer about brands, not a list
-          const had = new Set(S.e.map(x => x.id)), dd = v2ToDraft(JSON.parse(v.p)), e = addEnquiry(dd, 'direct');
-          if (had.has(e.id)) return;                                         // same list already here
-          clearTimeout(pend['e_' + e.id]); S.e = S.e.filter(x => x !== e); e.id = 'x' + id; S.e.unshift(e);   // one id on every device
-          e.direct = 1; e.lxBy = v.by || ''; save('e', e); renderAll(); notifyNew(1, dd.from || v.fn || '');
-        } catch (er) { }
-      }).catch(() => { });
+      const ref = ch.doc.ref, id = ch.doc.id, v = ch.doc.data() || {};
+      if (/^L[VRFM]1:/.test(String(v.p || ''))) { once(ref, vendorIn); return; }   // from ListOut Vendors
+      let o = null; try { o = JSON.parse(v.p); } catch (e) { }
+      if (o && o.k === 'bpr') { once(ref, w => { if (window.lcBprIn) lcBprIn(JSON.parse(w.p), w); }); return; }   // an answer about brands, not a list
+      if (o && o.k === 'grn') { once(ref, w => { try { const e = addEnquiry(v2ToDraft(JSON.parse(w.p)), 'direct'); e.direct = 1; save('e', e); renderAll(); } catch (er) { } }); return; }
+      const at = v.at && v.at.toMillis ? v.at.toMillis() : 0;
+      if (at && Date.now() - at > KEEP) { if (accCan('sales')) F.deleteDoc(ref).catch(() => { }); mark(id); return; }   // old: every device has had it
+      if (seen.includes(id) || S.e.some(x => x.id === 'x' + id) || !o) { mark(id); return; }
+      try {
+        const had = new Set(S.e.map(x => x.id)), dd = v2ToDraft(o), e = addEnquiry(dd, 'direct');
+        mark(id);
+        if (had.has(e.id)) return;                                         // same list already here
+        clearTimeout(pend['e_' + e.id]); S.e = S.e.filter(x => x !== e); e.id = 'x' + id; S.e.unshift(e);   // one id on every device
+        e.direct = 1; e.lxBy = v.by || ''; save('e', e); renderAll(); notifyNew(1, dd.from || v.fn || '');
+      } catch (er) { }
     });
     renderOnline();
   }, err => { _inboxUnsub = null; _inboxErr = String(err && (err.code || err.message) || ''); setNet('err'); clearTimeout(_inboxRt); _inboxRt = setTimeout(() => { if (!_inboxUnsub) startInbox(); }, 20000); });
