@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-2245">
+<meta name="lo-build" content="20261216-2300">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -792,7 +792,7 @@ function renderEnq() {
    <div class="mu" style="margin-top:8px">${unp ? `<b style="color:var(--rd)">${unp} item(s) need a rate.</b>` : 'All rates filled.'} Rates come from your price list; change any of them.</div></div>` +
   e.items.map((it, i) => `
   <div class="card" style="${it.avail ? '' : 'opacity:.6'}">
-   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div>${[it.size, bOf(it)].filter(v => v && v !== '-').length ? `<div class="h" style="margin-top:2px">${esc([it.size, bOf(it)].filter(v => v && v !== '-').join(' · '))}</div>` : ''}${it.note ? '<div class="mu"><b style="color:var(--rd)">' + esc(it.note) + '</b></div>' : ''}</div>
+   <div class="it"><div><div class="h">${i + 1}. ${esc(loShown(it))}</div>${it.note ? '<div class="mu"><b style="color:var(--rd)">' + esc(it.note) + '</b></div>' : ''}</div>
     <button class="btn bo bs" data-a="itemEdit" data-i="${i}">Edit</button></div>
    <div class="g3" style="margin-top:8px">
     <div><label style="margin-top:0" for="q${i}">Qty (${esc(it.unit)})</label><input id="q${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="e" data-f="qty" data-i="${i}"></div>
@@ -892,7 +892,7 @@ function renderPo() {
   <div class="card"><div class="g2"><button class="btn bo bs" data-a="itemNewPo">Add item</button><button class="btn bo bs" data-a="openSup" data-i="${esc(o.sid)}">Supplier details</button></div></div>` +
   (o.items.length ? o.items.map((it, i) => `
   <div class="card">
-   <div class="it"><div><div class="h">${i + 1}. ${esc(it.name)}</div><div class="mu">${esc([it.size, bOf(it)].filter(Boolean).join(' · ') || '—')}</div></div><button class="btn bo bs" data-a="itemEditPo" data-i="${i}">Edit</button></div>
+   <div class="it"><div><div class="h">${i + 1}. ${esc(loShown(it))}</div></div><button class="btn bo bs" data-a="itemEditPo" data-i="${i}">Edit</button></div>
    <div class="g3 st" style="margin-top:8px">
     <div><label style="margin-top:0" for="oq${i}">Qty (${esc(it.unit)})</label><input id="oq${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="o" data-f="qty" data-i="${i}"></div>
     <div><label style="margin-top:0" for="or${i}">Rate</label><input id="or${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(it.price)}" data-c="o" data-f="price" data-i="${i}" placeholder="optional"></div>
@@ -1487,6 +1487,14 @@ function liName(it) {
   const z = it.size && it.size !== '-' && !n.toLowerCase().includes(String(it.size).toLowerCase()) ? String(it.size) : '';
   return [b && !n.toLowerCase().includes(b.toLowerCase()) ? b : '', n, z].filter(Boolean).join(' ');
 }
+// a list line as the shop reads item names (owner, 16 Dec 2026): Brand · Item · Size · Type · Colour – "Polycab · JB 4-Way · 20 mm · ISI · Black"
+// (type and colour from ListOut's own fields, or from the [ ] in the name for older lists)
+function loShown(it) {
+  const CL = /^(red|black|blue|green|yellow|grey|gray|white|brown|orange|pink|violet|ivory|silver|golden)$/i, br = [];
+  const base = String(it.name || '').replace(/\[([^\]]*)\]/g, (_, x) => { if (x.trim()) br.push(x.trim()); return ' '; }).replace(/\s+/g, ' ').trim();
+  const sz = it.size && it.size !== '-' ? it.size : '', type = it.ty ? [it.ty] : br.filter(x => !CL.test(x)), col = it.cs || br.find(x => CL.test(x)) || '';
+  return [bOf(it), base, sz, ...type, col].filter(Boolean).join(' · ');
+}
 function bOf(it) {
   try { const r = it && it.sc && typeof SCX !== 'undefined' ? SCX.get(String(it.sc)) : null, rb = r ? String(r.brand || '').trim() : '';
     if (rb && !/^(local|gen|general|others?|copper|na|n\/a|-|none)$/i.test(rb)) return rb.length <= 3 ? rb.toUpperCase() : rb.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()); } catch (er) { }
@@ -1559,7 +1567,7 @@ autoFill = function (e, onlyEmpty) { const n = scFill(e, onlyEmpty); return n + 
 const _decodeCode = decodeCode;
 decodeCode = function (raw) {
   const o = _decodeCode(raw);
-  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) };
+  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '', ty: r[6] || '', cs: r[7] || '' })) };
   return o;
 };
 const _openDraft = openDraft;
