@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-1250">
+<meta name="lo-build" content="20261216-1300">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6138,21 +6138,21 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
       #qrprint{position:fixed;inset:0;z-index:9500;background:#e5e7eb;overflow:auto;padding:12px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Malayalam",sans-serif;color:#111}
       #qrprint .np{display:flex;gap:8px;justify-content:center;margin:0 0 10px}#qrprint .np button{font-size:16px;padding:10px 22px;border-radius:10px;border:0;background:#111;color:#fff;font-weight:700}#qrprint .np .x{background:#fff;color:#111}
       #qrprint .c{width:132mm;max-width:100%;margin:0 auto;background:#fff;border:2.5mm solid #f5b301;border-radius:8mm;overflow:hidden;display:flex;flex-direction:column}
-      #qrprint .top{background:#f5b301;padding:5mm 4mm 4mm;text-align:center}#qrprint .lgs{display:flex;justify-content:center;gap:7mm}#qrprint .lg{display:flex;flex-direction:column;align-items:center;gap:1.5mm;font-size:3.2mm;font-weight:800}#qrprint .lg img{width:15mm;height:15mm;border-radius:3.5mm;background:#fff}
+      #qrprint .top{background:#f5b301;padding:5mm 4mm 4mm;text-align:center}#qrprint .lgs{display:flex;justify-content:center;gap:7mm}#qrprint .lg{display:flex;flex-direction:column;align-items:center;gap:1.5mm;font-size:3.2mm;font-weight:800}#qrprint .lg img{width:15mm;height:15mm;border-radius:3.5mm;background:#fff}#qrprint .lg sup{font-size:2.2mm;margin-left:.3mm}
       #qrprint .k{font-size:6.2mm;font-weight:900;margin-top:3mm}#qrprint .mid{padding:5mm 6mm;text-align:center}
       #qrprint .sh{font-size:7.5mm;font-weight:900;line-height:1.15}#qrprint .pl{font-size:4mm;color:#444;margin-top:1mm}#qrprint .qr{width:72mm;max-width:80%;margin:5mm auto 3mm}#qrprint .qr svg{width:100%;height:auto;display:block}
-      #qrprint .s{font-size:4.6mm;font-weight:900;text-transform:uppercase;letter-spacing:.2mm}#qrprint .wa{display:flex;align-items:center;gap:4mm;margin-top:4mm;padding:3mm;border:0.6mm solid #25d366;border-radius:4mm;text-align:left}#qrprint .wa .wq{width:24mm;flex:0 0 24mm}#qrprint .wa .wq svg{width:100%;height:auto;display:block}#qrprint .wa b{display:block;font-size:4mm;text-transform:uppercase}#qrprint .wa span{font-size:3.6mm}#qrprint .ft{text-transform:uppercase}#qrprint .ml{font-size:4.2mm;margin-top:2mm;line-height:1.45}#qrprint .st{display:flex;gap:3mm;margin-top:4mm;font-size:3.3mm;text-align:left}#qrprint .st div{flex:1;background:#fff8e1;border-radius:3mm;padding:2mm}
+      #qrprint .s{font-size:4.6mm;font-weight:900;text-transform:uppercase;letter-spacing:.2mm}#qrprint .code{margin-top:3mm;font-size:4.6mm;font-weight:800;letter-spacing:.3mm}#qrprint .code b{font-size:6mm;letter-spacing:.8mm}#qrprint .code span{display:block;font-size:3.2mm;font-weight:600;color:#444;letter-spacing:0;margin-top:1mm}#qrprint .wa{display:flex;flex-direction:column;align-items:center;gap:3mm;margin-top:5mm;padding:4mm;border:0.8mm solid #25d366;border-radius:5mm;background:#f0fdf4}#qrprint .wa .wh{display:flex;align-items:center;gap:3mm;text-align:left}#qrprint .wa .wq{width:44mm}#qrprint .wa .wq svg{width:100%;height:auto;display:block}#qrprint .wa b{display:block;font-size:4.6mm;line-height:1.2}#qrprint .wa span{font-size:3.8mm}#qrprint .wa .wn{font-size:5.4mm;letter-spacing:.3mm;color:#15803d}#qrprint .nl{position:relative;width:11mm;height:11mm}#qrprint .nl img{width:100%;height:100%;border-radius:2.6mm;display:block}#qrprint .nl i{position:absolute;left:-1mm;right:-1mm;top:50%;height:1mm;background:#dc2626;transform:rotate(-40deg);border-radius:1mm}#qrprint .ft{text-transform:uppercase}#qrprint .ml{font-size:4.2mm;margin-top:2mm;line-height:1.45}#qrprint .st{display:flex;gap:3mm;margin-top:4mm;font-size:3.3mm;text-align:left}#qrprint .st div{flex:1;background:#fff8e1;border-radius:3mm;padding:2mm}
       #qrprint .ft{background:#111;color:#fff;text-align:center;font-size:3.2mm;padding:2.5mm}
       @media print{@page{size:A5 portrait;margin:8mm} body>*:not(#qrprint){display:none!important} #qrprint{position:static;background:#fff;padding:0;overflow:visible} #qrprint .np{display:none}}
       #qrprint .np{flex-wrap:wrap}
       </style>
       <div class="np"><button type="button" id="qrprint-dl">⬇ Download PDF</button>${shareOk() ? '<button type="button" id="qrprint-sh">📤 Share PDF</button>' : ''}<button type="button" class="x" id="qrprint-x">Close</button></div>
-      <div class="c"><div class="top"><div class="lgs">${logo('../icons/icon-192.png', 'ListOut')}${logo('icons/icon-192.png', 'LO Connect')}${logo('../vendors/icons/icon-192.png', 'ListOut Vendors')}</div><div class="k">LISTOUT CONNECTED SHOP</div></div>
+      <div class="c"><div class="top"><div class="lgs">${logo('../icons/icon-192.png', 'ListOut<sup>®</sup>')}${logo('icons/icon-192.png', 'LO Connect<sup>™</sup>')}${logo('../vendors/icons/icon-192.png', 'ListOut Vendors<sup>™</sup>')}</div><div class="k">LISTOUT CONNECTED SHOP</div></div>
       <div class="mid"><div class="sh">${esc(shop.name || '')}</div><div class="pl">${esc([shop.place, shop.phone].filter(Boolean).join(' · '))}</div>
       <div class="qr">${svg(link(), 280)}</div>
       <div class="s">Scan with your phone camera – send your material list straight to us</div>
-      <div class="ml">ഫോൺ ക്യാമറ കൊണ്ട് സ്കാൻ ചെയ്യൂ – നിങ്ങളുടെ മെറ്റീരിയൽ ലിസ്റ്റ് നേരെ ഞങ്ങൾക്ക്, ക്വട്ടേഷൻ നിങ്ങളുടെ ഫോണിൽ</div>
-      ${waNo() ? `<div class="wa"><div class="wq">${svg(waLink(), 120)}</div><div><b>No app? Send it on WhatsApp</b><span>ആപ്പ് ഇല്ലേ? ലിസ്റ്റ് WhatsApp-ൽ അയക്കൂ: <b style="display:inline;text-transform:none">${esc(waNo())}</b></span></div></div>` : ''}</div>
+      <div class="code">SHOP CODE: <b>${esc(shop.code || '')}</b><span>Type it in ListOut if the scan does not work · ListOut-ൽ ഷോപ്പ് ചേർക്കാൻ ഈ കോഡ്</span></div>
+      ${waNo() ? `<div class="wa"><div class="wh"><div class="nl"><img src="../icons/icon-192.png" alt=""><i></i></div><div><b>NO LISTOUT APP? WHATSAPP US</b><span>ListOut ആപ്പ് ഇല്ലെങ്കിൽ WhatsApp ചെയ്യാം</span></div></div><div class="wq">${svg(waLink(), 200)}</div><b class="wn">WhatsApp ${esc(waNo())}</b></div>` : ''}</div>
       <div class="ft">ListOut · LO Connect · ListOut Vendors – electricians, shops and distributors, connected</div></div>`;
     document.body.appendChild(o); o.querySelector('#qrprint-x').onclick = () => o.remove();
     // owner (16 Dec 2026): the card as a PDF to download or share, not "Print"
