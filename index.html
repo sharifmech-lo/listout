@@ -13817,7 +13817,7 @@ function lxQuotesList() {
  w.innerHTML = `<div class="bx" style="max-height:88vh;overflow:auto;"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:16px;font-weight:900;">🧾 Quotations, invoices &amp; messages</div><button type="button" class="btn btn-sm btn-outline" data-x="0">✕</button></div>
   ${all.length ? all.map((q, k) => `<button type="button" data-k="${k}" style="all:unset;display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer">
     ${q.lg ? `<img src="${String(q.lg).replace(/"/g, '')}" alt="" style="width:54px;height:30px;object-fit:contain;flex:0 0 auto">` : '<span style="font-size:22px">🏪</span>'}
-    <span style="flex:1;min-width:0"><b style="display:block">${esc(q.sh || 'Shop')}${q.kd === 'msg' ? ' · 💬 MESSAGE' : q.kd === 'bill' ? ' · ' + esc(q.bt || 'INVOICE') : q.k === 'order' ? ' · ORDER' : ' · QUOTATION'}${q.ordered ? ' · ✅ ordered' : ''}${q.unread ? ' <span style="background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:11px">NEW</span>' : ''}</b><small style="color:#64748b">${q.kd === 'msg' ? esc(String(q.text || '').slice(0, 90)) : esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}</small></span>
+    <span style="flex:1;min-width:0"><b style="display:block">${esc(q.sh || 'Shop')}${q.kd === 'msg' ? ' · 💬 MESSAGE' : q.kd === 'rcpt' ? ' · 🧾 RECEIPT' : q.kd === 'bill' ? ' · ' + esc(q.bt || 'INVOICE') : q.k === 'order' ? ' · ORDER' : ' · QUOTATION'}${q.ordered ? ' · ✅ ordered' : ''}${q.unread ? ' <span style="background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:11px">NEW</span>' : ''}</b><small style="color:#64748b">${q.kd === 'msg' ? esc(String(q.text || '').slice(0, 90)) : esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}</small></span>
     ${q.kd === 'msg' ? '' : `<b style="color:#ea580c;white-space:nowrap">Rs. ${(Number(q.t) || 0).toLocaleString('en-IN')}</b>`}</button>`).join('') : '<div style="color:#64748b;margin-top:10px">No quotations yet. When a shop sends one from LO Connect, it comes here.</div>'}</div>`;
  w.addEventListener('click', e => { if (e.target === w || (e.target.closest && e.target.closest('[data-x="0"]'))) { w.remove(); return; } const b = e.target.closest && e.target.closest('[data-k]'); if (b) { w.remove(); lcQuoteShow(all[+b.dataset.k]); } });
  document.body.appendChild(w);
@@ -14774,7 +14774,7 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
     snap.docChanges().forEach(ch => {
      if (ch.type === 'removed' || seen.has(ch.doc.id)) return; seen.add(ch.doc.id);
      const r = ch.doc.data(), ref = ch.doc.ref;
-     F.getDoc(F.doc(db, 'links', r.q)).then(d => { let what = ''; if (d.exists()) { const q = JSON.parse(d.data().p); q.dt = q.dt || new Date().toLocaleDateString('en-IN'); lxQuoteStore(q, r.q); what = q.kd === 'bp' ? 'a question about brands' : q.kd === 'msg' ? 'a message' : q.kd === 'bill' ? 'an invoice (' + (q.bt || 'bill') + ')' : q.k === 'order' ? 'an order confirmation' : 'a quotation'; } notify(r, what); banner(r, () => { location.hash = 'q=' + r.q; }, what); })
+     F.getDoc(F.doc(db, 'links', r.q)).then(d => { let what = ''; if (d.exists()) { const q = JSON.parse(d.data().p); q.dt = q.dt || new Date().toLocaleDateString('en-IN'); lxQuoteStore(q, r.q); what = q.kd === 'bp' ? 'a question about brands' : q.kd === 'msg' ? 'a message' : q.kd === 'rcpt' ? 'a payment receipt' : q.kd === 'bill' ? 'an invoice (' + (q.bt || 'bill') + ')' : q.k === 'order' ? 'an order confirmation' : 'a quotation'; } notify(r, what); banner(r, () => { location.hash = 'q=' + r.q; }, what); })
       .catch(() => { notify(r); banner(r, () => { location.hash = 'q=' + r.q; }); });
      F.deleteDoc(ref).catch(() => { });          // shown once; the quotation itself stays in My quotations after View
     });
@@ -16251,7 +16251,7 @@ function lxStatusB(s) {
  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
  const isCust = () => g(K.role) === 'customer';
  const quotes = () => { try { return JSON.parse(localStorage.getItem('lo_quotes') || '[]'); } catch (e) { return []; } };
- const kindOf = q => q.kd === 'msg' ? 'msg' : q.kd === 'bill' ? (/estimat|proforma/i.test(q.bt || '') ? 'est' : /return/i.test(q.bt || '') ? 'ret' : 'inv') : 'quo';
+ const kindOf = q => q.kd === 'msg' || q.kd === 'rcpt' ? 'msg' : q.kd === 'bill' ? (/estimat|proforma/i.test(q.bt || '') ? 'est' : /return/i.test(q.bt || '') ? 'ret' : 'inv') : 'quo';
  const projs = () => { try { return JSON.parse(g(K.proj) || '[]'); } catch (e) { return []; } };
  const btn = 'border:0;border-radius:12px;font:800 14px system-ui,sans-serif;padding:10px 14px;';
  function pill(on) {
@@ -18253,6 +18253,28 @@ window.LOADS_CFG = {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
   setTimeout(add, 1500); setTimeout(add, 4000);
   window.lxTrialInfo = info;
+})();
+/* 🧾 Payment receipts from shops (LO Connect "Collect payment", 16 Dec 2026): shown with the quotations and invoices */
+(function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rs = n => 'Rs. ' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (typeof lcQuoteShow !== 'function') return;
+  const _qs = lcQuoteShow; lcQuoteShow = function (q) {
+    if (!q || q.kd !== 'rcpt') return _qs.apply(this, arguments);
+    try { lxQuoteRead(q); } catch (e) { }
+    const w = document.createElement('div'); w.className = 'v50-kind';
+    w.innerHTML = `<div class="bx">${q.lg ? `<img src="${String(q.lg).replace(/"/g, '')}" alt="" style="max-height:48px;max-width:200px;display:block;margin-bottom:8px">` : ''}
+      <div style="font-size:16px;font-weight:900">🧾 Payment receipt from ${esc(q.sh || 'the shop')}</div>
+      <div style="color:#64748b;font-size:12.5px;margin:2px 0 10px">${esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}</div>
+      <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:10px 12px;font-size:14.5px">
+        <div>Received <b style="font-size:18px">${rs(q.t)}</b></div>
+        <div>${esc(q.mode || '')}${q.ref ? ' · ' + esc(q.ref) : ''}${q.bill ? ' · against ' + esc(q.bill) : ''}</div>
+        ${Number(q.bt0) ? `<div style="margin-top:6px">Bill ${rs(q.bt0)} · Paid ${rs(q.paid)} · <b>Balance ${rs(q.bal)}</b></div>` : ''}
+        ${q.note ? `<div style="margin-top:6px;color:#334155">${esc(q.note)}</div>` : ''}</div>
+      <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn btn-outline" style="flex:1" data-x="0">Close</button>${q.sp ? '<button type="button" class="btn btn-primary" style="flex:2" data-x="wa">💬 WhatsApp the shop</button>' : ''}</div></div>`;
+    w.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) { if (e.target === w) w.remove(); return; } if (b.dataset.x === 'wa') openExternal('https://wa.me/91' + String(q.sp).replace(/\D/g, '').slice(-10)); w.remove(); });
+    document.body.appendChild(w);
+  };
 })();
 /* 💳 Shop payment QR + the shop's LO Connect QR (16 Dec 2026).
    The shop owner adds its own UPI in LO Connect (spay/CODE). Here it shows in the shop's details (ⓘ) and on order confirmations and bills,
