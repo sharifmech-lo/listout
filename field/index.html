@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ListOut Field</title>
+<meta name="theme-color" content="#13213f">
+<link rel="icon" type="image/png" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--n:#13213f;--o:#F26A21;--b:#1E44B0;--bg:#F3F5FA;--ink:#131a2e;--mu:#5d6880;--line:#e1e6f1;--gr:#15803d;--rd:#c62828}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1.5px solid #c9d1e3;border-radius:10px;background:#fff}
+label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0 4px}
+label small{font-weight:500;color:#8a93a8}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:11px;border:1.5px solid transparent;font-weight:700;font-size:15px;cursor:pointer}
+.bp{background:var(--o);color:#fff}.bn{background:var(--n);color:#fff}.bg{background:#1f9d55;color:#fff}.bo{background:#fff;border-color:#c9d1e3}
+.btn:disabled{opacity:.5}.w{width:100%}
+.mu{color:var(--mu);font-size:13.5px}
+header{background:var(--n);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:12px;box-shadow:inset 0 -4px 0 var(--o);position:sticky;top:0;z-index:5}
+header img{width:36px;height:36px;border-radius:9px}header h1{font-size:19px;flex:1}header .s{font-size:12.5px;color:#c7d2ee}
+header button{background:transparent;color:#fff;border:1.5px solid #ffffff55;border-radius:10px;padding:6px 10px;font-weight:600}
+main{max-width:720px;margin:0 auto;padding:12px 14px 90px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card h3{font-size:17px;margin-bottom:2px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1.5px solid #c9d1e3;background:#fff;border-radius:99px;padding:7px 12px;font-weight:600;font-size:14px;cursor:pointer}
+.chip.on{background:var(--n);border-color:var(--n);color:#fff}
+.chip.hot.on{background:#dc2626;border-color:#dc2626}.chip.warm.on{background:#f59e0b;border-color:#f59e0b}.chip.cold.on{background:#64748b;border-color:#64748b}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}.stat span{display:block;font-size:12px;color:var(--mu)}.stat b{font-family:Outfit;font-size:24px}
+.v{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;cursor:pointer}
+.v b{display:block}.tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:6px;background:#eaf0ff;color:var(--b)}
+.tag.hot{background:#fee2e2;color:#b91c1c}.tag.warm{background:#fef3c7;color:#92400e}.tag.cold{background:#e2e8f0;color:#334155}.tag.ok{background:#dcfce7;color:#166534}
+.person{display:grid;grid-template-columns:1fr 1.3fr 1.2fr auto;gap:6px;margin-top:6px}.person button{border:0;background:#fee2e2;color:#b91c1c;border-radius:8px;padding:0 10px;font-weight:800}
+.ph{display:flex;gap:8px;align-items:center}.ph img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:6}
+.bar .btn{flex:1}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:20;display:none;max-width:90%}
+.inv{background:#fef9c3;border:1.5px solid #facc15;border-radius:12px;padding:10px 12px;margin-top:10px}
+.code{font-family:ui-monospace,monospace;font-weight:800;letter-spacing:1px}
+</style>
+</head>
+<body>
+<header><img src="../icons/icon-192.png" alt=""><div style="flex:1"><h1>ListOut Field</h1><div class="s" id="h-sub">Shop visits · ഷോപ്പ് വിസിറ്റുകൾ</div></div><button id="b-out" hidden>Log out</button></header>
+<main>
+ <section id="gate" hidden>
+  <div class="card">
+   <h3>Sign in</h3><div class="mu">Type the field code the ListOut admin gave you · അഡ്മിൻ തന്ന കോഡ്</div>
+   <label for="g-code">Field code</label><input id="g-code" autocapitalize="characters" autocomplete="off" placeholder="e.g. FM7K2QX9">
+   <label for="g-name">Your name <small>· നിങ്ങളുടെ പേര്</small></label><input id="g-name" autocomplete="name">
+   <button class="btn bp w" id="g-go" style="margin-top:14px">Sign in</button>
+   <div class="mu" id="g-err" style="color:var(--rd);margin-top:8px"></div>
+  </div>
+ </section>
+ <section id="home" hidden></section>
+ <section id="form" hidden></section>
+</main>
+<div id="toast"></div>
+<script type="module">
+const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
+const B = 'https://www.gstatic.com/firebasejs/12.19.0/';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')); return isFinite(n) ? n : 0; };
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => { e.style.display = 'none'; }, 2600); };
+const ms = t => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : +new Date(t) || 0;
+const shortId = n => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n)); return Array.from(r, x => a[x % 32]).join(''); };
+
+const [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+const app = Ap.initializeApp(CFG, 'lo-field'), auth = Au.getAuth(app), db = F.getFirestore(app);
+if (auth.authStateReady) await auth.authStateReady();
+if (!auth.currentUser) await Au.signInAnonymously(auth);
+const uid = () => auth.currentUser.uid;
+
+const SW = ['Tally', 'SincA', 'Busy', 'Marg', 'Vyapar', 'Zoho Books', 'GoFrugal', 'Excel / manual book', 'None', 'Other'];
+const BILLS = ['Below 300', '300 – 1,000', '1,000 – 3,000', '3,000 – 10,000', 'Above 10,000'];
+const TURN = ['Below ₹5 lakh', '₹5 – 15 lakh', '₹15 – 50 lakh', '₹50 lakh – 1 crore', 'Above ₹1 crore'];
+const TRADES = ['Electrical', 'Plumbing', 'Hardware', 'Sanitary', 'Paints'];
+const ROLES = ['Owner', 'Manager', 'Accounts', 'Sales', 'Other'];
+let ME = null, VISITS = [], V = null;
+
+async function start() {
+  ME = JSON.parse(localStorage.getItem('fm_me') || 'null');
+  if (ME) { const l = await F.getDoc(F.doc(db, 'fmlogin', uid())).catch(() => null); if (!l || !l.exists() || l.data().code !== ME.code) ME = null; }
+  if (!ME) { $('gate').hidden = false; $('home').hidden = $('form').hidden = true; $('b-out').hidden = true; return; }
+  $('gate').hidden = true; $('b-out').hidden = false; $('h-sub').textContent = ME.name + ' · ' + ME.code;
+  await loadVisits(); home();
+}
+$('g-go').onclick = async () => {
+  const code = $('g-code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), name = $('g-name').value.trim();
+  $('g-err').textContent = '';
+  if (!code || !name) { $('g-err').textContent = 'Type the code and your name'; return; }
+  try {
+    const d = await F.getDoc(F.doc(db, 'fmcodes', code));
+    if (!d.exists() || d.data().active !== true) { $('g-err').textContent = 'This code is not active. Ask the admin.'; return; }
+    await F.setDoc(F.doc(db, 'fmlogin', uid()), { code, name: name.slice(0, 60), at: F.serverTimestamp() });
+    ME = { code, name }; localStorage.setItem('fm_me', JSON.stringify(ME)); start();
+  } catch (e) { $('g-err').textContent = /perm/i.test(String(e)) ? 'This code is not active. Ask the admin.' : 'No internet? ' + (e.code || e.message); }
+};
+$('b-out').onclick = () => { if (!confirm('Log out of ListOut Field?')) return; localStorage.removeItem('fm_me'); location.reload(); };
+
+async function loadVisits() {
+  try { const q = await F.getDocs(F.query(F.collection(db, 'fvisit'), F.where('by', '==', uid()))); VISITS = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => ms(b.at) - ms(a.at)); }
+  catch (e) { VISITS = JSON.parse(localStorage.getItem('fm_cache') || '[]'); }
+  try { localStorage.setItem('fm_cache', JSON.stringify(VISITS.map(v => Object.assign({}, v, { photos: {} })))); } catch (e) { }
+}
+function home() {
+  $('form').hidden = true; const h = $('home'); h.hidden = false; scrollTo(0, 0);
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const c = k => VISITS.filter(v => v.interest === k).length;
+  h.innerHTML = `<div class="stats"><div class="stat"><span>Today</span><b>${VISITS.filter(v => ms(v.at) >= +t0).length}</b></div><div class="stat"><span>All visits</span><b>${VISITS.length}</b></div><div class="stat"><span>Accounts made</span><b>${VISITS.filter(v => v.inv).length}</b></div></div>
+    <div class="row" style="display:flex;gap:6px;margin-bottom:4px"><span class="tag hot">Hot ${c('hot')}</span><span class="tag warm">Warm ${c('warm')}</span><span class="tag cold">Cold ${c('cold')}</span></div>
+    <button class="btn bp w" id="v-new" style="margin:8px 0">＋ New shop visit · പുതിയ ഷോപ്പ്</button>
+    ${VISITS.length ? VISITS.map(v => `<div class="v" data-v="${esc(v.id)}"><div style="flex:1"><b>${esc((v.shop || {}).name || 'Shop')}</b><span class="mu">${esc([(v.shop || {}).place, (v.sw || {}).billing].filter(Boolean).join(' · '))} · ${new Date(ms(v.at)).toLocaleDateString('en-IN')}</span></div>
+      ${v.interest ? `<span class="tag ${esc(v.interest)}">${esc(v.interest)}</span>` : ''}${v.inv ? '<span class="tag ok">ID ' + esc(v.inv) + '</span>' : ''}</div>`).join('') : '<div class="card mu">No visits yet. Tap “New shop visit” at the first shop.</div>'}`;
+  $('v-new').onclick = () => form(null);
+  h.querySelectorAll('[data-v]').forEach(x => x.onclick = () => form(VISITS.find(v => v.id === x.dataset.v)));
+}
+const chips = (name, list, sel, multi, cls) => `<div class="chips" data-chips="${name}" data-multi="${multi ? 1 : 0}">${list.map(x => `<button type="button" class="chip ${cls ? x.toLowerCase() : ''} ${(multi ? (sel || []).includes(x) : sel === x) ? 'on' : ''}" data-c="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+const opt = (list, sel) => '<option value="">–</option>' + list.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+function form(v) {
+  V = v ? JSON.parse(JSON.stringify(v)) : { shop: { trade: [] }, staff: {}, people: [], sw: {}, biz: {}, photos: {} };
+  const s = V.shop || {}, st = V.staff || {}, w = V.sw || {}, bz = V.biz || {};
+  $('home').hidden = true; const f = $('form'); f.hidden = false; scrollTo(0, 0);
+  f.innerHTML = `
+  <div class="card"><h3>🏪 Shop · ഷോപ്പ്</h3>
+   <label>Shop name *</label><input id="f-name" value="${esc(s.name || '')}">
+   <div class="g2"><div><label>Owner name</label><input id="f-owner" value="${esc(s.owner || '')}"></div><div><label>WhatsApp *</label><input id="f-phone" inputmode="numeric" value="${esc(s.phone || '')}"></div></div>
+   <div class="g2"><div><label>Place *</label><input id="f-place" value="${esc(s.place || '')}"></div><div><label>District</label><input id="f-dist" value="${esc(s.dist || '')}"></div></div>
+   <label>Address</label><input id="f-addr" value="${esc(s.addr || '')}">
+   <button type="button" class="btn bo w" id="f-loc" style="margin-top:8px">📍 ${s.lat ? 'Location saved – tap to take again' : 'Take the shop location (GPS)'}</button>
+   <div class="mu" id="f-locs">${s.lat ? `${s.lat.toFixed(5)}, ${s.lng.toFixed(5)} (±${Math.round(s.acc || 0)} m) · <a target="_blank" href="https://maps.google.com/?q=${s.lat},${s.lng}">map</a>` : ''}</div>
+   <label>Trade</label>${chips('trade', TRADES, s.trade || [], true)}
+   <label>GST registration</label>${chips('gst', ['Yes', 'No', 'Composition'], s.gst)}
+   <label>GSTIN <small>(optional)</small></label><input id="f-gstin" value="${esc(s.gstin || '')}" autocapitalize="characters">
+  </div>
+  <div class="card"><h3>👥 People and devices · ആളുകൾ, ഉപകരണങ്ങൾ</h3>
+   <div class="g3"><div><label>Owners</label><input id="s-own" inputmode="numeric" value="${esc(st.owners ?? '')}"></div><div><label>Managers</label><input id="s-mgr" inputmode="numeric" value="${esc(st.managers ?? '')}"></div><div><label>Accounts</label><input id="s-acc" inputmode="numeric" value="${esc(st.accounts ?? '')}"></div></div>
+   <div class="g3"><div><label>Sales staff</label><input id="s-sal" inputmode="numeric" value="${esc(st.sales ?? '')}"></div><div><label>Others</label><input id="s-oth" inputmode="numeric" value="${esc(st.others ?? '')}"></div><div><label>Total</label><input id="s-tot" disabled></div></div>
+   <div class="g2"><div><label>PCs / computers</label><input id="d-pc" inputmode="numeric" value="${esc(V.pcs ?? '')}"></div><div><label>Mobiles used for work</label><input id="d-mob" inputmode="numeric" value="${esc(V.mobiles ?? '')}"></div></div>
+   <label>Key people <small>(owner, manager, accounts, sales – name and phone)</small></label><div id="ppl"></div>
+   <button type="button" class="btn bo w" id="p-add" style="margin-top:8px">＋ Add a person</button>
+  </div>
+  <div class="card"><h3>💻 Software they use · സോഫ്റ്റ്‌വെയർ</h3>
+   <div class="g2"><div><label>Billing software</label><select id="w-bill">${opt(SW, w.billing)}</select></div><div><label>Accounting software</label><select id="w-acct">${opt(SW, w.acct)}</select></div></div>
+   <label>Other / name and version <small>(if “Other”)</small></label><input id="w-other" value="${esc(w.other || '')}">
+   <div class="g2"><div><label>Using it for (years)</label><input id="w-years" inputmode="decimal" value="${esc(w.years ?? '')}"></div><div><label>Paid ₹</label><input id="w-cost" inputmode="numeric" value="${esc(w.cost ?? '')}"></div></div>
+   <label>How is it paid</label>${chips('plan', ['Lifetime', 'Yearly', 'Monthly', 'Free'], w.plan)}
+   <div class="g2"><div><label>For how many years <small>(if not lifetime)</small></label><input id="w-pyears" inputmode="numeric" value="${esc(w.pyears ?? '')}"></div><div><label>Users / licences</label><input id="w-users" inputmode="numeric" value="${esc(w.users ?? '')}"></div></div>
+   <div class="g2"><div><label>Extra charges ₹ a year <small>(AMC, TSS, updates, cloud)</small></label><input id="w-extra" inputmode="numeric" value="${esc(w.extra ?? '')}"></div><div><label>What are the extras</label><input id="w-extrat" value="${esc(w.extrat || '')}"></div></div>
+   <label>Happy with it? Problems?</label><input id="w-note" value="${esc(w.note || '')}">
+  </div>
+  <div class="card"><h3>📈 Business · ബിസിനസ്</h3>
+   <div class="g2"><div><label>Bills a month</label><select id="b-bills">${opt(BILLS, bz.bills)}</select></div><div><label>Turnover a month</label><select id="b-turn">${opt(TURN, bz.turnover)}</select></div></div>
+   <label>Electricians / plumbers who buy here <small>(about)</small></label><input id="b-pros" inputmode="numeric" value="${esc(bz.pros ?? '')}">
+  </div>
+  <div class="card"><h3>🎯 Interest and next step · താൽപര്യം</h3>
+   ${chips('interest', ['Hot', 'Warm', 'Cold'], V.interest ? V.interest[0].toUpperCase() + V.interest.slice(1) : '', false, true)}
+   <label>Next visit</label><input id="n-next" type="date" value="${esc(V.next || '')}">
+   <label>Notes</label><textarea id="n-notes" rows="3">${esc(V.notes || '')}</textarea>
+  </div>
+  <div class="card"><h3>📷 Photos</h3>
+   <div class="g2"><div><label>Shop</label><div class="ph"><img id="ph-shop" alt="" ${V.photos && V.photos.shop ? `src="${V.photos.shop}"` : 'hidden'}><label class="btn bo" style="margin:0">📷<input type="file" accept="image/*" capture="environment" data-ph="shop" hidden></label></div></div>
+   <div><label>Visiting card</label><div class="ph"><img id="ph-card" alt="" ${V.photos && V.photos.card ? `src="${V.photos.card}"` : 'hidden'}><label class="btn bo" style="margin:0">📷<input type="file" accept="image/*" capture="environment" data-ph="card" hidden></label></div></div></div>
+  </div>
+  <div class="card" id="inv-card"><h3>🏪 LO Connect account</h3><div id="inv-box"></div></div>
+  <div class="bar"><button class="btn bo" id="f-back">← Back</button><button class="btn bp" id="f-save">Save visit</button></div>`;
+  drawPeople(); total(); drawInv();
+  f.querySelectorAll('[data-chips]').forEach(g => g.addEventListener('click', ev => { const b = ev.target.closest('.chip'); if (!b) return; if (g.dataset.multi === '1') b.classList.toggle('on'); else { const on = b.classList.contains('on'); g.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); if (!on) b.classList.add('on'); } }));
+  ['s-own', 's-mgr', 's-acc', 's-sal', 's-oth'].forEach(id => $(id).addEventListener('input', total));
+  $('p-add').onclick = () => { readPeople(); V.people.push({ role: 'Sales', name: '', phone: '' }); drawPeople(); };
+  $('f-loc').onclick = takeLoc;
+  f.querySelectorAll('[data-ph]').forEach(i => i.onchange = () => i.files[0] && photo(i.dataset.ph, i.files[0]));
+  $('f-back').onclick = () => { if (!V.id && $('f-name').value.trim() && !confirm('Leave without saving?')) return; home(); };
+  $('f-save').onclick = save;
+}
+function total() { $('s-tot').value = ['s-own', 's-mgr', 's-acc', 's-sal', 's-oth'].reduce((s, id) => s + num($(id).value), 0) || ''; }
+function drawPeople() {
+  $('ppl').innerHTML = V.people.map((p, i) => `<div class="person" data-p="${i}"><select data-k="role">${ROLES.map(r => `<option ${r === p.role ? 'selected' : ''}>${r}</option>`).join('')}</select><input data-k="name" placeholder="Name" value="${esc(p.name)}"><input data-k="phone" inputmode="numeric" placeholder="Phone" value="${esc(p.phone)}"><button type="button" data-del="${i}">✕</button></div>`).join('');
+  $('ppl').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { readPeople(); V.people.splice(+b.dataset.del, 1); drawPeople(); });
+}
+function readPeople() { V.people = [...$('ppl').querySelectorAll('.person')].map(r => ({ role: r.querySelector('[data-k=role]').value, name: r.querySelector('[data-k=name]').value.trim().slice(0, 60), phone: ph10(r.querySelector('[data-k=phone]').value) })); }
+function takeLoc() {
+  if (!navigator.geolocation) { toast('No GPS on this device'); return; }
+  $('f-locs').textContent = 'Finding the location…';
+  navigator.geolocation.getCurrentPosition(p => {
+    V.shop = V.shop || {}; V.shop.lat = p.coords.latitude; V.shop.lng = p.coords.longitude; V.shop.acc = p.coords.accuracy;
+    $('f-locs').innerHTML = `${V.shop.lat.toFixed(5)}, ${V.shop.lng.toFixed(5)} (±${Math.round(V.shop.acc)} m) · <a target="_blank" href="https://maps.google.com/?q=${V.shop.lat},${V.shop.lng}">map</a>`;
+    $('f-loc').textContent = '📍 Location saved – tap to take again';
+  }, e => { $('f-locs').textContent = 'Could not get the location: ' + (e.message || 'allow location for this page'); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+function photo(k, file) {
+  const im = new Image(), url = URL.createObjectURL(file);
+  im.onload = () => { const S = 900, r = Math.min(1, S / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    let q = .7, d = c.toDataURL('image/jpeg', q); while (d.length > 180000 && q > .3) { q -= .1; d = c.toDataURL('image/jpeg', q); }
+    V.photos = V.photos || {}; V.photos[k] = d; const i = $('ph-' + k); i.src = d; i.hidden = false; URL.revokeObjectURL(url); };
+  im.src = url;
+}
+const chipVal = (name, multi) => { const on = [...document.querySelectorAll(`[data-chips="${name}"] .chip.on`)].map(b => b.dataset.c); return multi ? on : (on[0] || ''); };
+function collect() {
+  readPeople();
+  const g = id => $(id).value.trim(), n = id => g(id) === '' ? null : num(g(id));
+  return {
+    shop: Object.assign({}, V.shop || {}, { name: g('f-name').slice(0, 100), owner: g('f-owner').slice(0, 60), phone: ph10(g('f-phone')), place: g('f-place').slice(0, 60), dist: g('f-dist').slice(0, 40), addr: g('f-addr').slice(0, 200), trade: chipVal('trade', true), gst: chipVal('gst'), gstin: g('f-gstin').toUpperCase().slice(0, 15) }),
+    staff: { owners: n('s-own'), managers: n('s-mgr'), accounts: n('s-acc'), sales: n('s-sal'), others: n('s-oth') },
+    people: V.people.filter(p => p.name || p.phone).slice(0, 20), pcs: n('d-pc'), mobiles: n('d-mob'),
+    sw: { billing: g('w-bill'), acct: g('w-acct'), other: g('w-other').slice(0, 80), years: n('w-years'), cost: n('w-cost'), plan: chipVal('plan'), pyears: n('w-pyears'), users: n('w-users'), extra: n('w-extra'), extrat: g('w-extrat').slice(0, 120), note: g('w-note').slice(0, 300) },
+    biz: { bills: g('b-bills'), turnover: g('b-turn'), pros: n('b-pros') },
+    interest: chipVal('interest').toLowerCase(), next: g('n-next'), notes: g('n-notes').slice(0, 1500), photos: V.photos || {}
+  };
+}
+async function save() {
+  const d = collect();
+  if (!d.shop.name || !d.shop.place) { toast('Shop name and place are needed'); return; }
+  if (d.shop.phone && d.shop.phone.length !== 10) { toast('Type a 10-digit WhatsApp number'); return; }
+  $('f-save').disabled = true;
+  try {
+    if (V.id) { await F.setDoc(F.doc(db, 'fvisit', V.id), Object.assign(d, { upd: F.serverTimestamp() }), { merge: true }); }
+    else { const r = await F.addDoc(F.collection(db, 'fvisit'), Object.assign(d, { by: uid(), fm: ME.code, fmName: ME.name, at: F.serverTimestamp() })); V.id = r.id; }
+    Object.assign(V, d); toast('Saved'); await loadVisits(); drawInv();
+  } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
+  $('f-save').disabled = false;
+}
+function invLink(code) { return new URL('../connect/#inv=' + code, location.href).href; }
+function drawInv() {
+  const b = $('inv-box'); if (!b) return;
+  if (!V.id) { b.innerHTML = '<div class="mu">Save the visit first. Then you can make the shop\'s LO Connect ID here and send the owner the link.</div>'; return; }
+  if (!V.inv) { b.innerHTML = '<div class="mu">If the shop wants LO Connect: make its shop ID now. The owner opens the link on their phone and sets their own email and password.</div><button class="btn bn w" id="inv-make" style="margin-top:8px">🏪 Make shop ID for this shop</button>'; $('inv-make').onclick = makeInv; return; }
+  const l = invLink(V.inv), name = (V.shop || {}).name || 'your shop', ph = (V.shop || {}).phone;
+  b.innerHTML = `<div class="inv">Shop ID <span class="code">${esc(V.inv)}</span><div class="mu" style="word-break:break-all;margin-top:4px">${esc(l)}</div></div>
+    <div class="g2" style="margin-top:8px"><button class="btn bg" id="inv-wa">WhatsApp the owner</button><button class="btn bo" id="inv-cp">Copy link</button></div>`;
+  const msg = `Hello ${(V.shop || {}).owner || ''},\nYour LO Connect shop ID for *${name}*: *${V.inv}*\n\nOpen this link on your phone, check the details, add your email and a password:\n${l}\n\nElectricians' lists will then come straight to your shop.`;
+  $('inv-wa').onclick = () => window.open('https://wa.me/' + (ph ? '91' + ph : '') + '?text=' + encodeURIComponent(msg), '_blank');
+  $('inv-cp').onclick = () => navigator.clipboard.writeText(l).then(() => toast('Link copied'), () => toast(l));
+}
+async function makeInv() {
+  const s = V.shop || {}; if (!s.phone) { toast('Add the shop WhatsApp number and save first'); return; }
+  $('inv-make').disabled = true;
+  try {
+    let code = '';
+    for (let i = 0; i < 6 && !code; i++) { const c = shortId(6); const [a, b] = await Promise.all([F.getDoc(F.doc(db, 'shops', c)), F.getDoc(F.doc(db, 'shopinv', c))]); if (!a.exists() && !b.exists()) code = c; }
+    if (!code) throw new Error('try again');
+    await F.setDoc(F.doc(db, 'shopinv', code), { name: s.name || '', phone: s.phone || '', place: s.place || '', owner: s.owner || '', visit: V.id, by: uid(), fm: ME.code, at: F.serverTimestamp() });
+    await F.setDoc(F.doc(db, 'fvisit', V.id), { inv: code }, { merge: true });
+    V.inv = code; await loadVisits(); drawInv(); toast('Shop ID ' + code + ' made');
+  } catch (e) { toast('Could not make the ID: ' + (e.code || e.message)); const b = $('inv-make'); if (b) b.disabled = false; }
+}
+start().catch(e => { $('home').hidden = false; $('home').innerHTML = `<div class="card" style="color:var(--rd)">Could not load: ${esc(e.code || e.message)}</div>`; });
+</script>
+</body>
+</html>

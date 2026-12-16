@@ -69,7 +69,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Field</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -188,6 +188,7 @@ function news(alert) {
 async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
+  try { const [fv, fc, si] = await Promise.all([all('fvisit'), all('fmcodes'), all('shopinv')]); D.fv = fv.sort((x, y) => ms_(y.at) - ms_(x.at)); D.fc = fc; D.si = si; } catch (e) { D.fv = D.fv || []; D.fc = D.fc || []; D.si = D.si || []; }
   D.ads = ads; D.hits = {}; hits.forEach(h => { const k = D.hits[h.ad] || (D.hits[h.ad] = { view: 0, click: 0 }); k[h.k] = (k[h.k] || 0) + 1; });
   const RANK = { used: 0, given: 1, notgiven: 2, stopped: 3 }; D.inv = inv.sort((a, b) => (RANK[a.status || 'notgiven'] - RANK[b.status || 'notgiven']) || String(b.given || '').localeCompare(String(a.given || '')) || a.id.localeCompare(b.id)); D.shops = shops; D.users = users; D.adm = Object.fromEntries(adm.map(a => [a.id, a]));
   const used = new Set(inv.filter(i => i.usedBy).map(i => i.usedBy));
@@ -223,6 +224,27 @@ function draw() {
     v.innerHTML = `<div class="stats"><div class="stat"><span>Waiting</span><b>${L.filter(a => a.st === 'pending').length}</b></div><div class="stat"><span>Live</span><b>${L.filter(a => a.st === 'live').length}</b></div><div class="stat"><span>Paid ₹</span><b>${L.reduce((s, a) => s + (a.paid ? +a.amt || 0 : 0), 0).toLocaleString('en-IN')}</b></div></div>
      ${search}<div class="row" style="margin:0 0 8px"><button class="btn bp" data-a="adNew">＋ Brand ad</button></div>
      ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Ad</th><th>By</th><th>Shows</th><th>Dates</th><th>Paid</th><th>Status</th><th>Seen / taps</th></tr></thead><tbody>${L.map(a => { const h = (D.hits || {})[a.id] || {}, st = AST[a.st] || AST.pending; return `<tr data-a="adOpen" data-i="${esc(a.id)}" style="cursor:pointer"><td data-l="Ad"><b>${esc(a.title)}</b></td><td data-l="By">${esc(a.who || '')}${a.code ? ' · ' + esc(a.code) : ' · brand'}</td><td data-l="Shows">${esc(wh(a.where || {}))} · ${esc(tg(a.tgt || {}))}</td><td data-l="Dates">${esc(a.from || '')} → ${esc(a.to || '')}</td><td data-l="Paid">${a.paid ? '₹' + esc(a.amt || 0) : '–'}</td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Seen / taps">${h.view || 0} / ${h.click || 0}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card">No ads yet. Shops send ads from LO Connect → My shop → 📣 Ads.</div>'}`;
+    return;
+  }
+  if (TAB === 'field') {   // 🧭 Field marketing (16 Dec 2026): shop visits from the ListOut Field app (field/), staff codes, shop IDs made for shops
+    const L0 = D.fv || [], made = id => (D.shops || []).find(x => x.id === id);
+    const L = filt(L0, x => [x.shop && x.shop.name, x.shop && x.shop.place, x.shop && x.shop.dist, x.shop && x.shop.phone, x.sw && x.sw.billing, x.sw && x.sw.acct, x.fmName, x.inv, x.interest].join(' '));
+    const cnt = f => { const m = {}; L0.forEach(x => { const k = f(x) || '–'; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+    const staffN = x => ['owners', 'managers', 'accounts', 'sales', 'others'].reduce((s, k) => s + (+((x.staff || {})[k]) || 0), 0);
+    const cost = w => w ? [w.cost ? '₹' + Number(w.cost).toLocaleString('en-IN') : '', w.plan, w.pyears ? w.pyears + ' yr' : '', w.extra ? '+₹' + Number(w.extra).toLocaleString('en-IN') + '/yr' : ''].filter(Boolean).join(' · ') : '';
+    const tag = i => i ? `<span class="tag" style="background:${i === 'hot' ? '#fee2e2;color:#b91c1c' : i === 'warm' ? '#fef3c7;color:#92400e' : '#e2e8f0;color:#334155'}">${esc(i)}</span>` : '';
+    v.innerHTML = `<div class="stats"><div class="stat"><span>Shop visits</span><b>${L0.length}</b></div><div class="stat"><span>Hot</span><b class="red">${L0.filter(x => x.interest === 'hot').length}</b></div><div class="stat"><span>Warm</span><b>${L0.filter(x => x.interest === 'warm').length}</b></div><div class="stat"><span>Shop IDs made</span><b>${L0.filter(x => x.inv).length}</b></div><div class="stat"><span>Accounts made</span><b class="grn">${L0.filter(x => x.inv && made(x.inv)).length}</b></div><div class="stat"><span>Field staff</span><b>${(D.fc || []).filter(c => c.active).length}</b></div></div>
+     <div class="card"><b>Billing software</b> ${cnt(x => x.sw && x.sw.billing).map(([k, n]) => `<span class="tag">${esc(k)} ${n}</span>`).join(' ')}<br><b>Accounting</b> ${cnt(x => x.sw && x.sw.acct).map(([k, n]) => `<span class="tag">${esc(k)} ${n}</span>`).join(' ')}<br><b>Places</b> ${cnt(x => x.shop && (x.shop.dist || x.shop.place)).slice(0, 15).map(([k, n]) => `<span class="tag">${esc(k)} ${n}</span>`).join(' ')}</div>
+     ${search}<div class="row" style="margin:0 0 8px"><button class="btn bo" data-a="fcList">👤 Field staff codes</button><button class="btn bo" data-a="fvCsv">⬇ CSV</button><a class="btn bo" href="../field/" target="_blank">Open the Field app</a></div>
+     ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Shop</th><th>Place</th><th>People · PCs · mobiles</th><th>Software</th><th>Paid</th><th>Interest</th><th>Next visit</th><th>LO Connect</th><th>By · date</th></tr></thead><tbody>${L.map(x => { const s = x.shop || {}, w = x.sw || {}; return `<tr class="cl" data-a="fvOpen" data-i="${esc(x.id)}">
+       <td data-l="Shop"><b>${esc(s.name || '')}</b><br><span class="mu">${esc([s.owner, s.phone].filter(Boolean).join(' · '))}</span></td>
+       <td data-l="Place">${esc([s.place, s.dist].filter(Boolean).join(', '))}${s.lat ? ` <a href="https://maps.google.com/?q=${s.lat},${s.lng}" target="_blank" onclick="event.stopPropagation()">📍</a>` : ''}</td>
+       <td data-l="People">${staffN(x) || '–'} · ${x.pcs ?? '–'} PC · ${x.mobiles ?? '–'} mob</td>
+       <td data-l="Software">${esc([w.billing, w.acct && w.acct !== w.billing ? w.acct : '', w.years ? w.years + ' yr' : ''].filter(Boolean).join(' / '))}</td>
+       <td data-l="Paid">${esc(cost(w))}</td><td data-l="Interest">${tag(x.interest)}</td><td data-l="Next visit">${esc(x.next || '')}</td>
+       <td data-l="LO Connect">${x.inv ? `<span class="code">${esc(x.inv)}</span> ${made(x.inv) ? '<span class="grn">✓ made</span>' : '<span class="mu">link sent</span>'}` : ''}</td>
+       <td data-l="By">${esc(x.fmName || '')}<br><span class="mu">${esc(new Date(ms_(x.at)).toLocaleDateString('en-IN'))}</span></td></tr>`; }).join('')}</tbody></table></div>`
+       : '<div class="card mu">No shop visits yet. Make a field staff code, then the staff open the Field app and add shops.</div>'}`;
     return;
   }
   if (TAB === 'lxcodes') {   // ListOut access codes (14 Dec 2026): kept in adm/lxc_<n>, admin only
@@ -288,6 +310,36 @@ const lxUser = x => (D.users || []).filter(u => u.app === 'listout' && u.code ==
 const lxSt = x => lxUser(x) ? 'used' : (x.status === 'given' ? 'given' : 'notgiven');
 const lxMsg = x => `Hello ${x.name || ''},\nYour ListOut access code: *${x.code}*\n\n1. Open https://sharifmech-lo.github.io/listout/\n2. Type your name, WhatsApp number and this access code\n3. Add it to your home screen (Chrome menu ⋮ → Add to Home screen)\n\nThe code is only for you – please do not share it.`;
 const A = {
+  fcList() {
+    const L = (D.fc || []).slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
+    sheet('Field staff codes', `<div class="mu">Each field staff member gets one code. They sign in to the Field app (<b>/listout/field/</b>) with it. Stop a code when someone leaves.</div>
+      ${L.map(c => `<div class="card" style="display:flex;gap:8px;align-items:center"><div style="flex:1"><span class="code">${esc(c.id)}</span> · <b>${esc(c.name || '')}</b> ${esc(c.phone || '')}<br><span class="mu">${(D.fv || []).filter(x => x.fm === c.id).length} visits</span></div><button class="btn bo" data-a="fcToggle" data-i="${esc(c.id)}">${c.active ? 'Stop' : 'Start'}</button></div>`).join('') || '<div class="mu" style="margin:8px 0">No codes yet.</div>'}
+      <label for="fc-n">New code for (name)</label><input id="fc-n"><label for="fc-p">WhatsApp</label><input id="fc-p" inputmode="numeric">
+      <button class="btn bp" style="width:100%;margin-top:10px" data-a="fcNew">＋ Make code</button>`);
+  },
+  async fcNew() {
+    const m = [...document.querySelectorAll('.modal')].pop(), n = val(m, 'fc-n'), p = val(m, 'fc-p').replace(/\D/g, '').slice(-10); if (!n) { toast('Type the name'); return; }
+    const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6)), id = 'FM' + Array.from(r, x => a[x % 32]).join('');
+    try { await F.setDoc(F.doc(db, 'fmcodes', id), { name: n, phone: p, active: true, at: F.serverTimestamp() }); D.fc = (D.fc || []).concat([{ id, name: n, phone: p, active: true }]); closeTop(); A.fcList(); toast('Code ' + id + ' made');
+      if (p) window.open('https://wa.me/91' + p + '?text=' + encodeURIComponent(`Hello ${n},\nYour ListOut Field code: *${id}*\nOpen ${new URL('../field/', location.href).href} and sign in with this code and your name.`), '_blank'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
+  },
+  async fcToggle(id) { const c = (D.fc || []).find(x => x.id === id); if (!c) return; try { await F.setDoc(F.doc(db, 'fmcodes', id), { active: !c.active }, { merge: true }); c.active = !c.active; closeTop(); A.fcList(); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
+  fvOpen(id) {
+    const x = (D.fv || []).find(y => y.id === id); if (!x) return; const s = x.shop || {}, w = x.sw || {}, st = x.staff || {}, b = x.biz || {};
+    const row = (k, v) => v || v === 0 ? `<tr><td class="mu" style="width:42%">${esc(k)}</td><td>${esc(v)}</td></tr>` : '';
+    sheet(s.name || 'Shop visit', `${x.photos && (x.photos.shop || x.photos.card) ? `<div class="row">${x.photos.shop ? `<img src="${esc(x.photos.shop)}" style="width:48%;border-radius:10px">` : ''}${x.photos.card ? `<img src="${esc(x.photos.card)}" style="width:48%;border-radius:10px">` : ''}</div>` : ''}
+      <table>${row('Owner', s.owner)}${row('WhatsApp', s.phone)}${row('Place', [s.place, s.dist].filter(Boolean).join(', '))}${row('Address', s.addr)}${row('Location', s.lat ? s.lat.toFixed(5) + ', ' + s.lng.toFixed(5) : '')}${row('Trade', (s.trade || []).join(', '))}${row('GST', [s.gst, s.gstin].filter(Boolean).join(' · '))}
+      ${row('Owners / managers / accounts / sales / others', [st.owners, st.managers, st.accounts, st.sales, st.others].map(v => v ?? '–').join(' / '))}${row('PCs · mobiles', (x.pcs ?? '–') + ' · ' + (x.mobiles ?? '–'))}
+      ${(x.people || []).map(p => row(p.role, [p.name, p.phone].filter(Boolean).join(' · '))).join('')}
+      ${row('Billing software', w.billing)}${row('Accounting software', w.acct)}${row('Other', w.other)}${row('Using for (years)', w.years)}${row('Paid', w.cost ? '₹' + w.cost : '')}${row('How paid', [w.plan, w.pyears ? w.pyears + ' years' : ''].filter(Boolean).join(' · '))}${row('Users / licences', w.users)}${row('Extra charges a year', w.extra ? '₹' + w.extra + (w.extrat ? ' – ' + w.extrat : '') : w.extrat)}${row('Their view', w.note)}
+      ${row('Bills a month', b.bills)}${row('Turnover a month', b.turnover)}${row('Electricians / plumbers', b.pros)}${row('Interest', x.interest)}${row('Next visit', x.next)}${row('Notes', x.notes)}${row('LO Connect shop ID', x.inv)}${row('By', x.fmName + ' · ' + new Date(ms_(x.at)).toLocaleString('en-IN'))}</table>`);
+  },
+  fvCsv() {
+    const H = ['Date', 'By', 'Shop', 'Owner', 'WhatsApp', 'Place', 'District', 'Address', 'Lat', 'Lng', 'Trade', 'GST', 'GSTIN', 'Owners', 'Managers', 'Accounts', 'Sales', 'Others', 'PCs', 'Mobiles', 'People', 'Billing software', 'Accounting software', 'Other software', 'Years', 'Paid', 'How paid', 'For years', 'Users', 'Extra a year', 'Extras', 'Their view', 'Bills a month', 'Turnover a month', 'Electricians', 'Interest', 'Next visit', 'Notes', 'Shop ID'];
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = (D.fv || []).map(x => { const s = x.shop || {}, w = x.sw || {}, st = x.staff || {}, b = x.biz || {}; return [new Date(ms_(x.at)).toLocaleDateString('en-IN'), x.fmName, s.name, s.owner, s.phone, s.place, s.dist, s.addr, s.lat, s.lng, (s.trade || []).join('/'), s.gst, s.gstin, st.owners, st.managers, st.accounts, st.sales, st.others, x.pcs, x.mobiles, (x.people || []).map(p => p.role + ': ' + p.name + ' ' + p.phone).join('; '), w.billing, w.acct, w.other, w.years, w.cost, w.plan, w.pyears, w.users, w.extra, w.extrat, w.note, b.bills, b.turnover, b.pros, x.interest, x.next, x.notes, x.inv].map(q).join(','); });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + [H.map(q).join(',')].concat(rows).join('\n')], { type: 'text/csv' })); a.download = 'ListOut-field-visits.csv'; a.click();
+  },
   adNew() { const m = sheet('Brand ad', '<div id="adf"></div>'); loAdForm(m.querySelector('#adf'), { admin: true, onSave: async d => { try { await F.addDoc(F.collection(db, 'ads'), Object.assign({ code: '', brand: d.who, by: auth.currentUser.uid, st: 'live', paid: true, amt: 0, note: '', at: F.serverTimestamp() }, d)); closeTop(); toast('Brand ad is live'); await load(); draw(); } catch (e) { toast('Could not save: ' + (e.code || e.message)); } } }); },
   adOpen(id) {
     const a = D.ads.find(x => x.id === id); if (!a) return; const h = (D.hits || {})[id] || {};

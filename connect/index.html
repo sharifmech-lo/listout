@@ -2578,6 +2578,33 @@ A.gateCreate = async () => {
 };
 A.accSignIn = () => gateShow('code');
 A.accCreate = () => gateShow('new');
+/* 🏪 New shop from the ListOut field team (16 Dec 2026): the marketing staff reserve a shop ID for the shop and send the owner
+   a link (connect/#inv=CODE). Opening it fills the "new shop" form (shop name, WhatsApp, place, owner) with that shop ID; the owner
+   sets the email and password. The ID is then marked used, so the admin sees the visit turned into an account. */
+(function () {
+  const m = String(location.hash || '').match(/inv=([A-Z0-9]{6})/i); if (!m) return;
+  const CODE = m[1].toUpperCase(); let INV = null;
+  async function load() {
+    try {
+      const { F, db } = await authMods(); const d = await F.getDoc(F.doc(db, 'shopinv', CODE));
+      if (!d.exists()) { toast('This shop link is not valid any more'); return; }
+      INV = d.data();
+      if (INV.usedBy) { gateShow('code'); const c = $('g-code'); if (c) c.value = CODE; toast('This shop account is already made – sign in'); return; }
+      if (shop.code && shop.code !== CODE && ACC) { toast('This phone already has a shop account'); return; }
+      shop.code = CODE; putShop();
+      gateShow('new');
+      const set = (id, v) => { const e = $(id); if (e && v) e.value = v; };
+      set('g-sn', INV.name); set('g-sp', INV.phone); set('g-pl', INV.place); set('g-n', INV.owner);
+      const b = $('gate-body'); if (b) b.insertAdjacentHTML('afterbegin', `<div class="mu" style="background:#fef9c3;border-radius:10px;padding:8px 10px;margin-bottom:8px">Shop ID <b>${esc(CODE)}</b> is kept for <b>${esc(INV.name || 'your shop')}</b>. Check the details, add your email and a password.</div>`);
+    } catch (e) { }
+  }
+  { const _gc = A.gateCreate; A.gateCreate = async function () {
+      const r = await _gc.apply(this, arguments);
+      try { if (INV && !INV.usedBy && ACC && shop.code === CODE) { const { F, db, auth } = await authMods(); await F.setDoc(F.doc(db, 'shopinv', CODE), { usedBy: auth.currentUser.uid, usedAt: F.serverTimestamp() }, { merge: true }); INV.usedBy = 1; history.replaceState(null, '', location.pathname); } } catch (e) { }
+      return r;
+  }; }
+  setTimeout(load, 1500);
+})();
 document.addEventListener('keydown', ev => { if (ev.key !== 'Enter' || !ev.target.closest || !ev.target.closest('#acc-gate')) return; const b = document.querySelector('#gate-body .btn.bp'); if (b && !b.disabled) b.click(); });
 /* ---- who is connected: ListOut users who sent lists, staff devices, and the shop's public card ---- */
 let PROS = [], _prosAt = 0;
