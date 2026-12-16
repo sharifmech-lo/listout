@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-0900">
+<meta name="lo-build" content="20261216-1030">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2715,8 +2715,9 @@ async function sugBadge() {
   if (!em || !LX_ADMIN.includes(em.toLowerCase())) { if (b) b.remove(); return; }
   try { const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'suggest')), wait = q.docs.map(d => d.data()).filter(x => !x.ok);
     if (!wait.length) { if (b) b.remove(); return; }
+    if (!b) b = $('sug-bar');   // two checks at once both found no bar before either added one (16 Dec 2026)
     if (!b) { $('tab-inbox').insertAdjacentHTML('afterbegin', '<div class="card" id="sug-bar" style="display:flex;gap:8px;align-items:center;border:1.5px solid #c4b5fd;background:#f5f3ff;padding:10px 12px"></div>'); b = $('sug-bar'); }
-    b.innerHTML = `<span style="flex:1;font-weight:800;color:#5b21b6">💡 ${wait.length} new ListOut item${wait.length > 1 ? 's / brands' : ' / brand'} to approve</span><button class="btn bd bs" data-a="sugGo" style="flex:0 0 auto">Review</button>`;
+    b.innerHTML = `<span class="lc-notr" style="flex:1;font-weight:800;color:#5b21b6">💡 ${(window.lcLang && window.lcLang() === 'ml') ? wait.length + ' പുതിയ ListOut ഐറ്റം / ബ്രാൻഡ് അംഗീകരിക്കാനുണ്ട്' : wait.length + ' new ListOut item' + (wait.length > 1 ? 's / brands' : ' / brand') + ' to approve'}</span><button class="btn bd bs" data-a="sugGo" style="flex:0 0 auto">Review</button>`;
     const newest = Math.max(...wait.map(x => tms(x.at) || 0));
     if (newest > sugSeen) { if (window.Notification && Notification.permission === 'granted' && document.hidden) try { new Notification('ListOut suggestions', { body: wait.length + ' new item(s) / brand(s) to approve' }); } catch (e) { } sugSeen = newest; try { localStorage.setItem('lc_sug_seen', String(newest)); } catch (e) { } }
   } catch (e) { }
@@ -7275,6 +7276,50 @@ wrapAll();new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.n
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
   setTimeout(add, 1500); setTimeout(add, 4000);
   window.lxTrialInfo = info;
+})();
+</script>
+<style>
+/* 16 Dec 2026 (owner: "screen size is not right", language switch not found): the header buttons stay together in one group.
+   When the shop name needs the room (small phone, bigger text or page zoom) the whole group moves to a second row on the right,
+   so nothing is cut off at the edge. A language button (EN / മ) sits in the group. */
+body>header .in{flex-wrap:wrap;row-gap:6px}
+body>header .in>div[style*="flex:1"]{flex:1 1 140px!important;min-width:0}
+#hb-grp{display:flex;gap:5px;align-items:center;margin-left:auto;flex:0 0 auto;min-width:auto}
+#hb-grp .hbtn{flex:0 0 auto}
+#lc-langb{font-weight:800;font-size:13px}
+#lc-langb:lang(en),html[lang=en] #lc-langb{font-size:16px}
+@media (max-width:600px){
+ body>header #sync.on{width:12px;height:12px;max-width:12px;min-width:12px;padding:0!important;font-size:0;border-radius:50%;background:#22c55e}
+ #lc-langb{font-size:13px!important;min-width:38px}
+}
+</style>
+<script>
+(function () {
+  const ml = () => { try { return (window.lcLang ? window.lcLang() : (localStorage.getItem('lo_lang') || 'ml')) === 'ml'; } catch (e) { return true; } };
+  function langBtn() {
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'lc-langb'; b.className = 'hbtn lc-notr';
+    const m = ml(); b.textContent = m ? 'EN' : 'മ';
+    b.title = m ? 'Switch to English' : 'മലയാളത്തിലേക്ക് മാറ്റുക'; b.setAttribute('aria-label', b.title);
+    b.onclick = () => { if (window.lcLangSet) window.lcLangSet(m ? 'en' : 'ml'); else { try { localStorage.setItem('lo_lang', m ? 'en' : 'ml'); } catch (e) { } location.reload(); } };
+    return b;
+  }
+  function run() {
+    const inn = document.querySelector('body>header .in'); if (!inn) return;
+    let g = document.getElementById('hb-grp');
+    if (!g) { g = document.createElement('div'); g.id = 'hb-grp'; inn.appendChild(g); }
+    [...inn.children].forEach(el => { if (el !== g && (el.classList.contains('hbtn') || el.id === 'sync')) g.appendChild(el); });
+    let lb = document.getElementById('lc-langb'); if (!lb) lb = langBtn();
+    const pw = document.getElementById('pw-btn');
+    if (pw && pw.parentNode === g) { if (lb.nextSibling !== pw) g.insertBefore(lb, pw); } else if (g.lastChild !== lb) g.appendChild(lb);
+    if (inn.lastChild !== g) inn.appendChild(g);
+  }
+  function start() {
+    run();
+    const inn = document.querySelector('body>header .in'); if (!inn) return;
+    let t; new MutationObserver(() => { clearTimeout(t); t = setTimeout(run, 30); }).observe(inn, { childList: true });
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(run, 30); }).observe(document.getElementById('hb-grp'), { childList: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
 <script src="../lib/jump.js" defer></script>
