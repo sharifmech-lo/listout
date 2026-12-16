@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--b:#1E44B0;--n:#13213f;--o:#F26A21;--bg:#F3F5FA;--ink:#131a2e;--mu:#5d6880;--line:#e1e6f1;--gr:#15803d;--rd:#c62828}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}body.ask main>.card:not(#ask),body.ask #bar{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
 h1,h2,h3{font-family:Outfit,Inter,sans-serif;margin:0;line-height:1.15}
 input,select,textarea,button{font:inherit;color:inherit}
@@ -42,6 +42,14 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 110px}
 <body>
 <header><img src="../icons/icon-192.png" alt=""><div><h1>ListOut Vendors</h1><div class="s" id="h-sub">Vendor details · വെൻഡർ വിവരങ്ങൾ</div></div></header>
 <main id="main">
+ <div class="card" id="ask" hidden><h3>🤝 <span class="by-n">Us</span> – working together · ഒരുമിച്ച്</h3>
+  <audio id="ask-v" controls preload="none" style="width:100%;margin:6px 0" hidden></audio>
+  <div id="ask-note" class="mu" style="white-space:pre-line"></div>
+  <p style="font-weight:700;margin:14px 0 6px">Are you willing to take <span class="by-n">our</span> orders through the ListOut Vendors app and keep growing our dealing together this way?</p>
+  <div class="mu" style="margin-bottom:10px"><span class="by-n">ഞങ്ങളുടെ</span> ഓർഡറുകൾ ListOut Vendors ആപ്പ് വഴി സ്വീകരിക്കാനും ഇരുകൂട്ടർക്കും ഗുണമുള്ള രീതിയിൽ ഇടപാട് വളർത്താനും നിങ്ങൾ തയ്യാറാണോ?</div>
+  <button class="btn" id="ask-yes" style="width:100%">✅ Yes, I am willing · അതെ</button>
+  <button class="btn" id="ask-no" style="width:100%;margin-top:8px;background:#fff;color:var(--ink);border:1.5px solid #c9d1e3">Not now · ഇപ്പോൾ ഇല്ല</button>
+ </div>
  <div class="card" id="intro"><h3 id="intro-t">Your company details</h3>
   <div class="mu" id="intro-m">Fill this once. Your details, products and brands are kept for your <b>ListOut Vendors</b> account, so shops can send you orders straight from their app. ഒരിക്കൽ പൂരിപ്പിച്ചാൽ മതി.</div></div>
 
@@ -127,7 +135,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
 const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => { e.style.display = 'none'; }, 2600); };
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const qs = new URLSearchParams(location.search), by = (qs.get('by') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
+// what the buyer says to its vendors before the form (17 Dec 2026): voice note (vendors/join/voice/<by>.m4a) and a short note
+const BYNOTE = { chakkingal: { voice: 'voice/chakkingal.m4a', note: 'Chakkingal Traders wants to make dealing easier and better for both of us. With the free ListOut Vendors app:\n✅ Our orders reach you clearly in writing – no missed calls, no wrong items\n✅ Your price list, schemes and offers reach us directly – we order more of what you give\n✅ Delivery, bills and payments are easy to follow for both sides\n\nഇരുകൂട്ടർക്കും ഗുണമുള്ള രീതിയിൽ: ഓർഡറുകൾ വ്യക്തമായി എഴുത്തായി കിട്ടും, നിങ്ങളുടെ പ്രൈസ് ലിസ്റ്റും സ്കീമുകളും ഞങ്ങൾക്ക് നേരിട്ട്, ഡെലിവറിയും പേയ്മെന്റും എളുപ്പം.' } };
+const qs = new URLSearchParams(location.search), IC = /^LV[A-Z0-9]{8}$/.test((qs.get('c') || '').toUpperCase()) ? qs.get('c').toUpperCase() : '', by = (qs.get('by') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
 if (BY[by]) { $('rel').hidden = false; document.querySelectorAll('.by-n').forEach(e => e.textContent = BY[by]); $('rl-rate').innerHTML = [1, 2, 3, 4, 5].map(n => `<span class="chip" data-v="${n}">${n} ★</span>`).join(''); $('intro-t').textContent = BY[by] + ' – vendor details'; $('h-sub').textContent = 'For ' + BY[by] + ' · ' + 'വെൻഡർ വിവരങ്ങൾ'; }
 
 // people
@@ -190,7 +200,7 @@ function collect() {
     groups[g.dataset.g] = { items: [...g.querySelectorAll('[data-it].on')].map(x => x.dataset.it), brands: [...g.querySelectorAll('[data-br].on')].map(x => x.dataset.br).concat(ob) }; });
   const v = id => $(id).value.trim();
   return {
-    by, biz: { name: v('c-name').slice(0, 100), gstin: v('c-gst').toUpperCase().replace(/\s/g, '').slice(0, 15), phone: ph10(v('c-phone')), addr: v('c-addr').slice(0, 300), place: v('c-place').slice(0, 60), dist: v('c-dist').slice(0, 40), email: v('c-email').slice(0, 80), type: v('c-type'), loc: LOC.o, map: v('o-map').slice(0, 200),
+    by, biz: { name: v('c-name').slice(0, 100), gstin: v('c-gst').toUpperCase().replace(/\s/g, '').slice(0, 15), phone: ph10(v('c-phone')), addr: v('c-addr').slice(0, 300), place: v('c-place').slice(0, 60), dist: v('c-dist').slice(0, 40), email: v('c-email').slice(0, 80), type: v('c-type'), inv: IC, willing: WILL, loc: LOC.o, map: v('o-map').slice(0, 200),
       godown: { mode: ons('g-mode')[0] || '', addr: v('g-addr').slice(0, 300), place: v('g-place').slice(0, 60), phone: ph10(v('g-phone')), loc: LOC.g, map: v('g-map').slice(0, 200) } },
     people: P.filter(p => p.name || p.phone), pri: PRI, groups, otherp: v('c-otherp').slice(0, 500),
     route: { rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: days('work'), off: days('off'), sun: ons('r-sun')[0] || '', omode: ons('r-omode')[0] || '', order: days('order'), dmode: ons('r-dmode')[0] || '', dby: ons('r-dby')[0] || '', parcel: v('r-parcel').slice(0, 80), times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
@@ -199,6 +209,22 @@ function collect() {
     notes: v('c-notes').slice(0, 1500)
   };
 }
+if (IC) setTimeout(async () => { try { await fb(); const d = await F.getDoc(F.doc(db, 'invites', IC)); if (!d.exists()) return; const i = d.data();
+  if (i.name && !$('c-name').value) $('c-name').value = i.name; if (i.phone && !$('c-phone').value) $('c-phone').value = i.phone; if (i.place && !$('c-place').value) $('c-place').value = i.place;
+  $('h-sub').textContent += ' · Code ' + IC.slice(0, 2) + '-' + IC.slice(2, 6) + '-' + IC.slice(6); } catch (e) { } }, 50);
+// first: are they willing? (only on a buyer's link)
+let WILL = '';
+if (BY[by] && !localStorage.getItem('vreg_will_' + by)) {
+  document.body.classList.add('ask'); $('ask').hidden = false; const N = BYNOTE[by] || {};
+  $('ask-note').textContent = N.note || '';
+  if (N.voice) { const a = $('ask-v'); a.src = N.voice; a.onloadedmetadata = () => { a.hidden = false; }; a.onerror = () => { a.hidden = true; }; a.load(); }
+} else WILL = localStorage.getItem('vreg_will_' + by) || '';
+$('ask-yes').onclick = () => { WILL = 'yes'; localStorage.setItem('vreg_will_' + by, 'yes'); document.body.classList.remove('ask'); $('ask').hidden = true; scrollTo(0, 0); };
+$('ask-no').onclick = async () => {
+  const b = $('ask-no'); b.disabled = true;
+  try { await fb(); const name = $('c-name').value.trim() || 'Not given'; await F.addDoc(F.collection(db, 'vreg'), { by, biz: { name: name.slice(0, 100), phone: ph10($('c-phone').value), inv: IC, willing: 'no' }, people: [], pri: 0, groups: {}, uid: auth.currentUser.uid, at: F.serverTimestamp() }); } catch (e) { }
+  $('main').innerHTML = `<div class="card done"><div class="big">🙏</div><h2>Thank you</h2><p>We noted it. If you change your mind, open this link again.</p><p class="mu">നന്ദി. പിന്നീട് തയ്യാറാണെങ്കിൽ ഈ ലിങ്ക് വീണ്ടും തുറക്കുക.</p></div>`; $('bar').hidden = true;
+};
 let F, db, auth, DOCID = localStorage.getItem('vreg_id') || '';
 async function fb() {
   if (F) return;
@@ -216,7 +242,7 @@ $('send').onclick = async () => {
     const doc = Object.assign(d, { uid: auth.currentUser.uid, at: F.serverTimestamp() });
     if (DOCID) { try { await F.setDoc(F.doc(db, 'vreg', DOCID), doc); } catch (e) { DOCID = ''; } }
     if (!DOCID) { const r = await F.addDoc(F.collection(db, 'vreg'), doc); DOCID = r.id; localStorage.setItem('vreg_id', DOCID); }
-    $('main').innerHTML = `<div class="card done"><div class="big">✅</div><h2>Thank you!</h2><p>Your details reached ListOut${BY[by] ? ' and ' + esc(BY[by]) : ''}.<br>We will send your <b>ListOut Vendors</b> access code on WhatsApp to ${esc(d.people[d.pri] ? d.people[d.pri].name : '')} (${esc(d.people[d.pri] ? d.people[d.pri].phone : d.biz.phone)}).</p><p class="mu">നന്ദി! നിങ്ങളുടെ വിവരങ്ങൾ കിട്ടി. ആക്സസ് കോഡ് WhatsApp-ൽ അയക്കാം.</p><a class="btn" href="../" style="display:block;margin:14px 0 6px;background:var(--b);color:#fff;padding:13px;border-radius:12px;text-decoration:none;font-weight:800">📲 Open ListOut Vendors – add it to the home screen</a><p class="mu">When the code comes, open the app → <b>New business</b> → type the code. ${BY[by] ? 'Your details fill in and ' + esc(BY[by]) + ' will connect with you there.' : 'Your details fill in.'}</p><p class="mu">Reference: ${esc(DOCID)}</p></div>`;
+    $('main').innerHTML = `<div class="card done"><div class="big">✅</div><h2>Thank you!</h2><p>Your details reached ListOut${BY[by] ? ' and ' + esc(BY[by]) : ''}.<br>We will send your <b>ListOut Vendors</b> access code on WhatsApp to ${esc(d.people[d.pri] ? d.people[d.pri].name : '')} (${esc(d.people[d.pri] ? d.people[d.pri].phone : d.biz.phone)}).</p><p class="mu">നന്ദി! നിങ്ങളുടെ വിവരങ്ങൾ കിട്ടി. ആക്സസ് കോഡ് WhatsApp-ൽ അയക്കാം.</p><a class="btn" href="../${IC ? '#lv=' + IC : ''}" style="display:block;margin:14px 0 6px;background:var(--b);color:#fff;padding:13px;border-radius:12px;text-decoration:none;font-weight:800">📲 Open ListOut Vendors – add it to the home screen</a><p class="mu">${IC ? 'Open the app → <b>New business</b>: your code ' + IC + ' is filled in.' : 'When the code comes, open the app → <b>New business</b> → type the code.'} ${BY[by] ? 'Your details fill in and ' + esc(BY[by]) + ' will connect with you there.' : 'Your details fill in.'}</p>${IC ? `<div style="margin:12px 0;padding:12px;border:2px dashed var(--b);border-radius:12px"><div class="mu">Your ListOut Vendors code · നിങ്ങളുടെ കോഡ്</div><div style="font-size:26px;font-weight:800;letter-spacing:2px">${IC.slice(0, 2)}-${IC.slice(2, 6)}-${IC.slice(6)}</div></div>` : ''}<p class="mu">Reference: ${esc(DOCID)}</p></div>`;
     $('bar').hidden = true; scrollTo(0, 0);
   } catch (e) { err.textContent = 'Not sent: ' + (e.code || e.message) + ' – check the internet and try again'; b.disabled = false; b.textContent = 'Send details'; }
 };

@@ -6087,6 +6087,58 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   setTimeout(async () => { try { if (inClaude || !ACC || !ACC.main || !shop.code || (shop.info && shop.info.loc) || localStorage.getItem('lc_loc_auto')) return; localStorage.setItem('lc_loc_auto', '1'); const v = await geo(); shop.info = Object.assign({}, shop.info || {}, { loc: v, locAuto: 1 }); putShop(); try { const c = $('info-card'); if (c) c.remove(); window.lcInfoCard && window.lcInfoCard(); } catch (e) { } } catch (e) { } }, 20000); }
 
 
+/* 📦 Stock suggested by vendors (17 Dec 2026): a vendor's form says what minimum stock we should keep of their items
+   (from our purchases). The ListOut admin sends it here (vrec/{id}, shop = this shop). In Stock, match each line to a
+   price-list item and set it as that item's low-stock level – then the item shows under "Low" when it runs down. */
+(function () {
+  let VR = [], open = null;
+  const done = () => ld('lc_vrec_done', {});
+  const toks = t => snorm(t).split(/[^a-z0-9.]+/).filter(w => w.length > 1 || /\d/.test(w));
+  function cands(t) {
+    const w = toks(t); if (!w.length || !SC.length) return [];
+    return SC.map(r => { const h = ' ' + snorm([r.name, r.brand, r.code].filter(Boolean).join(' ')) + ' '; let n = 0; w.forEach(x => { if (h.includes(x)) n += /\d/.test(x) ? 2 : 1; }); return [n, r]; })
+      .filter(a => a[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 6).map(a => ({ k: String(a[1].id), n: a[1].name + (a[1].brand && !snorm(a[1].name).includes(snorm(a[1].brand)) ? ' · ' + a[1].brand : ''), sc: a[0], max: w.reduce((m, x) => m + (/\d/.test(x) ? 2 : 1), 0) }));
+  }
+  function card() {
+    const box = $('sk-vrec'); if (!box) return; const D = done(), L = VR.filter(v => (v.rec || []).length);
+    box.hidden = !L.length; if (!L.length) return;
+    box.innerHTML = `<div class="h">📦 Stock suggested by vendors</div><div class="mu">Minimum stock your vendors suggest from what you buy. Set them as low-stock levels: the item then shows under “Low” when it runs down.</div>` +
+      L.map(v => `<div class="row" style="justify-content:space-between;margin-top:8px"><div><b>${esc(v.vendor || '')}</b> <span class="mu">${esc(v.place || '')} · ${v.rec.length} items</span>${D[v.id] ? ' <span class="mu">✓ set</span>' : ''}</div><button class="btn ${D[v.id] ? 'bo' : 'bp'} bs" style="flex:0 0 auto" data-vr="open" data-i="${esc(v.id)}">${D[v.id] ? 'Open' : 'Check & set'}</button></div>`).join('');
+  }
+  function sheetOpen(id) {
+    const v = VR.find(x => x.id === id); if (!v) return; open = v;
+    const rows = v.rec.map((r, i) => { const c = cands(r.i), best = c[0] && c[0].sc >= Math.max(2, c[0].max * 0.6) ? c[0].k : '';
+      return `<div class="vr-r" data-n="${i}" style="border-bottom:1px solid #e5e7eb;padding:8px 0"><div><b>${esc(r.i)}</b> <span class="mu">– min ${esc(r.q || '?')} ${esc(r.u || '')}</span></div>
+        <div class="row" style="margin-top:4px;gap:6px"><select data-vr="k" style="flex:1;min-width:0"><option value="">– not in my price list –</option>${c.map(o => `<option value="${esc(o.k)}" ${o.k === best ? 'selected' : ''}>${esc(o.n)}</option>`).join('')}</select>
+        <input data-vr="q" type="number" inputmode="decimal" min="0" value="${esc(num(r.q) || '')}" style="width:80px;flex:0 0 auto" aria-label="Low-stock level"></div>
+        ${c.length ? '' : '<div class="mu">No item like this in your price list.</div>'}</div>`; }).join('');
+    const m = document.createElement('div'); m.className = 'modal open'; m.id = 'vr-sheet';
+    m.innerHTML = `<div class="sheet" style="max-width:560px"><div class="row" style="justify-content:space-between"><div class="ttl" style="margin:0">📦 ${esc(v.vendor || 'Vendor')}</div><button class="btn bo bs" style="flex:0 0 auto" data-vr="close">✕</button></div>
+      <div class="mu">${esc([v.person, v.phone].filter(Boolean).join(' · '))}. Check the item each line goes to and the quantity (in your unit), then set.</div>${rows}
+      <button class="btn bp" style="width:100%;margin-top:12px" data-vr="set">Set as low-stock levels</button></div>`;
+    document.body.appendChild(m);
+  }
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-vr]'); if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
+    if (b.dataset.vr === 'open') return sheetOpen(b.dataset.i);
+    if (b.dataset.vr === 'close') { const m = $('vr-sheet'); if (m) m.remove(); return; }
+    if (b.dataset.vr === 'set' && open) {
+      let n = 0; document.querySelectorAll('#vr-sheet .vr-r').forEach(r => { const k = r.querySelector('[data-vr=k]').value, q = num(r.querySelector('[data-vr=q]').value); if (k && q > 0) { SKL[k] = q; n++; } });
+      svl('so_stock_min', SKL); const D = done(); D[open.id] = Date.now(); svl('lc_vrec_done', D);
+      const m = $('vr-sheet'); if (m) m.remove(); try { renderStock(); } catch (e) { } card(); toast(n + ' low-stock levels set');
+    }
+  });
+  async function load() {
+    try {
+      if (inClaude || !shop.code) return; const m = await authMods(); if (!m.auth.currentUser) return;
+      const q = await m.F.getDocs(m.F.query(m.F.collection(m.db, 'vrec'), m.F.where('shop', '==', shop.code)));
+      VR = q.docs.map(d => Object.assign({ id: d.id }, d.data())); if (!$('sk-vrec') && $('sk-list')) $('sk-list').insertAdjacentHTML('beforebegin', '<div class="card" id="sk-vrec" hidden></div>'); card();
+    } catch (e) { }
+  }
+  window.lcVrecLoad = load;
+  setTimeout(load, 7000); setInterval(load, 20 * 60000);
+})();
+
 /* Brands (16 Dec 2026):
    1. The shop's brands (from its price list) go to sbrands/CODE, so ListOut can tell the electrician before sending which brands this shop does not keep.
    2. 🔁 Brand check before the quotation: the shop proposes its brands for lines it does not keep (Havells → Polycab …) and asks the

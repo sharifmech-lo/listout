@@ -644,6 +644,9 @@ $('f-cnew').addEventListener('submit', async ev => {
 /* Vendor details form (vendors/join, 16 Dec 2026): when the admin made this access code from a vendor's form,
    the new-business form fills itself, and the products, brands and GST number go into the new business. */
 let VREG = null;
+// #lv=CODE (17 Dec 2026): the vendor form's done screen opens the app with the code – New business, code filled
+setTimeout(() => { try { const m = location.hash.match(/lv=(LV[A-Z0-9]{8})/i); if (!m || !$('gt-new') || !$('cn-inv')) return; $('gt-new').click();
+  if (!$('cn-inv').offsetParent) return; $('cn-inv').value = m[1].toUpperCase(); $('cn-inv').dispatchEvent(new Event('change', { bubbles: true })); history.replaceState(null, '', location.pathname); } catch (e) { } }, 900);
 async function vregLook() {
   const n = String($('cn-inv').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n.length < 8 || vregLook.n === n) return; vregLook.n = n;
   try {
@@ -2271,7 +2274,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v35';
+const APPV = 'v36';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

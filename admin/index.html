@@ -172,6 +172,30 @@ let _newsKey = '';
 const VRO = { dby: { own: 'Own vehicle', parcel: 'Parcel service', both: 'Own vehicle + parcel', pickup: 'Shop picks up' }, sun: { yes: 'Yes, any time', morning: 'Yes, morning only', urgent: 'Only urgent – phone call', wa: 'WhatsApp only, reply next day', no: 'No' }, rmode: { fixed: 'Fixed route', none: 'No fixed route – all areas' }, omode: { any: 'Any working day', daily: 'Daily', weekly: 'Weekly', visit: 'When salesman visits' }, dmode: { same: 'Same day', 'same-next': 'Same / next day', next: 'Next day', '1day': 'Within 1 day', '2day': 'Within 2 days', nearest: 'Nearest possible day', fixed: 'Fixed days' } };
 const vrMapUrl = o => o && o.loc && o.loc.lat ? `https://maps.google.com/?q=${o.loc.lat},${o.loc.lng}` : o && o.map ? (/^https?:\/\//.test(o.map) ? o.map : 'https://' + o.map) : '';
 const vrMap = (k, o) => { const u = vrMapUrl(o); return u ? `<tr><td class="mu" style="width:38%">${esc(k)}</td><td><a href="${esc(u)}" target="_blank" rel="noopener">📍 Open in Maps ↗</a></td></tr>` : ''; };
+// 📦 stock a vendor recommends → the buying shop's LO Connect (vrec/{form id}), 17 Dec 2026
+const BYN = { chakkingal: 'Chakkingal Traders' };
+const vmsg = i => { const site = new URL('../', location.href).href, by = BYN[i.vby] || 'We';
+  return `Hello ${i.person || i.name || ''},\nThank you for being with ${by}. We want to make our dealing easier and better for both of us.\n\nWith the free *ListOut Vendors* app:\n✅ Our orders reach you clearly in writing – no missed calls, no wrong items\n✅ Your price list and schemes reach us directly – we order more of what you give\n✅ Delivery, bills and payments are easy to follow for both sides\n\nPlease open this link, listen to the short voice note and tell us if you are willing (one tap). Then fill your details – your app code comes at once:\n${site}vendors/join/?by=${i.vby || ''}&c=${i.id}\n\nഇരുകൂട്ടർക്കും ഗുണമുള്ള രീതിയിൽ ഇടപാട് എളുപ്പമാക്കാനാണ്: ഓർഡറുകൾ വ്യക്തമായി എഴുത്തായി നിങ്ങൾക്ക് കിട്ടും, നിങ്ങളുടെ പ്രൈസ് ലിസ്റ്റും സ്കീമുകളും ഞങ്ങൾക്ക് നേരിട്ട് കിട്ടും, ഡെലിവറിയും പേയ്മെന്റും എളുപ്പം. ലിങ്ക് തുറന്ന് വോയ്സ് നോട്ട് കേട്ട് അറിയിക്കുക.\n\n– ${by}`; };
+// the code, to each contact person of a vendor who said yes and filled the form
+const cmsg = (x, p) => { const site = new URL('../', location.href).href, by = BYN[x.by] || 'us';
+  return `Hello ${p.name || ''},\nThank you for joining ${by} on *ListOut Vendors* – we look forward to growing together.\n\nYour code: *${fmtCode(x.code)}*\n\n1. Open the app and add it to your home screen:\n${site}vendors/#lv=${x.code}\n2. Tap *New business* – the code and your details are filled in. Set your login and start.\n\nFrom now on our orders come to you in the app, and your price list and offers reach us directly.\n\nനന്ദി! ഒരുമിച്ച് വളരാം. നിങ്ങളുടെ കോഡ്: *${fmtCode(x.code)}*. ആപ്പ് തുറന്ന് New business അമർത്തുക.\n\n– ${by}`; };
+const cbtn = x => x.code ? (x.people || []).filter(p => ph10(p.phone).length === 10).slice(0, 2).map(p => `<a class="btn bg" target="_blank" rel="noopener" href="https://wa.me/91${esc(ph10(p.phone))}?text=${encodeURIComponent(cmsg(x, p))}">WhatsApp code to ${esc(p.name || p.phone)}</a>`).join(' ') : '';
+// a form filled from an invite link (?c=CODE, kept in biz.inv): tie it to that code (17 Dec 2026)
+async function vrLink() {
+  for (const x of (D.vreg || []).filter(x => x.biz && x.biz.inv && !x.code && x.biz.willing !== 'no')) {
+    const i = (D.inv || []).find(z => z.id === x.biz.inv); if (!i || i.usedBy || (i.vreg && i.vreg !== x.id)) continue;
+    try { await F.setDoc(F.doc(db, 'invites', i.id), { vreg: x.id }, { merge: true }); await F.setDoc(F.doc(db, 'vreg', x.id), { code: i.id }, { merge: true }); i.vreg = x.id; x.code = i.id; await vrSend(x, true).catch(() => { }); } catch (e) { }
+  }
+}
+const vrShopOf = by => ((D.adm || {})['by_' + by] || {}).shop || '';
+window.vrByShopSet = async (by, code) => { try { await F.setDoc(F.doc(db, 'adm', 'by_' + by), { shop: code }, { merge: true }); D.adm['by_' + by] = Object.assign(D.adm['by_' + by] || {}, { shop: code }); toast(code ? 'Saved – stock suggestions go to ' + code : 'Removed'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } };
+async function vrSend(x, quiet) {
+  const rec = ((x.sys || {}).rel || {}).rec || [], shop = vrShopOf(x.by), b = x.biz || {}, p = (x.people || [])[x.pri || 0] || {};
+  if (!rec.length || !shop) { if (!quiet) toast(!rec.length ? 'No stock suggestions in this form' : 'Choose the shop for “' + (x.by || '') + '” first (top of this tab)'); return false; }
+  await F.setDoc(F.doc(db, 'vrec', x.id), { shop, by: x.by || '', vendor: b.name || '', place: b.place || '', phone: ph10(p.phone || b.phone), person: p.name || '', code: x.code || '', rec: rec.slice(0, 40), at: F.serverTimestamp() });
+  x.vrec = shop; await F.setDoc(F.doc(db, 'vreg', x.id), { vrec: shop }, { merge: true }).catch(() => { });
+  if (!quiet) toast('Stock suggestions sent to ' + shop); return true;
+}
 const vrDays = a => (a || []).length === 7 ? 'Every day' : (a || []).join('/') === 'Mon/Tue/Wed/Thu/Fri/Sat' ? 'Mon–Sat' : (a || []).join('/');
 function vrR(r) { r = r || {}; const om = VRO.omode[r.omode] || '', dm = VRO.dmode[r.dmode] || '';
   return { route: [VRO.rmode[r.rmode] || '', r.area].filter(Boolean).join(' – '), work: vrDays(r.work), off: (r.off || []).join('/'), sun: VRO.sun[r.sun] || '', dby: [VRO.dby[r.dby] || '', r.parcel].filter(Boolean).join(' – '),
@@ -205,6 +229,7 @@ async function load() {
   const RANK = { used: 0, given: 1, notgiven: 2, stopped: 3 }; D.inv = inv.sort((a, b) => (RANK[a.status || 'notgiven'] - RANK[b.status || 'notgiven']) || String(b.given || '').localeCompare(String(a.given || '')) || a.id.localeCompare(b.id)); D.shops = shops; D.users = users; D.adm = Object.fromEntries(adm.map(a => [a.id, a]));
   const used = new Set(inv.filter(i => i.usedBy).map(i => i.usedBy));
   D.shops.forEach(s => { s.vendor = s.kind === 'vendor' || used.has(s.id) || (D.adm['s_' + s.id] || {}).type === 'vendor'; s.inv = inv.find(i => i.usedBy === s.id); });
+  try { await vrLink(); } catch (e) { }
   // logins and last use, a few businesses at a time
   const sub = (code, n) => F.getDocs(F.collection(db, 'shops', code, n)).then(q => q.docs.map(d => Object.assign({ id: d.id }, d.data()))).catch(() => []);
   for (let i = 0; i < D.shops.length; i += 8) await Promise.all(D.shops.slice(i, i + 8).map(async s => { const [m, se] = await Promise.all([sub(s.id, 'members'), sub(s.id, 'seen')]); D.mem[s.id] = m; D.seen[s.id] = se; s.last = Math.max(0, ...se.map(x => ms(x.at)), ...D.users.filter(u => u.code === s.id).map(u => ms(u.last))); }));
@@ -244,9 +269,11 @@ function draw() {
     const L = filt(L0, x => [x.biz && x.biz.name, x.biz && x.biz.place, x.biz && x.biz.gstin, pr(x).name, pr(x).phone, Object.keys(x.groups || {}).join(' '), x.by, x.code].join(' '));
     v.innerHTML = `<div class="stats"><div class="stat"><span>Forms</span><b>${L0.length}</b></div><div class="stat"><span>Code made</span><b>${L0.filter(x => x.code).length}</b></div><div class="stat"><span>Joined</span><b class="grn">${L0.filter(x => x.code && (D.inv || []).some(i => i.id === x.code && i.usedBy)).length}</b></div></div>
      <div class="card"><b>Form link to send to vendors</b><div class="mu">Chakkingal Traders' vendors: <a href="${esc(link('chakkingal'))}" target="_blank">${esc(link('chakkingal'))}</a></div><div class="mu">Any vendor: <a href="${esc(link(''))}" target="_blank">${esc(link(''))}</a></div>
-      <div class="row" style="margin-top:8px"><button class="btn bo" data-a="vrCopy" data-i="chakkingal">Copy Chakkingal link</button><button class="btn bo" data-a="vrCsv">⬇ CSV</button></div></div>
+      <div class="row" style="margin-top:8px"><button class="btn bo" data-a="vrCopy" data-i="chakkingal">Copy Chakkingal link</button><button class="btn bo" data-a="vrCsv">⬇ CSV</button><button class="btn bp" data-a="vrInvite" data-i="chakkingal">＋ Invite vendors (code + app link)</button>${L0.some(x => !x.code) ? `<button class="btn bp" data-a="vrAll">🔑 Make codes for all new forms (${L0.filter(x => !x.code).length})</button>` : ''}</div>
+      <label style="margin-top:10px;display:block">Chakkingal Traders' LO Connect shop – gets each vendor's stock suggestions</label><select data-a="vrByShop" data-i="chakkingal" onchange="window.vrByShopSet && vrByShopSet('chakkingal', this.value)" style="max-width:420px"><option value="">– choose the shop –</option>${D.shops.filter(z => !z.vendor).map(z => `<option value="${esc(z.id)}" ${vrShopOf('chakkingal') === z.id ? 'selected' : ''}>${esc((z.name || '') + ' · ' + (z.place || '') + ' · ' + z.id)}</option>`).join('')}</select></div>
+     ${(() => { const W = (D.inv || []).filter(i => i.vby && !L0.some(x => x.code === i.id || (x.biz && x.biz.inv === i.id))); return W.length ? `<div class="card"><b>⏳ Invited – form not filled yet (${W.length})</b>${W.map(i => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid #eef"><div>${esc(i.name || '')} <span class="mu">${esc(fmtCode(i.id))} · ${esc(i.phone || '')} · ${esc(i.given || '')}</span></div>${i.phone ? `<a class="btn bo" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent(vmsg(i))}">Remind on WhatsApp</a>` : ''}</div>`).join('')}</div>` : ''; })()}
      ${search}${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Vendor</th><th>Primary contact</th><th>Place</th><th>Groups</th><th>Order · visit · delivery</th><th>Software</th><th>For</th><th>Access code</th><th>Date</th></tr></thead><tbody>${L.map(x => { const b = x.biz || {}, p = pr(x), r = x.route || {}, i = x.code ? (D.inv || []).find(y => y.id === x.code) : null; return `<tr class="cl" data-a="vrOpen" data-i="${esc(x.id)}">
-      <td data-l="Vendor"><b>${esc(b.name || '')}</b><br><span class="mu">${esc(b.gstin || 'no GSTIN')}</span>${x.sys && x.sys.rel && x.sys.rel.rate ? `<br><span title="Their rating of us">${'★'.repeat(x.sys.rel.rate)}</span>` : ''}</td><td data-l="Primary contact">${esc(p.name || '')}<br><span class="mu">${esc([p.pos, p.phone].filter(Boolean).join(' · '))}</span></td>
+      <td data-l="Vendor"><b>${esc(b.name || '')}</b><br><span class="mu">${esc(b.gstin || 'no GSTIN')}</span>${b.willing === 'no' ? '<br><b style="color:var(--rd)">🚫 Not willing now</b>' : b.willing === 'yes' ? '<br><span class="grn">✓ willing</span>' : ''}${x.sys && x.sys.rel && x.sys.rel.rate ? `<br><span title="Their rating of us">${'★'.repeat(x.sys.rel.rate)}</span>` : ''}</td><td data-l="Primary contact">${esc(p.name || '')}<br><span class="mu">${esc([p.pos, p.phone].filter(Boolean).join(' · '))}</span></td>
       <td data-l="Place">${esc([b.place, b.dist].filter(Boolean).join(', '))}</td><td data-l="Groups">${Object.keys(x.groups || {}).length}</td>
       <td data-l="Days">${(() => { const t = vrR(r); return esc([t.off ? 'Off ' + t.off : '', 'Order ' + (t.order || '–'), 'Visit ' + (vrDays(r.visit) || '–'), 'Delivery ' + (t.deliv || '–')].filter(Boolean).join(' · ')); })()}</td><td data-l="Software">${esc([x.sys && x.sys.acct, x.sys && x.sys.app && x.sys.app !== 'No' ? 'app' : ''].filter(Boolean).join(' · '))}</td>
       <td data-l="For">${esc(x.by || '')}</td><td data-l="Access code">${x.code ? `<span class="code">${esc(fmtCode(x.code))}</span> ${i && i.usedBy ? '<span class="grn">✓ joined</span>' : ''}` : ''}</td><td data-l="Date">${esc(new Date(ms_(x.at)).toLocaleDateString('en-IN'))}</td></tr>`; }).join('')}</tbody></table></div>`
@@ -354,7 +381,38 @@ const A = {
         return '<tr><td colspan="2"><b>🤝 With ' + esc(x.by === 'chakkingal' ? 'Chakkingal Traders' : x.by || 'us') + '</b></td></tr>' + row('Our rating', l.rate ? '★'.repeat(l.rate) + '☆'.repeat(5 - l.rate) + ' (' + l.rate + '/5)' : '') + row('Could be better', l.say) + row('Dealing since', l.since) + row('Our purchase / month', l.vol ? '₹' + (+l.vol).toLocaleString('en-IN') : '') + row('Orders / month', l.ord) + row('Main items', l.items) + row('Stock they recommend (min)', (l.rec || []).map(r => r.i + (r.q ? ' – ' + r.q + ' ' + (r.u || '') : '')).join('; ')) + row('Price list', [PL[l.pl], l.plink].filter(Boolean).join(' – ')) + row('Additional discount', l.add) + row('CD', l.cd) + row('Schemes', l.sch) + row('App', AP[l.app]); })()}
       ${row('Accounting software', [sy.acct, sy.other, sy.years ? sy.years + ' yr' : ''].filter(Boolean).join(' · '))}${row('Order app', [sy.app, sy.appname].filter(Boolean).join(' – '))}${row('Price list', (sy.plist || []).join(', '))}${row('Other products', x.otherp)}${row('Notes', x.notes)}${row('For', x.by)}</table>
       <h3 style="margin-top:12px">Products</h3>${grp || '<div class="mu">–</div>'}
-      ${x.code ? `<div class="card"><b>Access code ${esc(fmtCode(x.code))}</b><div class="mu">Made from this form. When the vendor types it in ListOut Vendors, the business is filled from this form.</div></div>` : `<button class="btn bp" style="width:100%;margin-top:10px" data-a="vrCode" data-i="${esc(x.id)}">🔑 Make access code and send on WhatsApp</button>`}`);
+      ${(((x.sys || {}).rel || {}).rec || []).length ? `<button class="btn bo" style="width:100%;margin-top:10px" data-a="vrRec" data-i="${esc(x.id)}">📦 ${x.vrec ? 'Send again' : 'Send'} ${x.sys.rel.rec.length} stock suggestions to ${esc(vrShopOf(x.by) || 'the shop')}'s LO Connect${x.vrec ? ' ✓' : ''}</button>` : ''}
+      ${x.code ? `<div class="card"><b>Access code ${esc(fmtCode(x.code))}</b><div class="mu">Made from this form. When the vendor types it in ListOut Vendors, the business is filled from this form.</div><div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${cbtn(x)}</div></div>` : `<button class="btn bp" style="width:100%;margin-top:10px" data-a="vrCode" data-i="${esc(x.id)}">🔑 Make access code and send on WhatsApp</button>`}`);
+  },
+  vrInvite(by) {
+    sheet('Invite vendors – ' + (BYN[by] || by), `<div class="mu">One vendor a line: <b>name, WhatsApp number</b>. Each gets an access code and a WhatsApp message with the app link and the form link (the code is in it, so their details fill in the app).</div>
+      <textarea id="vi-l" rows="8" style="width:100%;margin-top:8px" placeholder="Bright Line Distributors, 9000000000&#10;Nova Pipes, 9000000001"></textarea><button class="btn bp" style="width:100%;margin-top:10px" data-a="vrInviteGo" data-i="${esc(by)}">Make codes</button>`);
+  },
+  async vrInviteGo(by) {
+    const lines = $('vi-l').value.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 100); if (!lines.length) return;
+    const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', made = [];
+    for (const l of lines) {
+      const ph = ph10(l), name = l.replace(/[+\d\s-]{8,}$/, '').replace(/[,;\t]+$/, '').trim().slice(0, 100); let code = '';
+      while (!code) { const r = crypto.getRandomValues(new Uint8Array(8)), c = 'LV' + Array.from(r, z => a[z % 32]).join(''); if (!(D.inv || []).some(z => z.id === c)) code = c; }
+      const o = { status: 'given', given: today(), name, person: '', phone: ph.length === 10 ? ph : '', place: '', products: '', note: 'Vendor invite · ' + by, vby: by, made: F.serverTimestamp() };
+      try { await F.setDoc(F.doc(db, 'invites', code), o); const i = Object.assign({ id: code }, o); (D.inv = D.inv || []).push(i); made.push(i); } catch (e) { toast('Stopped: ' + (e.code || e.message)); break; }
+    }
+    closeTop(); draw();
+    sheet(made.length + ' vendors invited', `<div class="mu" style="margin-bottom:8px">Send each one on WhatsApp (tap, send, come back). Their form shows up in this tab with the code already tied to it.</div>` + made.map(i => `<div class="row" style="justify-content:space-between;border-bottom:1px solid #e5e7eb;padding:8px 0"><div><b>${esc(i.name)}</b><br><span class="mu">${esc(fmtCode(i.id))} · ${esc(i.phone || 'no number')}</span></div>${i.phone ? `<a class="btn bg" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent(vmsg(i))}">WhatsApp</a>` : `<button class="btn bo" onclick="navigator.clipboard.writeText(${esc(JSON.stringify(vmsg(i)))});this.textContent='Copied'">Copy message</button>`}</div>`).join(''));
+  },
+  async vrRec(id) { const x = (D.vreg || []).find(y => y.id === id); if (!x) return; try { if (await vrSend(x)) { closeTop(); draw(); } } catch (e) { toast('Not sent: ' + (e.code || e.message)); } },
+  // one code for each vendor whose form has none; then send each on WhatsApp from the list
+  async vrAll() {
+    const L = (D.vreg || []).filter(x => !x.code); if (!L.length || !confirm('Make an access code for ' + L.length + ' vendor' + (L.length > 1 ? 's' : '') + '?')) return;
+    const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', made = [];
+    for (const x of L) {
+      const b = x.biz || {}, p = (x.people || [])[x.pri || 0] || {}; let code = '';
+      while (!code) { const r = crypto.getRandomValues(new Uint8Array(8)), c = 'LV' + Array.from(r, z => a[z % 32]).join(''); if (!(D.inv || []).some(z => z.id === c)) code = c; }
+      const o = { status: 'given', given: today(), name: b.name || '', person: p.name || '', phone: ph10(p.phone || b.phone), place: b.place || '', products: Object.keys(x.groups || {}).join(', ').slice(0, 200), note: 'From vendor form' + (x.by ? ' · ' + x.by : ''), vreg: x.id, made: F.serverTimestamp() };
+      try { await F.setDoc(F.doc(db, 'invites', code), o); await F.setDoc(F.doc(db, 'vreg', x.id), { code }, { merge: true }); x.code = code; (D.inv = D.inv || []).push(Object.assign({ id: code }, o)); try { await vrSend(x, true); } catch (e) { } made.push(x); } catch (e) { toast('Stopped: ' + (e.code || e.message)); break; }
+    }
+    draw();
+    sheet(made.length + ' codes made', `<div class="mu" style="margin-bottom:8px">Send each one on WhatsApp (tap, send, come back).</div>` + made.map(x => { const i = D.inv.find(z => z.id === x.code); return `<div class="row" style="justify-content:space-between;border-bottom:1px solid #e5e7eb;padding:8px 0"><div><b>${esc((x.biz || {}).name || '')}</b><br><span class="mu">${esc(fmtCode(x.code))} · ${esc(i.person || '')} ${esc(i.phone || '')}</span></div>${i.phone ? `<a class="btn bg" target="_blank" rel="noopener" href="https://wa.me/91${esc(i.phone)}?text=${encodeURIComponent(msg(i))}">WhatsApp</a>` : ''}</div>`; }).join(''));
   },
   async vrCode(id) {
     const x = (D.vreg || []).find(y => y.id === id); if (!x || x.code) return; const b = x.biz || {}, p = (x.people || [])[x.pri || 0] || {};
@@ -363,7 +421,7 @@ const A = {
     const o = { status: 'given', given: today(), name: b.name || '', person: p.name || '', phone: ph10(p.phone || b.phone), place: b.place || '', products: Object.keys(x.groups || {}).join(', ').slice(0, 200), note: 'From vendor form' + (x.by ? ' · ' + x.by : ''), vreg: id, made: F.serverTimestamp() };
     try {
       await F.setDoc(F.doc(db, 'invites', code), o); await F.setDoc(F.doc(db, 'vreg', id), { code }, { merge: true });
-      x.code = code; (D.inv = D.inv || []).push(Object.assign({ id: code }, o)); closeTop(); draw(); toast('Code ' + fmtCode(code) + ' made');
+      x.code = code; (D.inv = D.inv || []).push(Object.assign({ id: code }, o)); try { await vrSend(x, true); } catch (e) { } closeTop(); draw(); toast('Code ' + fmtCode(code) + ' made');
       const i = D.inv.find(z => z.id === code); if (o.phone) window.open('https://wa.me/91' + o.phone + '?text=' + encodeURIComponent(msg(i)), '_blank');
     } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
   },
