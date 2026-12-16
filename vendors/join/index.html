@@ -101,6 +101,8 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 110px}
   <input id="rl-say" placeholder="What can we do better? (payments, ordering, returns …)" style="margin-top:6px">
   <div class="g2"><div><label>Dealing with us since (year)</label><input id="rl-since" inputmode="numeric" placeholder="e.g. 2019"></div><div><label>Our purchase now – about ₹ a month</label><input id="rl-vol" inputmode="numeric" placeholder="e.g. 300000"></div></div>
   <div class="g2"><div><label>Orders from us a month</label><input id="rl-ord" inputmode="numeric" placeholder="e.g. 8"></div><div><label>Main items we buy</label><input id="rl-items" placeholder="e.g. wires, MCBs"></div></div>
+  <label>Stock you recommend we keep · ശുപാർശ ചെയ്യുന്ന മിനിമം സ്റ്റോക്ക്</label><div class="mu">From what <span class="by-n">we</span> bought so far: the items and the minimum quantity you suggest we keep in stock.</div>
+  <div id="rl-rec"></div><button type="button" class="chip" id="rl-rec-add" style="margin-top:6px">＋ Add item</button>
   <label>Will you add / update your price list for us in the app? · പ്രൈസ് ലിസ്റ്റ്</label><div class="chips one" id="rl-pl"><span class="chip" data-v="now">Yes – I will add it in the app</span><span class="chip" data-v="send">Yes – I will send it (PDF / Excel)</span><span class="chip" data-v="later">Later</span><span class="chip" data-v="no">No</span></div>
   <input id="rl-plink" placeholder="Price list link, if any (Drive / website)" style="margin-top:6px">
   <label>Discounts for us · ഡിസ്കൗണ്ടുകൾ</label>
@@ -173,6 +175,11 @@ const LOC = { o: null, g: null };
   navigator.geolocation.getCurrentPosition(p => { LOC[k] = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }; b.classList.add('on'); b.textContent = '✓ Location saved (' + LOC[k].lat.toFixed(4) + ', ' + LOC[k].lng.toFixed(4) + ')'; },
     () => { b.textContent = '📍 Try again'; toast('Location not given – allow location, or paste a Maps link'); }, { enableHighAccuracy: true, timeout: 15000 }); });
 document.addEventListener('click', e => { if (e.target.closest('#g-mode')) $('g-box').hidden = ons('g-mode')[0] !== 'other'; });
+// recommended minimum stock (17 Dec 2026)
+const recRow = () => `<div class="g2 rec" style="grid-template-columns:2fr 1fr 1fr;margin-top:6px"><input data-r="i" placeholder="Item, e.g. Polycab 1.5 sqmm FR wire"><input data-r="q" inputmode="decimal" placeholder="Min qty"><input data-r="u" placeholder="Unit" list="unit-l"></div>`;
+if ($('rl-rec')) { $('rl-rec').innerHTML = recRow() + recRow() + recRow() + '<datalist id="unit-l"><option>Nos</option><option>Coil</option><option>Box</option><option>Pkt</option><option>Mtr</option><option>Set</option><option>Kg</option></datalist>';
+  $('rl-rec-add').onclick = e => { e.stopPropagation(); if ($('rl-rec').querySelectorAll('.rec').length < 40) $('rl-rec').insertAdjacentHTML('beforeend', recRow()); }; }
+const recs = () => [...document.querySelectorAll('#rl-rec .rec')].map(r => ({ i: r.querySelector('[data-r=i]').value.trim().slice(0, 100), q: r.querySelector('[data-r=q]').value.trim().slice(0, 10), u: r.querySelector('[data-r=u]').value.trim().slice(0, 12) })).filter(x => x.i);
 const days = k => [...document.querySelectorAll(`[data-days="${k}"] [data-d].on`)].map(x => x.dataset.d);
 const ons = id => [...document.querySelectorAll(`#${id} .chip.on`)].map(x => x.dataset.v);
 function collect() {
@@ -188,7 +195,7 @@ function collect() {
     people: P.filter(p => p.name || p.phone), pri: PRI, groups, otherp: v('c-otherp').slice(0, 500),
     route: { rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: days('work'), off: days('off'), sun: ons('r-sun')[0] || '', omode: ons('r-omode')[0] || '', order: days('order'), dmode: ons('r-dmode')[0] || '', dby: ons('r-dby')[0] || '', parcel: v('r-parcel').slice(0, 80), times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
     sys: { acct: v('s-acct'), years: v('s-years').slice(0, 5), other: v('s-other').slice(0, 60), app: ons('s-app')[0] || '', appname: v('s-appname').slice(0, 120), plist: ons('s-plist'),
-      rel: BY[by] ? { rate: +(ons('rl-rate')[0] || 0), say: v('rl-say').slice(0, 300), since: v('rl-since').slice(0, 4), vol: v('rl-vol').replace(/[^\d]/g, '').slice(0, 10), ord: v('rl-ord').slice(0, 4), items: v('rl-items').slice(0, 150), pl: ons('rl-pl')[0] || '', plink: v('rl-plink').slice(0, 300), add: v('rl-add').slice(0, 80), cd: v('rl-cd').slice(0, 80), sch: v('rl-sch').slice(0, 600), app: ons('rl-app')[0] || '' } : null },
+      rel: BY[by] ? { rate: +(ons('rl-rate')[0] || 0), say: v('rl-say').slice(0, 300), since: v('rl-since').slice(0, 4), vol: v('rl-vol').replace(/[^\d]/g, '').slice(0, 10), ord: v('rl-ord').slice(0, 4), items: v('rl-items').slice(0, 150), rec: recs(), pl: ons('rl-pl')[0] || '', plink: v('rl-plink').slice(0, 300), add: v('rl-add').slice(0, 80), cd: v('rl-cd').slice(0, 80), sch: v('rl-sch').slice(0, 600), app: ons('rl-app')[0] || '' } : null },
     notes: v('c-notes').slice(0, 1500)
   };
 }
