@@ -95,6 +95,19 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 110px}
   <label>Price list format you can share</label><div class="chips" id="s-plist"><span class="chip" data-v="Excel">Excel</span><span class="chip" data-v="PDF">PDF</span><span class="chip" data-v="Tally export">Tally export</span><span class="chip" data-v="Printed">Printed</span></div>
  </div>
 
+ <div class="card" id="rel" hidden><h3>🤝 With <span class="by-n">us</span> · ഞങ്ങളുമായുള്ള ഇടപാട്</h3>
+  <div class="mu">To handle our regular orders smoothly. Fill what you can.</div>
+  <label>How do you rate <span class="by-n">us</span> as a buyer? (out of 5)</label><div class="chips one" id="rl-rate"></div>
+  <input id="rl-say" placeholder="What can we do better? (payments, ordering, returns …)" style="margin-top:6px">
+  <div class="g2"><div><label>Dealing with us since (year)</label><input id="rl-since" inputmode="numeric" placeholder="e.g. 2019"></div><div><label>Our purchase now – about ₹ a month</label><input id="rl-vol" inputmode="numeric" placeholder="e.g. 300000"></div></div>
+  <div class="g2"><div><label>Orders from us a month</label><input id="rl-ord" inputmode="numeric" placeholder="e.g. 8"></div><div><label>Main items we buy</label><input id="rl-items" placeholder="e.g. wires, MCBs"></div></div>
+  <label>Will you add / update your price list for us in the app? · പ്രൈസ് ലിസ്റ്റ്</label><div class="chips one" id="rl-pl"><span class="chip" data-v="now">Yes – I will add it in the app</span><span class="chip" data-v="send">Yes – I will send it (PDF / Excel)</span><span class="chip" data-v="later">Later</span><span class="chip" data-v="no">No</span></div>
+  <input id="rl-plink" placeholder="Price list link, if any (Drive / website)" style="margin-top:6px">
+  <label>Discounts for us · ഡിസ്കൗണ്ടുകൾ</label>
+  <div class="g2"><div><label>Additional / trade discount %</label><input id="rl-add" placeholder="e.g. 5% on list"></div><div><label>CD (cash discount) % and days</label><input id="rl-cd" placeholder="e.g. 2% within 7 days"></div></div>
+  <label>Scheme discounts / offers (quarterly, target, brand schemes)</label><textarea id="rl-sch" rows="2" placeholder="e.g. Polycab quarterly 3% on ₹5 lakh, Havells target scheme …"></textarea>
+  <label>Will you use the ListOut Vendors app to get our orders and deal with us? · ആപ്പ്</label><div class="chips one" id="rl-app"><span class="chip" data-v="yes">Yes – I will install it</span><span class="chip" data-v="demo">Show me a demo first</span><span class="chip" data-v="later">Later</span></div>
+ </div>
  <div class="card"><h3>📝 Anything else</h3><textarea id="c-notes" rows="3" placeholder="Schemes, offers, special terms …"></textarea>
   <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;color:var(--ink);margin-top:12px"><input type="checkbox" id="c-ok" style="width:20px;height:20px;flex:none;margin-top:2px"> We agree that these details are kept to set up and run our ListOut Vendors account, and shared with the shops we supply.</label>
   <div class="err" id="err"></div>
@@ -113,7 +126,7 @@ const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
 const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => { e.style.display = 'none'; }, 2600); };
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const qs = new URLSearchParams(location.search), by = (qs.get('by') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
-if (BY[by]) { $('intro-t').textContent = BY[by] + ' – vendor details'; $('h-sub').textContent = 'For ' + BY[by] + ' · ' + 'വെൻഡർ വിവരങ്ങൾ'; }
+if (BY[by]) { $('rel').hidden = false; document.querySelectorAll('.by-n').forEach(e => e.textContent = BY[by]); $('rl-rate').innerHTML = [1, 2, 3, 4, 5].map(n => `<span class="chip" data-v="${n}">${n} ★</span>`).join(''); $('intro-t').textContent = BY[by] + ' – vendor details'; $('h-sub').textContent = 'For ' + BY[by] + ' · ' + 'വെൻഡർ വിവരങ്ങൾ'; }
 
 // people
 let P = [{ name: '', pos: '', phone: '', wa: '', email: '' }, { name: '', pos: '', phone: '', wa: '', email: '' }], PRI = 0;
@@ -174,7 +187,8 @@ function collect() {
       godown: { mode: ons('g-mode')[0] || '', addr: v('g-addr').slice(0, 300), place: v('g-place').slice(0, 60), phone: ph10(v('g-phone')), loc: LOC.g, map: v('g-map').slice(0, 200) } },
     people: P.filter(p => p.name || p.phone), pri: PRI, groups, otherp: v('c-otherp').slice(0, 500),
     route: { rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: days('work'), off: days('off'), sun: ons('r-sun')[0] || '', omode: ons('r-omode')[0] || '', order: days('order'), dmode: ons('r-dmode')[0] || '', dby: ons('r-dby')[0] || '', parcel: v('r-parcel').slice(0, 80), times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
-    sys: { acct: v('s-acct'), years: v('s-years').slice(0, 5), other: v('s-other').slice(0, 60), app: ons('s-app')[0] || '', appname: v('s-appname').slice(0, 120), plist: ons('s-plist') },
+    sys: { acct: v('s-acct'), years: v('s-years').slice(0, 5), other: v('s-other').slice(0, 60), app: ons('s-app')[0] || '', appname: v('s-appname').slice(0, 120), plist: ons('s-plist'),
+      rel: BY[by] ? { rate: +(ons('rl-rate')[0] || 0), say: v('rl-say').slice(0, 300), since: v('rl-since').slice(0, 4), vol: v('rl-vol').replace(/[^\d]/g, '').slice(0, 10), ord: v('rl-ord').slice(0, 4), items: v('rl-items').slice(0, 150), pl: ons('rl-pl')[0] || '', plink: v('rl-plink').slice(0, 300), add: v('rl-add').slice(0, 80), cd: v('rl-cd').slice(0, 80), sch: v('rl-sch').slice(0, 600), app: ons('rl-app')[0] || '' } : null },
     notes: v('c-notes').slice(0, 1500)
   };
 }
@@ -195,7 +209,7 @@ $('send').onclick = async () => {
     const doc = Object.assign(d, { uid: auth.currentUser.uid, at: F.serverTimestamp() });
     if (DOCID) { try { await F.setDoc(F.doc(db, 'vreg', DOCID), doc); } catch (e) { DOCID = ''; } }
     if (!DOCID) { const r = await F.addDoc(F.collection(db, 'vreg'), doc); DOCID = r.id; localStorage.setItem('vreg_id', DOCID); }
-    $('main').innerHTML = `<div class="card done"><div class="big">✅</div><h2>Thank you!</h2><p>Your details reached ListOut${BY[by] ? ' and ' + esc(BY[by]) : ''}.<br>We will send your <b>ListOut Vendors</b> access code on WhatsApp to ${esc(d.people[d.pri] ? d.people[d.pri].name : '')} (${esc(d.people[d.pri] ? d.people[d.pri].phone : d.biz.phone)}).</p><p class="mu">നന്ദി! നിങ്ങളുടെ വിവരങ്ങൾ കിട്ടി. ആക്സസ് കോഡ് WhatsApp-ൽ അയക്കാം.</p><p class="mu">Reference: ${esc(DOCID)}</p></div>`;
+    $('main').innerHTML = `<div class="card done"><div class="big">✅</div><h2>Thank you!</h2><p>Your details reached ListOut${BY[by] ? ' and ' + esc(BY[by]) : ''}.<br>We will send your <b>ListOut Vendors</b> access code on WhatsApp to ${esc(d.people[d.pri] ? d.people[d.pri].name : '')} (${esc(d.people[d.pri] ? d.people[d.pri].phone : d.biz.phone)}).</p><p class="mu">നന്ദി! നിങ്ങളുടെ വിവരങ്ങൾ കിട്ടി. ആക്സസ് കോഡ് WhatsApp-ൽ അയക്കാം.</p><a class="btn" href="../" style="display:block;margin:14px 0 6px;background:var(--b);color:#fff;padding:13px;border-radius:12px;text-decoration:none;font-weight:800">📲 Open ListOut Vendors – add it to the home screen</a><p class="mu">When the code comes, open the app → <b>New business</b> → type the code. ${BY[by] ? 'Your details fill in and ' + esc(BY[by]) + ' will connect with you there.' : 'Your details fill in.'}</p><p class="mu">Reference: ${esc(DOCID)}</p></div>`;
     $('bar').hidden = true; scrollTo(0, 0);
   } catch (e) { err.textContent = 'Not sent: ' + (e.code || e.message) + ' – check the internet and try again'; b.disabled = false; b.textContent = 'Send details'; }
 };
