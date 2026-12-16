@@ -637,10 +637,37 @@ $('f-cnew').addEventListener('submit', async ev => {
   if (ph10($('cn-ph').value).length !== 10) { $('cn-err').textContent = 'WhatsApp number: 10 digits'; return; }
   b.disabled = true; b.textContent = 'Creating…';
   try { const code = await cloudCreate({ inv: ic, biz: $('cn-biz').value.trim(), phone: $('cn-ph').value, place: $('cn-place').value.trim(), name: $('cn-name').value.trim(), email: $('cn-em').value.trim().toLowerCase(), pw: $('cn-pw').value, upload: !$('cn-upw').hidden && $('cn-up').checked });
-    biz.inv = ic.label; if (!biz.gstType) { biz.gstType = biz.gstin ? 'regular' : 'none'; biz.gstOn = biz.gstType === 'regular'; } putBiz(); sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
+    biz.inv = ic.label; try { if (VREG) vregApply(VREG); } catch (e) { } if (!biz.gstType) { biz.gstType = biz.gstin ? 'regular' : 'none'; biz.gstOn = biz.gstType === 'regular'; } putBiz(); sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
   catch (e) { $('cn-err').textContent = authErr(e); }
   b.disabled = false; b.textContent = 'Create business account';
 });
+/* Vendor details form (vendors/join, 16 Dec 2026): when the admin made this access code from a vendor's form,
+   the new-business form fills itself, and the products, brands and GST number go into the new business. */
+let VREG = null;
+async function vregLook() {
+  const n = String($('cn-inv').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n.length < 8 || vregLook.n === n) return; vregLook.n = n;
+  try {
+    const { Au, F, auth, db } = await fbLoad(); if (!auth.currentUser) await Au.signInAnonymously(auth);
+    const d = await F.getDoc(F.doc(db, 'invites', n)); if (!d.exists() || !d.data().vreg || d.data().usedBy) return;
+    const r = await F.getDoc(F.doc(db, 'vreg', d.data().vreg)); if (!r.exists()) return;
+    VREG = r.data(); const b = VREG.biz || {}, pp = (VREG.people || [])[VREG.pri || 0] || (VREG.people || [])[0] || {};
+    const set = (id, v) => { const e = $(id); if (e && !e.value && v) e.value = v; };
+    set('cn-biz', b.name); set('cn-ph', b.phone || pp.phone); set('cn-place', b.place); set('cn-name', pp.name); set('cn-em', pp.email || b.email);
+    toast('Details filled from your vendor form – check them');
+  } catch (e) { }
+}
+function vregApply(v) {
+  const b = v.biz || {};
+  if (b.gstin) biz.gstin = b.gstin; if (b.addr) biz.address = b.addr; if (b.place && !biz.place) biz.place = b.place; if (b.email) biz.email = b.email;
+  const sup = Object.assign({}, biz.supply || {});
+  Object.keys(v.groups || {}).forEach(id => { if (SUBS[id]) sup[id] = (v.groups[id].brands || []).slice(0, 30); });
+  biz.supply = sup;
+  Object.keys(sup).forEach(sid => sup[sid].forEach(n => { if (!S.brands.find(x => x.name.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); }));
+  biz.vreg = { people: v.people || [], pri: v.pri || 0, route: v.route || {}, sys: v.sys || {}, items: Object.fromEntries(Object.entries(v.groups || {}).map(([k, g]) => [k, g.items || []])), otherp: v.otherp || '', by: v.by || '' };
+  try { setTimeout(vdirSync, 800); } catch (e) { }
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'cn-inv') vregLook(); });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'cn-inv' && String(e.target.value).replace(/[^A-Za-z0-9]/g, '').length >= 10) vregLook(); });
 // access codes given out by ListOut: only their fingerprints are kept here
 const INV_H = ["ca71c0088819793c2f031b710add3faec88434d60c6da1db2cda04719ce414aa", "f31b4b73d5908718eff55595a76eb30d7d50cba1b9b7e7343e268e709704a736", "acf17f14cb73fb6e9c1ddc620ac79cefe1bdec26b83507a3f841960a24cfb9e7", "26a8e5489971030035023a8dd2faf6bbcdfc0bdf5e1166e4871f448f6946d46c", "8fa66fd105d23cc2a87fc974f55a5639d26219218e915183ea1d462fe29fc2bc", "b28a9f7e276af79abed9e2566e28f767e4c6113a8477aa2eaee82822342b6201", "12828ddcd924b2881555201fc569f2595a4b995f3d0a9cb9b3a1f94cfd3f9707", "f2cee14b7df921ef08ce4f2091d226e20b0410fe2c8610ac280a55fddc0ab09b", "02bda84cc7fb6a747c071e80b833dd0179a6ff9c5fab9f03cb827b7721b4a722", "b944b1634adedf2b48e51105c3c1f3044f248ec472ac6d9d366b1d222c59ecca"];
 // the access code is checked online and used up there (invites/CODE); before the new rules are live, the fingerprints above decide
@@ -1418,6 +1445,8 @@ const CAT = [
    ['GI pipe medium 6 m', 'Length', SZ.in], ['GI elbow', 'Nos', SZ.in, '7307'], ['GI tee', 'Nos', SZ.in, '7307'], ['GI socket', 'Nos', SZ.in, '7307'], ['GI union', 'Nos', SZ.in, '7307'], ['GI nipple', 'Nos', SZ.in, '7307']] },
   { id: 'pl-tap', n: 'Taps & sanitary fittings', hsn: '8481', brands: ['Jaquar', 'Hindware', 'Parryware', 'Cera', 'Essco', 'Kohler', 'Johnson'], items: [
    ['Bib cock', 'Nos', ['Short body', 'Long body']], ['Pillar cock', 'Nos', ['']], ['Angle valve', 'Nos', ['']], ['Sink cock', 'Nos', ['Wall mounted', 'Table mounted']], ['Health faucet with tube', 'Set', [''], '3922'], ['Overhead shower', 'Nos', ['4"', '6"', '8"']], ['Wall mixer', 'Nos', ['2 in 1', '3 in 1']], ['Concealed stop cock', 'Nos', ['15 mm', '20 mm']], ['Connection pipe', 'Nos', ['12"', '18"', '24"'], '3917'], ['Wash basin', 'Nos', ['Wall hung', 'Table top'], '6910'], ['EWC with seat', 'Set', ['Floor mounted', 'Wall hung'], '6910']] },
+  { id: 'sn-ware', n: 'Sanitary ware', hsn: '6910', brands: ['Hindware', 'Parryware', 'Cera', 'Jaquar', 'Kohler', 'Johnson', 'Somany', 'Neycer'], items: [
+   ['European WC (EWC)', 'Nos', []], ['Indian WC (IWC)', 'Nos', []], ['Wall-hung WC', 'Nos', []], ['Wash basin', 'Nos', []], ['Basin with pedestal', 'Nos', []], ['Counter-top basin', 'Nos', []], ['Urinal', 'Nos', []], ['Cistern', 'Nos', []], ['Concealed cistern', 'Nos', []], ['Kitchen sink (steel)', 'Nos', []], ['Kitchen sink (granite)', 'Nos', []]] },
   { id: 'pl-valve', n: 'Valves', hsn: '8481', brands: ['Zoloto', 'Sant', 'Leader', 'Astral', 'Ashirvad'], items: [
    ['Brass ball valve', 'Nos', SZ.in], ['Gate valve', 'Nos', SZ.in], ['Foot valve', 'Nos', ['1"', '1 1/4"', '1 1/2"', '2"']], ['Non-return valve', 'Nos', ['1"', '1 1/4"', '1 1/2"']], ['Float valve', 'Nos', ['1/2"', '3/4"', '1"']]] },
   { id: 'pl-tank', n: 'Water tanks', hsn: '3925', brands: ['Sintex', 'Supreme', 'Vectus', 'Plasto', 'Penguin'], items: [
@@ -2242,7 +2271,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v34';
+const APPV = 'v35';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

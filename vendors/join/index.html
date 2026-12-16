@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Vendor details – ListOut Vendors</title>
+<meta name="theme-color" content="#1E44B0">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--b:#1E44B0;--n:#13213f;--o:#F26A21;--bg:#F3F5FA;--ink:#131a2e;--mu:#5d6880;--line:#e1e6f1;--gr:#15803d;--rd:#c62828}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;margin:0;line-height:1.15}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1.5px solid #c9d1e3;border-radius:10px;background:#fff}
+label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0 4px}label small{font-weight:500;color:#8a93a8}
+header{background:var(--b);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;gap:12px;align-items:center;box-shadow:inset 0 -4px 0 var(--o)}
+header img{width:40px;height:40px;border-radius:10px;background:#fff}header h1{font-size:20px}header .s{font-size:13px;color:#dbe4ff}
+main{max-width:760px;margin:0 auto;padding:12px 14px 110px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.card h3{font-size:17px}.card .mu{color:var(--mu);font-size:13.5px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:420px){.g2.st{grid-template-columns:1fr}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1.5px solid #c9d1e3;background:#fff;border-radius:99px;padding:6px 11px;font-weight:600;font-size:13.5px;cursor:pointer;user-select:none}
+.chip.on{background:var(--b);border-color:var(--b);color:#fff}
+.cat{margin-top:12px}.cat>b{display:block;font-family:Outfit;font-size:16px;margin-bottom:4px}
+.grp{border:1.5px solid var(--line);border-radius:12px;margin:6px 0;background:#fff}
+.grp>.hd{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;font-weight:700}
+.grp>.hd input{width:22px;height:22px;flex:none}.grp.on{border-color:var(--b);background:#f5f8ff}
+.grp .bd{padding:0 12px 12px}.grp .bd .t{font-size:12.5px;font-weight:700;color:var(--mu);margin:8px 0 4px}
+.person{border:1.5px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}.person.pri{border-color:var(--gr);background:#f0fdf4}
+.pri-l{display:flex;gap:8px;align-items:center;font-weight:700;color:var(--gr);margin-top:8px}.pri-l input{width:20px;height:20px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;max-width:760px;margin:0 auto;min-height:48px;border:0;border-radius:12px;background:var(--o);color:#fff;font-weight:800;font-size:16px;cursor:pointer}
+.btn:disabled{opacity:.5}
+.err{color:var(--rd);font-weight:600;margin-top:6px}
+.done{text-align:center;padding:30px 16px}.done .big{font-size:56px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:20;display:none;max-width:90%}
+</style>
+</head>
+<body>
+<header><img src="../icons/icon-192.png" alt=""><div><h1>ListOut Vendors</h1><div class="s" id="h-sub">Vendor details · വെൻഡർ വിവരങ്ങൾ</div></div></header>
+<main id="main">
+ <div class="card" id="intro"><h3 id="intro-t">Your company details</h3>
+  <div class="mu" id="intro-m">Fill this once. Your details, products and brands are kept for your <b>ListOut Vendors</b> account, so shops can send you orders straight from their app. ഒരിക്കൽ പൂരിപ്പിച്ചാൽ മതി.</div></div>
+
+ <div class="card"><h3>🏢 Company · സ്ഥാപനം</h3>
+  <label>Company name *</label><input id="c-name" autocomplete="organization">
+  <div class="g2 st"><div><label>GST number (GSTIN)</label><input id="c-gst" autocapitalize="characters" maxlength="15" placeholder="32ABCDE1234F1Z5"></div><div><label>Office phone / WhatsApp *</label><input id="c-phone" inputmode="numeric" maxlength="14"></div></div>
+  <label>Address</label><textarea id="c-addr" rows="2"></textarea>
+  <div class="g2"><div><label>Place / town *</label><input id="c-place"></div><div><label>District</label><input id="c-dist"></div></div>
+  <div class="g2 st"><div><label>Email</label><input id="c-email" type="email" autocomplete="email"></div><div><label>Company type</label><select id="c-type"><option value="">–</option><option>Distributor</option><option>Stockist / dealer</option><option>Wholesaler</option><option>Manufacturer</option><option>Company branch / depot</option></select></div></div>
+ </div>
+
+ <div class="card"><h3>👤 Contact persons · ബന്ധപ്പെടേണ്ടവർ</h3><div class="mu">Tick the <b>primary contact</b> – the person we should call first.</div>
+  <div id="people"></div>
+  <button type="button" class="chip" id="p-add" style="margin-top:8px">＋ Add another person</button>
+ </div>
+
+ <div class="card"><h3>📦 Products and brands · ഉൽപ്പന്നങ്ങൾ, ബ്രാൻഡുകൾ</h3>
+  <div class="mu">Tick each group you supply. Then tick the items and the brands in it. ഓരോ ഗ്രൂപ്പും ടിക്ക് ചെയ്ത് ഐറ്റങ്ങളും ബ്രാൻഡുകളും തിരഞ്ഞെടുക്കുക.</div>
+  <div id="cats"></div>
+  <label>Other products or brands not in the list</label><textarea id="c-otherp" rows="2" placeholder="e.g. Tiles – Kajaria; Paints – Asian Paints"></textarea>
+ </div>
+
+ <div class="card"><h3>🚚 Route and days · റൂട്ട്, ദിവസങ്ങൾ</h3>
+  <label>Areas / route you cover</label><input id="r-area" placeholder="e.g. Thrissur town, Kunnamkulam, Guruvayur">
+  <label>Order days – when shops should send the order</label><div class="chips" data-days="order"></div>
+  <div class="g2"><div><label>Orders taken per week</label><input id="r-times" inputmode="numeric" placeholder="e.g. 2"></div><div><label>Order cut-off time</label><input id="r-cut" placeholder="e.g. 11 am"></div></div>
+  <label>Visit days – when your salesman visits</label><div class="chips" data-days="visit"></div>
+  <label>Delivery days</label><div class="chips" data-days="deliv"></div>
+  <div class="g2"><div><label>Delivery after order (days)</label><input id="r-lead" inputmode="numeric" placeholder="e.g. 1"></div><div><label>Minimum order ₹</label><input id="r-min" inputmode="numeric"></div></div>
+  <div class="g2"><div><label>Credit days for shops</label><input id="r-credit" inputmode="numeric" placeholder="e.g. 30"></div><div><label>Salesmen</label><input id="r-sales" inputmode="numeric"></div></div>
+ </div>
+
+ <div class="card"><h3>💻 Software and apps · സോഫ്റ്റ്‌വെയർ</h3>
+  <div class="g2 st"><div><label>Accounting / billing software</label><select id="s-acct"><option value="">–</option><option>Tally</option><option>Busy</option><option>Marg</option><option>Vyapar</option><option>Zoho Books</option><option>SAP / company ERP</option><option>GoFrugal</option><option>Excel / manual</option><option>Other</option></select></div><div><label>Since (years)</label><input id="s-years" inputmode="decimal"></div></div>
+  <label>Other software name</label><input id="s-other">
+  <label>Do you use a mobile app for orders?</label><div class="chips" id="s-app"><span class="chip" data-v="No">No</span><span class="chip" data-v="Yes – our own">Yes – our own</span><span class="chip" data-v="Yes – company's app">Yes – company's app</span><span class="chip" data-v="Yes – other">Yes – other</span></div>
+  <label>Which app? What does it do?</label><input id="s-appname" placeholder="e.g. Havells dealer app – orders and schemes">
+  <label>Price list format you can share</label><div class="chips" id="s-plist"><span class="chip" data-v="Excel">Excel</span><span class="chip" data-v="PDF">PDF</span><span class="chip" data-v="Tally export">Tally export</span><span class="chip" data-v="Printed">Printed</span></div>
+ </div>
+
+ <div class="card"><h3>📝 Anything else</h3><textarea id="c-notes" rows="3" placeholder="Schemes, offers, special terms …"></textarea>
+  <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;color:var(--ink);margin-top:12px"><input type="checkbox" id="c-ok" style="width:20px;height:20px;flex:none;margin-top:2px"> We agree that these details are kept to set up and run our ListOut Vendors account, and shared with the shops we supply.</label>
+  <div class="err" id="err"></div>
+ </div>
+</main>
+<div class="bar" id="bar"><button class="btn" id="send">Send details</button></div>
+<div id="toast"></div>
+<script type="module">
+const CAT = [{"id": "el", "n": "Electrical", "subs": [{"id": "el-wire", "n": "Wires & cables", "brands": ["Polycab", "Finolex", "Havells", "RR Kabel", "KEI", "V-Guard", "Anchor", "Great White"], "items": ["FR house wire 90 m", "FRLS house wire 90 m", "ZHFR house wire 90 m", "Multi-core flexible cable", "Armoured cable", "Submersible flat cable", "LAN cable CAT6 305 m", "TV coaxial cable 90 m"]}, {"id": "el-sw", "n": "Switches & sockets", "brands": ["Anchor", "Legrand", "Havells", "Schneider", "GM", "Great White", "Goldmedal", "L&T"], "items": ["Modular switch 1 way", "Modular switch 2 way", "Modular socket", "Fan regulator step type", "Bell push", "Modular plate", "Concealed box", "TV / data socket", "USB charger socket", "One-piece switch", "3 pin socket (one-piece)"]}, {"id": "el-sg", "n": "Switchgear & DBs", "brands": ["Havells", "Legrand", "Schneider", "L&T", "ABB", "Siemens", "Hager", "Indo Asian"], "items": ["MCB SP C curve", "MCB DP C curve", "MCB TP C curve", "RCCB 2 pole 30 mA", "RCCB 4 pole 30 mA", "Isolator", "Distribution board SPN double door", "Distribution board TPN", "Changeover switch"]}, {"id": "el-light", "n": "Lighting", "brands": ["Philips", "Havells", "Syska", "Wipro", "Crompton", "Bajaj", "Surya", "Orient"], "items": ["LED bulb", "LED batten 4 ft", "LED panel round", "LED panel square", "COB spot light", "LED flood light", "LED strip 5 m", "Street light LED"]}, {"id": "el-fan", "n": "Fans", "brands": ["Havells", "Crompton", "Orient", "Usha", "Bajaj", "Atomberg", "V-Guard", "Polycab"], "items": ["Ceiling fan", "BLDC ceiling fan", "Exhaust fan", "Pedestal fan", "Wall fan"]}, {"id": "el-cond", "n": "Conduits & accessories", "brands": ["Precision", "AKG", "Finolex", "Polycab", "Supreme", "Sudhakar"], "items": ["PVC conduit pipe 3 m", "PVC bend", "Junction box", "Wiring clamp (box of 144)", "Flexible conduit", "PVC coupler"]}, {"id": "el-acc", "n": "Earthing & accessories", "brands": ["Polycab", "Havells", "Anchor", "Steelgrip", "3M", "Dowells"], "items": ["Insulation tape", "Cable tie (pkt of 100)", "Copper lug", "Earthing electrode GI", "Earthing compound bag", "Doorbell"]}]}, {"id": "pl", "n": "Plumbing", "subs": [{"id": "pl-cpvc", "n": "CPVC pipes & fittings", "brands": ["Astral", "Ashirvad", "Supreme", "Finolex", "Prince", "Ajay", "Kisan"], "items": ["CPVC pipe SDR 11 3 m", "CPVC elbow 90°", "CPVC tee", "CPVC coupler", "CPVC MTA", "CPVC FTA", "CPVC brass elbow", "CPVC ball valve", "CPVC end cap", "CPVC solvent cement"]}, {"id": "pl-upvc", "n": "uPVC pipes & fittings", "brands": ["Astral", "Supreme", "Finolex", "Prince", "Ashirvad"], "items": ["uPVC pipe SCH 40 3 m", "uPVC elbow 90°", "uPVC tee", "uPVC MTA", "uPVC FTA", "uPVC ball valve"]}, {"id": "pl-swr", "n": "SWR & drainage", "brands": ["Supreme", "Astral", "Finolex", "Prince", "Ashirvad"], "items": ["SWR pipe 3 m", "SWR bend 87.5°", "SWR single tee", "SWR P trap", "Nahani trap", "Gully trap", "Floor drain / cockroach trap"]}, {"id": "pl-pvc", "n": "PVC pressure pipes", "brands": ["Finolex", "Supreme", "Kisan", "Prince", "Ori-Plast"], "items": ["PVC pipe 4 kg/cm² 6 m", "PVC pipe 6 kg/cm² 6 m", "PVC elbow", "PVC tee", "PVC solvent cement"]}, {"id": "pl-gi", "n": "GI pipes & fittings", "brands": ["Tata", "Jindal", "Apollo", "Surya"], "items": ["GI pipe medium 6 m", "GI elbow", "GI tee", "GI socket", "GI union", "GI nipple"]}, {"id": "pl-valve", "n": "Valves", "brands": ["Zoloto", "Sant", "Leader", "Astral", "Ashirvad"], "items": ["Brass ball valve", "Gate valve", "Foot valve", "Non-return valve", "Float valve"]}, {"id": "pl-tank", "n": "Water tanks", "brands": ["Sintex", "Supreme", "Vectus", "Plasto", "Penguin"], "items": ["Water tank 3 layer"]}, {"id": "pl-pump", "n": "Pumps", "brands": ["Crompton", "Kirloskar", "CRI", "Texmo", "V-Guard", "Lubi", "Havells"], "items": ["Self-priming monoblock pump", "Openwell submersible pump", "Borewell submersible pump", "Pressure booster pump"]}, {"id": "pl-acc", "n": "Plumbing accessories", "brands": ["Astral", "Ashirvad", "Pidilite", "Unik"], "items": ["Teflon tape", "Pipe clamp", "Hose pipe 30 m", "Waste coupling", "Bottle trap"]}]}, {"id": "sn", "n": "Sanitary", "subs": [{"id": "pl-tap", "n": "Sanitary fittings (taps, CP fittings)", "brands": ["Jaquar", "Hindware", "Parryware", "Cera", "Essco", "Kohler", "Johnson"], "items": ["Angle valve", "Basin mixer", "Bib cock", "Bib tap", "Bottle trap", "Concealed diverter", "Concealed stop cock", "Connection pipe", "EWC with seat", "Hand shower", "Health faucet", "Health faucet with tube", "Overhead shower", "Pillar cock", "Pillar tap", "Sink cock", "Sink mixer", "Wall mixer", "Wash basin", "Waste coupling"]}, {"id": "sn-ware", "n": "Sanitary ware (WC, basins, urinals)", "brands": ["Hindware", "Parryware", "Cera", "Jaquar", "Kohler", "Johnson", "Somany", "Neycer"], "items": ["European WC (EWC)", "Indian WC (IWC)", "Wall-hung WC", "Wash basin", "Basin with pedestal", "Counter-top basin", "Urinal", "Cistern", "Concealed cistern", "Kitchen sink (steel)", "Kitchen sink (granite)", "Bath accessories"]}]}, {"id": "hw", "n": "Hardware", "subs": [{"id": "hw-bwood", "n": "Wood cutting blades", "brands": ["Golden Bullet", "Bosch", "Cobra", "Makita", "DeWalt", "Taparia"], "items": ["Wood cutting blade TCT", "Wood cutting blade steel"]}, {"id": "hw-bmetal", "n": "Metal cutting blades", "brands": ["UV", "Golden Bullet", "Norton", "Bosch", "Cumi", "DeWalt"], "items": ["Metal cutting wheel", "Metal cutting saw blade TCT", "Hacksaw blade"]}, {"id": "hw-bconc", "n": "Concrete cutting blades", "brands": ["Omibia", "Dadson", "Golden Bullet", "Norton", "Bosch", "Makita"], "items": ["Diamond blade concrete / granite", "Marble / tile cutting blade"]}, {"id": "hw-screw", "n": "Screws", "brands": ["Local", "Nettlefolds", "Ebco", "Hettich", "Hilti", "Fischer"], "items": ["Wood screw", "SS screw (stainless steel)", "MS drywall screw", "SS drywall screw", "Self screw CSK / flat head", "Self screw truss / pan head", "Self screw hex head (sheet screw)"]}, {"id": "hw-plug", "n": "Wall plugs", "brands": ["Local", "Fischer", "Hilti", "Ebco"], "items": ["Wall plug nylon", "Wall plug plastic", "Frame fixing plug with screw", "Gypsum board plug"]}, {"id": "hw-fix", "n": "Fasteners & anchors", "brands": ["Fischer", "Hilti", "Unbrako", "Nettlefolds", "Generic"], "items": ["Anchor fastener", "Wire nails", "Concrete nails (box)"]}, {"id": "hw-hand", "n": "Hand tools", "brands": ["Taparia", "Stanley", "Bosch", "Jhalani", "Pye"], "items": ["Screwdriver set", "Combination plier", "Hammer", "Spanner set", "Measuring tape", "Hacksaw frame", "Pipe wrench"]}, {"id": "hw-power", "n": "Power tools", "brands": ["Bosch", "Makita", "DeWalt", "Stanley", "Dongcheng", "Black+Decker"], "items": ["Impact drill", "Rotary hammer", "Angle grinder", "Cordless drill", "Drill bit set", "Cutting wheel"]}, {"id": "hw-adh", "n": "Adhesives & sealants", "brands": ["Pidilite", "Anabond", "Araldite", "3M", "Dr. Fixit"], "items": ["Epoxy putty", "Silicone sealant", "Synthetic adhesive", "Waterproofing liquid", "Spray paint"]}, {"id": "hw-door", "n": "Door & furniture fittings", "brands": ["Godrej", "Hettich", "Ebco", "Dorset", "Europa", "Link"], "items": ["Butt hinge (pair)", "Auto hinge (pair)", "Tower bolt", "Door handle", "Mortise lock", "Padlock", "Drawer channel (pair)", "Door closer"]}]}];
+const BY = { chakkingal: 'Chakkingal Traders' };
+const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
+const FB = 'https://www.gstatic.com/firebasejs/12.19.0/';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => { e.style.display = 'none'; }, 2600); };
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const qs = new URLSearchParams(location.search), by = (qs.get('by') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
+if (BY[by]) { $('intro-t').textContent = BY[by] + ' – vendor details'; $('h-sub').textContent = 'For ' + BY[by] + ' · ' + 'വെൻഡർ വിവരങ്ങൾ'; }
+
+// people
+let P = [{ name: '', pos: '', phone: '', wa: '', email: '' }, { name: '', pos: '', phone: '', wa: '', email: '' }], PRI = 0;
+function readP() { P = [...document.querySelectorAll('.person')].map(r => ({ name: r.querySelector('[data-k=name]').value.trim().slice(0, 60), pos: r.querySelector('[data-k=pos]').value.trim().slice(0, 40), phone: ph10(r.querySelector('[data-k=phone]').value), email: r.querySelector('[data-k=email]').value.trim().slice(0, 80) })); const r = document.querySelector('input[name=pri]:checked'); PRI = r ? +r.value : 0; }
+function drawP() {
+  $('people').innerHTML = P.map((p, i) => `<div class="person ${i === PRI ? 'pri' : ''}"><b>Contact person ${i + 1}</b>
+    <div class="g2"><div><label>Name${i === 0 ? ' *' : ''}</label><input data-k="name" value="${esc(p.name)}"></div><div><label>Position</label><input data-k="pos" list="pos-l" value="${esc(p.pos)}" placeholder="e.g. Proprietor, Sales manager"></div></div>
+    <div class="g2"><div><label>Phone / WhatsApp${i === 0 ? ' *' : ''}</label><input data-k="phone" inputmode="numeric" value="${esc(p.phone)}"></div><div><label>Email</label><input data-k="email" type="email" value="${esc(p.email)}"></div></div>
+    <label class="pri-l"><input type="radio" name="pri" value="${i}" ${i === PRI ? 'checked' : ''}> Primary contact</label></div>`).join('') + '<datalist id="pos-l"><option>Proprietor</option><option>Partner</option><option>Managing director</option><option>Sales manager</option><option>Area sales executive</option><option>Accounts</option><option>Order desk</option></datalist>';
+  document.querySelectorAll('input[name=pri]').forEach(r => r.onchange = () => { readP(); drawP(); });
+}
+drawP();
+$('p-add').onclick = () => { readP(); if (P.length >= 5) return; P.push({ name: '', pos: '', phone: '', email: '' }); drawP(); };
+
+// products
+const chip = (k, v, on) => `<span class="chip ${on ? 'on' : ''}" data-${k}="${esc(v)}">${esc(v)}</span>`;
+$('cats').innerHTML = CAT.map(c => `<div class="cat"><b>${esc(c.n)}</b>${c.subs.map(s => `<div class="grp" data-g="${s.id}"><label class="hd" style="margin:0;color:var(--ink)"><input type="checkbox" data-gc="${s.id}"> ${esc(s.n)}</label>
+  <div class="bd" hidden><div class="t">Items</div><div class="chips">${s.items.map(x => chip('it', x)).join('')}<span class="chip" data-all="it">All items</span></div>
+  <div class="t">Brands</div><div class="chips">${s.brands.map(x => chip('br', x)).join('')}</div><input data-ob placeholder="Other brands (comma separated)" style="margin-top:6px"></div></div>`).join('')}</div>`).join('');
+document.querySelectorAll('[data-gc]').forEach(c => c.onchange = () => { const g = c.closest('.grp'); g.classList.toggle('on', c.checked); g.querySelector('.bd').hidden = !c.checked; });
+document.addEventListener('click', e => {
+  const ch = e.target.closest('.chip'); if (!ch || ch.id === 'p-add') return;
+  if (ch.dataset.all) { const box = ch.parentElement, all = [...box.querySelectorAll('[data-it]')], on = !all.every(x => x.classList.contains('on')); all.forEach(x => x.classList.toggle('on', on)); return; }
+  const single = ch.parentElement.id === 's-app';
+  if (single) ch.parentElement.querySelectorAll('.chip').forEach(x => { if (x !== ch) x.classList.remove('on'); });
+  ch.classList.toggle('on');
+});
+document.querySelectorAll('[data-days]').forEach(d => d.innerHTML = DAYS.map(x => chip('d', x)).join(''));
+
+const days = k => [...document.querySelectorAll(`[data-days="${k}"] .chip.on`)].map(x => x.dataset.d);
+const ons = id => [...document.querySelectorAll(`#${id} .chip.on`)].map(x => x.dataset.v);
+function collect() {
+  readP();
+  const groups = {};
+  document.querySelectorAll('.grp').forEach(g => { if (!g.querySelector('[data-gc]').checked) return;
+    const ob = g.querySelector('[data-ob]').value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 20);
+    groups[g.dataset.g] = { items: [...g.querySelectorAll('[data-it].on')].map(x => x.dataset.it), brands: [...g.querySelectorAll('[data-br].on')].map(x => x.dataset.br).concat(ob) }; });
+  const v = id => $(id).value.trim();
+  return {
+    by, biz: { name: v('c-name').slice(0, 100), gstin: v('c-gst').toUpperCase().replace(/\s/g, '').slice(0, 15), phone: ph10(v('c-phone')), addr: v('c-addr').slice(0, 300), place: v('c-place').slice(0, 60), dist: v('c-dist').slice(0, 40), email: v('c-email').slice(0, 80), type: v('c-type') },
+    people: P.filter(p => p.name || p.phone), pri: PRI, groups, otherp: v('c-otherp').slice(0, 500),
+    route: { area: v('r-area').slice(0, 200), order: days('order'), times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
+    sys: { acct: v('s-acct'), years: v('s-years').slice(0, 5), other: v('s-other').slice(0, 60), app: ons('s-app')[0] || '', appname: v('s-appname').slice(0, 120), plist: ons('s-plist') },
+    notes: v('c-notes').slice(0, 1500)
+  };
+}
+let F, db, auth, DOCID = localStorage.getItem('vreg_id') || '';
+async function fb() {
+  if (F) return;
+  const [Ap, Au, Fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]);
+  const app = Ap.initializeApp(CFG, 'lo-vjoin'); auth = Au.getAuth(app); db = Fs.getFirestore(app); F = Fs;
+  if (auth.authStateReady) await auth.authStateReady(); if (!auth.currentUser) await Au.signInAnonymously(auth);
+}
+$('send').onclick = async () => {
+  const d = collect(), err = $('err'); err.textContent = '';
+  const bad = !d.biz.name ? 'Company name is needed' : d.biz.phone.length !== 10 ? 'Office phone: 10 digits' : !d.biz.place ? 'Place is needed' : !(d.people[0] && d.people[0].name && d.people[0].phone.length === 10) ? 'Contact person 1: name and 10-digit phone' : d.biz.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(d.biz.gstin) ? 'GST number looks wrong (15 letters, e.g. 32ABCDE1234F1Z5)' : !Object.keys(d.groups).length && !d.otherp ? 'Tick at least one product group' : !$('c-ok').checked ? 'Please tick the agreement' : '';
+  if (bad) { err.textContent = bad; err.scrollIntoView({ block: 'center' }); return; }
+  const b = $('send'); b.disabled = true; b.textContent = 'Sending…';
+  try {
+    await fb();
+    const doc = Object.assign(d, { uid: auth.currentUser.uid, at: F.serverTimestamp() });
+    if (DOCID) { try { await F.setDoc(F.doc(db, 'vreg', DOCID), doc); } catch (e) { DOCID = ''; } }
+    if (!DOCID) { const r = await F.addDoc(F.collection(db, 'vreg'), doc); DOCID = r.id; localStorage.setItem('vreg_id', DOCID); }
+    $('main').innerHTML = `<div class="card done"><div class="big">✅</div><h2>Thank you!</h2><p>Your details reached ListOut${BY[by] ? ' and ' + esc(BY[by]) : ''}.<br>We will send your <b>ListOut Vendors</b> access code on WhatsApp to ${esc(d.people[d.pri] ? d.people[d.pri].name : '')} (${esc(d.people[d.pri] ? d.people[d.pri].phone : d.biz.phone)}).</p><p class="mu">നന്ദി! നിങ്ങളുടെ വിവരങ്ങൾ കിട്ടി. ആക്സസ് കോഡ് WhatsApp-ൽ അയക്കാം.</p><p class="mu">Reference: ${esc(DOCID)}</p></div>`;
+    $('bar').hidden = true; scrollTo(0, 0);
+  } catch (e) { err.textContent = 'Not sent: ' + (e.code || e.message) + ' – check the internet and try again'; b.disabled = false; b.textContent = 'Send details'; }
+};
+</script>
+</body>
+</html>

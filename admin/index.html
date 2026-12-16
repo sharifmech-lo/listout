@@ -69,7 +69,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Field</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Field</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -188,6 +188,7 @@ function news(alert) {
 async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
+  try { D.vreg = (await all('vreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.vreg = D.vreg || []; }
   try { const [fv, fc, si] = await Promise.all([all('fvisit'), all('fmcodes'), all('shopinv')]); D.fv = fv.sort((x, y) => ms_(y.at) - ms_(x.at)); D.fc = fc; D.si = si; } catch (e) { D.fv = D.fv || []; D.fc = D.fc || []; D.si = D.si || []; }
   D.ads = ads; D.hits = {}; hits.forEach(h => { const k = D.hits[h.ad] || (D.hits[h.ad] = { view: 0, click: 0 }); k[h.k] = (k[h.k] || 0) + 1; });
   const RANK = { used: 0, given: 1, notgiven: 2, stopped: 3 }; D.inv = inv.sort((a, b) => (RANK[a.status || 'notgiven'] - RANK[b.status || 'notgiven']) || String(b.given || '').localeCompare(String(a.given || '')) || a.id.localeCompare(b.id)); D.shops = shops; D.users = users; D.adm = Object.fromEntries(adm.map(a => [a.id, a]));
@@ -224,6 +225,21 @@ function draw() {
     v.innerHTML = `<div class="stats"><div class="stat"><span>Waiting</span><b>${L.filter(a => a.st === 'pending').length}</b></div><div class="stat"><span>Live</span><b>${L.filter(a => a.st === 'live').length}</b></div><div class="stat"><span>Paid ₹</span><b>${L.reduce((s, a) => s + (a.paid ? +a.amt || 0 : 0), 0).toLocaleString('en-IN')}</b></div></div>
      ${search}<div class="row" style="margin:0 0 8px"><button class="btn bp" data-a="adNew">＋ Brand ad</button></div>
      ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Ad</th><th>By</th><th>Shows</th><th>Dates</th><th>Paid</th><th>Status</th><th>Seen / taps</th></tr></thead><tbody>${L.map(a => { const h = (D.hits || {})[a.id] || {}, st = AST[a.st] || AST.pending; return `<tr data-a="adOpen" data-i="${esc(a.id)}" style="cursor:pointer"><td data-l="Ad"><b>${esc(a.title)}</b></td><td data-l="By">${esc(a.who || '')}${a.code ? ' · ' + esc(a.code) : ' · brand'}</td><td data-l="Shows">${esc(wh(a.where || {}))} · ${esc(tg(a.tgt || {}))}</td><td data-l="Dates">${esc(a.from || '')} → ${esc(a.to || '')}</td><td data-l="Paid">${a.paid ? '₹' + esc(a.amt || 0) : '–'}</td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Seen / taps">${h.view || 0} / ${h.click || 0}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card">No ads yet. Shops send ads from LO Connect → My shop → 📣 Ads.</div>'}`;
+    return;
+  }
+  if (TAB === 'vreg') {   // 🏭 Vendor details forms (vendors/join, 16 Dec 2026): distributors fill them; the admin makes their access code
+    const L0 = D.vreg || [], link = by => new URL('../vendors/join/' + (by ? '?by=' + by : ''), location.href).href;
+    const pr = x => (x.people || [])[x.pri || 0] || (x.people || [])[0] || {};
+    const L = filt(L0, x => [x.biz && x.biz.name, x.biz && x.biz.place, x.biz && x.biz.gstin, pr(x).name, pr(x).phone, Object.keys(x.groups || {}).join(' '), x.by, x.code].join(' '));
+    v.innerHTML = `<div class="stats"><div class="stat"><span>Forms</span><b>${L0.length}</b></div><div class="stat"><span>Code made</span><b>${L0.filter(x => x.code).length}</b></div><div class="stat"><span>Joined</span><b class="grn">${L0.filter(x => x.code && (D.inv || []).some(i => i.id === x.code && i.usedBy)).length}</b></div></div>
+     <div class="card"><b>Form link to send to vendors</b><div class="mu">Chakkingal Traders' vendors: <a href="${esc(link('chakkingal'))}" target="_blank">${esc(link('chakkingal'))}</a></div><div class="mu">Any vendor: <a href="${esc(link(''))}" target="_blank">${esc(link(''))}</a></div>
+      <div class="row" style="margin-top:8px"><button class="btn bo" data-a="vrCopy" data-i="chakkingal">Copy Chakkingal link</button><button class="btn bo" data-a="vrCsv">⬇ CSV</button></div></div>
+     ${search}${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Vendor</th><th>Primary contact</th><th>Place</th><th>Groups</th><th>Order · visit · delivery</th><th>Software</th><th>For</th><th>Access code</th><th>Date</th></tr></thead><tbody>${L.map(x => { const b = x.biz || {}, p = pr(x), r = x.route || {}, i = x.code ? (D.inv || []).find(y => y.id === x.code) : null; return `<tr class="cl" data-a="vrOpen" data-i="${esc(x.id)}">
+      <td data-l="Vendor"><b>${esc(b.name || '')}</b><br><span class="mu">${esc(b.gstin || 'no GSTIN')}</span></td><td data-l="Primary contact">${esc(p.name || '')}<br><span class="mu">${esc([p.pos, p.phone].filter(Boolean).join(' · '))}</span></td>
+      <td data-l="Place">${esc([b.place, b.dist].filter(Boolean).join(', '))}</td><td data-l="Groups">${Object.keys(x.groups || {}).length}</td>
+      <td data-l="Days">${esc([(r.order || []).join('/'), (r.visit || []).join('/'), (r.deliv || []).join('/')].map(z => z || '–').join(' · '))}</td><td data-l="Software">${esc([x.sys && x.sys.acct, x.sys && x.sys.app && x.sys.app !== 'No' ? 'app' : ''].filter(Boolean).join(' · '))}</td>
+      <td data-l="For">${esc(x.by || '')}</td><td data-l="Access code">${x.code ? `<span class="code">${esc(fmtCode(x.code))}</span> ${i && i.usedBy ? '<span class="grn">✓ joined</span>' : ''}` : ''}</td><td data-l="Date">${esc(new Date(ms_(x.at)).toLocaleDateString('en-IN'))}</td></tr>`; }).join('')}</tbody></table></div>`
+      : '<div class="card mu">No vendor forms yet. Send the form link to vendors.</div>'}`;
     return;
   }
   if (TAB === 'field') {   // 🧭 Field marketing (16 Dec 2026): shop visits from the ListOut Field app (field/), staff codes, shop IDs made for shops
@@ -310,6 +326,36 @@ const lxUser = x => (D.users || []).filter(u => u.app === 'listout' && u.code ==
 const lxSt = x => lxUser(x) ? 'used' : (x.status === 'given' ? 'given' : 'notgiven');
 const lxMsg = x => `Hello ${x.name || ''},\nYour ListOut access code: *${x.code}*\n\n1. Open https://sharifmech-lo.github.io/listout/\n2. Type your name, WhatsApp number and this access code\n3. Add it to your home screen (Chrome menu ⋮ → Add to Home screen)\n\nThe code is only for you – please do not share it.`;
 const A = {
+  vrCopy(by) { const l = new URL('../vendors/join/' + (by ? '?by=' + by : ''), location.href).href; navigator.clipboard.writeText(l).then(() => toast('Link copied'), () => toast(l)); },
+  vrOpen(id) {
+    const x = (D.vreg || []).find(y => y.id === id); if (!x) return; const b = x.biz || {}, r = x.route || {}, sy = x.sys || {};
+    const row = (k, v) => v || v === 0 ? `<tr><td class="mu" style="width:38%">${esc(k)}</td><td>${esc(v)}</td></tr>` : '';
+    const grp = Object.entries(x.groups || {}).map(([g, o]) => `<div class="card" style="margin:6px 0"><b>${esc(g)}</b><div class="mu">Items: ${esc((o.items || []).join(', ') || '–')}</div><div class="mu">Brands: ${esc((o.brands || []).join(', ') || '–')}</div></div>`).join('');
+    sheet(b.name || 'Vendor form', `<table>${row('GSTIN', b.gstin)}${row('Phone', b.phone)}${row('Email', b.email)}${row('Type', b.type)}${row('Address', b.addr)}${row('Place', [b.place, b.dist].filter(Boolean).join(', '))}
+      ${(x.people || []).map((p, i) => row((i === (x.pri || 0) ? '★ Primary – ' : 'Contact – ') + (p.pos || ''), [p.name, p.phone, p.email].filter(Boolean).join(' · '))).join('')}
+      ${row('Areas / route', r.area)}${row('Order days', (r.order || []).join(', '))}${row('Orders a week', r.times)}${row('Cut-off', r.cut)}${row('Visit days', (r.visit || []).join(', '))}${row('Delivery days', (r.deliv || []).join(', '))}${row('Delivery after (days)', r.lead)}${row('Minimum order ₹', r.min)}${row('Credit days', r.credit)}${row('Salesmen', r.sales)}
+      ${row('Accounting software', [sy.acct, sy.other, sy.years ? sy.years + ' yr' : ''].filter(Boolean).join(' · '))}${row('Order app', [sy.app, sy.appname].filter(Boolean).join(' – '))}${row('Price list', (sy.plist || []).join(', '))}${row('Other products', x.otherp)}${row('Notes', x.notes)}${row('For', x.by)}</table>
+      <h3 style="margin-top:12px">Products</h3>${grp || '<div class="mu">–</div>'}
+      ${x.code ? `<div class="card"><b>Access code ${esc(fmtCode(x.code))}</b><div class="mu">Made from this form. When the vendor types it in ListOut Vendors, the business is filled from this form.</div></div>` : `<button class="btn bp" style="width:100%;margin-top:10px" data-a="vrCode" data-i="${esc(x.id)}">🔑 Make access code and send on WhatsApp</button>`}`);
+  },
+  async vrCode(id) {
+    const x = (D.vreg || []).find(y => y.id === id); if (!x || x.code) return; const b = x.biz || {}, p = (x.people || [])[x.pri || 0] || {};
+    const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = '';
+    while (!code) { const r = crypto.getRandomValues(new Uint8Array(8)), c = 'LV' + Array.from(r, z => a[z % 32]).join(''); if (!(D.inv || []).some(z => z.id === c)) code = c; }
+    const o = { status: 'given', given: today(), name: b.name || '', person: p.name || '', phone: ph10(p.phone || b.phone), place: b.place || '', products: Object.keys(x.groups || {}).join(', ').slice(0, 200), note: 'From vendor form' + (x.by ? ' · ' + x.by : ''), vreg: id, made: F.serverTimestamp() };
+    try {
+      await F.setDoc(F.doc(db, 'invites', code), o); await F.setDoc(F.doc(db, 'vreg', id), { code }, { merge: true });
+      x.code = code; (D.inv = D.inv || []).push(Object.assign({ id: code }, o)); closeTop(); draw(); toast('Code ' + fmtCode(code) + ' made');
+      const i = D.inv.find(z => z.id === code); if (o.phone) window.open('https://wa.me/91' + o.phone + '?text=' + encodeURIComponent(msg(i)), '_blank');
+    } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
+  },
+  vrCsv() {
+    const H = ['Date', 'Vendor', 'GSTIN', 'Phone', 'Email', 'Type', 'Address', 'Place', 'District', 'Primary contact', 'Position', 'Contact phone', 'Other contacts', 'Groups', 'Items', 'Brands', 'Other products', 'Areas', 'Order days', 'Orders a week', 'Visit days', 'Delivery days', 'Delivery after', 'Min order', 'Credit days', 'Salesmen', 'Software', 'Order app', 'Price list', 'Notes', 'For', 'Access code'];
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = (D.vreg || []).map(x => { const b = x.biz || {}, r = x.route || {}, sy = x.sys || {}, pp = x.people || [], p = pp[x.pri || 0] || {}, g = x.groups || {};
+      return [new Date(ms_(x.at)).toLocaleDateString('en-IN'), b.name, b.gstin, b.phone, b.email, b.type, b.addr, b.place, b.dist, p.name, p.pos, p.phone, pp.filter(z => z !== p).map(z => [z.name, z.pos, z.phone].filter(Boolean).join(' ')).join('; '), Object.keys(g).join(', '), Object.entries(g).map(([k, o]) => k + ': ' + (o.items || []).join('/')).join('; '), Object.entries(g).map(([k, o]) => k + ': ' + (o.brands || []).join('/')).join('; '), x.otherp, r.area, (r.order || []).join('/'), r.times, (r.visit || []).join('/'), (r.deliv || []).join('/'), r.lead, r.min, r.credit, r.sales, [sy.acct, sy.other].filter(Boolean).join(' '), [sy.app, sy.appname].filter(Boolean).join(' – '), (sy.plist || []).join('/'), x.notes, x.by, x.code].map(q).join(','); });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + [H.map(q).join(',')].concat(rows).join('\n')], { type: 'text/csv' })); a.download = 'ListOut-vendor-forms.csv'; a.click();
+  },
   fcList() {
     const L = (D.fc || []).slice().sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0));
     sheet('Field staff codes', `<div class="mu">Each field staff member gets one code. They sign in to the Field app (<b>/listout/field/</b>) with it. Stop a code when someone leaves.</div>
