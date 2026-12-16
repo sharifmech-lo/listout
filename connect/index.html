@@ -6100,7 +6100,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     return SC.some(r => re.test(String(r.name || '').toLowerCase()));
   }
   function bpLines(e) {
-    return e.items.map((it, i) => ({ it, i })).filter(({ it }) => { const b = it.brandWas || it.brand; return b && !/^(any|no brand|-)$/i.test(b) && !keptBrand(b); });
+    return e.items.map((it, i) => ({ it, i })).filter(({ it }) => { const b = it.brandWas || it.brand; return b && !/\bpatta\s*clamp/i.test(it.name || '') && !/^(any|no brand|-)$/i.test(b) && !keptBrand(b); });
   }
   let BP = {};
   function card(e) {
