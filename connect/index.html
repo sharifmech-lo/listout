@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-1930">
+<meta name="lo-build" content="20261216-1950">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -57,6 +57,12 @@ label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin:10p
 .gst::placeholder{text-transform:none;letter-spacing:0;font-weight:400;font-size:14px}
 .logo{width:34px;height:34px;flex:0 0 auto;border-radius:8px;background:#fff;padding:2px;object-fit:contain}
 @media (pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+details#lc-buyer>summary.ehd-sum,details.ehd>summary.ehd-sum{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+details.ehd>summary.ehd-sum::-webkit-details-marker,details#lc-buyer>summary::-webkit-details-marker{display:none}
+details#lc-buyer>summary.ehd-sum b::after{content:'  ▸ more';font-size:12px;font-weight:700;color:var(--muted)}details#lc-buyer[open]>summary.ehd-sum b::after{content:'  ▾'}
+details.ehd>summary.ehd-sum b{font-size:18px}details.ehd>summary.ehd-sum b::after{content:'  ▸ details';font-size:12px;font-weight:700;color:var(--muted)}
+details.ehd[open]>summary.ehd-sum b::after{content:'  ▾'}
+details.ehd>summary{grid-column:1/-1}
 </style>
 
 </head>
@@ -757,6 +763,9 @@ function renderEnqs() {
   if (!S.e.length) { $('enq-list').innerHTML = '<div class="empty"><b>No lists yet.</b><br>When an electrician or plumber sends a list from ListOut, paste it in <b>Add list</b>. Photos of handwritten lists, PDFs and voice work too.<br><br><button class="btn bp" data-a="tab" data-i="add">Add a list</button></div>'; return; }
   $('enq-list').innerHTML = list.length ? list.map(enqCard).join('') : '<div class="empty">Nothing here.</div>';
 }
+// the list first (owner, 16 Dec 2026): customer name and "by …" on one line; the details open only when tapped
+const EHD_OPEN = new Set();
+document.addEventListener('toggle', ev => { const d = ev.target; if (d && d.id === 'ehd-box') { if (d.open) EHD_OPEN.add(openId); else EHD_OPEN.delete(openId); } }, true);
 function openEnq(id) { openId = id; $('enq-view').classList.add('open'); renderEnq(); $('enq-view').scrollTop = 0; }
 function renderEnq() {
   const e = getEnq(openId); if (!e) return;
@@ -764,8 +773,9 @@ function renderEnq() {
   $('ev-sub').textContent = [e.quoteNo, e.site, new Date(e.received).toLocaleDateString('en-IN')].filter(Boolean).join(' · ');
   const unp = e.items.filter(i => i.price === '' && i.avail).length, noStock = e.items.filter(i => !i.avail).length, showG = shop.gstMode === 'add';
   $('ev-body').innerHTML = `
-  <div class="card ehd">
-   <div class="g2"><div><label style="margin-top:0" for="e-customer">Customer</label><input id="e-customer" data-c="e" data-f="customer" value="${esc(e.customer)}"></div>
+  <details class="card ehd" id="ehd-box"${EHD_OPEN.has(e.id) ? ' open' : ''}>
+   <summary class="ehd-sum"><b>👤 ${esc(e.customer || 'No customer name – tap to add')}</b><span class="mu">${esc(['by ' + (e.from || 'ListOut'), e.fromPhone, { new: 'To quote', quoted: 'Quoted', confirmed: 'Order confirmed', lost: 'Closed' }[e.status] || ''].filter(Boolean).join(' · '))}</span></summary>
+   <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-customer">Customer</label><input id="e-customer" data-c="e" data-f="customer" value="${esc(e.customer)}"></div>
    <div><label style="margin-top:0" for="e-site">Site</label><input id="e-site" data-c="e" data-f="site" value="${esc(e.site)}"></div>
 </div>
    ${phDyn('e', 'phone', 'custCall', e.phone, e.custCall, 'Customer phone')}
@@ -773,7 +783,7 @@ function renderEnq() {
    ${phDyn('e', 'fromPhone', 'fromCall', e.fromPhone, e.fromCall, 'Electrician phone')}
    <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-status">Status</label><select id="e-status" data-c="e" data-f="status">${Object.keys(ST).map(k => `<option value="${k}" ${e.status === k ? 'selected' : ''}>${{ new: 'To quote', quoted: 'Quoted', confirmed: 'Order confirmed', lost: 'Closed' }[k]}</option>`).join('')}</select></div>
    <div><label style="margin-top:0" for="e-disc">Discount %</label><input id="e-disc" data-c="e" data-f="disc" type="number" inputmode="decimal" min="0" max="100" value="${esc(e.disc || '')}"></div></div>
-  </div>
+  </details>
   <div class="card"><div class="g3">
    <button class="btn bd bs" data-a="refill">Auto-fill rates</button>
    <button class="btn bo bs ai-only" data-a="aiMatch" ${SAMPLE ? '' : 'disabled'}>AI match</button>
@@ -6727,6 +6737,7 @@ function lciModal(id, k) {
     if (!one) { one = document.createElement('div'); one.className = 'lc-one'; one.title = 'Tap for the full names'; h.parentNode.insertBefore(one, h); one.onclick = () => { S.full = !S.full; v.classList.toggle('one', !S.full); }; }
     const badge = h.querySelector('.badge'), name = [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim();
     const parts = String(sub ? sub.textContent : '').split(' · ').map(p => p.trim()).filter(Boolean).map(p => {
+      if (/^by[\s\u00a0]/.test(p)) return p.replace(/\u00a0/g, ' ');   // "by <sender>" stays whole
       const d = p.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (d) return d[3] === yr ? d[1] + '/' + d[2] : p;
       return p.split(',').map((x, i) => i === 0 && /^[A-Za-z]/.test(x.trim()) && !/\d/.test(x) ? short(x) : x.trim()).join(', ');
     });
@@ -6949,8 +6960,31 @@ function lciModal(id, k) {
   setTimeout(() => { try { if (window.LC_ML) Object.assign(window.LC_ML, W); } catch (e) { } try { renderEnqs(); } catch (e) { } }, 0);
 })();
 
+/* the list first, the people last (owner, 16 Dec 2026): the customer / electrician details and the buyer mark move to the end of
+   the list, closed; the top keeps one line – the customer's name in the title and "by <sender>" under it */
+{ const _reL = renderEnq; renderEnq = function () {
+    const r = _reL.apply(this, arguments);
+    queueMicrotask(lcPeopleLast);   // after every other part of the screen has been drawn
+    return r;
+}; }
+function lcPeopleLast() {
+    try {
+      const e = getEnq(openId), body = $('ev-body'); if (!e || !body) return;
+      $('ev-sub').textContent = 'by ' + (e.from || 'ListOut');
+      const ehd = $('ehd-box'); if (ehd) body.appendChild(ehd);
+      const bc = $('lc-buyer');
+      if (bc) {
+        const d = document.createElement('details'); d.className = bc.className; d.id = 'lc-buyer'; d.style.cssText = bc.style.cssText; if (EHD_OPEN.has('b' + openId)) d.open = true;
+        const sm = document.createElement('summary'); sm.className = 'ehd-sum'; const h = bc.querySelector('.h');
+        sm.innerHTML = '<b>' + (h ? h.innerHTML : 'Buyer mark') + '</b>';
+        d.appendChild(sm); bc.removeAttribute('id'); while (bc.firstChild) d.appendChild(bc.firstChild); bc.replaceWith(d);
+        d.addEventListener('toggle', () => { if (d.open) EHD_OPEN.add('b' + openId); else EHD_OPEN.delete('b' + openId); });
+        body.appendChild(d);
+      }
+    } catch (er) { }
 }
 
+}
 
 </script>
 <style>
