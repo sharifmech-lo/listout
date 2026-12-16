@@ -16561,6 +16561,9 @@ function lxStatusB(s) {
  const MAX = 10;
  const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'lx-next';
  btn.style.cssText = 'position:fixed;right:12px;z-index:9998;display:none;border:0;border-radius:14px;background:#16a34a;color:#fff;font:900 16px system-ui,sans-serif;padding:12px 20px;box-shadow:0 6px 18px rgba(0,0,0,.25)';
+ // ‹ Back beside Next (owner, 16 Dec 2026): to go back to the box before without closing the keyboard
+ const back = document.createElement('button'); back.type = 'button'; back.id = 'lx-prev'; back.textContent = '‹ Back'; back.setAttribute('aria-label', 'Previous box');
+ back.style.cssText = 'position:fixed;z-index:9998;display:none;border:0;border-radius:14px;background:#475569;color:#fff;font:900 16px system-ui,sans-serif;padding:12px 18px;box-shadow:0 6px 18px rgba(0,0,0,.25)';
  let cur = null;
  const vis = el => el && el.offsetParent !== null && !el.disabled && !el.readOnly;
  function group(el) {
@@ -16575,29 +16578,32 @@ function lxStatusB(s) {
  }
  function addBtn(el) { const fl = el.closest('.v47p-sec.lx-flow'); if (fl) { const b = fl.querySelector('button[onclick^="vpAdd"]'); return b && vis(b) ? b : null; } const row = el.closest('.v47p-row'); const b = row && row.querySelector('.v48-rowadd'); return b && vis(b) ? b : null; }
  function place() {
-  if (!cur || !cur.isConnected || document.activeElement !== cur) { btn.style.display = 'none'; return; }
-  const L = group(cur); if (!L) { btn.style.display = 'none'; return; }
+  if (!cur || !cur.isConnected || document.activeElement !== cur) { btn.style.display = 'none'; back.style.display = 'none'; return; }
+  const L = group(cur); if (!L) { btn.style.display = 'none'; back.style.display = 'none'; return; }
   const i = L.indexOf(cur), last = i === L.length - 1, ab = last && addBtn(cur);
   btn.textContent = last ? (ab ? '+ Add' : 'Done ✓') : 'Next ›';
   btn.style.background = last ? (ab ? '#ea580c' : '#475569') : '#16a34a';
   const vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
   btn.style.top = Math.max(70, bottom - 54) + 'px'; btn.style.display = 'block';
+  if (i > 0) { back.style.top = btn.style.top; back.style.left = '12px'; back.style.display = 'block'; } else back.style.display = 'none';
  }
+ function goBack() { const L = group(cur); if (!L) return; const i = L.indexOf(cur), pv = L[i - 1]; if (pv) { pv.focus(); try { pv.select(); } catch (e) { } } }
  function go() {
   const L = group(cur); if (!L) return;
   const i = L.indexOf(cur), nx = L[i + 1];
   if (nx) { nx.focus(); try { nx.select(); } catch (e) { } return; }
-  const ab = addBtn(cur), el = cur; el.blur(); btn.style.display = 'none'; if (ab) ab.click();
+  const ab = addBtn(cur), el = cur; el.blur(); btn.style.display = 'none'; back.style.display = 'none'; if (ab) ab.click();
  }
  btn.addEventListener('pointerdown', e => e.preventDefault());   // keeps the keyboard open
  btn.addEventListener('mousedown', e => e.preventDefault());
  btn.addEventListener('click', go);
+ back.addEventListener('pointerdown', e => e.preventDefault()); back.addEventListener('mousedown', e => e.preventDefault()); back.addEventListener('click', goBack);
  document.addEventListener('focusin', e => {
-  const el = e.target; if (!group(el)) { cur = null; btn.style.display = 'none'; return; }
+  const el = e.target; if (!group(el)) { cur = null; btn.style.display = 'none'; back.style.display = 'none'; return; }
   cur = el; try { el.setAttribute('enterkeyhint', 'next'); } catch (er) { }
   place(); setTimeout(place, 350); setTimeout(place, 800);
  });
- document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== cur) { cur = null; btn.style.display = 'none'; } }, 120));
+ document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== cur) { cur = null; btn.style.display = 'none'; back.style.display = 'none'; } }, 120));
  document.addEventListener('keydown', e => { if (e.key === 'Enter' && cur && document.activeElement === cur) { e.preventDefault(); go(); } });
  if (window.visualViewport) { visualViewport.addEventListener('resize', place); visualViewport.addEventListener('scroll', place); }
  window.addEventListener('scroll', place, { passive: true });
@@ -16611,7 +16617,7 @@ function lxStatusB(s) {
  }
  document.addEventListener('focusin', () => { setTimeout(keepSeen, 320); setTimeout(keepSeen, 700); });
  if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(keepSeen, 60));
- const add = () => document.body.appendChild(btn);
+ const add = () => { document.body.appendChild(btn); document.body.appendChild(back); };
  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
 })();
 </script>
