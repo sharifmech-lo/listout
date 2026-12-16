@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-1045">
+<meta name="lo-build" content="20261216-1230">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1988,7 +1988,7 @@ const DAY = 86400000;
 const scAge = () => scMeta && scMeta.at ? Math.floor((Date.now() - scMeta.at) / DAY) : null;
 const scEvery = () => Math.max(1, num(shop.scEvery) || 3);
 const ageTxt = n => n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago';
-const scDue = () => { const a = scAge(); return (a === null || a >= scEvery()) && !(num(shop.scSnooze) > Date.now()); };
+const scDue = () => { if (window.lcPricesFromErp && window.lcPricesFromErp()) return false; const a = scAge(); return (a === null || a >= scEvery()) && !(num(shop.scSnooze) > Date.now()); };
 const _renderScCard6 = renderScCard; renderScCard = function () {
   _renderScCard6(); const c = $('sc-card'); if (!c) return; const a = scAge(), late = a !== null && a >= scEvery();
   c.querySelector('.h').insertAdjacentHTML('afterend', `<div style="margin-top:4px">${a === null ? '<span class="badge b-no">Not imported yet</span>' : `<span class="badge ${late ? 'b-no' : 'b-c'}">Updated ${esc(ageTxt(a))}</span>${late ? ' <span class="mu"– please import today’s price list</span>' : ''}`}</div>`);
@@ -2783,9 +2783,9 @@ async function scPull(meta) {
     if (meta.cchunks && accCan('costs')) try { for (let i = 0; i < meta.cchunks; i++) { const d = await F.getDoc(F.doc(db, 'shops', code, 'sincacost', 'c' + i)); JSON.parse(d.data().d).forEach(([id, p, a]) => cost.set(id, [p, a])); } } catch (e) { cost = new Map(); }
     rows.forEach(r => { const c = cost.get(String(r.id)); r.pur = c ? c[0] : 0; r.avg = c ? c[1] : 0; });
     SC = rows; scIndex(); await IDB.set('sinca', rows);
-    scMeta = { at: meta.at, n: meta.n, file: meta.file, v: meta.v, by: meta.by }; svl('so_sinca_meta', scMeta);
+    scMeta = { at: meta.at, n: meta.n, file: meta.file, v: meta.v, by: meta.by, src: meta.src || '' }; svl('so_sinca_meta', scMeta);
     renderScCard(); try { renderAll(); } catch (e) { }
-    toast('Price list updated' + (meta.by ? ' by ' + meta.by : '') + ' – ' + meta.n.toLocaleString('en-IN') + ' items');
+    if (meta.src !== 'erp') toast('Price list updated' + (meta.by ? ' by ' + meta.by : '') + ' – ' + meta.n.toLocaleString('en-IN') + ' items');
   } catch (e) { if (String(e.message) === 'changing') setTimeout(() => { _scBusy = false; scPull(meta); }, 4000); }
   _scBusy = false;
 }
@@ -3324,10 +3324,31 @@ async function erpState() {
   if (!ACC || !ACC.code) { ERP.link = null; return ERP; }
   try { const { F, db } = await authMods();
     const [l, st] = await Promise.all([F.getDoc(F.doc(db, 'shops', ACC.code, 'erpcfg', 'link')), F.getDoc(F.doc(db, 'shops', ACC.code, 'erpst', 'state'))]);
-    ERP.link = l.exists() ? l.data() : null; ERP.at = st.exists() ? st.data().at || 0 : 0; ERP.online = ERP.at > Date.now() - 3 * 60000;
+    ERP.link = l.exists() ? l.data() : null; ERP.at = st.exists() ? st.data().at || 0 : 0; ERP.online = ERP.at > Date.now() - 3 * 60000; window.LC_ERP_LINKED = !!ERP.link;
   } catch (e) { }
   return ERP;
 }
+/* 16 Dec 2026 (owner): with LO Connect ERP linked, the ERP is the shop's database here too. Its items, rates and stock arrive as
+   the shop price list (src 'erp', every 10 minutes), so there is nothing to import: no "price list is old / import" reminders,
+   no Import, Tally or reminder settings. Rates and stock are changed in the ERP. */
+(function () {
+  const fromErp = () => !!((typeof scMeta !== 'undefined' && scMeta && scMeta.src === 'erp') || window.LC_ERP_LINKED);
+  window.lcPricesFromErp = fromErp;
+  const _imp = scImport; scImport = async function () { if (fromErp()) { toast('Rates and stock come from LO Connect ERP – change them in the ERP'); return; } return _imp.apply(this, arguments); };
+  const _r = renderScCard; renderScCard = function () {
+    _r.apply(this, arguments); const c = $('sc-card'); if (!c || !fromErp()) return;
+    const imp = $('sc-in'); if (imp && imp.closest('label')) imp.closest('label').remove();
+    c.querySelectorAll('[data-a="tlSync"], a[href="tally-agent.zip"]').forEach(x => (x.closest('.mu') || x).remove());
+    const ev = $('sc-every'); if (ev && ev.closest('.row')) ev.closest('.row').remove();
+    c.querySelectorAll('.alert, .late').forEach(x => x.remove());
+    const sw = $('pl-sw'); if (sw && sw.parentElement) sw.parentElement.remove();
+    const sp = c.querySelector('.h .mu'); if (sp) sp.textContent = '· LO Connect ERP';
+    c.querySelectorAll(':scope > .mu').forEach(m => { if (/SincA, Tally|billing software/i.test(m.textContent) && !/items/.test(m.textContent)) m.remove(); });
+    const h = c.querySelector('.h'); if (h && !c.querySelector('.erp-src')) h.insertAdjacentHTML('afterend', '<div class="erp-src lc-notr" style="margin:6px 0 8px;padding:8px 10px;border-radius:10px;background:#ecfdf5;color:#065f46;font-weight:700;font-size:13.5px">' + ((window.lcLang && window.lcLang() === 'ml') ? '🖥 റേറ്റും സ്റ്റോക്കും LO Connect ERP-ൽ (ഷോപ്പ് PC) നിന്ന്, ഓരോ 10 മിനിറ്റിലും പുതുക്കും. റേറ്റോ സ്റ്റോക്കോ മാറ്റാൻ ERP-ൽ മാറ്റുക.' : '🖥 Rates and stock come from LO Connect ERP (shop PC), updated every 10 minutes. Change a rate or stock in the ERP.') + '</div>');
+  };
+  async function check() { try { if (typeof erpState === 'function') await erpState(); } catch (e) { } try { renderScCard(); renderEnqs(); } catch (e) { } }
+  setTimeout(check, 2500); setInterval(check, 10 * 60000);
+})();
 async function renderErpCard() {
   if (inClaude || !ACC) { const c0 = $('erp-card'); if (c0) c0.remove(); return; }
   let c = $('erp-card');
