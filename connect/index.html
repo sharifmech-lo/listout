@@ -3382,7 +3382,7 @@ window.loErp = { show: erpShow, unzip: erpUnzip };   // used by the screen tests
 /* ---------- quick jump on a long list (owner, 15 Dec 2026): ⬆ top, ⬇ bottom, at the middle of the right edge (no Rate & discount button – it covered the inputs) ---------- */
 (function () {
   const st = document.createElement('style');
-  st.textContent = '#qj{position:fixed;right:6px;top:50%;transform:translateY(-50%);z-index:9999;display:none;flex-direction:column;gap:10px}'
+  st.textContent = '#qj{display:none!important}#qj{position:fixed;right:6px;top:50%;transform:translateY(-50%);z-index:9999;display:none;flex-direction:column;gap:10px}'
     + '#qj button{border:0;border-radius:999px;min-height:0;width:42px;height:42px;background:rgba(255,255,255,.92);color:#0f172a;font-size:19px;box-shadow:0 3px 10px rgba(0,0,0,.22);cursor:pointer;padding:0}';
   document.head.appendChild(st);
   const box = document.createElement('div'); box.id = 'qj';
@@ -7045,5 +7045,6 @@ wrapAll();new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.n
   window.lxTrialInfo = info;
 })();
 </script>
+<script src="../lib/jump.js" defer></script>
 </body>
 </html>

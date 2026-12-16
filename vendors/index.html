@@ -2242,7 +2242,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v33';
+const APPV = 'v34';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
@@ -2469,5 +2469,6 @@ window.LOADS_CFG = {
   window.lxTrialInfo = info;
 })();
 </script>
+<script src="../lib/jump.js" defer></script>
 </body>
 </html>
