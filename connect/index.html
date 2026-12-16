@@ -6996,6 +6996,49 @@ body.desk-split #desk-empty{display:flex}
 }
 </style>
 <style>
+/* phones (16 Dec 2026): the header fits the screen – the buttons show only their icon, the shop name gets the room */
+html,body{overflow-x:hidden}
+body>header .hbtn .hi{display:none}
+@media (max-width:600px){
+ body>header .in{gap:5px}
+ body>header .in>div[style*="flex:1"]{flex:1 1 auto;min-width:90px}
+ body>header .hbtn{min-height:36px;min-width:38px;padding:5px 8px;font-size:17px;line-height:1}
+ body>header .hbtn .hl{display:none}
+ body>header .hbtn .hi{display:inline}
+ body>header h1{font-size:17px}
+ #lx-trial{font-size:10px!important;padding:2px 6px!important;margin-left:0!important}
+ #sync.on{max-width:24px;padding:3px 6px!important;text-overflow:clip}
+}
+</style>
+<script>
+(function () {
+  const ICON = { 'cost-eye': '', 'nt-btn': '🏪', 'pw-btn': '' };
+  function wrap(b, icon) {
+    if (!b || b.querySelector('.hl')) return;
+    const txt = [...b.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
+    if (!txt.length) return;
+    let ic = icon;
+    const first = txt[0];
+    if (!ic) { const m = first.textContent.trim().match(/^(\p{Extended_Pictographic}\uFE0F?|[⏻])/u); if (!m) return; ic = m[1]; first.textContent = first.textContent.replace(m[1], '').trim(); }
+    const hl = document.createElement('span'); hl.className = 'hl'; txt.forEach(n => hl.appendChild(n));
+    const hi = document.createElement('span'); hi.className = 'hi'; hi.textContent = ic;
+    b.prepend(hi); hi.after(hl); if (icon === '') hl.prepend(document.createTextNode(ic + ' '));
+  }
+  function run() {
+    const h = document.querySelector('body>header'); if (!h) return;
+    wrap(document.getElementById('cost-eye'), '');
+    wrap(document.getElementById('nt-btn'), '🏪');
+    wrap(h.querySelector('.hbtn[data-a="tab"][data-i="shop"]'), '⚙️');
+  }
+  function start() {
+    run();
+    const h = document.querySelector('body>header'); if (!h) return;
+    new MutationObserver(() => { clearTimeout(start._t); start._t = setTimeout(run, 30); }).observe(h, { childList: true, subtree: true, characterData: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<style>
 .biz-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
 .biz-row .t{flex:1 1 180px;display:flex;flex-direction:column}.biz-row .t small{color:var(--muted);font-size:12.5px}.biz-row .act{display:flex;gap:6px;flex-wrap:wrap}
 .perm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
