@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-1045">
+<meta name="lo-build" content="20261216-1240">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6104,7 +6104,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     c.innerHTML = `<div class="h">📲 Your shop QR – electricians connect in one scan</div>
       <div class="mu">Put it on your counter. An electrician or plumber scans it with the phone camera: ListOut opens (and installs), your shop is saved in it, and their lists come straight to your Inbox – no searching, no access code.</div>
       <div id="qr-box" style="width:180px;margin:10px auto"></div><div class="mu" style="text-align:center;word-break:break-all;font-size:12px">${esc(link())}</div>
-      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn bp" id="qr-print" style="flex:1">🖨 Print table card</button><button class="btn bo" id="qr-share" style="flex:1">Share link</button></div>`;
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn bp" id="qr-print" style="flex:1">📄 Table card (PDF)</button><button class="btn bo" id="qr-share" style="flex:1">Share link</button></div>`;
     loadQR().then(() => { const b = $('qr-box'); if (b) b.innerHTML = svg(link(), 180); }).catch(() => { });
   }
   // the table card opens over the app (no pop-up), with its own Print button; printing shows only the card
@@ -6123,16 +6123,35 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
       #qrprint .s{font-size:4.6mm;font-weight:800}#qrprint .ml{font-size:4.2mm;margin-top:2mm;line-height:1.45}#qrprint .st{display:flex;gap:3mm;margin-top:4mm;font-size:3.3mm;text-align:left}#qrprint .st div{flex:1;background:#fff8e1;border-radius:3mm;padding:2mm}
       #qrprint .ft{background:#111;color:#fff;text-align:center;font-size:3.2mm;padding:2.5mm}
       @media print{@page{size:A5 portrait;margin:8mm} body>*:not(#qrprint){display:none!important} #qrprint{position:static;background:#fff;padding:0;overflow:visible} #qrprint .np{display:none}}
+      #qrprint .np{flex-wrap:wrap}
       </style>
-      <div class="np"><button type="button" onclick="print()">🖨 Print</button><button type="button" class="x" id="qrprint-x">Close</button></div>
-      <div class="c"><div class="top"><div class="lgs">${logo('../icons/icon-192.png', 'ListOut')}${logo('icons/icon-192.png', 'LO Connect')}${logo('../vendors/icons/icon-192.png', 'ListOut Vendors')}</div><div class="k">ListOut CONNECTED SHOP</div></div>
+      <div class="np"><button type="button" id="qrprint-dl">⬇ Download PDF</button>${shareOk() ? '<button type="button" id="qrprint-sh">📤 Share PDF</button>' : ''}<button type="button" class="x" id="qrprint-x">Close</button></div>
+      <div class="c"><div class="top"><div class="lgs">${logo('../icons/icon-192.png', 'ListOut')}${logo('icons/icon-192.png', 'LO Connect')}${logo('../vendors/icons/icon-192.png', 'ListOut Vendors')}</div><div class="k">LISTOUT CONNECTED SHOP</div></div>
       <div class="mid"><div class="sh">${esc(shop.name || '')}</div><div class="pl">${esc([shop.place, shop.phone].filter(Boolean).join(' · '))}</div>
       <div class="qr">${svg(link(), 280)}</div>
       <div class="s">Scan with your phone camera – send your material list straight to us</div>
-      <div class="ml">ഫോൺ ക്യാമറ കൊണ്ട് സ്കാൻ ചെയ്യൂ – നിങ്ങളുടെ മെറ്റീരിയൽ ലിസ്റ്റ് നേരെ ഞങ്ങൾക്ക്, ക്വട്ടേഷൻ നിങ്ങളുടെ ഫോണിൽ</div>
-      <div class="st"><div><b>1 · Scan</b><br>ListOut opens / installs</div><div><b>2 · Make your list</b><br>items, brands, quantity</div><div><b>3 · Send</b><br>get our quotation fast</div></div></div>
+      <div class="ml">ഫോൺ ക്യാമറ കൊണ്ട് സ്കാൻ ചെയ്യൂ – നിങ്ങളുടെ മെറ്റീരിയൽ ലിസ്റ്റ് നേരെ ഞങ്ങൾക്ക്, ക്വട്ടേഷൻ നിങ്ങളുടെ ഫോണിൽ</div></div>
       <div class="ft">ListOut · LO Connect · ListOut Vendors – electricians, shops and distributors, connected</div></div>`;
     document.body.appendChild(o); o.querySelector('#qrprint-x').onclick = () => o.remove();
+    // owner (16 Dec 2026): the card as a PDF to download or share, not "Print"
+    o.querySelector('#qrprint-dl').onclick = () => cardPdf(o, false);
+    const sh = o.querySelector('#qrprint-sh'); if (sh) sh.onclick = () => cardPdf(o, true);
+  }
+  function shareOk() { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } }
+  async function cardPdf(o, share) {
+    const el = o.querySelector('.c'), name = ('ListOut shop QR ' + (shop.name || '')).replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
+    try {
+      toast('Making the PDF…');
+      if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+      if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+      const cv = await window.html2canvas(el, { scale: 3, backgroundColor: '#ffffff', useCORS: true });
+      const d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a5' }), W = 148, H = 210, m = 8;
+      let w = W - 2 * m, h = w * cv.height / cv.width; if (h > H - 2 * m) { h = H - 2 * m; w = h * cv.width / cv.height; }
+      d.addImage(cv.toDataURL('image/jpeg', 0.95), 'JPEG', (W - w) / 2, m, w, h);
+      const blob = d.output('blob');
+      if (share) { try { await navigator.share({ files: [new File([blob], name, { type: 'application/pdf' })], title: shop.name || 'Shop QR' }); } catch (e) { if (e && e.name !== 'AbortError') { await saveFile(name, blob); toast('PDF saved'); } } }
+      else { await saveFile(name, blob); toast('PDF saved – ' + name); }
+    } catch (e) { toast('Could not make the PDF – check the internet and try again'); }
   }
   document.addEventListener('click', ev => {
     const t = ev.target; if (!t) return;
