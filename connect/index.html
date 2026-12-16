@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-2010">
+<meta name="lo-build" content="20261216-2030">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6100,7 +6100,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     return SC.some(r => re.test(String(r.name || '').toLowerCase()));
   }
   function bpLines(e) {
-    return e.items.map((it, i) => ({ it, i })).filter(({ it }) => { const b = it.brandWas || it.brand; return b && !/\bpatta\s*clamp/i.test(it.name || '') && !/^(any|no brand|-)$/i.test(b) && !keptBrand(b); });
+    return e.items.map((it, i) => ({ it, i })).filter(({ it }) => { const b = it.brandWas || it.brand; return b && !/\b(clamps?|wall\s*plugs?|rawl\s*plugs?|screws?|nails?|cable\s*ties?|u[\s-]*bolt|nut|washer|teflon|thread\s*seal)\b/i.test(it.name || '') && !/^(any|no brand|-)$/i.test(b) && !keptBrand(b); });
   }
   let BP = {};
   function card(e) {
