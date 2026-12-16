@@ -15145,7 +15145,7 @@ function lxSentDone() { const t = lxClearAfterSend(); try { showSent(); } catch 
   if (sec) {
    sec.t = 'Row DB (3 Phase)';
    const r = sec.rows.find(x => x.k === 'flexi'); r.name = 'Row DB'; r.alias = 'row db flexi flexy tier db'; r.tiles = ['12 Module', '14 Module', '16 Module', '18 Module'];
-   const o = r.out; r.out = c => { const e = o(c); e.name = String(e.name).replace(/^(?:Row \/ )?Flexi DB/, 'Row DB');   // "Row DB" only (owner, 16 Dec 2026) return e; };
+   const o = r.out; r.out = c => { const e = o(c); e.name = String(e.name).replace(/^(?:Row \/ )?Flexi DB/, 'Row DB'); return e; };   // "Row DB" only (owner, 16 Dec 2026)
   }
  } catch (e) { }
 })();
