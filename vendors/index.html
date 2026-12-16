@@ -1416,7 +1416,7 @@ LF1: offer / new products / order-day list (you → shops)
 const SZ = { sq: ['0.75 sqmm', '1 sqmm', '1.5 sqmm', '2.5 sqmm', '4 sqmm', '6 sqmm'], in: ['1/2"', '3/4"', '1"', '1 1/4"', '1 1/2"', '2"'], cond: ['20 mm', '25 mm', '32 mm'], swr: ['75 mm', '110 mm', '160 mm'], scr: ['3/4"', '1"', '1 1/4"', '1 1/2"', '2"', '2 1/2"', '3"'], plug: ['5 mm', '6 mm', '7 mm', '8 mm', '10 mm', '12 mm', '14 mm'] };
 const CAT = [
  { id: 'el', n: 'Electrical', subs: [
-  { id: 'el-wire', n: 'Wires & cables', hsn: '8544', brands: ['Polycab', 'Finolex', 'Havells', 'RR Kabel', 'KEI', 'V-Guard', 'Anchor', 'Great White'], items: [
+  { id: 'el-wire', n: 'Wires & cables', hsn: '8544', brands: ['Polycab', 'Finolex', 'Havells', 'RR Kabel', 'KEI', 'V-Guard', 'Anchor', 'Great White', 'GEFTEN', 'Luker', 'Apar'], items: [
    ['FR house wire 90 m', 'Coil', SZ.sq], ['FRLS house wire 90 m', 'Coil', SZ.sq], ['ZHFR house wire 90 m', 'Coil', ['1 sqmm', '1.5 sqmm', '2.5 sqmm', '4 sqmm']], ['Multi-core flexible cable', 'Mtr', ['2 core 0.75 sqmm', '2 core 1 sqmm', '3 core 1.5 sqmm', '3 core 2.5 sqmm', '4 core 4 sqmm']],
    ['Armoured cable', 'Mtr', ['2 core 4 sqmm', '2 core 6 sqmm', '4 core 10 sqmm', '4 core 16 sqmm']], ['Submersible flat cable', 'Mtr', ['3 core 1.5 sqmm', '3 core 2.5 sqmm', '3 core 4 sqmm']], ['LAN cable CAT6 305 m', 'Box', ['']], ['TV coaxial cable 90 m', 'Coil', ['RG6', 'RG59']]] },
   { id: 'el-sw', n: 'Switches & sockets', hsn: '8536', brands: ['Anchor', 'Legrand', 'Havells', 'Schneider', 'GM', 'Great White', 'Goldmedal', 'L&T'], items: [
@@ -2274,7 +2274,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v36';
+const APPV = 'v37';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

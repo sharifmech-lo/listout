@@ -2257,7 +2257,7 @@ const CATALOG = [
  { id:'el-p-fit', cat:'Electrical', subCat:'Conduit Fittings', secGroup:'Electrical Conduit Fittings', name:'PVC Conduit Fittings', ml:'ബെൻഡ് / ടീ / കപ്ലർ / എൽബോ', unit:'Nos', brands:['-'], sizes:['-'], sbPanel:'fit', defaultQty:0 },
  { id:'el-box', cat:'Electrical', subCat:'Switch Boxes', secGroup:'📦 Metal Box', name:'Modular Metal Box', ml:'മെറ്റൽ ബോക്സ് (GI / SS)', unit:'Nos', brands:['GM','Gold Medal','Polycab','Legrand','Schneider'], sizes:['2MD','3MD','4MD','6MD','8MD','12MD','16MD','18MD'], boxMaterials:['GI','SS'], defaultQty:0 },
  { id:'el-cobox', cat:'Electrical', subCat:'Switch Boxes', secGroup:'📦 Metal Box', name:'Co-Box (PVC Concealed Box)', ml:'കോ-ബോക്സ്', unit:'Nos', brands:['Cawin','Imco','Best','Non Brand'], sizes:['3x3','4x4','6x3','7x3.5','8x6'], boxMaterials:['Hole','Plain'], boxMatLabel:'Type (Hole / Plain)', defaultQty:0 },
- { id:'el-wire', cat:'Electrical', subCat:'Wires & Cables', secGroup:'🧵 Electrical Wires & Cables', name:'FR / FRLS Copper Wire (90m)', ml:'വയർ കോയിൽ', unit:'Coils', brands:['RR Kabel','Polycab','Apar','V-Guard','GEFTEN','Finolex'], sizes:['1.0 sqmm','1.5 sqmm','2.5 sqmm','4.0 sqmm','6.0 sqmm'], wireGridCard:true, defaultQty:0 },
+ { id:'el-wire', cat:'Electrical', subCat:'Wires & Cables', secGroup:'🧵 Electrical Wires & Cables', name:'FR / FRLS Copper Wire (90m)', ml:'വയർ കോയിൽ', unit:'Coils', brands:['RR Kabel','Polycab','Apar','V-Guard','GEFTEN','Luker','Finolex'], sizes:['1.0 sqmm','1.5 sqmm','2.5 sqmm','4.0 sqmm','6.0 sqmm'], wireGridCard:true, defaultQty:0 },
  { id:'el-t-cable', cat:'Electrical', subCat:'Wires & Cables', secGroup:'🧵 Electrical Wires & Cables', name:'Multi Core & UG Cables', ml:'മൾട്ടി കോർ / സബ്മേഴ്സിബിൾ / UG കേബിൾ', unit:'Meters', brands:['-'], sizes:['-'], tplOpen:'cables', tplDesc:'Round multi core (2/3/4 core) • Submersible flat • UG armoured (Aluminium / Copper)', defaultQty:0 },
  { id:'el-t-cableacc', cat:'Electrical', subCat:'Cable Accessories', secGroup:'🔩 Cable Accessories', name:'Cable Glands & Lugs', ml:'കേബിൾ ഗ്ലാൻഡ് / ലഗ്', unit:'Nos', brands:['-'], sizes:['-'], tplOpen:'cableacc', tplDesc:'Cable gland • Copper / Aluminium / Bi-metallic lug • Banana socket • Ring / Fork lug • Ferrules', defaultQty:0 },
  { id:'el-lug', cat:'Electrical', subCat:'Accessories', secGroup:'🔩 Cable Accessories', name:'Copper Lug (Copper Socket)', ml:'കോപ്പർ സോക്കറ്റ്', unit:'Nos', brands:[''], noCustomBrand:true, noBrand:true, sizes:['1.5 sq mm','2.5 sq mm','4 sq mm','6 sq mm','10 sq mm','16 sq mm','25 sq mm'], defaultQty:0 },
@@ -4595,7 +4595,7 @@ const SPRAY_COLOURS = ['Red','Orange','Yellow','Blue','Green','White','Black'];
 const DRILL_BIT_SIZES = [[5,[110,160]],[6,[110,160]],[8,[110,160,210]],[10,[160,210]],[12,[210,310]],[14,[210,310]],[16,[210,310]],[18,[210,310]],[20,[210,310]],[22,[210,310]],[25,[210,310]]];
 const HAMMER_BITS = ['6 × 110 mm', ...DRILL_BIT_SIZES.flatMap(([d, ls]) => ls.map(l => `${d} × ${l} mm`)).filter(x => x !== '6 × 110 mm')];
 const LUG_BRANDS = ['Dowells','Jainson','Comet','Non Brand'];
-const CABLE_BRANDS = ['Polycab','Finolex','RR Kabel','Havells','KEI','V-Guard'];
+const CABLE_BRANDS = ['Polycab','Finolex','RR Kabel','Havells','KEI','V-Guard','Apar','GEFTEN','Luker'];
 const DB_WAYS = {
  'SPN DB': ['4 Way','6 Way','8 Way','10 Way','12 Way','14 Way','16 Way','18 Way','20 Way'],
  'TPN DB': ['4 Way','6 Way','8 Way','12 Way'],
