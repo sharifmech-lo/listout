@@ -130,6 +130,11 @@ function codeMsg(c) {
   return `Hello ${nm},\nYour LO Connect shop ID${c.name ? ' for *' + c.name + '*' : ''}: *${f}*\n\nOpen this link on your phone, check the details, add your email and a password:\n${BASE}connect/#inv=${f}\n\nElectricians' lists will then come straight to your shop.\n– ${ME.name}, ListOut`;
 }
 
+// Categories and brands the shop sells (17 Dec 2026): the same list as the vendor form; staff add what is missing.
+const CAT = [["Electrical",[["Wires & cables",["Polycab","Finolex","Havells","RR Kabel","KEI","V-Guard","Anchor","Great White"]],["Switches & sockets",["Anchor","Legrand","Havells","Schneider","GM","Great White","Goldmedal","L&T"]],["Switchgear & DBs",["Havells","Legrand","Schneider","L&T","ABB","Siemens","Hager","Indo Asian"]],["Lighting",["Philips","Havells","Syska","Wipro","Crompton","Bajaj","Surya","Orient"]],["Fans",["Havells","Crompton","Orient","Usha","Bajaj","Atomberg","V-Guard","Polycab"]],["Conduits & accessories",["Precision","AKG","Finolex","Polycab","Supreme","Sudhakar"]],["Earthing & accessories",["Polycab","Havells","Anchor","Steelgrip","3M","Dowells"]]]],["Plumbing",[["CPVC pipes & fittings",["Astral","Ashirvad","Supreme","Finolex","Prince","Ajay","Kisan"]],["uPVC pipes & fittings",["Astral","Supreme","Finolex","Prince","Ashirvad"]],["SWR & drainage",["Supreme","Astral","Finolex","Prince","Ashirvad"]],["PVC pressure pipes",["Finolex","Supreme","Kisan","Prince","Ori-Plast"]],["GI pipes & fittings",["Tata","Jindal","Apollo","Surya"]],["Valves",["Zoloto","Sant","Leader","Astral","Ashirvad"]],["Water tanks",["Sintex","Supreme","Vectus","Plasto","Penguin"]],["Pumps",["Crompton","Kirloskar","CRI","Texmo","V-Guard","Lubi","Havells"]],["Plumbing accessories",["Astral","Ashirvad","Pidilite","Unik"]]]],["Sanitary",[["Sanitary fittings (taps, CP fittings)",["Jaquar","Hindware","Parryware","Cera","Essco","Kohler","Johnson"]],["Sanitary ware (WC, basins, urinals)",["Hindware","Parryware","Cera","Jaquar","Kohler","Johnson","Somany","Neycer"]]]],["Hardware",[["Wood cutting blades",["Golden Bullet","Bosch","Cobra","Makita","DeWalt","Taparia"]],["Metal cutting blades",["UV","Golden Bullet","Norton","Bosch","Cumi","DeWalt"]],["Concrete cutting blades",["Omibia","Dadson","Golden Bullet","Norton","Bosch","Makita"]],["Screws",["Local","Nettlefolds","Ebco","Hettich","Hilti","Fischer"]],["Wall plugs",["Local","Fischer","Hilti","Ebco"]],["Fasteners & anchors",["Fischer","Hilti","Unbrako","Nettlefolds","Generic"]],["Hand tools",["Taparia","Stanley","Bosch","Jhalani","Pye"]],["Power tools",["Bosch","Makita","DeWalt","Stanley","Dongcheng","Black+Decker"]],["Adhesives & sealants",["Pidilite","Anabond","Araldite","3M","Dr. Fixit"]],["Door & furniture fittings",["Godrej","Hettich","Ebco","Dorset","Europa","Link"]]]]];
+const XK = 'fm_xcat';   // categories / brands this phone added before, offered again on the next shops
+const xGet = () => { try { return JSON.parse(localStorage.getItem(XK) || '[]'); } catch (e) { return []; } };
+const xAdd = (g, c, b) => { const L = xGet(); let x = L.find(y => y.g === g && y.c === c); if (!x) { x = { g, c, b: [] }; L.push(x); } (b || []).forEach(n => { if (!x.b.some(y => y.toLowerCase() === n.toLowerCase())) x.b.push(n); }); try { localStorage.setItem(XK, JSON.stringify(L.slice(-80))); } catch (e) { } };
 const OPEN = new Set();
 let ME = null, VISITS = [], ROUTES = [], CODES = [], V = null, TAB = 'route', CF = '';
 
@@ -293,6 +298,7 @@ const opt = (list, sel) => '<option value="">–</option>' + list.map(x => `<opt
 const phBox = (k, t) => `<div><label>${t}</label><div class="ph"><img id="ph-${k}" alt="" ${V.photos && V.photos[k] ? `src="${V.photos[k]}"` : 'hidden'}><label class="btn bo" style="margin:0">📷<input type="file" accept="image/*" capture="environment" data-ph="${k}" hidden></label></div></div>`;
 function form(v, pre) {
   V = v ? JSON.parse(JSON.stringify(v)) : { shop: { trade: [] }, staff: {}, people: [], sw: {}, biz: {}, photos: {} };
+  V.cats = JSON.parse(JSON.stringify((V.biz && V.biz.cats) || []));
   pre = pre || {}; if (pre.route) V.route = pre.route; if (!v) { V.shop.name = pre.name || ''; V.shop.place = pre.place || ''; V.shop.phone = pre.phone || ''; }
   const s = V.shop || {}, st = V.staff || {}, w = V.sw || {}, bz = V.biz || {}, dt = w.data || {};
   $('home').hidden = true; $('tabs').hidden = true; const f = $('form'); f.hidden = false; scrollTo(0, 0);
@@ -337,6 +343,11 @@ function form(v, pre) {
    <div class="g3"><div><label>Electricians <small>(regular)</small></label><input id="b-elec" inputmode="numeric" value="${esc(bz.elec ?? (bz.pros && bz.plum == null ? bz.pros : ''))}"></div><div><label>Plumbers</label><input id="b-plum" inputmode="numeric" value="${esc(bz.plum ?? '')}"></div><div><label>Contractors</label><input id="b-contr" inputmode="numeric" value="${esc(bz.contr ?? '')}"></div></div>
    <label>How do they send material lists now?</label>${chips('how', HOW, bz.how || [], true)}
   </div>
+  <div class="card"><h3>📦 What they sell · കാറ്റഗറി, ബ്രാൻഡുകൾ</h3>
+   <div class="mu">Open a group, tap the brands they keep. Not in the list? Use <b>＋ Add your brand</b> or <b>＋ Add category</b>.</div>
+   <div id="cats"></div>
+   <button type="button" class="btn bo w" id="cat-new" style="margin-top:10px">＋ Add category</button>
+  </div>
   <div class="card"><h3>🎯 Interest and next step · താൽപര്യം</h3>
    <label>Willing to use LO Connect?</label>${chips('willing', WILL, bz.willing)}
    <label>Interest</label>${chips('interest', ['Hot', 'Warm', 'Cold'], V.interest ? V.interest[0].toUpperCase() + V.interest.slice(1) : '', false, true)}
@@ -346,7 +357,7 @@ function form(v, pre) {
   <div class="card"><h3>📷 Shop photo</h3><div class="g2">${phBox('shop', 'Shop front')}</div></div>
   <div class="card" id="inv-card"><h3>🔑 LO Connect and codes</h3><div id="inv-box"></div></div>
   <div class="bar"><button class="btn bo" id="f-back">← Back</button><button class="btn bp" id="f-save">Save visit</button></div>`;
-  drawPeople(); total(); drawInv();
+  drawPeople(); total(); drawInv(); drawCats();
   f.querySelectorAll('[data-chips]').forEach(g => g.addEventListener('click', ev => { const b = ev.target.closest('.chip'); if (!b) return; if (g.dataset.multi === '1') b.classList.toggle('on'); else { const on = b.classList.contains('on'); g.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); if (!on) b.classList.add('on'); } }));
   ['s-own', 's-mgr', 's-acc', 's-sal', 's-oth'].forEach(id => $(id).addEventListener('input', total));
   $('p-add').onclick = () => { readPeople(); V.people.push({ role: 'Sales', name: '', phone: '' }); drawPeople(); };
@@ -354,7 +365,52 @@ function form(v, pre) {
   f.querySelectorAll('[data-ph]').forEach(i => i.onchange = () => i.files[0] && photo(i.dataset.ph, i.files[0]));
   $('f-back').onclick = () => { if (!V.id && $('f-name').value.trim() && !confirm('Leave without saving?')) return; home(); };
   $('f-save').onclick = save;
+  $('cat-new').onclick = () => catNew('');
   if (!s.lat && !v && navigator.geolocation) takeLoc();
+}
+/* What they sell: V.cats = [{ g: group, c: category, b: [brands], on: sells it, own: category added by staff, nb: [brands added by staff] }] */
+function catList() {
+  const L = CAT.map(([g, subs]) => ({ g, subs: subs.map(([c, b]) => ({ c, b: b.slice() })) }));
+  const put = (g, c, b, own) => { let G = L.find(x => x.g.toLowerCase() === g.toLowerCase()); if (!G) { G = { g, subs: [], own: true }; L.push(G); } let S = G.subs.find(x => x.c.toLowerCase() === c.toLowerCase()); if (!S) { S = { c, b: [], own }; G.subs.push(S); } b.forEach(n => { if (!S.b.some(y => y.toLowerCase() === n.toLowerCase())) S.b.push(n); }); };
+  xGet().forEach(x => put(x.g, x.c, x.b, true));
+  (V.cats || []).forEach(x => put(x.g, x.c, x.b, !!x.own));
+  return L;
+}
+const catOf = (g, c) => (V.cats || []).find(x => x.g === g && x.c === c);
+const isStd = (g, c, b) => { const G = CAT.find(x => x[0] === g), S = G && G[1].find(x => x[0] === c); return b == null ? !!S : !!(S && S[1].some(y => y.toLowerCase() === b.toLowerCase())); };
+function drawCats() {
+  const box = $('cats'); if (!box) return; V.cats = V.cats || [];
+  const open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.g));
+  box.innerHTML = catList().map(G => { const n = V.cats.filter(x => x.g === G.g && (x.on || x.b.length)).length;
+    return `<details data-g="${esc(G.g)}" ${open.has(G.g) || n ? 'open' : ''} style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:8px"><summary style="font-weight:800;cursor:pointer">${esc(G.g)} ${n ? `<span class="tag ok">${n}</span>` : ''}${G.own ? ' <span class="tag y">new</span>' : ''}</summary>
+     ${G.subs.map(S => { const x = catOf(G.g, S.c), on = x && (x.on || x.b.length);
+       return `<div style="padding:8px 0;border-top:1px solid var(--line)"><button type="button" class="chip ${on ? 'on' : ''}" data-cat="${esc(G.g)}|${esc(S.c)}" style="border-radius:10px">${on ? '✓ ' : ''}${esc(S.c)}</button>${S.own || !isStd(G.g, S.c) ? ' <span class="tag y">new</span>' : ''}
+        <div class="chips" style="margin-top:6px">${S.b.map(b => `<button type="button" class="chip ${x && x.b.includes(b) ? 'on' : ''}" data-br="${esc(G.g)}|${esc(S.c)}|${esc(b)}" style="font-size:13px;padding:5px 10px">${esc(b)}</button>`).join('')}<button type="button" class="chip" data-nb="${esc(G.g)}|${esc(S.c)}" style="font-size:13px;padding:5px 10px;border-style:dashed;color:var(--o)">＋ Add your brand</button></div></div>`; }).join('')}
+     <button type="button" class="btn bo bs" data-nc="${esc(G.g)}" style="margin-top:6px">＋ Add category in ${esc(G.g)}</button></details>`; }).join('');
+  const get = (g, c) => { let x = catOf(g, c); if (!x) { x = { g, c, b: [], on: false }; if (!isStd(g, c)) x.own = true; V.cats.push(x); } return x; };
+  box.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { const [g, c] = b.dataset.cat.split('|'), x = get(g, c); x.on = !(x.on || x.b.length); if (!x.on) x.b = []; drawCats(); });
+  box.querySelectorAll('[data-br]').forEach(b => b.onclick = () => { const [g, c, n] = b.dataset.br.split('|'), x = get(g, c); x.b = x.b.includes(n) ? x.b.filter(y => y !== n) : x.b.concat(n); x.on = true; drawCats(); });
+  box.querySelectorAll('[data-nb]').forEach(b => b.onclick = () => { const [g, c] = b.dataset.nb.split('|'); catNew(g, c); });
+  box.querySelectorAll('[data-nc]').forEach(b => b.onclick = () => catNew(b.dataset.nc));
+}
+function catNew(g, c) {
+  const groups = catList().map(G => G.g), brandOnly = !!c;
+  const m = sheet(brandOnly ? 'Add your brand' : 'Add category', `${brandOnly ? `<div class="mu">${esc(g)} → <b>${esc(c)}</b></div>` : `
+    <label>Group</label><select id="cn-g">${groups.map(x => `<option ${x === g ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="__new">＋ New group…</option></select>
+    <input id="cn-gn" placeholder="New group, e.g. Paints, Solar, Tiles" hidden style="margin-top:6px">
+    <label>Category name</label><input id="cn-c" placeholder="e.g. Solar inverters, Emulsion paints">`}
+    <label>Brand${brandOnly ? '' : 's they keep'} <small>(comma between)</small></label><input id="cn-b" placeholder="e.g. Luminous, Microtek">
+    <button class="btn bp w" id="cn-go" style="margin-top:12px">Add</button>`);
+  const gs = m.querySelector('#cn-g'); if (gs) gs.onchange = () => { m.querySelector('#cn-gn').hidden = gs.value !== '__new'; };
+  m.querySelector('#cn-go').onclick = () => {
+    const G = brandOnly ? g : (gs.value === '__new' ? m.querySelector('#cn-gn').value.trim() : gs.value), C = brandOnly ? c : m.querySelector('#cn-c').value.trim();
+    const B = m.querySelector('#cn-b').value.split(/[,;\n]+/).map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean).map(x => x.slice(0, 40));
+    if (!G || !C) { toast('Type the group and the category'); return; } if (brandOnly && !B.length) { toast('Type the brand'); return; }
+    V.cats = V.cats || []; let x = (V.cats || []).find(y => y.g.toLowerCase() === G.toLowerCase() && y.c.toLowerCase() === C.toLowerCase());
+    if (!x) { x = { g: G, c: C, b: [], on: true }; if (!isStd(G, C)) x.own = true; V.cats.push(x); }
+    x.on = true; B.forEach(n => { if (!x.b.some(y => y.toLowerCase() === n.toLowerCase())) { x.b.push(n); if (!isStd(x.g, x.c, n)) (x.nb = x.nb || []).push(n); } });
+    xAdd(x.g, x.c, B); m.remove(); drawCats(); toast('Added – it is shown as “new” to the admin');
+  };
 }
 function total() { $('s-tot').value = ['s-own', 's-mgr', 's-acc', 's-sal', 's-oth'].reduce((s, id) => s + num($(id).value), 0) || ''; }
 function drawPeople() {
@@ -389,7 +445,7 @@ function collect() {
     staff: { owners: n('s-own'), managers: n('s-mgr'), accounts: n('s-acc'), sales: n('s-sal'), others: n('s-oth') },
     people: V.people.filter(p => p.name || p.phone).slice(0, 20), pcs: n('d-pc'), mobiles: n('d-mob'),
     sw: { billing: g('w-bill'), acct: g('w-acct'), other: g('w-other').slice(0, 80), where: chipVal('where'), years: n('w-years'), cost: n('w-cost'), plan: chipVal('plan'), pyears: n('w-pyears'), users: n('w-users'), extra: n('w-extra'), extrat: g('w-extrat').slice(0, 120), dealer: g('w-dealer').slice(0, 120), api: chipVal('api'), data: Object.fromEntries(DROWS.map(([k]) => [k, chipVal('d-' + k, true)])), note: g('w-note').slice(0, 300) },
-    biz: { bills: g('b-bills'), turnover: g('b-turn'), elec, plum, contr: n('b-contr'), pros: elec == null && plum == null ? null : (elec || 0) + (plum || 0), how: chipVal('how', true), willing: chipVal('willing') },
+    biz: { cats: (V.cats || []).filter(x => x.b.length || x.on).slice(0, 80), bills: g('b-bills'), turnover: g('b-turn'), elec, plum, contr: n('b-contr'), pros: elec == null && plum == null ? null : (elec || 0) + (plum || 0), how: chipVal('how', true), willing: chipVal('willing') },
     interest: chipVal('interest').toLowerCase(), next: g('n-next'), notes: g('n-notes').slice(0, 1500), photos: V.photos || {}
   };
 }
