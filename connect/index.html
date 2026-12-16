@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-1240">
+<meta name="lo-build" content="20261216-1250">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6120,7 +6120,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
       #qrprint .top{background:#f5b301;padding:5mm 4mm 4mm;text-align:center}#qrprint .lgs{display:flex;justify-content:center;gap:7mm}#qrprint .lg{display:flex;flex-direction:column;align-items:center;gap:1.5mm;font-size:3.2mm;font-weight:800}#qrprint .lg img{width:15mm;height:15mm;border-radius:3.5mm;background:#fff}
       #qrprint .k{font-size:6.2mm;font-weight:900;margin-top:3mm}#qrprint .mid{padding:5mm 6mm;text-align:center}
       #qrprint .sh{font-size:7.5mm;font-weight:900;line-height:1.15}#qrprint .pl{font-size:4mm;color:#444;margin-top:1mm}#qrprint .qr{width:72mm;max-width:80%;margin:5mm auto 3mm}#qrprint .qr svg{width:100%;height:auto;display:block}
-      #qrprint .s{font-size:4.6mm;font-weight:800}#qrprint .ml{font-size:4.2mm;margin-top:2mm;line-height:1.45}#qrprint .st{display:flex;gap:3mm;margin-top:4mm;font-size:3.3mm;text-align:left}#qrprint .st div{flex:1;background:#fff8e1;border-radius:3mm;padding:2mm}
+      #qrprint .s{font-size:4.6mm;font-weight:900;text-transform:uppercase;letter-spacing:.2mm}#qrprint .wa{display:flex;align-items:center;gap:4mm;margin-top:4mm;padding:3mm;border:0.6mm solid #25d366;border-radius:4mm;text-align:left}#qrprint .wa .wq{width:24mm;flex:0 0 24mm}#qrprint .wa .wq svg{width:100%;height:auto;display:block}#qrprint .wa b{display:block;font-size:4mm;text-transform:uppercase}#qrprint .wa span{font-size:3.6mm}#qrprint .ft{text-transform:uppercase}#qrprint .ml{font-size:4.2mm;margin-top:2mm;line-height:1.45}#qrprint .st{display:flex;gap:3mm;margin-top:4mm;font-size:3.3mm;text-align:left}#qrprint .st div{flex:1;background:#fff8e1;border-radius:3mm;padding:2mm}
       #qrprint .ft{background:#111;color:#fff;text-align:center;font-size:3.2mm;padding:2.5mm}
       @media print{@page{size:A5 portrait;margin:8mm} body>*:not(#qrprint){display:none!important} #qrprint{position:static;background:#fff;padding:0;overflow:visible} #qrprint .np{display:none}}
       #qrprint .np{flex-wrap:wrap}
@@ -6130,13 +6130,17 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
       <div class="mid"><div class="sh">${esc(shop.name || '')}</div><div class="pl">${esc([shop.place, shop.phone].filter(Boolean).join(' · '))}</div>
       <div class="qr">${svg(link(), 280)}</div>
       <div class="s">Scan with your phone camera – send your material list straight to us</div>
-      <div class="ml">ഫോൺ ക്യാമറ കൊണ്ട് സ്കാൻ ചെയ്യൂ – നിങ്ങളുടെ മെറ്റീരിയൽ ലിസ്റ്റ് നേരെ ഞങ്ങൾക്ക്, ക്വട്ടേഷൻ നിങ്ങളുടെ ഫോണിൽ</div></div>
+      <div class="ml">ഫോൺ ക്യാമറ കൊണ്ട് സ്കാൻ ചെയ്യൂ – നിങ്ങളുടെ മെറ്റീരിയൽ ലിസ്റ്റ് നേരെ ഞങ്ങൾക്ക്, ക്വട്ടേഷൻ നിങ്ങളുടെ ഫോണിൽ</div>
+      ${waNo() ? `<div class="wa"><div class="wq">${svg(waLink(), 120)}</div><div><b>No app? Send it on WhatsApp</b><span>ആപ്പ് ഇല്ലേ? ലിസ്റ്റ് WhatsApp-ൽ അയക്കൂ: <b style="display:inline;text-transform:none">${esc(waNo())}</b></span></div></div>` : ''}</div>
       <div class="ft">ListOut · LO Connect · ListOut Vendors – electricians, shops and distributors, connected</div></div>`;
     document.body.appendChild(o); o.querySelector('#qrprint-x').onclick = () => o.remove();
     // owner (16 Dec 2026): the card as a PDF to download or share, not "Print"
     o.querySelector('#qrprint-dl').onclick = () => cardPdf(o, false);
     const sh = o.querySelector('#qrprint-sh'); if (sh) sh.onclick = () => cardPdf(o, true);
   }
+  // owner (16 Dec 2026): someone without ListOut sends the list to the shop's WhatsApp; the shop pastes it in Attach / LO Connect to convert it
+  function waNo() { return String(shop.wa || shop.whatsapp || shop.phone || '').replace(/\D/g, '').slice(-10); }
+  function waLink() { return 'https://wa.me/91' + waNo() + '?text=' + encodeURIComponent('Material list for ' + (shop.name || 'your shop') + ':\n'); }
   function shareOk() { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } }
   async function cardPdf(o, share) {
     const el = o.querySelector('.c'), name = ('ListOut shop QR ' + (shop.name || '')).replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
