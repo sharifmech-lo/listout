@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-2000">
+<meta name="lo-build" content="20261216-2010">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -5572,6 +5572,8 @@ a plus = Aplus`;
     [/\b(?:male|m)\s*(?:threaded|thread)?\s*(?:adapter|adaptor)\b/g, ' mta ', 'male (threaded) adapter = MTA'],
     [/\b(?:btmta|bt\s*mta|brass\s*threaded\s*mta|brass\s*mta|mta\s*brass)\b/g, ' mta brass ', 'BTMTA = brass threaded MTA = MTA brass'],
     [/\bend\s*caps?\b/g, ' cap ', 'end cap = cap'],
+    [/\b(?:pvc\s+conduit|wiring\s+conduit|wiring\s+pipe|electrical\s+(?:conduit|pipe)|conduit\s+pipe)s?\b/g, ' conduit pipe ', 'PVC conduit = wiring pipe = wiring conduit = conduit pipe (owner, 16 Dec 2026)'],
+    [/\bconduit\s+pipe\s+(bend|elbow|tee|coupler|coupling|socket|box|jb|clamp|saddle|reducer|adapter|adaptor)\b/g, ' conduit $1 ', 'wiring pipe bend = conduit bend'],
     [/\bflex(?:ible|i)?\s*(?:pvc\s*)?(?:conduit\s*)?(?:pipe|conduit|hose)\b/g, ' flex pipe ', 'flexible conduit / flexible pipe = flex pipe'],
     [/\b(\d+)\s*-?\s*(way|gang|module|modules|pole|pin)\b/g, ' $1$2 ', '1 way = 1-way = 1way, 2 module = 2module, 3 pin = 3pin'],
     [/\b(?:mukkal|mukal|three\s*fourth|3\s*by\s*4)\s*(?:inch|")?/g, ' 3/4" ', 'mukkal / three fourth = 3/4"'],
