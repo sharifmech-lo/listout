@@ -11796,7 +11796,9 @@ V47P.msw = {
  secs: [
   { t: 'Meter Board', rows: [
    { k: 'mb', name: 'Meter Board', noBrand: true, sel: [ { k: 'ph', label: 'Connection', opts: ['Single Phase', '3 Phase'], def: V47_PHASE } ], tiles: ['With ELCB Cutting (2 Pole)', 'With ELCB Cutting (4 Pole)', 'Meter Only'], out: c => ({ name: `Meter Board – ${c.rs.sel.ph} [${c.tile.v}]`, size: '-', unit: 'Nos' }) },
-   { k: 'cmb', name: 'Cubicle Meter Board', noBrand: true, sel: [ { k: 'ph', label: 'Connection', opts: ['Single Phase', '3 Phase'], def: V47_PHASE } ], tiles: ['Surface Mounted (Open)', 'Semi-Concealed', 'Concealed'], out: c => ({ name: `Cubicle Meter Board – ${c.rs.sel.ph}`, size: c.tile.v, unit: 'Nos' }) }
+   { k: 'cmb', name: 'Cubicle Meter Board', brands: ['Estera', 'Fimax'], sel: [ { k: 'ph', label: 'Connection', opts: ['Single Phase', '3 Phase'], def: V47_PHASE } ], tiles: ['Surface Mounted (Open)', 'Semi-Concealed', 'Concealed'], out: c => ({ name: `Cubicle Meter Board – ${c.rs.sel.ph}`, size: c.tile.v, unit: 'Nos' }) },
+   // owner, 16 Dec 2026: the cubicle meter board and main switch sold as one complete set (brands Estera, Fimax)
+   { k: 'cmbms', name: 'Cubicle Meter Board with Main Switch – Complete Set', alias: 'cubical meter board main switch set', brands: ['Estera', 'Fimax'], defBrand: 'Estera', sel: [ { k: 'ph', label: 'Connection', opts: ['Single Phase', '3 Phase'], def: V47_PHASE } ], tiles: ['Surface Mounted (Open)', 'Semi-Concealed', 'Concealed'], out: c => ({ name: `Cubicle Meter Board with Main Switch (Complete Set) – ${c.rs.sel.ph}`, size: c.tile.v, unit: 'Sets' }) }
   ] },
   { t: 'Main Switch', rows: [
    { k: 'ms', name: 'Main Switch', brands: MAINSW_BRANDS, sel: [ { k: 'ph', label: 'Connection', opts: ['Single Phase (1 Fuse)', '3 Phase (3 Fuse)'], def: () => V47_PHASE() === '3 Phase' ? '3 Phase (3 Fuse)' : 'Single Phase (1 Fuse)' } ], tiles: c => /^3/.test(c.rs.sel.ph) ? ['32A', '63A', '100A'] : ['32A', '63A'], compact: true, out: c => ({ name: `Main Switch ${c.rs.sel.ph.replace(/[()]/g, '')}`, size: c.tile.v, unit: 'Nos' }) },
