@@ -50,6 +50,11 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 110px}
   <div class="g2 st"><div><label>GST number (GSTIN)</label><input id="c-gst" autocapitalize="characters" maxlength="15" placeholder="32ABCDE1234F1Z5"></div><div><label>Office phone / WhatsApp *</label><input id="c-phone" inputmode="numeric" maxlength="14"></div></div>
   <label>Address</label><textarea id="c-addr" rows="2"></textarea>
   <div class="g2"><div><label>Place / town *</label><input id="c-place"></div><div><label>District</label><input id="c-dist"></div></div>
+  <div class="g2"><div><label>Office map location</label><button type="button" class="chip" id="o-loc" style="width:100%">📍 I am at the office – use this location</button></div><div><label>or Google Maps link</label><input id="o-map" placeholder="maps.app.goo.gl/…"></div></div>
+  <label>Godown / warehouse location · ഗോഡൗൺ എവിടെ</label><div class="chips one" id="g-mode"><span class="chip" data-v="same">Same place as office</span><span class="chip" data-v="other">Different place</span><span class="chip" data-v="none">No godown</span></div>
+  <div id="g-box" hidden><label>Godown address</label><textarea id="g-addr" rows="2"></textarea>
+  <div class="g2"><div><label>Godown place / town</label><input id="g-place"></div><div><label>Godown phone (if any)</label><input id="g-phone" inputmode="numeric"></div></div>
+  <div class="g2"><div><label>Godown map location</label><button type="button" class="chip" id="g-loc" style="width:100%">📍 I am at the godown – use this location</button></div><div><label>or Google Maps link</label><input id="g-map" placeholder="maps.app.goo.gl/…"></div></div></div>
   <div class="g2 st"><div><label>Email</label><input id="c-email" type="email" autocomplete="email"></div><div><label>Company type</label><select id="c-type"><option value="">–</option><option>Distributor</option><option>Stockist / dealer</option><option>Wholesaler</option><option>Manufacturer</option><option>Company branch / depot</option></select></div></div>
  </div>
 
@@ -147,6 +152,14 @@ function rShow() { const o = ons('r-omode')[0], d = ons('r-dmode')[0], r = ons('
   $('r-oday').hidden = o === 'any' || o === 'daily'; $('r-dday').hidden = !!d && d !== 'fixed'; const by = ons('r-dby')[0]; $('r-parcel').hidden = by === 'own' || by === 'pickup'; $('r-area').placeholder = r === 'none' ? 'Optional – e.g. all of Thrissur and Ernakulam districts' : 'Areas you cover, e.g. Thrissur town, Kunnamkulam, Guruvayur'; }
 document.addEventListener('click', e => { if (e.target.closest('#r-omode,#r-dmode,#r-rmode,#r-dby')) rShow(); });
 
+// office and godown location: phone GPS or a Maps link (17 Dec 2026)
+const LOC = { o: null, g: null };
+['o', 'g'].forEach(k => $(k + '-loc').onclick = e => { e.stopPropagation(); const b = $(k + '-loc');
+  if (!navigator.geolocation) return toast('Location not available – paste a Maps link');
+  b.textContent = 'Finding location…';
+  navigator.geolocation.getCurrentPosition(p => { LOC[k] = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }; b.classList.add('on'); b.textContent = '✓ Location saved (' + LOC[k].lat.toFixed(4) + ', ' + LOC[k].lng.toFixed(4) + ')'; },
+    () => { b.textContent = '📍 Try again'; toast('Location not given – allow location, or paste a Maps link'); }, { enableHighAccuracy: true, timeout: 15000 }); });
+document.addEventListener('click', e => { if (e.target.closest('#g-mode')) $('g-box').hidden = ons('g-mode')[0] !== 'other'; });
 const days = k => [...document.querySelectorAll(`[data-days="${k}"] [data-d].on`)].map(x => x.dataset.d);
 const ons = id => [...document.querySelectorAll(`#${id} .chip.on`)].map(x => x.dataset.v);
 function collect() {
@@ -157,7 +170,8 @@ function collect() {
     groups[g.dataset.g] = { items: [...g.querySelectorAll('[data-it].on')].map(x => x.dataset.it), brands: [...g.querySelectorAll('[data-br].on')].map(x => x.dataset.br).concat(ob) }; });
   const v = id => $(id).value.trim();
   return {
-    by, biz: { name: v('c-name').slice(0, 100), gstin: v('c-gst').toUpperCase().replace(/\s/g, '').slice(0, 15), phone: ph10(v('c-phone')), addr: v('c-addr').slice(0, 300), place: v('c-place').slice(0, 60), dist: v('c-dist').slice(0, 40), email: v('c-email').slice(0, 80), type: v('c-type') },
+    by, biz: { name: v('c-name').slice(0, 100), gstin: v('c-gst').toUpperCase().replace(/\s/g, '').slice(0, 15), phone: ph10(v('c-phone')), addr: v('c-addr').slice(0, 300), place: v('c-place').slice(0, 60), dist: v('c-dist').slice(0, 40), email: v('c-email').slice(0, 80), type: v('c-type'), loc: LOC.o, map: v('o-map').slice(0, 200),
+      godown: { mode: ons('g-mode')[0] || '', addr: v('g-addr').slice(0, 300), place: v('g-place').slice(0, 60), phone: ph10(v('g-phone')), loc: LOC.g, map: v('g-map').slice(0, 200) } },
     people: P.filter(p => p.name || p.phone), pri: PRI, groups, otherp: v('c-otherp').slice(0, 500),
     route: { rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: days('work'), off: days('off'), sun: ons('r-sun')[0] || '', omode: ons('r-omode')[0] || '', order: days('order'), dmode: ons('r-dmode')[0] || '', dby: ons('r-dby')[0] || '', parcel: v('r-parcel').slice(0, 80), times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
     sys: { acct: v('s-acct'), years: v('s-years').slice(0, 5), other: v('s-other').slice(0, 60), app: ons('s-app')[0] || '', appname: v('s-appname').slice(0, 120), plist: ons('s-plist') },
