@@ -1531,7 +1531,8 @@
  <tbody id="list-tbody"></tbody>
  </table>
  </div>
- <div class="lx-type" id="lx-type-l"><div class="lx-type-t">✍️ Add an item by typing</div>
+ <div class="lx-rs" id="lx-rs"><div class="lx-type-t">🔍 Search items and add here</div><input id="lx-rs-q" type="search" placeholder="Search: e.g. MCB, PVC elbow, switch, tap" autocomplete="off" oninput="lxRsFind()"><div id="lx-rs-res"></div></div>
+ <div class="lx-type" id="lx-type-l"><div class="lx-type-t">✍️ Not in the list? Create the item by typing</div>
  <div class="lx-type-r"><input id="lxt-n-l" placeholder="Item, e.g. MCB 32A Havells" autocomplete="off" list="lxt-dl" onkeydown="if(event.key==='Enter')lxTypeAdd('l')"><input id="lxt-s-l" placeholder="Size" autocomplete="off" onkeydown="if(event.key==='Enter')lxTypeAdd('l')"></div>
  <div class="lx-type-r"><input id="lxt-q-l" type="number" inputmode="decimal" min="0" placeholder="Qty" onkeydown="if(event.key==='Enter')lxTypeAdd('l')"><select id="lxt-u-l"><option>Nos</option><option>Mtr</option><option>Coil</option><option>Box</option><option>Pkt</option><option>Set</option><option>Kg</option><option>Ltr</option><option>Roll</option><option>Bundle</option></select><button type="button" class="btn btn-primary lx-type-add" onclick="lxTypeAdd('l')">＋ Add</button></div></div>
  <div id="list-note-wrap" style="margin-top:12px;">
@@ -14043,8 +14044,8 @@ async function lxWaImage(ph) {
 #lx-send-go{margin-top:14px}
 #lx-send-go.lx-pulse{animation:lxPulse .9s ease 2}
 @keyframes lxPulse{0%{box-shadow:0 0 0 0 rgba(22,163,74,.6)}100%{box-shadow:0 0 0 14px rgba(22,163,74,0)}}
-.lx-fmtrow{display:flex;gap:8px;align-items:stretch}.lx-fmtrow .co-seg2{flex:1;margin:0}
-.lx-dl{flex:0 0 auto;border:1.5px solid #cbd5e1;background:#fff;border-radius:10px;padding:0 12px;font-size:18px;cursor:pointer}`;
+.lx-fmtrow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}.lx-fmtrow .co-seg2{flex:1 1 100%;margin:0}
+.lx-dl{flex:1 1 100%;border:1.5px solid #cbd5e1;background:#fff;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:800;color:#0f172a;cursor:pointer}`;
  document.head.appendChild(st);
  const stepT = (n, t) => { const d = document.createElement('div'); d.className = 'lx-step'; d.innerHTML = `<b>${n}</b>${t}`; return d; };
  function layout() {
@@ -14061,11 +14062,12 @@ async function lxWaImage(ph) {
   const styleSeg = document.getElementById('co-st-simple') && document.getElementById('co-st-simple').parentElement, styleT = titles.find(t => /list style/i.test(t.textContent));
   const s3 = stepT(3, 'Format'); opts.after(s3);
   const row = document.createElement('div'); row.className = 'lx-fmtrow';
-  row.innerHTML = '<button type="button" class="lx-dl" title="Save the file on this phone" aria-label="Save the file on this phone">⬇️</button>';
+  row.innerHTML = '<button type="button" class="lx-dl" title="Save the file on this phone" aria-label="Save the file on this phone">⬇️ Download PDF</button>';
   row.prepend(fmt); fmt.style.marginTop = '0';
   if (styleSeg) { s3.after(styleSeg); styleSeg.style.marginBottom = '8px'; styleSeg.after(row); } else s3.after(row);
   if (styleT) styleT.remove();
   row.querySelector('.lx-dl').onclick = () => { try { coDownload(lxWaFmtGet() === 'pdf' ? 'pd' + 'f' : 'image'); } catch (e) { } };
+  { const dl = row.querySelector('.lx-dl'); const lab = () => { let f = 'pdf'; try { f = lxWaFmtGet(); } catch (e) { } const t = f === 'pdf' ? '⬇️ Download PDF' : '⬇️ Download image'; if (dl.textContent !== t) dl.textContent = t; }; lab(); setInterval(lab, 500); }
   // ④ one Send button at the end
   const s4 = stepT(4, 'Send'); row.after(s4); s4.after(send); send.id = 'lx-send-go';
   // the old extra ways (send as a file, save on this phone) go: they were confusing
@@ -14458,6 +14460,51 @@ function lxJob(j) { return /contractor|mep/i.test(String(j || '')) ? 'MEP Contra
 
 
 // ===================== typed items on the review and send screens; short notices; Add button always in reach =====================
+/* Review screen (16 Dec 2026): search the catalog and add items without leaving the list.
+   A found item opens its normal catalog card right here (the catalog's copy is taken out meanwhile and rebuilt later). */
+let lxRsOpen = '', lxRsDirty = false;
+function lxRsHay(it) { return [it.name, it.ml, it.cat, it.subCat, it.secGroup, it.itemMaterial, (it.brands || []).join(' '), (it.sizes || []).slice(0, 30).join(' ')].filter(Boolean).join(' ').toLowerCase(); }
+function lxRsFind() {
+  const box = document.getElementById('lx-rs-res'), q = (document.getElementById('lx-rs-q').value || '').trim().toLowerCase();
+  if (!box) return;
+  if (!q) { box.innerHTML = ''; lxRsOpen = ''; return; }
+  const toks = q.split(/\s+/).filter(Boolean);
+  let mine = [];
+  try { mine = getTradeItems().map(x => x.id); } catch (e) { }
+  const hits = CATALOG.filter(it => it && it.id && it.sizes && it.brands && toks.every(t => lxRsHay(it).includes(t)))
+    .map(it => ({ it, sc: (mine.includes(it.id) ? 0 : 10) + (it.name.toLowerCase().startsWith(toks[0]) ? 0 : 3) + (it.name.toLowerCase().includes(q) ? 0 : 2) }))
+    .sort((a, b) => a.sc - b.sc).slice(0, 12).map(x => x.it);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  box.innerHTML = hits.map(it => `<div class="lx-rs-row"><button type="button" class="lx-rs-it" data-rs="${esc(it.id)}"><b>${esc(it.name)}</b><small>${esc([it.subCat || it.cat, it.ml].filter(Boolean).join(' · '))}</small><span>${lxRsOpen === it.id ? '▲' : '＋'}</span></button><div class="lx-rs-card" id="lx-rs-c-${esc(it.id)}"></div></div>`).join('')
+    + `<button type="button" class="lx-rs-new" onclick="lxRsCreate()">${hits.length ? 'Not here?' : 'Not found.'} ✍️ Create “${esc(q)}” below</button>`;
+  if (lxRsOpen && hits.some(h => h.id === lxRsOpen)) lxRsShow(lxRsOpen, true); else lxRsOpen = '';
+}
+function lxRsShow(id, keep) {
+  const it = CATALOG.find(x => x.id === id); if (!it) return;
+  document.querySelectorAll('.lx-rs-card').forEach(c => { c.innerHTML = ''; });
+  if (lxRsOpen === id && !keep) { lxRsOpen = ''; lxRsFind(); return; }
+  document.querySelectorAll('[id="card-' + id + '"]').forEach(c => { if (!c.closest('#lx-rs')) { c.remove(); lxRsDirty = true; } });
+  const holder = document.getElementById('lx-rs-c-' + id); if (!holder) return;
+  holder.innerHTML = renderCatalogCardHTML(it, { lastSec: it.secGroup || it.cat });
+  lxRsOpen = id;
+  document.querySelectorAll('.lx-rs-it').forEach(b => { const sp = b.querySelector('span'); if (sp) sp.textContent = b.dataset.rs === id ? '▲' : '＋'; });
+  try { enhanceCatalogGrids(); } catch (e) { } try { lxApplyCatalogPrefs(); } catch (e) { }
+}
+function lxRsCreate() {
+  const q = (document.getElementById('lx-rs-q').value || '').trim(), n = document.getElementById('lxt-n-l');
+  if (!n) return; n.value = q; n.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => n.focus(), 250);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.lx-rs-it'); if (b) { lxRsShow(b.dataset.rs); return; }
+  const add = e.target.closest && e.target.closest('.lx-rs-card button');
+  if (add) setTimeout(() => { try { renderFullListTable(); } catch (er) { } try { updateCartUI(); } catch (er) { } try { renderCheckoutTop(); } catch (er) { } }, 120);
+});
+{ const _st = switchTab; switchTab = function () { if (lxRsDirty) { lxRsDirty = false; const q = document.getElementById('lx-rs-q'); if (q) q.value = ''; const r = document.getElementById('lx-rs-res'); if (r) r.innerHTML = ''; lxRsOpen = ''; try { renderCatalog(); } catch (e) { } } return _st.apply(this, arguments); }; }
+{ const st = document.createElement('style'); st.textContent = `.lx-rs{margin-top:12px;border:1.5px solid #fdba74;background:#fff7ed;border-radius:14px;padding:10px}
+.lx-rs input[type=search]{width:100%;font-size:16px;padding:10px 12px;border:1.5px solid #fdba74;border-radius:10px;margin-top:6px;background:#fff}
+.lx-rs-row{margin-top:6px}.lx-rs-it{width:100%;display:grid;grid-template-columns:1fr auto;gap:0 8px;text-align:left;background:#fff;border:1.5px solid #e2e8f0;border-radius:10px;padding:8px 10px;cursor:pointer}
+.lx-rs-it b{font-size:14.5px;color:#0f172a}.lx-rs-it small{grid-column:1;color:#64748b;font-size:12px}.lx-rs-it span{grid-row:1/3;grid-column:2;align-self:center;font-weight:900;color:#ea580c;font-size:18px}
+.lx-rs-card .item-card{margin:6px 0 0;border:2px solid #ea580c}.lx-rs-new{width:100%;margin-top:8px;border:1.5px dashed #94a3b8;background:#fff;border-radius:10px;padding:9px;font-weight:800;color:#334155;cursor:pointer}`; document.head.appendChild(st); }
 async function lxTypeAdd(k) {
  const g = id => document.getElementById(id + '-' + k), n = g('lxt-n'), q = g('lxt-q');
  const name = (n.value || '').trim(), qty = parseFloat(q.value) || 0;
