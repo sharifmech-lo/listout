@@ -68,11 +68,15 @@ main{max-width:760px;margin:0 auto;padding:12px 14px 110px}
   <label>Route · റൂട്ട്</label><div class="chips one" id="r-rmode"><span class="chip" data-v="fixed">Fixed route / areas</span><span class="chip" data-v="none">No fixed route – all areas</span></div>
   <input id="r-area" placeholder="Areas you cover, e.g. Thrissur town, Kunnamkulam, Guruvayur" style="margin-top:6px">
   <label>Working days · പ്രവൃത്തി ദിവസങ്ങൾ</label><div class="chips" data-days="work"></div>
+  <label>Off day / holiday · അവധി ദിവസം</label><div class="chips" data-days="off"></div>
+  <label>Can shops contact you on Sunday / off day? · ഞായറാഴ്ച ബന്ധപ്പെടാമോ</label><div class="chips one" id="r-sun"><span class="chip" data-v="yes">Yes, any time</span><span class="chip" data-v="morning">Yes, morning only</span><span class="chip" data-v="urgent">Only urgent – phone call</span><span class="chip" data-v="wa">WhatsApp only (reply next day)</span><span class="chip" data-v="no">No</span></div>
   <label>When can shops order? · ഓർഡർ എപ്പോൾ</label><div class="chips one" id="r-omode"><span class="chip" data-v="any">Order any working day</span><span class="chip" data-v="daily">Daily order</span><span class="chip" data-v="weekly">Weekly – fixed days</span><span class="chip" data-v="visit">When salesman visits</span></div>
   <div id="r-oday"><label>Order days</label><div class="chips" data-days="order"></div></div>
   <div class="g2"><div><label>Orders taken per week</label><input id="r-times" inputmode="numeric" placeholder="e.g. 2"></div><div><label>Order cut-off time</label><input id="r-cut" placeholder="e.g. 11 am"></div></div>
   <label>Visit days – when your salesman visits</label><div class="chips" data-days="visit"></div>
   <label>Delivery · ഡെലിവറി</label><div class="chips one" id="r-dmode"><span class="chip" data-v="same">Same day</span><span class="chip" data-v="same-next">Same day or next day</span><span class="chip" data-v="next">Next day</span><span class="chip" data-v="1day">Within 1 day</span><span class="chip" data-v="2day">Within 2 days</span><span class="chip" data-v="nearest">Nearest possible day</span><span class="chip" data-v="fixed">Fixed delivery days</span></div>
+  <label>How is material delivered? · ഡെലിവറി എങ്ങനെ</label><div class="chips one" id="r-dby"><span class="chip" data-v="own">Own vehicle – direct</span><span class="chip" data-v="parcel">Parcel / transport service</span><span class="chip" data-v="both">Both</span><span class="chip" data-v="pickup">Shop picks up</span></div>
+  <input id="r-parcel" placeholder="Parcel / transport service name (if any), e.g. VRL, local lorry service" style="margin-top:6px">
   <div id="r-dday"><label>Delivery days</label><div class="chips" data-days="deliv"></div></div>
   <div class="g2"><div><label>Delivery after order (days)</label><input id="r-lead" inputmode="numeric" placeholder="e.g. 1"></div><div><label>Minimum order ₹</label><input id="r-min" inputmode="numeric"></div></div>
   <div class="g2"><div><label>Credit days for shops</label><input id="r-credit" inputmode="numeric" placeholder="e.g. 30"></div><div><label>Salesmen</label><input id="r-sales" inputmode="numeric"></div></div>
@@ -128,19 +132,20 @@ document.querySelectorAll('[data-gc]').forEach(c => c.onchange = () => { const g
 document.addEventListener('click', e => {
   const ch = e.target.closest('.chip'); if (!ch || ch.id === 'p-add') return;
   if (ch.dataset.all) { const box = ch.parentElement, all = [...box.querySelectorAll('[data-it]')], on = !all.every(x => x.classList.contains('on')); all.forEach(x => x.classList.toggle('on', on)); return; }
-  if (ch.dataset.wk) { const box = ch.parentElement, w = ch.parentElement.dataset.days === 'work' ? DAYS.slice(0, 6) : wkDays(), on = !ch.classList.contains('on');
+  if (ch.dataset.wk) { const box = ch.parentElement, off = days('off'), w = box.dataset.days === 'work' ? (off.length ? DAYS.filter(x => !off.includes(x)) : DAYS.slice(0, 6)) : wkDays(), on = !ch.classList.contains('on');
     box.querySelectorAll('[data-d]').forEach(x => x.classList.toggle('on', on && w.includes(x.dataset.d))); ch.classList.toggle('on', on); return; }
-  if (ch.dataset.d) { const wk = ch.parentElement.querySelector('[data-wk]'); if (wk) wk.classList.remove('on'); }
+  if (ch.dataset.d) { const wk = ch.parentElement.querySelector('[data-wk]'); if (wk) wk.classList.remove('on');
+    if (ch.parentElement.dataset.days === 'off' && !ch.classList.contains('on')) { const w = document.querySelector(`[data-days="work"] [data-d="${ch.dataset.d}"]`); if (w) w.classList.remove('on'); } }
   const single = ch.parentElement.id === 's-app' || ch.parentElement.classList.contains('one');
   if (single) ch.parentElement.querySelectorAll('.chip').forEach(x => { if (x !== ch) x.classList.remove('on'); });
   ch.classList.toggle('on');
 });
-document.querySelectorAll('[data-days]').forEach(d => d.innerHTML = DAYS.map(x => chip('d', x)).join('') + '<span class="chip" data-wk="1">Every working day</span>');
+document.querySelectorAll('[data-days]').forEach(d => d.innerHTML = DAYS.map(x => chip('d', x)).join('') + (d.dataset.days === 'off' ? '' : '<span class="chip" data-wk="1">Every working day</span>'));
 // "Every working day": the working days ticked above (else Mon–Sat)
 const wkDays = () => { const w = [...document.querySelectorAll('[data-days="work"] [data-d].on')].map(x => x.dataset.d); return w.length ? w : DAYS.slice(0, 6); };
 function rShow() { const o = ons('r-omode')[0], d = ons('r-dmode')[0], r = ons('r-rmode')[0];
-  $('r-oday').hidden = o === 'any' || o === 'daily'; $('r-dday').hidden = !!d && d !== 'fixed'; $('r-area').placeholder = r === 'none' ? 'Optional – e.g. all of Thrissur and Ernakulam districts' : 'Areas you cover, e.g. Thrissur town, Kunnamkulam, Guruvayur'; }
-document.addEventListener('click', e => { if (e.target.closest('#r-omode,#r-dmode,#r-rmode')) rShow(); });
+  $('r-oday').hidden = o === 'any' || o === 'daily'; $('r-dday').hidden = !!d && d !== 'fixed'; const by = ons('r-dby')[0]; $('r-parcel').hidden = by === 'own' || by === 'pickup'; $('r-area').placeholder = r === 'none' ? 'Optional – e.g. all of Thrissur and Ernakulam districts' : 'Areas you cover, e.g. Thrissur town, Kunnamkulam, Guruvayur'; }
+document.addEventListener('click', e => { if (e.target.closest('#r-omode,#r-dmode,#r-rmode,#r-dby')) rShow(); });
 
 const days = k => [...document.querySelectorAll(`[data-days="${k}"] [data-d].on`)].map(x => x.dataset.d);
 const ons = id => [...document.querySelectorAll(`#${id} .chip.on`)].map(x => x.dataset.v);
@@ -154,7 +159,7 @@ function collect() {
   return {
     by, biz: { name: v('c-name').slice(0, 100), gstin: v('c-gst').toUpperCase().replace(/\s/g, '').slice(0, 15), phone: ph10(v('c-phone')), addr: v('c-addr').slice(0, 300), place: v('c-place').slice(0, 60), dist: v('c-dist').slice(0, 40), email: v('c-email').slice(0, 80), type: v('c-type') },
     people: P.filter(p => p.name || p.phone), pri: PRI, groups, otherp: v('c-otherp').slice(0, 500),
-    route: { rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: days('work'), omode: ons('r-omode')[0] || '', order: days('order'), dmode: ons('r-dmode')[0] || '', times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
+    route: { rmode: ons('r-rmode')[0] || '', area: v('r-area').slice(0, 200), work: days('work'), off: days('off'), sun: ons('r-sun')[0] || '', omode: ons('r-omode')[0] || '', order: days('order'), dmode: ons('r-dmode')[0] || '', dby: ons('r-dby')[0] || '', parcel: v('r-parcel').slice(0, 80), times: v('r-times').slice(0, 5), cut: v('r-cut').slice(0, 20), visit: days('visit'), deliv: days('deliv'), lead: v('r-lead').slice(0, 5), min: v('r-min').slice(0, 10), credit: v('r-credit').slice(0, 5), sales: v('r-sales').slice(0, 5) },
     sys: { acct: v('s-acct'), years: v('s-years').slice(0, 5), other: v('s-other').slice(0, 60), app: ons('s-app')[0] || '', appname: v('s-appname').slice(0, 120), plist: ons('s-plist') },
     notes: v('c-notes').slice(0, 1500)
   };
