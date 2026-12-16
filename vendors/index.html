@@ -647,13 +647,29 @@ let VREG = null;
 // #lv=CODE (17 Dec 2026): the vendor form's done screen opens the app with the code – New business, code filled
 setTimeout(() => { try { const m = location.hash.match(/lv=(LV[A-Z0-9]{8})/i); if (!m || !$('gt-new') || !$('cn-inv')) return; $('gt-new').click();
   if (!$('cn-inv').offsetParent) return; $('cn-inv').value = m[1].toUpperCase(); $('cn-inv').dispatchEvent(new Event('change', { bubbles: true })); history.replaceState(null, '', location.pathname); } catch (e) { } }, 900);
+// 📝 a business made from a vendor form sent with "basic details" only: a reminder on Home at each opening of the app (17 Dec 2026)
+let VRS = null;
+async function vregCheck() {
+  try {
+    if (!biz.vregId) return; const { F, db } = await fbLoad();
+    try { const i = biz.vregCode ? await F.getDoc(F.doc(db, 'invites', biz.vregCode)) : null; if (i && i.exists() && i.data().vreg && i.data().vreg !== biz.vregId) { biz.vregId = i.data().vreg; putBiz(); } } catch (e) { }
+    const r = await F.getDoc(F.doc(db, 'vreg', biz.vregId)); if (!r.exists()) return; const v = r.data(), y = v.sys || {}, rt = v.route || {};
+    const miss = [!Object.keys(v.groups || {}).length && 'products and brands', !(rt.omode || (rt.order || []).length) && 'order days', !(rt.dmode || (rt.deliv || []).length) && 'delivery', !(rt.work || []).length && 'working days', v.by && !(y.rel && (y.rel.rate || y.rel.pl)) && 'price list and discounts'].filter(Boolean);
+    const done = !miss.length && !(v.biz || {}).part;
+    let n = +(localStorage.getItem('lv_vrs_n') || 0); if (!done && !sessionStorage.getItem('lv_vrs_s')) { n++; localStorage.setItem('lv_vrs_n', n); sessionStorage.setItem('lv_vrs_s', '1'); }
+    VRS = { done, miss, n, by: v.by || '', byn: { chakkingal: 'Chakkingal Traders' }[v.by] || '' };
+    if (done && !biz.vregDone) { biz.vregDone = true; try { vregApply(Object.assign(v, { _id: biz.vregId, _code: biz.vregCode })); putBiz(); } catch (e) { } }
+    if (TAB === 'home') render();
+  } catch (e) { }
+}
+setTimeout(vregCheck, 2500); setTimeout(vregCheck, 9000);
 async function vregLook() {
   const n = String($('cn-inv').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n.length < 8 || vregLook.n === n) return; vregLook.n = n;
   try {
     const { Au, F, auth, db } = await fbLoad(); if (!auth.currentUser) await Au.signInAnonymously(auth);
     const d = await F.getDoc(F.doc(db, 'invites', n)); if (!d.exists() || !d.data().vreg || d.data().usedBy) return;
     const r = await F.getDoc(F.doc(db, 'vreg', d.data().vreg)); if (!r.exists()) return;
-    VREG = r.data(); const b = VREG.biz || {}, pp = (VREG.people || [])[VREG.pri || 0] || (VREG.people || [])[0] || {};
+    VREG = r.data(); VREG._id = d.data().vreg; VREG._code = n; const b = VREG.biz || {}, pp = (VREG.people || [])[VREG.pri || 0] || (VREG.people || [])[0] || {};
     const set = (id, v) => { const e = $(id); if (e && !e.value && v) e.value = v; };
     set('cn-biz', b.name); set('cn-ph', b.phone || pp.phone); set('cn-place', b.place); set('cn-name', pp.name); set('cn-em', pp.email || b.email);
     toast('Details filled from your vendor form – check them');
@@ -666,6 +682,7 @@ function vregApply(v) {
   Object.keys(v.groups || {}).forEach(id => { if (SUBS[id]) sup[id] = (v.groups[id].brands || []).slice(0, 30); });
   biz.supply = sup;
   Object.keys(sup).forEach(sid => sup[sid].forEach(n => { if (!S.brands.find(x => x.name.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); }));
+  biz.vregId = v._id || biz.vregId || ''; biz.vregCode = v._code || biz.vregCode || '';
   biz.vreg = { people: v.people || [], pri: v.pri || 0, route: v.route || {}, sys: v.sys || {}, items: Object.fromEntries(Object.entries(v.groups || {}).map(([k, g]) => [k, g.items || []])), otherp: v.otherp || '', by: v.by || '' };
   try { setTimeout(vdirSync, 800); } catch (e) { }
 }
@@ -725,6 +742,7 @@ const svg = k => `<svg viewBox="0 0 24 24">${ic[k]}</svg>`;
 function rHome() {
   const t = today(), dw = new Date().getDay(), H = [];
   const ordR = S.routes.filter(r => (r.orderDays || []).includes(dw)), delR = S.routes.filter(r => (r.delivDays || []).includes(dw));
+  if (VRS && !VRS.done && can('settings')) H.push(`<div class="card" style="border:2px solid #f59e0b;background:#fffbeb"><b>📝 Complete your details${VRS.byn ? ' for ' + esc(VRS.byn) : ''}</b><div class="mu" style="margin:4px 0 8px">Still to fill: ${esc(VRS.miss.join(', '))}. Takes about 5 minutes, so orders and price lists flow smoothly. · Reminder ${Math.min(VRS.n, 10)} of 10${VRS.n >= 10 ? ' – please fill it today' : ''}</div><a class="btn bp" style="display:block;text-align:center;text-decoration:none" href="join/?by=${encodeURIComponent(VRS.by)}&c=${encodeURIComponent(biz.vregCode || '')}">Complete now</a></div>`);
   H.push(`<div class="hero"><div class="mu">${esc(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h2>Hello, ${esc(ME.name.split(' ')[0])}</h2>`);
   ordR.forEach(r => { const n = S.shops.filter(s => s.routeId === r.id).length; H.push(`<div class="day"><div class="m"><b>Order day · ${esc(r.name)}</b><div class="mu">${n} shops to ask for orders</div></div>${can('notify') ? `<button class="btn" data-a="notify" data-i="order:${r.id}">Send reminders</button>` : `<button class="btn" data-a="routeOpen" data-i="${r.id}">Open</button>`}</div>`); });
   delR.forEach(r => { const ids = new Set(S.shops.filter(s => s.routeId === r.id).map(s => s.id)); const n = S.docs.filter(d => ids.has(d.shopId) && ((d.kind === 'invoice' && !d.delivered && !d.dnId && d.status !== 'cancelled') || (d.kind === 'dn' && d.status === 'open') || (d.kind === 'order' && d.status === 'accepted'))).length; H.push(`<div class="day"><div class="m"><b>Delivery day · ${esc(r.name)}</b><div class="mu">${n} bills / orders to deliver</div></div><button class="btn" data-a="routeOpen" data-i="${r.id}">Route</button></div>`); });
@@ -1459,28 +1477,33 @@ const CAT = [
   { id: 'pl-acc', n: 'Plumbing accessories', hsn: '3917', brands: ['Astral', 'Ashirvad', 'Pidilite', 'Unik'], items: [
    ['Teflon tape', 'Nos', ['12 mm x 10 m'], '3919'], ['Pipe clamp', 'Nos', SZ.in, '7326'], ['Hose pipe 30 m', 'Roll', ['1/2"', '3/4"', '1"']], ['Waste coupling', 'Nos', ['32 mm', '40 mm']], ['Bottle trap', 'Nos', ['32 mm', '40 mm']]] }
  ] },
- { id: 'hw', n: 'Hardware', subs: [
-  { id: 'hw-bwood', n: 'Wood cutting blades', hsn: '8202', brands: ['Golden Bullet', 'Bosch', 'Cobra', 'Makita', 'DeWalt', 'Taparia'], items: [
+ { id: 'hw', n: 'Hardware & tools', subs: [
+  { id: 'hw-hand', n: 'Hand tools', sec: 'Tools', hsn: '8205', brands: ['Taparia', 'Stanley', 'Bosch', 'Jhalani', 'Pye'], items: [
+   ['Screwdriver set', 'Set', ['']], ['Combination plier', 'Nos', ['6"', '8"']], ['Hammer', 'Nos', ['250 g', '500 g', '1 kg']], ['Spanner set', 'Set', ['6-22 mm']], ['Measuring tape', 'Nos', ['3 m', '5 m', '7.5 m'], '9017'], ['Hacksaw frame', 'Nos', ['12"']], ['Pipe wrench', 'Nos', ['12"', '18"', '24"'], '8204']] },
+  { id: 'hw-power', n: 'Power tools', sec: 'Tools', hsn: '8467', brands: ['Bosch', 'Makita', 'DeWalt', 'Stanley', 'Dongcheng', 'Black+Decker'], items: [
+   ['Impact drill', 'Nos', ['10 mm', '13 mm']], ['Rotary hammer', 'Nos', ['20 mm', '26 mm']], ['Angle grinder', 'Nos', ['100 mm', '125 mm']], ['Cordless drill', 'Nos', ['12V', '18V']], ['Drill bit set', 'Set', ['Masonry', 'Wood', 'Metal'], '8207'], ['Cutting wheel', 'Nos', ['4"', '14"'], '6804']] },
+  { id: 'hw-drill', n: 'Drill bits', sec: 'Tools', hsn: '8207', brands: ['Bosch', 'Makita', 'DeWalt', 'Hilti', 'Addison', 'Taparia', 'Golden Bullet'], items: [
+   ['Masonry drill bit', 'Nos', ['5 mm', '6 mm', '8 mm', '10 mm', '12 mm', '16 mm']], ['SDS plus drill bit', 'Nos', ['6 mm', '8 mm', '10 mm', '12 mm', '16 mm', '20 mm']], ['HSS metal drill bit', 'Nos', ['3 mm', '4 mm', '5 mm', '6 mm', '8 mm', '10 mm', '12 mm']],
+   ['Wood drill bit', 'Nos', ['6 mm', '8 mm', '10 mm', '12 mm']], ['Tile / glass drill bit', 'Nos', ['6 mm', '8 mm', '10 mm', '12 mm']], ['Hole saw', 'Nos', ['25 mm', '32 mm', '40 mm', '50 mm', '65 mm']], ['Drill bit set', 'Set', ['']]] },
+  { id: 'hw-bits', n: 'Screwdriver & router bits', sec: 'Tools', hsn: '8207', brands: ['Bosch', 'Makita', 'DeWalt', 'Taparia', 'Stanley'], items: [
+   ['Screwdriver bit PH2', 'Nos', ['50 mm', '65 mm', '110 mm']], ['Screwdriver bit set', 'Set', ['']], ['Magnetic bit holder', 'Nos', ['']], ['Nut setter', 'Nos', ['8 mm', '10 mm']], ['Router bit', 'Nos', ['1/4"', '1/2"']], ['SDS chisel', 'Nos', ['Flat', 'Pointed']]] },
+  { id: 'hw-bwood', n: 'Wood cutting blades', sec: 'Tools', hsn: '8202', brands: ['Golden Bullet', 'Bosch', 'Cobra', 'Makita', 'DeWalt', 'Taparia'], items: [
    ['Wood cutting blade TCT', 'Nos', ['4" (110 mm) 40T', '7" (180 mm) 40T', '10" (250 mm) 60T', '12" (300 mm) 80T', '14" (355 mm) 100T']], ['Wood cutting blade steel', 'Nos', ['4"', '7"', '10"', '12"', '14"']]] },
-  { id: 'hw-bmetal', n: 'Metal cutting blades', hsn: '6804', brands: ['UV', 'Golden Bullet', 'Norton', 'Bosch', 'Cumi', 'DeWalt'], items: [
+  { id: 'hw-bmetal', n: 'Metal cutting blades', sec: 'Tools', hsn: '6804', brands: ['UV', 'Golden Bullet', 'Norton', 'Bosch', 'Cumi', 'DeWalt'], items: [
    ['Metal cutting wheel', 'Nos', ['4" (105 mm)', '5" (125 mm)', '7" (180 mm)', '14" (355 mm)']], ['Metal cutting saw blade TCT', 'Nos', ['7" (180 mm)', '10" (250 mm)', '14" (355 mm)'], '8202'], ['Hacksaw blade', 'Nos', ['12"'], '8202']] },
-  { id: 'hw-bconc', n: 'Concrete cutting blades', hsn: '8202', brands: ['Omibia', 'Dadson', 'Golden Bullet', 'Norton', 'Bosch', 'Makita'], items: [
+  { id: 'hw-bconc', n: 'Concrete cutting blades', sec: 'Tools', hsn: '8202', brands: ['Omibia', 'Dadson', 'Golden Bullet', 'Norton', 'Bosch', 'Makita'], items: [
    ['Diamond blade concrete / granite', 'Nos', ['4" (110 mm)', '5" (125 mm)', '7" (180 mm)', '9" (230 mm)', '14" (350 mm)']], ['Marble / tile cutting blade', 'Nos', ['4" (110 mm)', '5" (125 mm)']]] },
-  { id: 'hw-screw', n: 'Screws', hsn: '7318', brands: ['Local', 'Nettlefolds', 'Ebco', 'Hettich', 'Hilti', 'Fischer'], items: [
+  { id: 'hw-screw', n: 'Screws', sec: 'Fixings', hsn: '7318', brands: ['Local', 'Nettlefolds', 'Ebco', 'Hettich', 'Hilti', 'Fischer'], items: [
    ['Wood screw', 'Box', SZ.scr], ['SS screw (stainless steel)', 'Box', SZ.scr], ['MS drywall screw', 'Box', SZ.scr], ['SS drywall screw', 'Box', SZ.scr],
    ['Self screw CSK / flat head', 'Box', SZ.scr], ['Self screw truss / pan head', 'Box', SZ.scr], ['Self screw hex head (sheet screw)', 'Box', SZ.scr]] },
-  { id: 'hw-plug', n: 'Wall plugs', hsn: '3926', brands: ['Local', 'Fischer', 'Hilti', 'Ebco'], items: [
+  { id: 'hw-plug', n: 'Wall plugs', sec: 'Fixings', hsn: '3926', brands: ['Local', 'Fischer', 'Hilti', 'Ebco'], items: [
    ['Wall plug nylon', 'Pkt', SZ.plug], ['Wall plug plastic', 'Pkt', SZ.plug], ['Frame fixing plug with screw', 'Pkt', ['8 x 80 mm', '8 x 100 mm', '10 x 100 mm', '10 x 120 mm']], ['Gypsum board plug', 'Pkt', ['Nylon', 'Metal']]] },
-  { id: 'hw-fix', n: 'Fasteners & anchors', hsn: '7318', brands: ['Fischer', 'Hilti', 'Unbrako', 'Nettlefolds', 'Generic'], items: [
+  { id: 'hw-fix', n: 'Fasteners & anchors', sec: 'Fixings', hsn: '7318', brands: ['Fischer', 'Hilti', 'Unbrako', 'Nettlefolds', 'Generic'], items: [
    ['Anchor fastener', 'Nos', ['M8', 'M10', 'M12']], ['Wire nails', 'Kg', ['1"', '2"', '3"']], ['Concrete nails (box)', 'Box', ['1"', '1 1/2"', '2"']]] },
-  { id: 'hw-hand', n: 'Hand tools', hsn: '8205', brands: ['Taparia', 'Stanley', 'Bosch', 'Jhalani', 'Pye'], items: [
-   ['Screwdriver set', 'Set', ['']], ['Combination plier', 'Nos', ['6"', '8"']], ['Hammer', 'Nos', ['250 g', '500 g', '1 kg']], ['Spanner set', 'Set', ['6-22 mm']], ['Measuring tape', 'Nos', ['3 m', '5 m', '7.5 m'], '9017'], ['Hacksaw frame', 'Nos', ['12"']], ['Pipe wrench', 'Nos', ['12"', '18"', '24"'], '8204']] },
-  { id: 'hw-power', n: 'Power tools', hsn: '8467', brands: ['Bosch', 'Makita', 'DeWalt', 'Stanley', 'Dongcheng', 'Black+Decker'], items: [
-   ['Impact drill', 'Nos', ['10 mm', '13 mm']], ['Rotary hammer', 'Nos', ['20 mm', '26 mm']], ['Angle grinder', 'Nos', ['100 mm', '125 mm']], ['Cordless drill', 'Nos', ['12V', '18V']], ['Drill bit set', 'Set', ['Masonry', 'Wood', 'Metal'], '8207'], ['Cutting wheel', 'Nos', ['4"', '14"'], '6804']] },
-  { id: 'hw-adh', n: 'Adhesives & sealants', hsn: '3506', brands: ['Pidilite', 'Anabond', 'Araldite', '3M', 'Dr. Fixit'], items: [
-   ['Epoxy putty', 'Nos', ['50 g', '100 g', '500 g']], ['Silicone sealant', 'Nos', ['280 ml'], '3214'], ['Synthetic adhesive', 'Nos', ['100 g', '250 g', '1 kg']], ['Waterproofing liquid', 'Ltr', ['1 L', '5 L', '20 L'], '3824'], ['Spray paint', 'Nos', ['400 ml'], '3208']] },
-  { id: 'hw-door', n: 'Door & furniture fittings', hsn: '8302', brands: ['Godrej', 'Hettich', 'Ebco', 'Dorset', 'Europa', 'Link'], items: [
-   ['Butt hinge (pair)', 'Pair', ['3"', '4"']], ['Auto hinge (pair)', 'Pair', ['0 crank', '8 crank', '15 crank']], ['Tower bolt', 'Nos', ['4"', '6"', '8"', '10"']], ['Door handle', 'Nos', ['6"', '8"', '10"']], ['Mortise lock', 'Set', ['']], ['Padlock', 'Nos', ['40 mm', '50 mm', '65 mm'], '8301'], ['Drawer channel (pair)', 'Pair', ['12"', '16"', '18"', '20"']], ['Door closer', 'Nos', ['']]] }
+  { id: 'hw-door', n: 'Door & furniture fittings', sec: 'Fittings & chemicals', hsn: '8302', brands: ['Godrej', 'Hettich', 'Ebco', 'Dorset', 'Europa', 'Link'], items: [
+   ['Butt hinge (pair)', 'Pair', ['3"', '4"']], ['Auto hinge (pair)', 'Pair', ['0 crank', '8 crank', '15 crank']], ['Tower bolt', 'Nos', ['4"', '6"', '8"', '10"']], ['Door handle', 'Nos', ['6"', '8"', '10"']], ['Mortise lock', 'Set', ['']], ['Padlock', 'Nos', ['40 mm', '50 mm', '65 mm'], '8301'], ['Drawer channel (pair)', 'Pair', ['12"', '16"', '18"', '20"']], ['Door closer', 'Nos', ['']]] },
+  { id: 'hw-adh', n: 'Adhesives & sealants', sec: 'Fittings & chemicals', hsn: '3506', brands: ['Pidilite', 'Anabond', 'Araldite', '3M', 'Dr. Fixit'], items: [
+   ['Epoxy putty', 'Nos', ['50 g', '100 g', '500 g']], ['Silicone sealant', 'Nos', ['280 ml'], '3214'], ['Synthetic adhesive', 'Nos', ['100 g', '250 g', '1 kg']], ['Waterproofing liquid', 'Ltr', ['1 L', '5 L', '20 L'], '3824'], ['Spray paint', 'Nos', ['400 ml'], '3208']] }
  ] }
 ];
 const SUBS = {}; CAT.forEach(c => c.subs.forEach(x => { x.grp = c.n; SUBS[x.id] = x; }));
@@ -1489,18 +1512,20 @@ function subItems(sid) { return (SUBS[sid] ? SUBS[sid].items.map(i => ({ name: i
 function supplyBrands(sid) { const s = (biz.supply || {})[sid]; return s && s.length ? s : (SUBS[sid] ? SUBS[sid].brands : []); }
 
 /* "What do you supply?" */
-let SUP = null;
+let SUP = null, SUPF = '';
 function supplySheet(first) {
   SUP = JSON.parse(JSON.stringify(biz.supply || {}));
   const b = sheet(first ? 'What do you supply?' : 'Item catalogue');
   const draw = () => {
     b.innerHTML = `<div class="mu">${first ? 'Tick the product groups you deal in and the brands you supply. Your item list and Excel template are made from this; you can change it any time from the menu.' : 'Product groups and brands you supply. Tick a group, then tap the brands you sell in it.'}</div>
-     ${CAT.map(c => `<div class="card"><h3 style="font-size:19px">${esc(c.n)}</h3>${c.subs.map(x => { const on = !!SUP[x.id]; return `<label class="tick"><input type="checkbox" data-sup="${x.id}"${on ? ' checked' : ''}><span style="flex:1"><b>${esc(x.n)}</b><span class="mu" style="display:block">${x.items.length + myTpl().filter(t => t.sub === x.id).length} item types</span></span></label>${on ? `<div class="chips" style="flex-wrap:wrap;padding:4px 0 10px 32px">${x.brands.concat((SUP[x.id] || []).filter(n => !x.brands.includes(n))).map(n => `<button type="button" class="${SUP[x.id].includes(n) ? 'on' : ''}" data-supb="${x.id}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}<button type="button" data-supadd="${x.id}">+ Other brand</button></div>` : ''}`; }).join('')}</div>`).join('')}
+     <div class="chips" style="flex-wrap:wrap;margin:10px 0">${[['', 'All']].concat(CAT.map(c => [c.id, c.n])).map(f => `<button type="button" class="${(SUPF || '') === f[0] ? 'on' : ''}" data-supf="${f[0]}">${esc(f[1])}</button>`).join('')}</div>
+     ${CAT.filter(c => !SUPF || c.id === SUPF).map(c => `<div class="card"><h3 style="font-size:19px">${esc(c.n)}</h3>${c.subs.map((x, xi, XA) => { const on = !!SUP[x.id]; const sh = x.sec && x.sec !== (XA[xi - 1] || {}).sec ? `<div style="font-weight:800;color:var(--mu,#64748b);margin:12px 0 4px;text-transform:uppercase;font-size:12.5px;letter-spacing:.5px">${esc(x.sec)}</div>` : ''; return sh + `<label class="tick"><input type="checkbox" data-sup="${x.id}"${on ? ' checked' : ''}><span style="flex:1"><b>${esc(x.n)}</b><span class="mu" style="display:block">${x.items.length + myTpl().filter(t => t.sub === x.id).length} item types</span></span></label>${on ? `<div class="chips" style="flex-wrap:wrap;padding:4px 0 10px 32px">${x.brands.concat((SUP[x.id] || []).filter(n => !x.brands.includes(n))).map(n => `<button type="button" class="${SUP[x.id].includes(n) ? 'on' : ''}" data-supb="${x.id}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}<button type="button" data-supadd="${x.id}">+ Other brand</button></div>` : ''}`; }).join('')}</div>`).join('')}
      <div class="g2" style="position:sticky;bottom:-18px;background:var(--bg);padding:10px 0">${first ? '<button class="btn bo" data-a="close">Later</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="supSave">Save</button></div>`;
   };
   draw();
   b.addEventListener('change', ev => { const t = ev.target; if (t.dataset.sup) { if (t.checked) SUP[t.dataset.sup] = []; else delete SUP[t.dataset.sup]; const y = top().querySelector('.sheet').scrollTop; draw(); top().querySelector('.sheet').scrollTop = y; } });
   b.addEventListener('click', ev => {
+    const f = ev.target.closest('[data-supf]'); if (f) { ev.stopPropagation(); SUPF = f.dataset.supf; draw(); return; }
     const c = ev.target.closest('[data-supb],[data-supadd]'); if (!c) return; ev.stopPropagation();
     const sid = c.dataset.supb || c.dataset.supadd, y = top().querySelector('.sheet').scrollTop;
     if (c.dataset.supadd) { askText('Brand name', '', n => { if (n && !SUP[sid].includes(n)) SUP[sid].push(n); draw(); top().querySelector('.sheet').scrollTop = y; }); return; }
@@ -2274,7 +2299,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v37';
+const APPV = 'v38';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
