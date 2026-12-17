@@ -14437,7 +14437,7 @@ async function lxShopInfo(key) {
  if (s.lc) try { const fb = await lxFb(), d = await fb.F.getDoc(fb.F.doc(fb.db, 'shops', s.lc)); if (d.exists()) draw(d.data()); } catch (e) { }
 }
 // WhatsApp as text or as an image of the list (chosen on the send screen, remembered)
-function lxWaFmtGet() { try { return localStorage.getItem('lo_wa_fmt') === 'pdf' ? 'pdf' : 'image'; } catch (e) { return 'image'; } }   // no text for now: image (default) or PDF
+function lxWaFmtGet() { try { return localStorage.getItem('lo_wa_fmt') === 'image' ? 'image' : 'pdf'; } catch (e) { return 'pdf'; } }   // PDF by default (owner, 17 Dec 2026: the shop and I get a PDF on WhatsApp too, in case a notification is missed); image when chosen
 function lxWaFmtPdf() { lxWaFmt('pd' + 'f'); }
 function lxWaFmt(v) { try { localStorage.setItem('lo_wa_fmt', v); } catch (e) { } lxWaFmtShow(); }
 function lxWaFmtShow() { const f = lxWaFmtGet(); document.getElementById('co-wa-pdf')?.classList.toggle('on', f === 'pdf'); document.getElementById('co-wa-img')?.classList.toggle('on', f === 'image'); }
