@@ -7648,7 +7648,20 @@ body>header .hbtn[data-a="tab"][data-i="shop"] .hl{display:inline!important;font
     const want = ml ? 'എന്റെ ഷോപ്പ്' : 'My shop', hl = b.querySelector('.hl');
     if (hl) { if (hl.textContent !== want) hl.textContent = want; } else if (b.textContent.trim() !== want) b.textContent = want;
   }
-  function go() { try { arrange(); label(); } catch (e) { } }
+  // the shop's ID at the top (owner, 17 Dec 2026): staff and ListOut users ask for it
+  function sid() {
+    const h = document.getElementById('h-shop'); if (!h) return;
+    let code = ''; try { code = (window.LC_ACC && window.LC_ACC() && window.LC_ACC().code) || ''; } catch (e) { }
+    if (!code) { try { code = (JSON.parse(localStorage.getItem('lo_acc') || 'null') || {}).code || (JSON.parse(localStorage.getItem('so_shop') || 'null') || {}).code || ''; } catch (e) { } }
+    let x = document.getElementById('h-id');
+    if (!code) { if (x) x.remove(); return; }
+    if (!x) { x = document.createElement('span'); x.id = 'h-id'; x.title = 'Shop ID – tap to copy';
+      x.style.cssText = 'display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#1f1a14;color:#ffd84d;font:800 11.5px ui-monospace,monospace;letter-spacing:1px;vertical-align:middle;cursor:pointer';
+      x.onclick = e => { e.stopPropagation(); try { navigator.clipboard.writeText(x.dataset.c); } catch (er) { } try { toast('Shop ID ' + x.dataset.c + ' copied'); } catch (er) { } };
+      const badge = document.getElementById('lx-trial'); (badge && badge.parentElement ? badge : h).after(x); }
+    if (x.dataset.c !== code) { x.dataset.c = code; x.textContent = 'ID ' + code; }
+  }
+  function go() { try { arrange(); label(); sid(); } catch (e) { } }
   const st = () => { go(); new MutationObserver(() => { clearTimeout(st._t); st._t = setTimeout(go, 60); }).observe(document.body, { childList: true, subtree: true }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', st); else st();
 })();
