@@ -5431,7 +5431,11 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   }, true);
 
   // 🎯 Final amount: type the amount you want to give (e.g. 10,000 for 11,500); then show it as a discount, or bring the unit rates down – never below cost
+  // 17 Dec 2026: the owner asked to skip this choice sheet for now – the discount goes on the total, then the quotation preview opens to send.
+  // Set LC_DISC_SHEET = true to bring the sheet (reduce rates by margin / below-cost warnings) back.
+  const LC_DISC_SHEET = false;
   function finalSheet(e, target, label, pct, snap0) {
+    if (!LC_DISC_SHEET) return discQuick(e, target, pct);
     const snap = snap0 || JSON.stringify({ p: e.items.map(it => [it.price, it.origPrice, it.manual]), rc: e.rateCut || null, d: e.disc, da: e.discAmt });
     if (e.rateCut || e.items.some(it => it.origPrice != null)) { e.items.forEach(it => { if (it.origPrice != null) { it.price = it.origPrice; delete it.origPrice; } }); delete e.rateCut; e.disc = 0; e.discAmt = ''; save('e', e); }   // a new discount always starts from the original rates
     const c = calc(e), sub = c.sub, D = r2(sub - target);
@@ -5468,6 +5472,19 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       }
     });
   }
+  function discQuick(e, target, pct) {
+    if (e.rateCut || e.items.some(it => it.origPrice != null)) { e.items.forEach(it => { if (it.origPrice != null) { it.price = it.origPrice; delete it.origPrice; } }); delete e.rateCut; }
+    e.disc = 0; e.discAmt = '';
+    const sub = calc(e).sub, D = r2(sub - target);
+    if (!(target > 0) || D <= 0) { save('e', e); renderEnq(); toast('Type an amount below the total ' + rs(sub)); return; }
+    if (pct) e.disc = pct; else e.discAmt = D;
+    save('e', e); renderEnq(); renderEnqs();
+    toast('Discount ' + rs(D) + ' · Net ' + rs(calc(e).total));
+    quotePreview(e);
+  }
+  // the shop's own quotation preview (Edit / Send) opens with the discount on it
+  function quotePreview(e) { if (e && e.id != null && openId !== e.id) openId = e.id; previewQ(); }
+  window.lcQuotePreview = quotePreview;
   window.lcFinalSheet = finalSheet; window.lcUndoRates = e => undoRates(e);
   function undoRates(e) { e.items.forEach(it => { if (it.origPrice != null) { it.price = it.origPrice; delete it.origPrice; } }); delete e.rateCut; e.discAmt = ''; save('e', e); renderEnq(); renderEnqs(); toast('Rates put back'); }
 
