@@ -72,12 +72,12 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
    <div class="mu">Your business account works on every phone. Staff: ask the owner for the business code.</div>
    <form id="f-cin">
     <label for="ci-code">Business code <span style="font-weight:400">(owner with email can leave empty)</span></label><input id="ci-code" autocapitalize="characters" maxlength="6" placeholder="6 letters, e.g. K7MQ2D" style="text-transform:uppercase;letter-spacing:2px">
-    <label for="ci-u">Username, or owner's email</label><input id="ci-u" autocapitalize="none" autocomplete="username" required>
+    <label for="ci-u">Owner: mobile number or email · Staff: username</label><input id="ci-u" autocapitalize="none" autocomplete="username" required>
     <label for="ci-p">Password</label><input id="ci-p" type="password" autocomplete="current-password" required>
     <div class="err" id="ci-err"></div>
     <button class="btn bp" style="width:100%;margin-top:4px" id="ci-go">Sign in</button>
    </form>
-   <button class="btn bo" style="width:100%;margin-top:8px" type="button" id="ci-forgot">Owner: forgot password (email me a link)</button>
+   <button class="btn bo" style="width:100%;margin-top:8px" type="button" id="ci-forgot">Owner: forgot password</button>
    <div class="mu" style="margin-top:8px">Staff: forgot the password? The owner sets a new one in Logins &amp; roles.</div>
    <button class="btn bo" style="width:100%;margin-top:10px" type="button" id="ci-local" hidden></button>
   </div>
@@ -89,7 +89,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
     <label for="cn-biz">Business name</label><input id="cn-biz" required placeholder="e.g. Bright Line Electrical Agencies">
     <div class="g2"><div><label for="cn-ph">WhatsApp number</label><input id="cn-ph" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 digits"></div><div><label for="cn-place">Place</label><input id="cn-place"></div></div>
     <label for="cn-name">Your name</label><input id="cn-name" required>
-    <label for="cn-em">Your email (to sign in and to reset a forgotten password)</label><input id="cn-em" type="email" autocomplete="email" required>
+    <label for="cn-em">Your mobile number (or email) – to sign in</label><input id="cn-em" autocapitalize="none" autocomplete="username" required placeholder="10-digit mobile number">
     <label for="cn-pw">Password (6 or more)</label><input id="cn-pw" type="password" minlength="6" autocomplete="new-password" required>
     <label class="tick" style="border:0" id="cn-upw" hidden><input type="checkbox" id="cn-up" checked> <span>Bring in the business saved on this phone (<b id="cn-upn"></b>)</span></label>
     <div class="err" id="cn-err"></div>
@@ -641,8 +641,11 @@ $('f-cin').addEventListener('submit', async ev => {
   catch (e) { $('ci-err').textContent = authErr(e); try { if (FB && FB.auth.currentUser && !FB.auth.currentUser.isAnonymous && !CLOUD) await FB.Au.signOut(FB.auth); } catch (x) { } }
   b.disabled = false; b.textContent = 'Sign in';
 });
+// the mobile login follows the WhatsApp number until the owner types something else
+$('cn-ph').addEventListener('input', () => { const e = $('cn-em'), v = ph10($('cn-ph').value); if (!e.value || e.dataset.auto === e.value) { e.value = v; e.dataset.auto = v; } });
 $('ci-forgot').addEventListener('click', async () => {
-  const em = $('ci-u').value.trim(); if (!/@/.test(em)) { $('ci-err').textContent = 'Type your owner email above, then tap this again.'; $('ci-u').focus(); return; }
+  const em = $('ci-u').value.trim(); if (isMob(em)) { $('ci-err').textContent = ''; return mobHelp('ListOut Vendors', em, fbLoad); }
+  if (!/@/.test(em)) { $('ci-err').textContent = 'Type your mobile number or owner email above, then tap this again.'; $('ci-u').focus(); return; }
   try { const { Au, auth } = await fbLoad(); await Au.sendPasswordResetEmail(auth, em); $('ci-err').textContent = ''; toast('Email sent to ' + em + ' – open the link to set a new password'); } catch (e) { $('ci-err').textContent = authErr(e); }
 });
 $('f-cnew').addEventListener('submit', async ev => {
@@ -650,8 +653,9 @@ $('f-cnew').addEventListener('submit', async ev => {
   const ic = await invOnline($('cn-inv').value); if (!ic.ok) { $('cn-err').textContent = ic.msg; $('cn-inv').focus(); return; }
   if ($('cn-pw').value.length < 6) { $('cn-err').textContent = 'Password: at least 6 characters'; return; }
   if (ph10($('cn-ph').value).length !== 10) { $('cn-err').textContent = 'WhatsApp number: 10 digits'; return; }
+  if (!loginOf($('cn-em').value)) { $('cn-err').textContent = 'Your mobile number (10 digits) or email'; $('cn-em').focus(); return; }
   b.disabled = true; b.textContent = 'Creating…';
-  try { const code = await cloudCreate({ inv: ic, biz: $('cn-biz').value.trim(), phone: $('cn-ph').value, place: $('cn-place').value.trim(), name: $('cn-name').value.trim(), email: $('cn-em').value.trim().toLowerCase(), pw: $('cn-pw').value, upload: !$('cn-upw').hidden && $('cn-up').checked });
+  try { const code = await cloudCreate({ inv: ic, biz: $('cn-biz').value.trim(), phone: $('cn-ph').value, place: $('cn-place').value.trim(), name: $('cn-name').value.trim(), email: loginOf($('cn-em').value), login: $('cn-em').value.trim().toLowerCase(), pw: $('cn-pw').value, upload: !$('cn-upw').hidden && $('cn-up').checked });
     biz.inv = ic.label; try { if (VREG) vregApply(VREG); } catch (e) { } if (!biz.gstType) { biz.gstType = biz.gstin ? 'regular' : 'none'; biz.gstOn = biz.gstType === 'regular'; } putBiz(); sv('lv_cloud_last', { code, login: $('cn-em').value.trim().toLowerCase() }); codeSheet(code, true); }
   catch (e) { $('cn-err').textContent = authErr(e); }
   b.disabled = false; b.textContent = 'Create business account';
@@ -701,7 +705,7 @@ async function vregLook() {
     if (!vid) return; const r = await F.getDoc(F.doc(db, 'vreg', vid)); if (!r.exists()) return;
     VREG = r.data(); VREG._id = vid; VREG._code = n; const b = VREG.biz || {}, pp = (VREG.people || [])[VREG.pri || 0] || (VREG.people || [])[0] || {};
     const set = (id, v) => { const e = $(id); if (e && !e.value && v) e.value = v; };
-    set('cn-biz', b.name); set('cn-ph', b.phone || pp.phone); set('cn-place', b.place); set('cn-name', pp.name); set('cn-em', pp.email || b.email);
+    set('cn-biz', b.name); set('cn-ph', b.phone || pp.phone); set('cn-place', b.place); set('cn-name', pp.name); set('cn-em', ph10(pp.phone || b.phone) || pp.email || b.email);
     toast('Details filled from your vendor form – check them');
   } catch (e) { }
 }
@@ -1785,6 +1789,48 @@ function fbLoad() {
   })().catch(e => { FBP = null; throw e; });
   return FBP;
 }
+/* 📱 Mobile number as the owner's login (17 Dec 2026): an owner can sign up and sign in with a 10-digit mobile number
+   instead of an email (kept as 91XXXXXXXXXX@phone.lo-connect.app). Staff keep their usernames; the owner resets theirs.
+   Forgot password with a mobile login: WhatsApp ListOut, ListOut clears the old password, the owner sets a new one here
+   (reclaim/{uid}) and ListOut gives the business to it. */
+const MOB_DOM = 'phone.lo-connect.app';
+const isMob = v => /^(\+?91|0)?[6-9]\d{9}$/.test(String(v || '').replace(/[\s-]/g, ''));
+const mobEmail = v => '91' + String(v).replace(/\D/g, '').slice(-10) + '@' + MOB_DOM;
+const mobOf = em => { const m = String(em || '').match(/^91(\d{10})@phone\.lo-connect\.app$/i); return m ? m[1] : ''; };
+const loginOf = v => { v = String(v || '').trim(); return /@/.test(v) ? v.toLowerCase() : isMob(v) ? mobEmail(v) : ''; };
+async function mobHelp(app, ph, mods) {
+  ph = String(ph || '').replace(/\D/g, '').slice(-10);
+  let wa = ''; try { const { F, db } = await mods(); const d = await F.getDoc(F.doc(db, 'cfg', 'support')); if (d.exists()) wa = String(d.data().wa || '').replace(/\D/g, '').slice(-10); } catch (e) { }
+  const old = document.getElementById('mob-help'); if (old) old.remove();
+  const o = document.createElement('div'); o.id = 'mob-help';
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,20,48,.6);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif';
+  const msg = encodeURIComponent(`Hello ListOut, I forgot the password of my ${app} account.\nMobile login: ${ph}\nPlease clear it so I can set a new one.`);
+  o.innerHTML = `<div style="width:100%;max-width:520px;background:#fff;border-radius:20px 20px 0 0;padding:20px 18px 26px;color:#13204a;max-height:92vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:19px">🔑 Forgot password</b><button type="button" id="mh-x" style="border:0;background:#eef1f7;border-radius:10px;padding:6px 12px;font-size:16px">✕</button></div>
+    <div style="font-size:14px;color:#5a6788;margin-top:4px">Mobile login ${ph}</div>
+    <div style="margin-top:14px;font-weight:700">1. Tell ListOut on WhatsApp</div>
+    ${wa ? `<a href="https://wa.me/91${wa}?text=${msg}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:8px;background:#16a34a;color:#fff;border-radius:12px;padding:12px;font-weight:800;text-decoration:none">WhatsApp ListOut</a>` : `<div style="font-size:14px;margin-top:6px">Call or WhatsApp the person who gave you the app, with your mobile number.</div>`}
+    <div style="margin-top:16px;font-weight:700">2. When ListOut replies "ready", set a new password</div>
+    <input type="password" id="mh-p1" placeholder="New password (6 or more)" autocomplete="new-password" style="width:100%;margin-top:8px;padding:12px;border:1.5px solid #c9d1e3;border-radius:10px;font-size:16px;box-sizing:border-box">
+    <input type="password" id="mh-p2" placeholder="New password again" autocomplete="new-password" style="width:100%;margin-top:8px;padding:12px;border:1.5px solid #c9d1e3;border-radius:10px;font-size:16px;box-sizing:border-box">
+    <div id="mh-err" style="color:#b91c1c;font-size:14px;margin-top:6px"></div>
+    <button type="button" id="mh-go" style="width:100%;margin-top:8px;background:#f97316;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:16px">Set new password</button>
+    <div style="font-size:13px;color:#5a6788;margin-top:8px">Staff: the owner sets your new password in Logins.</div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#mh-x').onclick = () => o.remove();
+  o.querySelector('#mh-go').onclick = async () => {
+    const p1 = o.querySelector('#mh-p1').value, p2 = o.querySelector('#mh-p2').value, err = o.querySelector('#mh-err'); err.textContent = '';
+    if (p1.length < 6) { err.textContent = 'Password: at least 6 characters'; return; } if (p1 !== p2) { err.textContent = 'The two passwords are not the same'; return; }
+    try {
+      const { Au, auth, F, db } = await mods();
+      if (auth.currentUser) await Au.signOut(auth).catch(() => { });
+      await Au.createUserWithEmailAndPassword(auth, mobEmail(ph), p1);
+      await F.setDoc(F.doc(db, 'reclaim', auth.currentUser.uid), { ph, app, uid: auth.currentUser.uid, at: F.serverTimestamp() });
+      await Au.signOut(auth).catch(() => { });
+      o.querySelector('div').innerHTML = `<b style="font-size:19px">✅ New password saved</b><div style="margin-top:8px;font-size:15px">ListOut now connects your business to it and tells you on WhatsApp. Then sign in with ${ph} and the new password.</div><button type="button" style="width:100%;margin-top:14px;background:#13204a;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:800" onclick="this.closest('#mob-help').remove()">OK</button>`;
+    } catch (e) { err.textContent = /email-already-in-use/.test(String(e && (e.code || e.message))) ? 'The old password is not cleared yet – wait for ListOut\u2019s reply on WhatsApp.' : 'Could not save: ' + (e.code || e.message); }
+  };
+}
 const loginEmail = (u, code) => /@/.test(u) ? u.trim().toLowerCase() : (u.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@' + String(code || '').toLowerCase() + '.lo-connect.app');
 function shortId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 6)); return Array.from(r, x => a[x % 32]).join(''); }
 // the rights the Firestore rules know, added to the app's own rights
@@ -1895,11 +1941,11 @@ async function cloudStart(code, quiet) {
 }
 async function cloudSignIn(code, u, p) {
   const { Au, F, auth, db } = await fbLoad(); code = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  let em = /@/.test(u) ? u.trim().toLowerCase() : '';
+  let em = /@/.test(u) ? u.trim().toLowerCase() : (!code && isMob(u) ? mobEmail(u) : '');
   if (!em) {
     if (!code) throw new Error('needcode');
     if (!auth.currentUser) await Au.signInAnonymously(auth);
-    try { const d = await F.getDoc(F.doc(db, 'shops', code, 'logins', u.trim().toLowerCase())); em = d.exists() && d.data().e ? d.data().e : loginEmail(u, code); } catch (e) { em = loginEmail(u, code); }
+    try { const d = await F.getDoc(F.doc(db, 'shops', code, 'logins', u.trim().toLowerCase())); em = d.exists() && d.data().e ? d.data().e : (isMob(u) ? mobEmail(u) : loginEmail(u, code)); } catch (e) { em = isMob(u) ? mobEmail(u) : loginEmail(u, code); }
   }
   await Au.signInWithEmailAndPassword(auth, em, p);
   return cloudStart(code);
@@ -1912,13 +1958,13 @@ async function cloudCreate(f) {
   const card = { name: f.biz, place: f.place || '', phone: ph10(f.phone), owner: me, at: F.serverTimestamp() };
   try { await F.setDoc(F.doc(db, 'shops', code), Object.assign({ kind: 'vendor' }, card)); } catch (e) { await F.setDoc(F.doc(db, 'shops', code), card); }   // kind needs the 13 Dec rules
   const all = PERMS.map(p => p[0]);
-  await F.setDoc(F.doc(db, 'shops', code, 'members', me), { name: f.name, login: f.email, role: 'owner', perms: rulePerms(all, true), active: true, at: F.serverTimestamp() });
+  await F.setDoc(F.doc(db, 'shops', code, 'members', me), { name: f.name, login: f.login || f.email, role: 'owner', perms: rulePerms(all, true), active: true, at: F.serverTimestamp() });
   if (f.inv && f.inv.online) await F.setDoc(F.doc(db, 'invites', f.inv.id), { usedBy: code, usedAt: F.serverTimestamp(), uid: me, usedName: f.biz, status: 'used' }, { merge: true }).catch(() => { });
   F.setDoc(F.doc(db, 'shops', code, 'seen', me), { name: f.name, dev: navigator.userAgent.slice(0, 80), at: F.serverTimestamp() }).catch(() => { });
   F.setDoc(F.doc(db, 'appusers', me), { app: 'vendors', name: f.name, login: f.email, role: 'owner', code, biz: f.biz, phone: ph10(f.phone), place: f.place || '', first: F.serverTimestamp(), last: F.serverTimestamp(), v: 1 }, { merge: true }).catch(() => { });
   // the business starts from this phone's data, or empty
   const keep = f.upload ? { S: JSON.parse(JSON.stringify(S)), biz: JSON.parse(JSON.stringify(biz)), img: Object.assign({}, IMG) } : null;
-  ME = { id: me, name: f.name, login: f.email, role: 'owner', perms: [], cloud: true }; CLOUD = { code, uid: me, owner: true, name: f.biz };
+  ME = { id: me, name: f.name, login: f.login || f.email, role: 'owner', perms: [], cloud: true }; CLOUD = { code, uid: me, owner: true, name: f.biz };
   usePrefix('lvc_' + code + '_'); sv('lv_cloud', { code, me: ME, name: f.biz });
   if (keep) { KINDS.forEach(k => { if (k !== 'users') S[k] = keep.S[k]; }); biz = Object.assign({}, BIZ0, keep.biz); CNT = {}; Object.keys(biz.next || {}).forEach(k => { CNT[k] = num(biz.next[k]) - 1; }); }
   biz.name = f.biz; if (f.phone) biz.phone = ph10(f.phone); sv(PFX + 'biz', biz); KINDS.forEach(k => sv(PFX + k, S[k]));
@@ -2397,7 +2443,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v41';
+const APPV = 'v42';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

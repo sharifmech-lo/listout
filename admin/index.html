@@ -229,6 +229,8 @@ async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
   try { D.vreg = (await all('vreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.vreg = D.vreg || []; }
+  try { D.reclaim = (await all('reclaim')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.reclaim = D.reclaim || []; }
+  try { const d = await F.getDoc(F.doc(db, 'cfg', 'support')); D.support = d.exists() ? d.data() : {}; } catch (e) { D.support = D.support || {}; }
   try { const [fv, fc, si] = await Promise.all([all('fvisit'), all('fmcodes'), all('shopinv')]); D.fv = fv.sort((x, y) => ms_(y.at) - ms_(x.at)); D.fc = fc; D.si = si; } catch (e) { D.fv = D.fv || []; D.fc = D.fc || []; D.si = D.si || []; }
   // 🧭 Marketing (17 Dec 2026): routes for the field staff and ListOut codes made online (lxinv)
   [D.rt, D.lxi] = await Promise.all([all('froute').catch(() => D.rt || []), all('lxinv').catch(() => D.lxi || [])]);
@@ -253,7 +255,7 @@ function draw() {
   if (TAB === 'codes') {
     const c = k => D.inv.filter(i => (i.status || 'notgiven') === k).length;
     const L = filt(D.inv, i => [i.id, fmtCode(i.id), i.name, i.person, i.phone, i.place, i.usedName, i.usedBy].join(' '));
-    v.innerHTML = `<div class="stats"><div class="stat"><span>Codes</span><b>${D.inv.length}</b></div><div class="stat"><span>Not given</span><b>${D.inv.filter(i => !i.status || i.status === 'notgiven').length}</b></div><div class="stat"><span>Given, not used</span><b>${c('given')}</b></div><div class="stat"><span>Account made</span><b class="grn">${c('used')}</b></div><div class="stat"><span>Stopped</span><b>${c('stopped')}</b></div></div>${search}
+    v.innerHTML = pwHelp() + `<div class="stats"><div class="stat"><span>Codes</span><b>${D.inv.length}</b></div><div class="stat"><span>Not given</span><b>${D.inv.filter(i => !i.status || i.status === 'notgiven').length}</b></div><div class="stat"><span>Given, not used</span><b>${c('given')}</b></div><div class="stat"><span>Account made</span><b class="grn">${c('used')}</b></div><div class="stat"><span>Stopped</span><b>${c('stopped')}</b></div></div>${search}
      ${D.inv.length ? `<div class="tw"><table class="stack"><thead><tr><th>Code</th><th>Vendor</th><th>Contact</th><th>Place</th><th>Given</th><th>Status</th><th>Used by</th><th>Last active</th></tr></thead><tbody>${L.map(i => { const st = ST[i.status || 'notgiven'] || ST.notgiven, s = D.shops.find(x => x.id === i.usedBy); return `<tr class="cl" data-a="codeOpen" data-i="${esc(i.id)}"><td class="code">${esc(fmtCode(i.id))}</td><td data-l="Vendor"><b>${esc(i.name || '')}</b>${i.products ? `<div class="mu">${esc(i.products)}</div>` : ''}</td><td data-l="Contact">${esc([i.person, i.phone].filter(Boolean).join(' · '))}</td><td data-l="Place">${esc(i.place || '')}</td><td data-l="Given">${esc(i.given || '')}</td><td><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Used by">${i.usedBy ? `${esc(i.usedName || (s && s.name) || '')} <span class="code">${esc(i.usedBy)}</span><div class="mu">${esc(when(i.usedAt))}</div>` : ''}</td><td data-l="Last active">${s && s.last ? esc(ago(s.last)) : ''}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="card"><b>No access codes online yet.</b><div class="mu" style="margin:6px 0 10px">Paste the 10 codes you gave out (from the project doc ListOut_Vendors_access_codes), or make new ones.</div><button class="btn bn" data-a="newCodes">Add codes</button></div>`}`;
   }
   if (TAB === 'vendors' || TAB === 'shops') {
@@ -377,7 +379,24 @@ const lxCodes = () => Object.values(D.adm || {}).filter(x => x.kind === 'lxcode'
 const lxUser = x => (D.users || []).filter(u => u.app === 'listout' && u.code === 'L' + x.n).sort((a, b) => ms_(b.last) - ms_(a.last))[0];
 const lxSt = x => lxUser(x) ? 'used' : (x.status === 'given' ? 'given' : 'notgiven');
 const lxMsg = x => `Hello ${x.name || ''},\nYour ListOut access code: *${x.code}*\n\n1. Open https://sharifmech-lo.github.io/listout/\n2. Type your name, WhatsApp number and this access code\n3. Add it to your home screen (Chrome menu ⋮ → Add to Home screen)\n\nThe code is only for you – please do not share it.`;
+
+// 🔑 owners who sign in with a mobile number and forgot the password (17 Dec 2026)
+const pwMatch = r => D.shops.filter(z => ph10(z.phone) === r.ph || (D.mem[z.id] || []).some(m => ph10(m.login) === r.ph && String(m.login).replace(/\D/g, '').length === 10));
+function pwHelp() {
+  const R = D.reclaim || [], wa = (D.support || {}).wa || '';
+  return `<div class="card"><b>🔑 Password help – mobile logins</b>
+    <div class="row" style="gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap"><span class="mu">Support WhatsApp (owners who forgot the password message this number)</span><input id="pw-wa" value="${esc(wa)}" placeholder="10 digits" style="max-width:160px"><button class="btn bo" data-a="pwWa">Save</button></div>
+    <div class="mu" style="margin-top:8px">When an owner writes "forgot password": 1. <a href="https://console.firebase.google.com/project/listout-c95a3/authentication/users" target="_blank" rel="noopener">Firebase → Authentication</a>, search <b>91&lt;mobile&gt;@phone.lo-connect.app</b>, ⋮ → <b>Delete account</b>. 2. Reply "ready" – they set a new password in the app. 3. It shows below: give the business to the new login.</div>
+    ${R.length ? R.map(r => { const M = pwMatch(r); return `<div class="row" style="justify-content:space-between;gap:8px;border-top:1px solid #eef;padding:8px 0;margin-top:6px;flex-wrap:wrap"><div><b>${esc(r.ph)}</b> <span class="mu">${esc(r.app || '')} · ${esc(ms_(r.at) ? new Date(ms_(r.at)).toLocaleString('en-IN') : '')}</span><br>${M.length ? M.map(z => `<button class="btn bp" style="margin-top:4px" data-a="pwGive" data-i="${esc(r.id + '|' + z.id)}">Give ${esc(z.name || z.id)} (${esc(z.id)}) to this login</button>`).join(' ') : '<span class="mu">No business with this mobile number – check the number with them.</span>'}</div><button class="btn bo" data-a="pwDel" data-i="${esc(r.id)}">Remove</button></div>`; }).join('') : '<div class="mu" style="margin-top:6px">No requests.</div>'}</div>`;
+}
 const A = {
+  async pwWa() { const wa = ph10($('pw-wa').value); try { await F.setDoc(F.doc(db, 'cfg', 'support'), { wa, at: F.serverTimestamp() }, { merge: true }); D.support = { wa }; toast('Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
+  async pwGive(v) { const [rid, code] = String(v).split('|'), r = (D.reclaim || []).find(x => x.id === rid), z = D.shops.find(x => x.id === code); if (!r || !z) return;
+    if (!confirm('Give ' + (z.name || code) + ' to the new login of ' + r.ph + '?')) return;
+    try { await F.setDoc(F.doc(db, 'shops', code), { owner: r.uid || rid }, { merge: true }); await F.deleteDoc(F.doc(db, 'reclaim', rid)); D.reclaim = D.reclaim.filter(x => x.id !== rid); z.owner = r.uid || rid; draw();
+      window.open('https://wa.me/91' + r.ph + '?text=' + encodeURIComponent('Done – sign in to ' + (z.name || 'your business') + ' with ' + r.ph + ' and your new password.'), '_blank'); } catch (e) { toast('Not done: ' + (e.code || e.message)); } },
+  async pwDel(id) { try { await F.deleteDoc(F.doc(db, 'reclaim', id)); D.reclaim = D.reclaim.filter(x => x.id !== id); draw(); } catch (e) { toast('Not removed: ' + (e.code || e.message)); } },
+
   vrCopy(by) { const l = new URL('../vendors/join/' + (by ? '?by=' + by : ''), location.href).href; navigator.clipboard.writeText(l).then(() => toast('Link copied'), () => toast(l)); },
   vrOpen(id) {
     const x = (D.vreg || []).find(y => y.id === id); if (!x) return; const b = x.biz || {}, r = x.route || {}, sy = x.sys || {};

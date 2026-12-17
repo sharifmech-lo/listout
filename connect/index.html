@@ -2382,6 +2382,54 @@ const permsR2 = p => (p || []).includes('r2') || !(p || []).includes('sales') ? 
 const myPerms = () => { const p = permsR2((ACC && ACC.perms) || []); return ACC && ACC.role === 'owner' && OLD_MODS.every(x => p.includes(x)) && !p.includes('costs') && !p.includes('logins') ? ALL_MODS.slice() : p; };   // partners made before v13 keep everything
 const accCan = mod => !ACC || ACC.main || myPerms().includes(mod);
 window.LC_ACC = () => ACC; window.LC_CAN = m => accCan(m);   // for the add-on scripts after the main block (17 Dec 2026)
+/* 📱 Mobile number as the owner's login (17 Dec 2026): an owner can sign up and sign in with a 10-digit mobile number
+   instead of an email (kept as 91XXXXXXXXXX@phone.lo-connect.app). Staff keep their usernames; the owner resets theirs.
+   Forgot password with a mobile login: WhatsApp ListOut, ListOut clears the old password, the owner sets a new one here
+   (reclaim/{uid}) and ListOut gives the business to it. */
+const MOB_DOM = 'phone.lo-connect.app';
+const isMob = v => /^(\+?91|0)?[6-9]\d{9}$/.test(String(v || '').replace(/[\s-]/g, ''));
+const mobEmail = v => '91' + String(v).replace(/\D/g, '').slice(-10) + '@' + MOB_DOM;
+const mobOf = em => { const m = String(em || '').match(/^91(\d{10})@phone\.lo-connect\.app$/i); return m ? m[1] : ''; };
+const loginOf = v => { v = String(v || '').trim(); return /@/.test(v) ? v.toLowerCase() : isMob(v) ? mobEmail(v) : ''; };
+async function mobHelp(app, ph, mods) {
+  ph = String(ph || '').replace(/\D/g, '').slice(-10);
+  let wa = ''; try { const { F, db } = await mods(); const d = await F.getDoc(F.doc(db, 'cfg', 'support')); if (d.exists()) wa = String(d.data().wa || '').replace(/\D/g, '').slice(-10); } catch (e) { }
+  const old = document.getElementById('mob-help'); if (old) old.remove();
+  const o = document.createElement('div'); o.id = 'mob-help';
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,20,48,.6);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif';
+  const msg = encodeURIComponent(`Hello ListOut, I forgot the password of my ${app} account.\nMobile login: ${ph}\nPlease clear it so I can set a new one.`);
+  o.innerHTML = `<div style="width:100%;max-width:520px;background:#fff;border-radius:20px 20px 0 0;padding:20px 18px 26px;color:#13204a;max-height:92vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:19px">🔑 Forgot password</b><button type="button" id="mh-x" style="border:0;background:#eef1f7;border-radius:10px;padding:6px 12px;font-size:16px">✕</button></div>
+    <div style="font-size:14px;color:#5a6788;margin-top:4px">Mobile login ${ph}</div>
+    <div style="margin-top:14px;font-weight:700">1. Tell ListOut on WhatsApp</div>
+    ${wa ? `<a href="https://wa.me/91${wa}?text=${msg}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:8px;background:#16a34a;color:#fff;border-radius:12px;padding:12px;font-weight:800;text-decoration:none">WhatsApp ListOut</a>` : `<div style="font-size:14px;margin-top:6px">Call or WhatsApp the person who gave you the app, with your mobile number.</div>`}
+    <div style="margin-top:16px;font-weight:700">2. When ListOut replies "ready", set a new password</div>
+    <input type="password" id="mh-p1" placeholder="New password (6 or more)" autocomplete="new-password" style="width:100%;margin-top:8px;padding:12px;border:1.5px solid #c9d1e3;border-radius:10px;font-size:16px;box-sizing:border-box">
+    <input type="password" id="mh-p2" placeholder="New password again" autocomplete="new-password" style="width:100%;margin-top:8px;padding:12px;border:1.5px solid #c9d1e3;border-radius:10px;font-size:16px;box-sizing:border-box">
+    <div id="mh-err" style="color:#b91c1c;font-size:14px;margin-top:6px"></div>
+    <button type="button" id="mh-go" style="width:100%;margin-top:8px;background:#f97316;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:16px">Set new password</button>
+    <div style="font-size:13px;color:#5a6788;margin-top:8px">Staff: the owner sets your new password in Logins.</div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#mh-x').onclick = () => o.remove();
+  o.querySelector('#mh-go').onclick = async () => {
+    const p1 = o.querySelector('#mh-p1').value, p2 = o.querySelector('#mh-p2').value, err = o.querySelector('#mh-err'); err.textContent = '';
+    if (p1.length < 6) { err.textContent = 'Password: at least 6 characters'; return; } if (p1 !== p2) { err.textContent = 'The two passwords are not the same'; return; }
+    try {
+      const { Au, auth, F, db } = await mods();
+      if (auth.currentUser) await Au.signOut(auth).catch(() => { });
+      await Au.createUserWithEmailAndPassword(auth, mobEmail(ph), p1);
+      await F.setDoc(F.doc(db, 'reclaim', auth.currentUser.uid), { ph, app, uid: auth.currentUser.uid, at: F.serverTimestamp() });
+      await Au.signOut(auth).catch(() => { });
+      o.querySelector('div').innerHTML = `<b style="font-size:19px">✅ New password saved</b><div style="margin-top:8px;font-size:15px">ListOut now connects your business to it and tells you on WhatsApp. Then sign in with ${ph} and the new password.</div><button type="button" style="width:100%;margin-top:14px;background:#13204a;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:800" onclick="this.closest('#mob-help').remove()">OK</button>`;
+    } catch (e) { err.textContent = /email-already-in-use/.test(String(e && (e.code || e.message))) ? 'The old password is not cleared yet – wait for ListOut\u2019s reply on WhatsApp.' : 'Could not save: ' + (e.code || e.message); }
+  };
+}
+// a User ID that is a mobile number: a staff username of that shop if one exists, else the owner's mobile login
+async function mobResolve(u, code) {
+  const un = String(u || '').trim().toLowerCase();
+  try { const { F, db } = await authMods(); const d = await F.getDoc(F.doc(db, 'shops', String(code || '').toUpperCase(), 'logins', un)); if (d.exists() && d.data().e) return d.data().e; } catch (e) { }
+  return mobEmail(un);
+}
 const loginEmail = (u, code) => /@/.test(u) ? u.trim().toLowerCase() : (u.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@' + String(code || '').toLowerCase() + '.lo-connect.app');
 async function authMods() { const fb = await lcFb(); if (!AU) { const [Au, Ap] = await Promise.all([import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-app.js')]); AU = { Au, Ap, auth: Au.getAuth() }; } return Object.assign({}, fb, AU); }
 function kindOfKey(key) { return key === 'shop' ? 's' : key.split('_')[0]; }
@@ -2525,17 +2573,18 @@ let accOk = null;
 { const _an = A.askNo; A.askNo = function () { accOk = null; _an.apply(this, arguments); }; }
 const permBoxes = sel => `<label>Rights <span class="mu">(tick what this person may do)</span></label><div class="perm">${ALL_MODS.map(k => `<label class="tick"><input type="checkbox" class="acc-m" value="${k}" ${(sel || []).includes(k) ? 'checked' : ''}> ${MOD_NAMES[k]}</label>`).join('')}</div>`;
 const authErr = e => { const c = String(e && (e.code || e.message) || ''); return /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'Wrong User ID or password' : /email-already-in-use/.test(c) ? 'This login already exists' : /weak-password/.test(c) ? 'Password must be at least 6 characters' : /too-many-requests/.test(c) ? 'Too many tries. Wait a few minutes.' : /network/.test(c) ? 'No internet' : /operation-not-allowed/.test(c) ? 'Email/password sign-in is not switched on in Firebase yet' : 'Could not sign in. ' + c; };
-A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Username or email</label><input id="ac-u" autocapitalize="none" autocomplete="username">
+A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Mobile number, email or username</label><input id="ac-u" autocapitalize="none" autocomplete="username">
   <label for="ac-c">Shop code (for staff usernames)</label><input id="ac-c" autocapitalize="characters" maxlength="6" value="${esc((ld('lo_acc', {}) || {}).code || '')}" placeholder="Leave empty if you sign in with email" style="text-transform:uppercase;letter-spacing:2px">
   <label for="ac-p">Password</label><input id="ac-p" type="password" autocomplete="current-password">`, async () => {
   const u = $('ac-u').value.trim(), code = $('ac-c').value.trim().toUpperCase(), p = $('ac-p').value;
   if (!u || !p) { toast('Enter username and password'); return false; }
-  if (!/@/.test(u) && !/^[A-Z0-9]{6}$/.test(code)) { toast('Enter the 6-letter shop code'); return false; }
+  if (!/@/.test(u) && !isMob(u) && !/^[A-Z0-9]{6}$/.test(code)) { toast('Enter the 6-letter shop code'); return false; }
   try {
     const { Au, auth, F, db } = await authMods();
-    await Au.signInWithEmailAndPassword(auth, /@/.test(u) ? loginEmail(u, code) : await resolveLogin(u, code), p);
+    const mobOwn = isMob(u) && !/^[A-Z0-9]{6}$/.test(code);
+    await Au.signInWithEmailAndPassword(auth, /@/.test(u) ? loginEmail(u, code) : mobOwn ? mobEmail(u) : isMob(u) ? await mobResolve(u, code) : await resolveLogin(u, code), p);
     let sc = code;
-    if (/@/.test(u)) {   // an email login: use the shop this email owns; the code box matters only for a partner who signs in by email
+    if (/@/.test(u) || mobOwn) {   // an email login: use the shop this email owns; the code box matters only for a partner who signs in by email
       const own = await F.getDocs(F.query(F.collection(db, 'shops'), F.where('owner', '==', auth.currentUser.uid), F.limit(1)));
       if (!own.empty) sc = own.docs[0].id;
       else if (sc) { const m = await F.getDoc(F.doc(db, 'shops', sc, 'members', auth.currentUser.uid)).catch(() => null); if (!m || !m.exists()) sc = ''; }
@@ -2547,11 +2596,11 @@ A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Username 
 }, 'Sign in');
 A.accCreate = () => accForm('Create shop account', `<div class="mu" style="margin-bottom:6px">You will be the owner. Use your own email, so you can reset the password if you forget it.</div>
   <label for="ac-n">Your name</label><input id="ac-n" autocomplete="name">
-  <label for="ac-e">Email</label><input id="ac-e" type="email" autocomplete="email" autocapitalize="none">
+  <label for="ac-e">Mobile number or email (to sign in)</label><input id="ac-e" autocomplete="username" autocapitalize="none" placeholder="10-digit mobile number">
   <div class="g2"><div><label for="ac-p1">Password (6+)</label><input id="ac-p1" type="password" autocomplete="new-password"></div><div><label for="ac-p2">Password again</label><input id="ac-p2" type="password" autocomplete="new-password"></div></div>`, async () => {
-  const n = $('ac-n').value.trim(), em = $('ac-e').value.trim().toLowerCase(), p1 = $('ac-p1').value, p2 = $('ac-p2').value;
+  const n = $('ac-n').value.trim(), emShow = $('ac-e').value.trim().toLowerCase(), em = loginOf(emShow), p1 = $('ac-p1').value, p2 = $('ac-p2').value;
   if (!shop.name || ph10(shop.phone || shop.call).length !== 10) { toast('Save your shop name and WhatsApp number first'); return false; }
-  if (!n || !/@/.test(em)) { toast('Enter your name and email'); return false; }
+  if (!n || !em) { toast('Enter your name and your mobile number or email'); return false; }
   if (p1.length < 6) { toast('Password must be at least 6 characters'); return false; } if (p1 !== p2) { toast('The two passwords are not the same'); return false; }
   try {
     const { Au, auth, F, db } = await authMods();
@@ -2563,7 +2612,7 @@ A.accCreate = () => accForm('Create shop account', `<div class="mu" style="margi
     if (code) { const d = await F.getDoc(F.doc(db, 'shops', code)); if (!d.exists() || d.data().owner !== uid) code = ''; }
     if (!code) code = shortId(6);
     await F.setDoc(F.doc(db, 'shops', code), { name: shop.name, place: shop.place || '', phone: ph10(shop.phone || shop.call), owner: uid, at: F.serverTimestamp() });
-    await F.setDoc(F.doc(db, 'shops', code, 'members', uid), { name: n, login: em, role: 'owner', perms: ALL_MODS, active: true, at: F.serverTimestamp() });
+    await F.setDoc(F.doc(db, 'shops', code, 'members', uid), { name: n, login: mobOf(em) || em, role: 'owner', perms: ALL_MODS, active: true, at: F.serverTimestamp() });
     shop.code = code; putShop();
     if (await accStart(code)) { toast('Shop account ready – code ' + code); return true; }
     return false;
@@ -2620,7 +2669,7 @@ function gateStep(step, msg) {
     <div class="gate-or">New shop?</div><button class="btn bo bb" data-a="gateNew">Create a shop account (admin)</button>
     <button class="gate-link" data-a="gateSkip">Use on this device only, without an account</button>`;
   if (step === 'login') b.innerHTML = `<div class="gate-shop"><div><b>${esc(gateShop.name)}</b><small>${esc(gateShop.place || '')} · Code ${esc(gateShop.code)}</small></div><button class="gate-link" data-a="gateBack" style="margin:0">Change</button></div>
-    <label for="g-u">User ID</label><input id="g-u" autocapitalize="none" autocomplete="username" placeholder="User ID given by your admin (admin: your email)">
+    <label for="g-u">User ID</label><input id="g-u" autocapitalize="none" autocomplete="username" placeholder="Staff: your User ID · Admin: mobile number or email">
     <label for="g-p">Password</label><input id="g-p" type="password" autocomplete="current-password">
     <button class="btn bp bb" style="margin-top:14px" data-a="gateLogin">Sign in</button>
     <button class="gate-link" data-a="gateForgot">Forgot password?</button>`;
@@ -2628,7 +2677,7 @@ function gateStep(step, msg) {
     <label for="g-sn">Shop name</label><input id="g-sn" value="${esc(shop.name || '')}">
     <div class="g2"><div><label for="g-sp">WhatsApp number</label><input id="g-sp" inputmode="tel" value="${esc(shop.phone || shop.call || '')}"></div><div><label for="g-pl">Place</label><input id="g-pl" value="${esc(shop.place || '')}"></div></div>
     <label for="g-n">Your name</label><input id="g-n" autocomplete="name">
-    <label for="g-e">Your email (your admin User ID)</label><input id="g-e" type="email" autocapitalize="none" autocomplete="email">
+    <label for="g-e">Your mobile number or email (your admin User ID)</label><input id="g-e" autocapitalize="none" autocomplete="username" placeholder="10-digit mobile number" value="${esc(ph10(shop.phone || shop.call || ''))}">
     <div class="g2"><div><label for="g-p1">Password (6+)</label><input id="g-p1" type="password" autocomplete="new-password"></div><div><label for="g-p2">Password again</label><input id="g-p2" type="password" autocomplete="new-password"></div></div>
     <button class="btn bp bb" style="margin-top:14px" data-a="gateCreate">Create shop account</button><button class="gate-link" data-a="gateBack">Back</button>`;
   if (msg) b.insertAdjacentHTML('afterbegin', `<div class="gate-err">${esc(msg)}</div>`);
@@ -2652,20 +2701,21 @@ A.gateLogin = async () => {
   try {
     const { Au, auth } = await authMods();
     if (auth.currentUser && !auth.currentUser.isAnonymous) await Au.signOut(auth);
-    await Au.signInWithEmailAndPassword(auth, /@/.test(u) ? u.toLowerCase() : await resolveLogin(u, gateShop.code), p);
+    await Au.signInWithEmailAndPassword(auth, /@/.test(u) ? u.toLowerCase() : isMob(u) ? await mobResolve(u, gateShop.code) : await resolveLogin(u, gateShop.code), p);
     if (await accStart(gateShop.code)) { gateHide(); toast('Welcome ' + (ACC.name || '')); }
     else { gateStep('login', 'This User ID is not active in ' + gateShop.name + '. Ask your admin.'); }
   } catch (e) { gateStep('login', authErr(e)); $('g-u').value = u; }
 };
 A.gateForgot = async () => {
   const u = ($('g-u') || {}).value || '';
-  if (!/@/.test(u)) { gateStep('login', 'Staff: ask your admin to make you a new password. Admin: type your email in User ID, then tap Forgot password.'); return; }
+  if (isMob(u)) return mobHelp('LO Connect', u, authMods);
+  if (!/@/.test(u)) { gateStep('login', 'Staff: ask your admin to make you a new password. Admin: type your mobile number or email in User ID, then tap Forgot password.'); return; }
   try { const { Au, auth } = await authMods(); await Au.sendPasswordResetEmail(auth, u.trim().toLowerCase()); gateStep('login', 'A password reset link was sent to ' + u); $('g-u').value = u; } catch (e) { gateStep('login', authErr(e)); }
 };
 A.gateCreate = async () => {
-  const v = id => $(id).value.trim(), sn = v('g-sn'), sp = ph10(v('g-sp')), pl = v('g-pl'), n = v('g-n'), em = v('g-e').toLowerCase(), p1 = $('g-p1').value, p2 = $('g-p2').value;
-  const bad = !sn ? 'Enter the shop name' : sp.length !== 10 ? 'Enter a 10-digit WhatsApp number' : !n ? 'Enter your name' : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) ? 'Enter your email' : p1.length < 6 ? 'Password must be at least 6 characters' : p1 !== p2 ? 'The two passwords are not the same' : '';
-  if (bad) { const keep = { 'g-sn': sn, 'g-sp': v('g-sp'), 'g-pl': pl, 'g-n': n, 'g-e': em }; gateStep('new', bad); Object.keys(keep).forEach(k => { $(k).value = keep[k]; }); return; }
+  const v = id => $(id).value.trim(), sn = v('g-sn'), sp = ph10(v('g-sp')), pl = v('g-pl'), n = v('g-n'), em = loginOf(v('g-e')), emShow = v('g-e').toLowerCase(), p1 = $('g-p1').value, p2 = $('g-p2').value;
+  const bad = !sn ? 'Enter the shop name' : sp.length !== 10 ? 'Enter a 10-digit WhatsApp number' : !n ? 'Enter your name' : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) ? 'Enter your 10-digit mobile number or email' : p1.length < 6 ? 'Password must be at least 6 characters' : p1 !== p2 ? 'The two passwords are not the same' : '';
+  if (bad) { const keep = { 'g-sn': sn, 'g-sp': v('g-sp'), 'g-pl': pl, 'g-n': n, 'g-e': emShow }; gateStep('new', bad); Object.keys(keep).forEach(k => { $(k).value = keep[k]; }); return; }
   gateBusy(true);
   shop.name = sn; shop.phone = sp; if (!shop.call) shop.call = sp; shop.place = pl; putShop();
   try {
@@ -2678,10 +2728,10 @@ A.gateCreate = async () => {
     if (code) { const d = await F.getDoc(F.doc(db, 'shops', code)); if (d.exists() && d.data().owner !== uid) code = ''; }
     if (!code) code = shortId(6);
     await F.setDoc(F.doc(db, 'shops', code), { name: sn, place: pl, phone: sp, owner: uid, at: F.serverTimestamp() });
-    await F.setDoc(F.doc(db, 'shops', code, 'members', uid), { name: n, login: em, role: 'owner', perms: ALL_MODS, active: true, at: F.serverTimestamp() });
+    await F.setDoc(F.doc(db, 'shops', code, 'members', uid), { name: n, login: mobOf(em) || em, role: 'owner', perms: ALL_MODS, active: true, at: F.serverTimestamp() });
     shop.code = code; putShop();
     if (await accStart(code)) { gateHide(); renderAll(); A.tab('shop'); toast('Shop account ready. Shop code: ' + code); }
-  } catch (e) { const keep = { 'g-sn': sn, 'g-sp': v('g-sp'), 'g-pl': pl, 'g-n': n, 'g-e': em }; gateStep('new', authErr(e)); Object.keys(keep).forEach(k => { $(k).value = keep[k]; }); }
+  } catch (e) { const keep = { 'g-sn': sn, 'g-sp': v('g-sp'), 'g-pl': pl, 'g-n': n, 'g-e': emShow }; gateStep('new', authErr(e)); Object.keys(keep).forEach(k => { $(k).value = keep[k]; }); }
 };
 A.accSignIn = () => gateShow('code');
 A.accCreate = () => gateShow('new');
