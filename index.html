@@ -2247,9 +2247,9 @@ const CATALOG = [
  { id:'gen-sandpaper', cat:'General', secGroup:'🧴 Consumables', name:'Sand Paper (Emery)', ml:'സാൻഡ് പേപ്പർ', unit:'Sheets', brands:['Non Brand'], sizes:['80','60','120','180','220'], defaultQty:0 },
  { id:'gen-gloves', cat:'General', secGroup:'🧴 Consumables', name:'Hand Gloves', ml:'ഹാൻഡ് ഗ്ലൗസ്', unit:'Pairs', brands:['Non Brand'], sizes:['Cotton','Rubber','Leather'], defaultQty:0 },
  { id:'gen-cottonwaste', cat:'General', secGroup:'🧴 Consumables', name:'Cotton Waste', ml:'കോട്ടൺ വേസ്റ്റ്', unit:'Kg', brands:['Non Brand'], sizes:['Standard'], defaultQty:0 },
- { id:'gen-marker', cat:'General', secGroup:'🧴 Consumables', name:'Marker Pen', ml:'മാർക്കർ പെൻ', unit:'Nos', brands:['Non Brand','Camlin'], sizes:['Black','Red','Blue','White'], defaultQty:0 },
+ { id:'gen-marker', cat:'General', secGroup:'🧴 Consumables', name:'Marker Pen', ml:'മാർക്കർ പെൻ', unit:'Nos', brands:[''], noCustomBrand:true, sizes:['Black','Red','Blue','White'], defaultQty:0 },
  { id:'gen-tape-measure', cat:'General', secGroup:'🛠️ Tools', name:'Measuring Tape', ml:'അളവ് ടേപ്പ്', unit:'Nos', brands:['Non Brand','Stanley','Freemans'], sizes:['5 m','3 m','7.5 m','10 m'], defaultQty:0 },
- { id:'gen-level', cat:'General', secGroup:'🛠️ Tools', name:'Spirit Level', ml:'സ്പിരിറ്റ് ലെവൽ', unit:'Nos', brands:['Non Brand','Stanley'], sizes:['12"','18"','24"'], defaultQty:0 },
+ { id:'gen-level', cat:'General', secGroup:'🛠️ Tools', name:'Spirit Level', ml:'സ്പിരിറ്റ് ലെവൽ', unit:'Nos', brands:['Freemans','Non Brand','Stanley'], sizes:['12"','18"','24"'], defaultQty:0 },
  { id:'gen-hackframe', cat:'General', secGroup:'🛠️ Tools', name:'Hacksaw Frame', ml:'ഹാക്സോ ഫ്രെയിം', unit:'Nos', brands:['Non Brand','Stanley','Taparia'], sizes:['12"'], defaultQty:0 },
  { id:'gen-hammer', cat:'General', secGroup:'🛠️ Tools', name:'Hammer', ml:'ചുറ്റിക', unit:'Nos', brands:['Non Brand','Stanley','Taparia'], sizes:['500 g','250 g','1 kg'], defaultQty:0 },
  { id:'gen-chisel', cat:'General', secGroup:'🛠️ Tools', name:'Chisel', ml:'ഉളി', unit:'Nos', brands:['Non Brand','Taparia'], sizes:['Flat 1"','Pointed','Flat 3/4"'], defaultQty:0 },
@@ -7951,7 +7951,10 @@ function runConcealedCalc(previewOnly = false) {
 // the shop gives its own. Applied to every line before the list is shown, saved or sent.
 const LX_BRANDLESS = /^(?:(?:pvc|cpvc|upvc|ppr|gi|brass)\s+)?end\s*plugs?\b/i;   // Teflon tape keeps its brand (owner, 17 Dec 2026)
 function lxNoBrand() { try { (cart || []).forEach(c => { if (c && c.brand && LX_BRANDLESS.test(String(c.name || '').trim())) c.brand = ''; }); } catch (e) { } }
+// no brand on these (owner, 18 Dec 2026): wood drill bits, marker pens, UPVC / end plugs – whatever picker added them
+const LX_NOBRAND_ITEM = /^(wood drill bit|marker pen|((c|u)?pvc|upvc|ppr|cpvc)?\s*end plug|upvc plug|plug \(upvc\))$/i;
 function updateCartUI() {
+ try { (cart || []).forEach(c => { if (c && c.brand && LX_NOBRAND_ITEM.test(String(c.name || '').trim())) c.brand = ''; }); } catch (e) { }
  lxNoBrand();
  document.getElementById('nav-badge').textContent = cart.length;
  const sendBtn = document.getElementById('hdr-send-btn');
@@ -15519,7 +15522,7 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
   const add = [
    Object.assign({ id: 'gen-concbit', name: 'Concrete Drill Bit', ml: 'കോൺക്രീറ്റ് ഡ്രിൽ ബിറ്റ് (Masonry)', brands: ['', 'JK Super Drive', 'Bosch', 'Miranda', 'Dewalt'], sizes: ['6 mm', '4 mm', '5 mm', '8 mm', '10 mm', '12 mm', '14 mm', '16 mm'] }, base),
    Object.assign({ id: 'gen-metalbit', name: 'Metal Drill Bit (HSS)', ml: 'മെറ്റൽ ഡ്രിൽ ബിറ്റ് (HSS)', brands: ['', 'Addison', 'Totem', 'Bosch', 'JK Super Drive', 'Miranda'], sizes: ['5 mm', '2 mm', '2.5 mm', '3 mm', '3.5 mm', '4 mm', '4.5 mm', '5.5 mm', '6 mm', '6.5 mm', '7 mm', '8 mm', '9 mm', '10 mm', '11 mm', '12 mm', '13 mm'] }, base),
-   Object.assign({ id: 'gen-woodbit', name: 'Wood Drill Bit', ml: 'വുഡ് ഡ്രിൽ ബിറ്റ്', brands: ['', 'Bosch', 'Stanley'], sizes: ['6 mm', '3 mm', '4 mm', '5 mm', '8 mm', '10 mm', '12 mm', '16 mm', '20 mm', '25 mm'] }, base)
+   Object.assign({ id: 'gen-woodbit', name: 'Wood Drill Bit', ml: 'വുഡ് ഡ്രിൽ ബിറ്റ്', brands: [''], noCustomBrand: true, sizes: ['6 mm', '3 mm', '4 mm', '5 mm', '8 mm', '10 mm', '12 mm', '16 mm', '20 mm', '25 mm'] }, base)
   ].filter(n => !C.some(x => x.id === n.id));
   C.splice(i + 1, 0, ...add);
   // screws, anchors and other small fixing items: blank brand first instead of "Non Brand"
