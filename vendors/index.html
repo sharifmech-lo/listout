@@ -660,8 +660,21 @@ $('f-cnew').addEventListener('submit', async ev => {
    the new-business form fills itself, and the products, brands and GST number go into the new business. */
 let VREG = null;
 // #lv=CODE (17 Dec 2026): the vendor form's done screen opens the app with the code – New business, code filled
-setTimeout(() => { try { const m = location.hash.match(/lv=(LV[A-Z0-9]{8})/i); if (!m || !$('gt-new') || !$('cn-inv')) return; $('gt-new').click();
-  if (!$('cn-inv').offsetParent) return; $('cn-inv').value = m[1].toUpperCase(); $('cn-inv').dispatchEvent(new Event('change', { bubbles: true })); history.replaceState(null, '', location.pathname); } catch (e) { } }, 900);
+// Also when the app is opened from its icon (no #lv): the code this phone's form showed, or the code the admin
+// tied to this phone's form later, comes in by itself – New business opens with the code and the details filled.
+async function lvPendingCode() {
+  const m = location.hash.match(/lv=(LV[A-Z0-9]{8})/i); if (m) return m[1].toUpperCase();
+  try { const c = localStorage.getItem('lv_pending_code'); if (c) return c; } catch (e) { }
+  try { const id = localStorage.getItem('vreg_id'); if (!id) return ''; const { F, db } = await fbLoad(); const r = await F.getDoc(F.doc(db, 'vreg', id)); return r.exists() && r.data().code ? r.data().code : ''; } catch (e) { return ''; }
+}
+setTimeout(async () => { try {
+  if (!$('gt-new') || !$('cn-inv') || !$('gate').offsetParent) return;
+  const code = await lvPendingCode(); if (!code) return;
+  try { const { F, db } = await fbLoad(); const d = await F.getDoc(F.doc(db, 'invites', code)); if (!d.exists() || d.data().usedBy) { localStorage.removeItem('lv_pending_code'); return; } } catch (e) { }
+  $('gt-new').click(); if (!$('cn-inv').offsetParent || $('cn-inv').value) return;
+  $('cn-inv').value = code; $('cn-inv').dispatchEvent(new Event('change', { bubbles: true })); if (location.hash) history.replaceState(null, '', location.pathname);
+  toast('Your code ' + code.slice(0, 2) + '-' + code.slice(2, 6) + '-' + code.slice(6) + ' is filled in – set your email and password');
+} catch (e) { } }, 1200);
 // 📝 a business made from a vendor form sent with "basic details" only: a reminder on Home at each opening of the app (17 Dec 2026)
 let VRS = null;
 async function vregCheck() {
@@ -2384,7 +2397,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v40';
+const APPV = 'v41';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

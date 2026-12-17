@@ -366,6 +366,7 @@ async function send(part) {
     const doc = Object.assign(d, { uid: auth.currentUser.uid, at: F.serverTimestamp() });
     if (DOCID) { try { await F.setDoc(F.doc(db, 'vreg', DOCID), doc, { mergeFields: ['by', 'biz', 'people', 'pri', 'groups', 'otherp', 'route', 'sys', 'notes', 'uid', 'at'] }); } catch (e) { DOCID = ''; } }
     if (!DOCID) { const r = await F.addDoc(F.collection(db, 'vreg'), doc); DOCID = r.id; localStorage.setItem('vreg_id', DOCID); }
+    if (IC) try { localStorage.setItem('lv_pending_code', IC); } catch (e) { }
     const pp = d.people[d.pri] || {}, who = esc(pp.name || ''), ph = esc(pp.phone || d.biz.phone), byn = BY[by] ? esc(BY[by]) : '', codeF = IC ? IC.slice(0, 2) + '-' + IC.slice(2, 6) + '-' + IC.slice(6) : '';
     $('main').innerHTML = `<div class="card done"><div class="big">✅</div><h2>Thank you!</h2>
       <div class="en-only">${part ? '<p><b>Basic details saved.</b> Fill the rest (products, route, delivery, discounts) any time – open this link again, or tap <b>Complete your details</b> in the app.</p>' : ''}<p>Your details reached ListOut${byn ? ' and ' + byn : ''}.${IC ? '' : `<br>We will send your <b>ListOut Vendors</b> access code on WhatsApp to ${who} (${ph}).`}</p></div>
