@@ -6257,8 +6257,8 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     if (!shop.code || inClaude) { if (c) c.remove(); return; }
     if (!c) { $('tab-shop').insertAdjacentHTML('beforeend', '<div class="card" id="qr-card"></div>'); c = $('qr-card'); }
     if (c._k === shop.code + '|' + shop.name) return; c._k = shop.code + '|' + shop.name;
-    c.innerHTML = `<div class="h">📲 Your shop QR – electricians connect in one scan</div>
-      <div class="mu">Put it on your counter. An electrician or plumber scans it with the phone camera: ListOut opens (and installs), your shop is saved in it, and their lists come straight to your Inbox – no searching, no access code.</div>
+    c.innerHTML = `<div class="h">📲 Your shop QR – electricians and vendors connect in one scan</div>
+      <div class="mu">Put it on your counter. An electrician or plumber scans it with the phone camera: ListOut opens (and installs), your shop is saved in it, and their lists come straight to your Inbox – no searching, no access code. A <b>vendor or dealer</b> who scans it picks "Vendor" and fills your vendor form: they get ListOut Vendors with your orders, and their price list and suggested stock come to you.</div>
       <div id="qr-box" style="width:180px;margin:10px auto"></div><div class="mu" style="text-align:center;word-break:break-all;font-size:12px">${esc(link())}</div>
       <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn bp" id="qr-print" style="flex:1">📄 Table card (PDF)</button><button class="btn bo" id="qr-share" style="flex:1">Share link</button></div>`;
     loadQR().then(() => { const b = $('qr-box'); if (b) b.innerHTML = svg(link(), 180); }).catch(() => { });

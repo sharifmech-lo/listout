@@ -140,6 +140,10 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // what the buyer says to its vendors before the form (17 Dec 2026): voice note (vendors/join/voice/<by>.m4a) and a short note
 const BYNOTE = { chakkingal: { voice: 'voice/chakkingal.m4a', note: 'Chakkingal Traders wants to make dealing easier and better for both of us. With the free ListOut Vendors app:\n✅ Our orders reach you clearly in writing – no missed calls, no wrong items\n✅ Your price list, schemes and offers reach us directly – we order more of what you give\n✅ Delivery, bills and payments are easy to follow for both sides\n\nഇരുകൂട്ടർക്കും ഗുണമുള്ള രീതിയിൽ: ഓർഡറുകൾ വ്യക്തമായി എഴുത്തായി കിട്ടും, നിങ്ങളുടെ പ്രൈസ് ലിസ്റ്റും സ്കീമുകളും ഞങ്ങൾക്ക് നേരിട്ട്, ഡെലിവറിയും പേയ്മെന്റും എളുപ്പം.' } };
 const qs = new URLSearchParams(location.search), IC = /^LV[A-Z0-9]{8}$/.test((qs.get('c') || '').toUpperCase()) ? qs.get('c').toUpperCase() : '', by = (qs.get('by') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
+// a shop's own link or QR (17 Dec 2026): ?by=<its LO Connect code> – this form is then for that shop's vendors
+const SHOPBY = !BY[by] && /^[a-z0-9]{6}$/.test(by) ? by.toUpperCase() : '';
+const noteFor = n => `${n} wants to make dealing easier and better for both of us. With the free ListOut Vendors app:\n✅ Our orders reach you clearly in writing – no missed calls, no wrong items\n✅ Your price list, schemes and offers reach us directly – we order more of what you give\n✅ Delivery, bills and payments are easy to follow for both sides\n\nഇരുകൂട്ടർക്കും ഗുണമുള്ള രീതിയിൽ: ഓർഡറുകൾ വ്യക്തമായി എഴുത്തായി കിട്ടും, നിങ്ങളുടെ പ്രൈസ് ലിസ്റ്റും സ്കീമുകളും ഞങ്ങൾക്ക് നേരിട്ട്, ഡെലിവറിയും പേയ്മെന്റും എളുപ്പം.`;
+if (SHOPBY) { BY[by] = 'Shop ' + SHOPBY; BYNOTE[by] = { note: noteFor(BY[by]) }; }
 if (BY[by]) { $('rel').hidden = false; document.querySelectorAll('.by-n').forEach(e => e.textContent = BY[by]); $('rl-rate').innerHTML = [1, 2, 3, 4, 5].map(n => `<span class="chip" data-v="${n}">${n} ★</span>`).join(''); $('intro-t').textContent = BY[by] + ' – vendor details'; $('h-sub').textContent = 'For ' + BY[by] + ' · ' + 'വെൻഡർ വിവരങ്ങൾ'; }
 
 // people
@@ -307,6 +311,10 @@ $('ask-no').onclick = async () => {
   $('main').innerHTML = `<div class="card done"><div class="big">🙏</div><h2>Thank you</h2><p>We noted it. If you change your mind, open this link again.</p><p class="mu">നന്ദി. പിന്നീട് തയ്യാറാണെങ്കിൽ ഈ ലിങ്ക് വീണ്ടും തുറക്കുക.</p></div>`; $('bar').hidden = true;
 };
 let F, db, auth, DOCID = localStorage.getItem('vreg_id') || '';
+// the shop's name, from its public card
+if (SHOPBY) setTimeout(async () => { try { await fb(); const d = await F.getDoc(F.doc(db, 'shops', SHOPBY)); if (!d.exists() || !d.data().name) return; const n = d.data().name + (d.data().place ? ', ' + d.data().place : '');
+  BY[by] = d.data().name; BYNOTE[by].note = noteFor(d.data().name); document.querySelectorAll('.by-n').forEach(e => e.textContent = d.data().name);
+  $('intro-t').textContent = d.data().name + ' – vendor details'; $('h-sub').textContent = 'For ' + n + ' · വെൻഡർ വിവരങ്ങൾ'; if (!$('ask').hidden) $('ask-note').textContent = BYNOTE[by].note; try { applyLang(); } catch (e) { } } catch (e) { } }, 50);
 function fillFrom(d) {
   const b = d.biz || {}, setv = (id, v) => { const e = $(id); if (e && v != null && v !== '') e.value = v; };
   setv('c-name', b.name); setv('c-gst', b.gstin); setv('c-phone', b.phone); setv('c-addr', b.addr); setv('c-place', b.place); setv('c-dist', b.dist); setv('c-email', b.email); setv('c-type', b.type); setv('o-map', b.map);
