@@ -2715,7 +2715,8 @@ const LX_ACCESS = [
  { h:'3kbaltgisj', n:'C17', name:'', ph:'', role:'cust' },
  { h:'140mg803ljb', n:'C18', name:'', ph:'', role:'cust' },
  { h:'2bbowwa3z9l', n:'C19', name:'', ph:'', role:'cust' },
- { h:'19bpge273yd', n:'C20', name:'', ph:'', role:'cust' }
+ { h:'19bpge273yd', n:'C20', name:'', ph:'', role:'cust' },
+ { h:'1q8ymrwjvy5', n:'R1', name:'Rafi', ph:'' }   // 17 Dec 2026: Rafi (given by the owner)
 ];
 function lxHash(str, seed) { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); }
 function lxCodeEntry(code) {
