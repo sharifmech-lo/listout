@@ -7,8 +7,12 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
+<<<<<<< HEAD
 <meta name="lo-build" content="20261217-0630">
 >>>>>>> origin/lo-lang-link
+=======
+<meta name="lo-build" content="20261217-0645">
+>>>>>>> origin/lc-myshop
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7540,6 +7544,44 @@ body>header .in>div[style*="flex:1"]{flex:1 1 140px!important;min-width:0}
     new MutationObserver(() => { clearTimeout(t); t = setTimeout(run, 30); }).observe(document.getElementById('hb-grp'), { childList: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+
+<style>
+.shop-seg{display:flex;gap:8px;margin:0 0 12px}.shop-seg button{flex:1;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:11px 6px;font:900 15px inherit;cursor:pointer}
+.shop-seg button.on{border-color:var(--or);background:var(--or);color:#fff}
+#tab-shop[data-mode=shop]>:not(.shop-seg):not(#shop-card):not(#logo-card):not(#info-card):not(#fm-card){display:none!important}
+#tab-shop[data-mode=settings]>#shop-card,#tab-shop[data-mode=settings]>#logo-card,#tab-shop[data-mode=settings]>#info-card,#tab-shop[data-mode=settings]>#fm-card{display:none!important}
+</style>
+<script>
+/* My shop and Settings apart (owner, 17 Dec 2026): 🏪 My shop has only the shop's own details (name, phone, address, GST, logo,
+   timings & contacts, firm); everything else – language, trial, account, ListOut link, backup, AI, notifications… – is ⚙️ Settings.
+   The ⚙️ button at the top opens Settings; "My shop" (desktop menu, "set your shop details first") opens My shop. */
+(function () {
+  const MY = ['shop-card', 'logo-card', 'info-card', 'fm-card'];
+  let next = null;
+  const ml = () => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml'; } catch (e) { return false; } };
+  function bar() {
+    const t = document.getElementById('tab-shop'); if (!t) return;
+    let b = t.querySelector(':scope>.shop-seg');
+    if (!b) { b = document.createElement('div'); b.className = 'shop-seg';
+      b.innerHTML = `<button type="button" data-m="shop">🏪 ${ml() ? 'എന്റെ ഷോപ്പ്' : 'My shop'}</button><button type="button" data-m="settings">⚙️ ${ml() ? 'സെറ്റിങ്സ്' : 'Settings'}</button>`;
+      b.addEventListener('click', e => { const x = e.target.closest('[data-m]'); if (x) { mode(x.dataset.m); scrollTo(0, 0); } }); }
+    if (t.firstElementChild !== b) t.prepend(b);
+    if (!t.dataset.mode) mode('shop');
+  }
+  function mode(m) { const t = document.getElementById('tab-shop'); if (!t) return; t.dataset.mode = m;
+    t.querySelectorAll(':scope>.shop-seg [data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === m)); }
+  document.addEventListener('click', e => {
+    const h = e.target.closest && e.target.closest('[data-a="tab"][data-i="shop"]'); if (!h) return;
+    next = h.classList.contains('hbtn') ? 'settings' : 'shop';
+  }, true);
+  function watch() {
+    const t = document.getElementById('tab-shop'); if (!t) return; bar();
+    new MutationObserver(() => { clearTimeout(watch._t); watch._t = setTimeout(bar, 20); }).observe(t, { childList: true });
+    new MutationObserver(() => { if (t.classList.contains('on')) { if (next) { mode(next); next = null; } } else next = null; }).observe(t, { attributes: true, attributeFilter: ['class'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
 })();
 </script>
 </body>
