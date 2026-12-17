@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1740">
+<meta name="lo-build" content="20261217-1800">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4078,12 +4078,29 @@ A.skExport = async () => {
       const put = (code, v) => { const o = M.get(code) || { code }; ['name', 'place', 'phone', 'addr', 'gst'].forEach(k => { if (v[k] && !o[k]) o[k] = v[k]; }); if (v.groups) o.groups = v.groups; if (v.brands) o.brands = v.brands; M.set(code, o); };
       try { (await F.getDocs(F.query(F.collection(db, 'vdir'), F.limit(500)))).docs.forEach(d => put(d.id, d.data())); } catch (e) { }
       try { (await F.getDocs(F.query(F.collection(db, 'shops'), F.where('kind', '==', 'vendor'), F.limit(500)))).docs.forEach(d => put(d.id, d.data())); } catch (e) { }   // needs the 17 Dec rule
+      // vendor forms filled through Chakkingal's link (vendors/join/?by=chakkingal): every detail, kept on the supplier (vf)
+      try { (await F.getDocs(F.query(F.collection(db, 'vreg'), F.where('by', '==', 'chakkingal'), F.limit(500)))).docs.forEach(d => {
+        const r = d.data() || {}, b = r.biz || {}; if (!b.name || b.name === 'Not given' || b.willing === 'no') return;
+        const ppl = (r.people || []).filter(x => x && (x.name || x.phone)), pp = ppl[r.pri || 0] || ppl[0] || {}, G = r.groups || {};
+        const brands = [...new Set(Object.values(G).flatMap(g => (g && g.brands) || []))];
+        const key = r.code || ('F' + d.id), o = M.get(key) || {};
+        M.set(key, Object.assign(o, { code: o.code || key, name: o.name || b.name, place: o.place || b.place || '', phone: o.phone || b.phone || pp.phone || '', addr: o.addr || b.addr || '', gst: o.gst || b.gstin || '',
+          groups: Object.keys(G), brands: brands.length ? brands : o.brands, person: pp.name || '', vreg: d.id,
+          vf: { id: d.id, at: r.at && r.at.toMillis ? r.at.toMillis() : 0, biz: b, people: ppl, pri: r.pri || 0, groups: G, otherp: r.otherp || '', route: r.route || {}, sys: r.sys || {}, notes: r.notes || '' } }));
+      }); } catch (e) { }   // needs the 17 Dec rule (vreg by chakkingal)
       const byPh = new Map(S.v.filter(v => ph10(v.phone)).map(v => [ph10(v.phone), v])), byLv = new Map(S.v.filter(v => v.lv).map(v => [v.lv, v]));
       M.forEach(o => {
         if (!o.name) return; const ph = ph10(o.phone);
         let v = byLv.get(o.code) || (ph && byPh.get(ph));
-        if (v) { if (!v.lv) { v.lv = o.code; save('v', v); } return; }
-        v = { id: uid(), name: o.name, person: '', phone: ph, place: o.place || '', gstin: o.gst || '', cats: (o.groups || []).join(', '), brands: (o.brands || []).join(', '), days: [], lead: '', credit: '', deliv: '', note: 'From ListOut Vendors' + (o.addr ? ' · ' + o.addr : ''), lv: o.code };
+        const vfNew = o.vf && (!v || !v.vf || (o.vf.at || 0) > (v.vf.at || 0));
+        if (v) {
+          let ch = false; if (!v.lv) { v.lv = o.code; ch = true; }
+          if (vfNew) { v.vf = o.vf; ch = true; if (!v.person && o.person) v.person = o.person; if (!v.gstin && o.gst) v.gstin = o.gst; if (!v.place && o.place) v.place = o.place;
+            const have = new Set(String(v.brands || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)), add = (o.brands || []).filter(x => !have.has(String(x).toLowerCase()));
+            if (add.length) v.brands = [v.brands, add.join(', ')].filter(Boolean).join(', '); }
+          if (ch) save('v', v); return; }
+        v = { id: uid(), name: o.name, person: o.person || '', phone: ph, place: o.place || '', gstin: o.gst || '', cats: (o.groups || []).join(', '), brands: (o.brands || []).join(', '), days: [], lead: '', credit: '', deliv: '', note: (o.vf ? 'From the vendor form' : 'From ListOut Vendors') + (o.addr ? ' · ' + o.addr : ''), lv: o.code };
+        if (o.vf) v.vf = o.vf;
         S.v.push(v); save('v', v); n++; if (ph) byPh.set(ph, v); byLv.set(o.code, v);
       });
       localStorage.setItem(KEYT, String(Date.now()));
@@ -4095,6 +4112,45 @@ A.skExport = async () => {
   A.lvSync = () => lvSync(true);
   setTimeout(() => lvSync(false), 8000);
   { const _t = A.tab; A.tab = function (n) { const r = _t.apply(this, arguments); if (n === 'orders') { lvSync(false); try { if (LV_ALL_SHOPS.includes(String(shop.code || '').toUpperCase()) && !$('lv-sync-btn')) $('week').insertAdjacentHTML('afterend', '<button class="btn bo bs" id="lv-sync-btn" style="margin-top:8px" data-a="lvSync">⬇ Add every ListOut Vendors business</button>'); } catch (e) { } } return r; }; }
+  /* 17 Dec 2026 (owner): a supplier's page – everything from its vendor form, its brands, discounts, cart, orders, invoices, price list */
+  const gName = k => String(k || '').replace(/^[a-z]{2}-/, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  const DNAME = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dayTxt = a => (Array.isArray(a) ? a : []).map(x => typeof x === 'number' ? DNAME[x] : x).join(', ');
+  const telA = (ph, t) => ph ? `<a class="btn bo bs" style="flex:0 0 auto" href="tel:${esc(ph)}">📞</a><a class="btn bo bs" style="flex:0 0 auto" target="_blank" rel="noopener" href="https://wa.me/91${esc(ph10(ph))}">WhatsApp</a>` : '';
+  function supCards(v) {
+    const os = S.o.filter(o => o.sid === v.id), cart = os.filter(o => o.status === 'draft'), open = os.filter(o => poOpen(o) && o.status !== 'draft'), got = os.filter(o => o.status === 'delivered');
+    const inv = os.filter(o => o.inv || o.pinv || (o.invs && o.invs.length)).length;
+    const box = (n, l) => `<div style="flex:1;min-width:64px;background:#f8fafc;border-radius:10px;padding:8px;text-align:center"><b style="font-size:18px">${n}</b><div class="mu" style="font-size:11px">${l}</div></div>`;
+    let h = `<div class="card" id="sv-sum"><div class="h">${esc(v.name)}</div><div class="row" style="gap:6px;flex-wrap:wrap;margin:8px 0">${box(cart.length, 'in cart')}${box(open.length, 'orders open')}${box(got.length, 'received')}${box(inv, 'invoices')}</div>
+      <div class="mu">${v.pl && v.pl.i ? 'Their price list: ' + v.pl.i.length + ' items · ' + esc(fmtD(v.pl.d)) : 'No price list from them yet' + (v.lv ? ' – ask for it in Find vendors' : '')}</div>
+      <div class="g2" style="margin-top:8px"><button class="btn bp bs" data-a="poFor" data-i="${esc(v.id)}">🛒 New order</button>${v.pl && v.pl.i && v.pl.i.length ? `<button class="btn bo bs" data-a="plOpen" data-i="${esc(v.id)}">📋 Price list</button>` : `<button class="btn bo bs" disabled>📋 Price list</button>`}</div></div>`;
+    // discounts per brand: given now, and what we could get
+    const D = v.disc || {}, BR = [...new Set(String(v.brands || '').split(',').map(x => x.trim()).filter(Boolean).concat(Object.keys(D)))];
+    h += `<div class="card"><div class="h">Discounts</div><div class="mu" style="margin-bottom:6px">Per brand: the discount they give now, and the discount we could get.</div>
+      ${BR.length ? BR.slice(0, 40).map(b => { const x = D[b] || {}; return `<div class="row" style="gap:6px;align-items:center;border-top:1px solid var(--line);padding:6px 0"><b style="flex:1;min-width:0">${esc(b)}</b>
+        <input inputmode="decimal" placeholder="Now %" value="${esc(x.g ?? '')}" data-dsc="${esc(b)}" data-k="g" style="width:74px;flex:0 0 auto"><input inputmode="decimal" placeholder="Could get %" value="${esc(x.e ?? '')}" data-dsc="${esc(b)}" data-k="e" style="width:96px;flex:0 0 auto"></div>`; }).join('') : '<div class="mu">Add their brands above (Brands) to note discounts.</div>'}
+      <input id="dsc-note" placeholder="Note (scheme, target, credit days …)" value="${esc((D._note) || '')}" style="margin-top:6px"></div>`;
+    const f = v.vf; if (f) {
+      const b = f.biz || {}, r = f.route || {}, sy = f.sys || {}, rel = sy.rel || {}, gd = b.godown || {};
+      const G = f.groups || {};
+      h += `<div class="card"><div class="h">From the vendor form</div><div class="mu">${f.at ? 'Filled ' + esc(new Date(f.at).toLocaleDateString('en-IN')) : ''}${b.type ? ' · ' + esc(b.type) : ''}</div>
+        ${(f.people || []).map((p, i) => `<div class="row" style="gap:6px;align-items:center;border-top:1px solid var(--line);padding:6px 0"><div style="flex:1;min-width:0"><b>${esc(p.name || '—')}</b>${i === f.pri ? ' <span class="badge b-c" style="font-size:10px">MAIN</span>' : ''}<div class="mu">${esc([p.pos, p.phone, p.email].filter(Boolean).join(' · '))}</div></div>${telA(p.phone)}</div>`).join('')}
+        ${[['GSTIN', b.gstin], ['Address', [b.addr, b.place, b.dist].filter(Boolean).join(', ')], ['Email', b.email], ['Godown', [gd.addr, gd.place, gd.phone].filter(Boolean).join(', ')],
+           ['Supply area', r.area], ['Order days', dayTxt(r.order)], ['Working days', dayTxt(r.work)], ['Closed', dayTxt(r.off)], ['Delivery by', r.dby], ['Parcel / transport', r.parcel], ['Order cut-off', r.cut], ['Delivery times', r.times],
+           ['Billing software', [sy.acct, sy.other, sy.years ? sy.years + ' yrs' : ''].filter(Boolean).join(' · ')], ['Order app', [sy.app, sy.appname].filter(Boolean).join(' · ')], ['Price list as', (sy.plist || []).join(', ')],
+           ['With us since', rel.since], ['Our yearly buying', rel.vol ? rs(rel.vol) : ''], ['Items we buy', rel.items], ['Their word on us', rel.say], ['Other products', f.otherp], ['Notes', f.notes]]
+          .filter(x => x[1]).map(x => `<div style="border-top:1px solid var(--line);padding:5px 0"><span class="mu">${esc(x[0])}</span><div>${esc(String(x[1]))}</div></div>`).join('')}
+        ${rel.plink ? `<a class="btn bo bs bb" style="margin-top:6px" target="_blank" rel="noopener" href="${esc(/^https?:/i.test(rel.plink) ? rel.plink : 'https://' + rel.plink)}">📄 Their price list (link)</a>` : ''}
+        ${Object.keys(G).length ? `<div class="h" style="margin-top:10px;font-size:15px">Brands by item group</div>` + Object.keys(G).map(k => `<div style="border-top:1px solid var(--line);padding:6px 0"><b>${esc(gName(k))}</b><div style="margin-top:3px">${((G[k] || {}).brands || []).map(x => `<span class="chipb" style="pointer-events:none">${esc(x)}</span>`).join(' ')}</div></div>`).join('') : ''}</div>`;
+    }
+    return h;
+  }
+  document.addEventListener('change', ev => {
+    const t = ev.target; if (!t || !editSup) return; const v = getSup(editSup); if (!v) return;
+    if (t.dataset && t.dataset.dsc) { v.disc = v.disc || {}; const x = v.disc[t.dataset.dsc] = v.disc[t.dataset.dsc] || {}; const n = String(t.value).replace(/[^\d.]/g, ''); if (n === '') delete x[t.dataset.k]; else x[t.dataset.k] = +n; save('v', v); toast('Discount saved'); }
+    else if (t.id === 'dsc-note') { v.disc = v.disc || {}; v.disc._note = t.value.trim().slice(0, 300); save('v', v); }
+  });
+  { const _os2 = openSupV; openSupV = function (id) { _os2.apply(this, arguments); try { const v = id && getSup(id); if (v) $('sv-orders').insertAdjacentHTML('afterbegin', supCards(v)); } catch (e) { } }; }
   // supplier view: open its price list
   const _os = openSupV;
   openSupV = function (id) { _os.apply(this, arguments); const v = id && getSup(id); if (v && v.pl && v.pl.i.length) $('sv-orders').insertAdjacentHTML('afterbegin', `<div class="card"><div class="row"><div style="flex:1"><div class="h">Price list</div><div class="mu">${v.pl.i.length} items · rates of ${esc(fmtD(v.pl.d))}</div></div><button class="btn bp bs" style="flex:0 0 auto" data-a="plOpen" data-i="${esc(id)}">Order from list</button></div></div>`); };
