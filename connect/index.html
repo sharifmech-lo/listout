@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1320">
+<meta name="lo-build" content="20261217-1700">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -510,10 +510,11 @@ const SHOP0 = { name: '', phone: '', place: '', address: '', gstin: '', prefix: 
 let shop = Object.assign({}, SHOP0, ld('so_shop', {}));
 const K = { p: 'so_prices', e: 'so_enqs', c: 'so_contacts', v: 'so_suppliers', o: 'so_pos', u: 'so_customers' };
 const S = {}; Object.keys(K).forEach(k => { S[k] = ld(K[k], []); });
-function fixEnq(e) { if (e.disc == null) e.disc = 0; if (!e.status) e.status = 'new'; e.items = e.items || []; e.items.forEach(it => { if (it.gst == null) it.gst = ''; if (it.avail == null) it.avail = true; if (it.price == null) it.price = ''; }); return e; }
-function fixPo(o) { o.items = o.items || []; o.deliv = o.deliv || {}; o.items.forEach(it => { if (it.price == null) it.price = ''; if (it.recv == null) it.recv = ''; }); return o; }
+function fixEnq(e) { if (e.id != null && typeof e.id !== 'string') e.id = String(e.id);   // 17 Dec 2026: a list with a number id could be seen but not opened
+  if (e.disc == null) e.disc = 0; if (!e.status) e.status = 'new'; e.items = e.items || []; e.items.forEach(it => { if (it.gst == null) it.gst = ''; if (it.avail == null) it.avail = true; if (it.price == null) it.price = ''; }); return e; }
+function fixPo(o) { if (o.id != null && typeof o.id !== 'string') o.id = String(o.id); o.items = o.items || []; o.deliv = o.deliv || {}; o.items.forEach(it => { if (it.price == null) it.price = ''; if (it.recv == null) it.recv = ''; }); return o; }
 S.e.forEach(fixEnq); S.o.forEach(fixPo);
-const getEnq = id => S.e.find(e => e.id === id), getPo = id => S.o.find(o => o.id === id), getSup = id => S.v.find(v => v.id === id), getCon = id => S.c.find(c => c.id === id);
+const getEnq = id => S.e.find(e => String(e.id) === String(id)), getPo = id => S.o.find(o => String(o.id) === String(id)), getSup = id => S.v.find(v => String(v.id) === String(id)), getCon = id => S.c.find(c => String(c.id) === String(id));
 
 /* ---------- storage: phone + Claude account sync ---------- */
 let COL = null, chain = Promise.resolve(); const pend = {};
