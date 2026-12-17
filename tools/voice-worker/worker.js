@@ -1,0 +1,219 @@
+// ListOut voice – Cloudflare Worker
+// Speech (Sarvam) -> text -> material list (Claude Haiku), checked against the ListOut catalogue the app sends.
+// Secrets (Cloudflare dashboard > Worker > Settings > Variables): SARVAM_KEY, ANTHROPIC_KEY
+// KV namespace binding: VOICE_KV
+// Optional plain variables:
+// FREE_MIN (default 20 minutes a month: ListOut workers and sub-vendors),
+// TRIAL_MIN (default 10 minutes for the whole trial, only to try it: shops and vendors), PRO_MIN (default 300 minutes a month),
+// OVER_MIN / OVER_PARSE (default 0): a shop or vendor whose trial is over and has no Pro – voice is Pro only,
+// FREE_PARSE (100 a month) / TRIAL_PARSE (30 for the trial) / PRO_PARSE (1500 a month) lists,
+// WARN_PCT (default 80: warn when this much is used), TRIAL_DAYS (default 30 from a shop's or vendor's first voice use).
+// MONTH_SEC / MONTH_PARSE stay as the total for everybody together. Pro: put KV key  pro:<uid>  = 1 (later set by payments).
+// The app sends  app = listout | subvendor | vendor | shop  with each request, and  brand  to read one brand only.
+//   MONTH_SEC (default 120000 = 2000 min a month for everybody together), MONTH_PARSE (default 20000),
+//   FB_PROJECT (default listout-c95a3), MODEL (default claude-haiku-5-5), ORIGINS (comma list)
+
+const DEF = { FREE_MIN: 20, TRIAL_MIN: 10, PRO_MIN: 300, FREE_PARSE: 100, TRIAL_PARSE: 30, OVER_MIN: 0, OVER_PARSE: 0, PRO_PARSE: 1500, WARN_PCT: 80, TRIAL_DAYS: 30, MONTH_SEC: 120000, MONTH_PARSE: 20000, FB_PROJECT: 'listout-c95a3', MODEL: 'claude-haiku-5-5',
+  ORIGINS: 'https://sharifmech-lo.github.io,http://localhost:8765' };
+const cfg = (env, k) => (env && env[k] != null && env[k] !== '' ? env[k] : DEF[k]);
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get('Origin') || '';
+    const allowed = String(cfg(env, 'ORIGINS')).split(',').map(s => s.trim());
+    const cors = { 'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0], 'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400', 'Vary': 'Origin' };
+    const out = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { ...cors, 'Content-Type': 'application/json' } });
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (req.method !== 'POST') return out({ error: 'POST only' }, 405);
+    if (!allowed.includes(origin)) return out({ error: 'origin' }, 403);
+    const path = new URL(req.url).pathname.replace(/\/+$/, '');
+    try {
+      const uid = await verifyFirebase(req.headers.get('Authorization'), String(cfg(env, 'FB_PROJECT')));
+      if (!uid) return out({ error: 'login', msg: 'Please open ListOut again (not signed in).' }, 401);
+      if (path === '/voice') return out(await doVoice(req, env, uid));
+      if (path === '/parse') return out(await doParse(req, env, uid));
+      return out({ error: 'not found' }, 404);
+    } catch (e) {
+      const st = e.status || 500;
+      return out({ error: e.code || 'fail', msg: e.message || 'Something went wrong' }, st);
+    }
+  }
+};
+
+function fail(status, code, message) { const e = new Error(message); e.status = status; e.code = code; return e; }
+
+// ---------- limits (Cloudflare KV) ----------
+function ist() { return new Date(Date.now() + 5.5 * 3600e3).toISOString(); }   // India day / month
+// plan: pro (KV pro:<uid>), trial (shop / vendor, first TRIAL_DAYS days), else free
+async function tierOf(env, uid, app) {
+  const kv = env.VOICE_KV; if (!kv) throw fail(500, 'setup', 'VOICE_KV is not bound');
+  if (await kv.get(`pro:${uid}`)) return 'pro';
+  if (app !== 'shop' && app !== 'vendor') return 'free';
+  let first = +(await kv.get(`first:${uid}`)) || 0;
+  if (!first) { first = Date.now(); await kv.put(`first:${uid}`, String(first)); }
+  if (Date.now() - first >= +cfg(env, 'TRIAL_DAYS') * 86400e3) return 'over';
+  // trial also ends early once its minutes are used up
+  return (+(await kv.get(`t:${uid}:sec`)) || 0) >= 60 * +cfg(env, 'TRIAL_MIN') ? 'over' : 'trial';
+}
+const PFX = { free: 'FREE_', trial: 'TRIAL_', pro: 'PRO_', over: 'OVER_' };
+const userMaxOf = (env, kind, tier) => kind === 'sec' ? 60 * +cfg(env, PFX[tier] + 'MIN') : +cfg(env, PFX[tier] + 'PARSE');
+// the trial's allowance is one pot for the whole trial; free and Pro start again every month
+const userKey = (uid, kind, tier) => tier === 'trial' ? `t:${uid}:${kind}` : `u:${uid}:${kind}:${ist().slice(0, 7)}`;
+const UPSELL = ' Pro gives more voice every month – tap Upgrade to Pro.';
+async function take(env, uid, kind, n, tier) {
+  const kv = env.VOICE_KV; if (!kv) throw fail(500, 'setup', 'VOICE_KV is not bound');
+  const uk = userKey(uid, kind, tier), mk = `m:${kind}:${ist().slice(0, 7)}`;
+  const userMax = userMaxOf(env, kind, tier), monMax = +cfg(env, kind === 'sec' ? 'MONTH_SEC' : 'MONTH_PARSE');
+  const [uu, mu] = await Promise.all([kv.get(uk), kv.get(mk)]).then(a => a.map(x => +x || 0));
+  if (mu + n > monMax) throw fail(429, 'month', 'Voice is resting for this month. Please type the items.');
+  if (uu + n > userMax) throw fail(429, 'user_limit', (tier === 'over' ? 'Your voice trial is over. Voice is part of Pro.' : tier === 'trial' ? 'The trial\'s voice minutes are used up.' : kind === 'sec' ? 'This month\'s voice minutes are used up. They come back on the 1st.' : 'This month\'s voice lists are used up. They come back on the 1st.') + (tier === 'pro' ? '' : UPSELL));
+  await Promise.all([kv.put(uk, String(uu + n), { expirationTtl: (tier === 'trial' ? 400 : 40) * 86400 }), kv.put(mk, String(mu + n), { expirationTtl: 40 * 86400 })]);
+  return userMax - uu - n; // left
+}
+async function left(env, uid, tier) { const kv = env.VOICE_KV; const v = kv ? +(await kv.get(userKey(uid, 'sec', tier))) || 0 : 0; return Math.max(0, userMaxOf(env, 'sec', tier) - v); }
+function warnOf(env, leftSec, tier) {
+  const max = userMaxOf(env, 'sec', tier); if (leftSec > max * (1 - +cfg(env, 'WARN_PCT') / 100)) return '';
+  return `Only ${Math.ceil(leftSec / 60)} voice minutes left` + (tier === 'trial' ? ' in your trial.' : ' this month.') + (tier === 'pro' ? '' : UPSELL);
+}
+// ---------- /voice : audio + catalogue -> text + items ----------
+async function doVoice(req, env, uid) {
+  const fd = await req.formData(), file = fd.get('file');
+  if (!file || typeof file === 'string') throw fail(400, 'nofile', 'No audio');
+  if (file.size > 2e6) throw fail(400, 'big', 'Recording too long (max 30 seconds)');
+  const sec = Math.min(30, Math.max(1, Math.ceil(+fd.get('dur') || 30)));
+  const tier = await tierOf(env, uid, String(fd.get('app') || 'listout'));
+  const leftSec = await take(env, uid, 'sec', sec, tier);
+  const text = await sarvam(env, file, fd.get('keyterms'));
+  if (!text.trim()) return { text: '', items: [], unknown: [], left: leftSec, tier, warn: warnOf(env, leftSec, tier) };
+  const cat = String(fd.get('cat') || '');
+  const r = cat ? await claude(env, text, cat, fd.get('brand')) : { items: [], unknown: [] };
+  return { text, ...r, left: leftSec, tier, warn: warnOf(env, leftSec, tier) };
+}
+
+// ---------- /parse : typed or corrected text + catalogue -> items ----------
+async function doParse(req, env, uid) {
+  const b = await req.json();
+  const text = String(b.text || '').slice(0, 2000), cat = String(b.cat || '');
+  if (!text.trim() || !cat) throw fail(400, 'empty', 'Nothing to read');
+  const tier = await tierOf(env, uid, String(b.app || 'listout'));
+  await take(env, uid, 'parse', 1, tier);
+  const lf = await left(env, uid, tier);
+  return { text, ...(await claude(env, text, cat, b.brand)), left: lf, tier, warn: warnOf(env, lf, tier) };
+}
+
+async function sarvam(env, file, keyterms) {
+  if (!env.SARVAM_KEY) throw fail(500, 'setup', 'SARVAM_KEY is missing');
+  const f = new FormData();
+  f.append('file', file, file.name || 'voice.webm');
+  f.append('model', 'saaras:v4');
+  f.append('mode', 'codemix');          // English words in English letters, Malayalam words in Malayalam
+  f.append('language_code', 'ml-IN');
+  try { const k = JSON.parse(keyterms || '[]'); if (Array.isArray(k) && k.length) f.append('keyterms', JSON.stringify(k.filter(x => typeof x === 'string').map(x => x.slice(0, 64)).slice(0, 50))); } catch (e) { }
+  const r = await fetch('https://api.sarvam.ai/speech-to-text', { method: 'POST', headers: { 'api-subscription-key': env.SARVAM_KEY }, body: f });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw fail(502, 'stt', 'Voice service: ' + ((j.error && j.error.message) || r.status));
+  return String(j.transcript || '');
+}
+
+const RULES = `You turn what a Kerala electrician or plumber said (Malayalam, English, or both mixed; written by speech recognition, so expect spelling mistakes) into a material list.
+Use ONLY items from the CATALOGUE below. Each catalogue line is: number | item name | sizes | brands | unit.
+For every item the person asked for, give:
+- i: the catalogue number of the matching item (never invent one)
+- size: exactly one of that item's sizes, written exactly as in the catalogue, or "" if the item has one size or none was said
+- brand: exactly one of that item's brands as written in the catalogue, or "" if no brand was said
+- qty: the number asked for; 0 if no number was said
+- said: the words the person used for this item (short)
+If something asked for is not in the catalogue, or you are not sure which catalogue item it is, put it in "unknown" with said and qty. Do not guess.
+Ignore talk that is not an item (greetings, fillers, site talk).
+Malayalam numbers: ഒന്ന് 1, രണ്ട് 2, മൂന്ന് 3, നാല് 4, അഞ്ച് 5, ആറ് 6, ഏഴ് 7, എട്ട് 8, ഒമ്പത് 9, പത്ത് 10, ഇരുപത് 20, മുപ്പത് 30, നാല്പത് 40, അമ്പത് 50, നൂറ് 100, ഒന്നര 1.5, രണ്ടര 2.5, അര 1/2, കാൽ 1/4, മുക്കാൽ 3/4.
+Words: ഇഞ്ച്/inch = ", എം എം/mm = mm, സ്ക്വയർ/sq/square = sq mm (wire size), ആമ്പിയർ/ആംപ്/amp = A, മോഡ്യൂൾ/module = M, കോയിൽ/കെട്ട്/bundle = coil, എണ്ണം/nos/pieces = count, മീറ്റർ = metre, അടി/feet = ft, ലെങ്ത്/length = pipe length.
+Brands people say: RR / ആർ ആർ / "6 6" heard near wire = RR Kabel; ഫിനോലെക്സ് = Finolex; ഹാവൽസ് = Havells; പോളിക്യാബ് = Polycab; സുപ്രീം = Supreme; ആസ്ട്രൽ = Astral. A brand said once for several items ("ഇതെല്ലാം Supreme-ൽ") applies to all of them. A wire said as "2 roll, one red one black" is two lines: 1 coil red and 1 coil black.
+Trade words: കിറ്റ്കാറ്റ്/kitkat = ceramic fuse; ടി/tee = Tee; എൽബോ/elbow; ബെൻഡ്/bend; സോക്കറ്റ്/socket (in plumbing a pipe socket/coupler, in electrical a power socket — decide from the rest of the sentence); ബോക്സ് = metal/PVC box; സ്വിച്ച് = switch; ഫാൻ = fan; ലൈറ്റ്/ബൾബ് = light/lamp; പൈപ്പ് = pipe; വാൽവ് = valve; ടാപ്പ് = tap.
+Always answer with the put_list tool.`;
+
+const TOOL = {
+  name: 'put_list', description: 'The material list read from what the person said.',
+  input_schema: { type: 'object', properties: {
+    items: { type: 'array', items: { type: 'object', properties: { i: { type: 'integer' }, size: { type: 'string' }, brand: { type: 'string' }, qty: { type: 'number' }, said: { type: 'string' } }, required: ['i', 'size', 'brand', 'qty', 'said'] } },
+    unknown: { type: 'array', items: { type: 'object', properties: { said: { type: 'string' }, qty: { type: 'number' } }, required: ['said', 'qty'] } }
+  }, required: ['items', 'unknown'] }
+};
+
+// brand filter: with  brand = Supreme  only catalogue lines that carry that brand are kept (their numbers stay),
+// and every item read back is that brand. The app sends brand with /voice (form field) or /parse (JSON).
+function brandCat(cat, brand) {
+  const b = brand.trim().toLowerCase();
+  return cat.split('\n').map(line => { const f = line.split('|'); if (f.length < 4) return ''; const br = f[3].split(/[,;\/]/).map(x => x.trim()).filter(x => x.toLowerCase() === b || x.toLowerCase().startsWith(b + ' '));
+    if (!br.length) return ''; f[3] = ' ' + br.join(', ') + ' '; return f.join('|'); }).filter(Boolean).join('\n');
+}
+async function claude(env, text, cat, brand) {
+  brand = String(brand || '').trim(); if (!brand) return claudeAll(env, text, cat);
+  const c = brandCat(cat, brand);
+  if (!c) return { items: [], unknown: [{ said: text.slice(0, 80), qty: 0 }] };
+  const r = await claudeAll(env, 'The customer wants only ' + brand + ' items.\n' + text, c);
+  r.items.forEach(x => { if (!x.brand) x.brand = brand; });
+  return r;
+}
+async function claudeAll(env, text, cat) {
+  if (!env.ANTHROPIC_KEY && env.SARVAM_KEY && cfg(env, 'SARVAM_LLM') !== 'off') {   // no Claude key: Sarvam's own model reads the list (same key, billed in rupees)
+    try {
+      const r = await fetch('https://api.sarvam.ai/v1/chat/completions', {
+        method: 'POST', headers: { 'api-subscription-key': env.SARVAM_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'sarvam-105b', reasoning_effort: null, temperature: 0, max_tokens: 1500,
+          messages: [{ role: 'system', content: RULES.replace('Always answer with the put_list tool.', 'Answer only with JSON that matches the schema.') + '\nCATALOGUE:\n' + cat }, { role: 'user', content: 'What was said:\n' + text }],
+          response_format: { type: 'json_schema', json_schema: { name: 'put_list', schema: TOOL.input_schema } } })
+      });
+      const j = await r.json(); const o = JSON.parse(((j.choices || [])[0] || {}).message ? j.choices[0].message.content : '{}');
+      if (r.ok && o && Array.isArray(o.items)) return {
+        items: o.items.filter(x => Number.isInteger(x.i)).slice(0, 100).map(x => ({ i: x.i, size: String(x.size || ''), brand: String(x.brand || ''), qty: +x.qty || 0, said: String(x.said || '').slice(0, 80) })),
+        unknown: (Array.isArray(o.unknown) ? o.unknown : []).slice(0, 50).map(x => ({ said: String(x.said || '').slice(0, 80), qty: +x.qty || 0 })) };
+    } catch (e) { }
+  }
+  if (!env.ANTHROPIC_KEY) {   // no Claude key yet: send the heard text back in pieces; the app shows the closest ListOut items for each
+    const unknown = text.split(/[,\n।]+|\.(?!\d)|\s(?:പിന്നെ|and|then)\s/).map(x => x.trim()).filter(x => x.length > 1).slice(0, 30)
+      .map(said => { const m = said.match(/(\d+(?:\.\d+)?)\s*(?:എണ്ണം|nos|roll|coil|length|pcs|മീറ്റർ|m\b)/i); return { said: said.slice(0, 80), qty: m ? +m[1] : 0 }; });
+    return { items: [], unknown };
+  }
+  if (cat.length > 300000) throw fail(400, 'cat', 'Catalogue too big');
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: String(cfg(env, 'MODEL')), max_tokens: 3000,
+      system: [{ type: 'text', text: RULES }, { type: 'text', text: 'CATALOGUE:\n' + cat, cache_control: { type: 'ephemeral' } }],
+      tools: [TOOL], tool_choice: { type: 'tool', name: 'put_list' },
+      messages: [{ role: 'user', content: 'What was said:\n' + text }]
+    })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw fail(502, 'ai', 'AI service: ' + ((j.error && j.error.message) || r.status));
+  const t = (j.content || []).find(c => c.type === 'tool_use');
+  const inp = (t && t.input) || {};
+  const items = (Array.isArray(inp.items) ? inp.items : []).filter(x => Number.isInteger(x.i)).slice(0, 100)
+    .map(x => ({ i: x.i, size: String(x.size || ''), brand: String(x.brand || ''), qty: +x.qty || 0, said: String(x.said || '').slice(0, 80) }));
+  const unknown = (Array.isArray(inp.unknown) ? inp.unknown : []).slice(0, 50).map(x => ({ said: String(x.said || '').slice(0, 80), qty: +x.qty || 0 }));
+  return { items, unknown };
+}
+
+// ---------- Firebase ID token check (RS256, Google's public keys) ----------
+let JWKS = null, JWKS_AT = 0;
+async function googleKeys() {
+  if (JWKS && Date.now() - JWKS_AT < 3600e3) return JWKS;
+  const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+  const j = await r.json(); JWKS = j.keys || []; JWKS_AT = Date.now(); return JWKS;
+}
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function verifyFirebase(auth, project) {
+  const m = /^Bearer\s+(.+)$/.exec(auth || ''); if (!m) return null;
+  const parts = m[1].split('.'); if (parts.length !== 3) return null;
+  let head, pay;
+  try { head = JSON.parse(new TextDecoder().decode(b64u(parts[0]))); pay = JSON.parse(new TextDecoder().decode(b64u(parts[1]))); } catch (e) { return null; }
+  if (head.alg !== 'RS256' || !head.kid) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (pay.aud !== project || pay.iss !== 'https://securetoken.google.com/' + project || !pay.sub || pay.exp < now || pay.iat > now + 300) return null;
+  const jwk = (await googleKeys()).find(k => k.kid === head.kid); if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+  return ok ? String(pay.sub) : null;
+}
