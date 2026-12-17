@@ -16209,7 +16209,7 @@ function lxStatusB(s) {
   r.readAsDataURL(f);
  }
  function start(img, meta) {
-  S = Object.assign({ id: 'ss' + Date.now(), name: meta.cust + ' – ' + meta.proj, img, marks: [], rooms: [], set: {}, t: Date.now() }, meta);
+  S = Object.assign({ id: 'ss' + Date.now(), name: (meta.cust ? meta.cust + ' – ' : '') + meta.proj, img, marks: [], rooms: [], set: {}, t: Date.now() }, meta);
   zoom = 1; sel = -1; save(); editor(); setTimeout(askSuggest, 300);
  }
  let sv = 0; function save() { if (!S) return; S.t = Date.now(); const o = S; clearTimeout(sv); sv = setTimeout(() => sPut(o).catch(() => toastS('Could not save – phone storage full?')), 300); }
@@ -16551,7 +16551,7 @@ function lxStatusB(s) {
   if (n16) sock.push(`${n16} × ${TT('power plug')}: 16A socket 2M + ${S.set.pw === '20' ? '20A switch 2M' : '16A switch 1M'}${blank ? ' + blank 1M' : ''} = ${m16}M → ${boxOf(m16)} box`);
   sock.forEach(t2 => ex.push(t2)); if (blank && (n6 + n16)) ex.push(TT('Blank (dummy) plates 1M') + ': ' + (n6 + n16));
   if (Object.keys(bx).length) ex.push(TT('Metal boxes by size (every location)') + ': ' + Object.keys(bx).sort((a, b) => parseInt(a) - parseInt(b)).map(k => k + ' × ' + bx[k]).join(', '));
-  return { rows, T, ex };
+  return { rows, T, ex, bx, n6, n16, blank, pw2 };
  }
  // ---- wiring method: the electrician's own way; saved as their default, kept with each survey ----
  const COLS = ['Red', 'Yellow', 'Blue', 'Black', 'Green', 'Green-Yellow', 'Brown', 'Grey', 'White', 'Orange', 'Pink', 'Violet'];
@@ -16610,9 +16610,10 @@ function lxStatusB(s) {
    ${b.rows.length ? `<b style="display:block;margin:14px 0 6px">Switch boards (from suggested rooms)</b>` + b.rows.map(x => `<div style="padding:6px 0;border-bottom:1px dashed #e2e8f0"><b>${esc2(x.r.name)}</b> <span style="color:#64748b">· <span class="lx-notr">${sbMods(x.sb)} ${TT('modules')} → ${plates(sbMods(x.sb)).length > 1 ? plates(sbMods(x.sb)).length + ' ' + TT('plates') + ': ' + plates(sbMods(x.sb)).join(' + ') + ' (' + TT('max 8M per plate') + ')' : plates(sbMods(x.sb))[0] + ' box'}</span></span><div style="font-size:12.5px;color:#334155">${sbText(x.sb) || '—'}${x.sb.note.length ? '<br><span style="color:#64748b">' + x.sb.note.map(esc2).join(' · ') + '</span>' : ''}</div></div>`).join('') +
      `<div style="margin-top:8px;font-size:13px"><b>Total</b><b>:</b> ${sbText(b.T)}</div>` : ''}
    ${b.ex.length ? `<b style="display:block;margin:14px 0 6px">Also</b>` + b.ex.map(x => `<div class="lx-notr" style="font-size:13px;padding:3px 0">• ${esc2(x)}</div>`).join('') : ''}
+   <button type="button" id="sm-list" style="${btn}width:100%;margin-top:14px;background:#f97316;color:#fff">📝 Make material list → BOQ</button>
    <div style="display:flex;align-items:center;margin:14px 0 6px"><b style="flex:1">Wiring method</b><button type="button" id="sm-wm" style="${btn}background:#fff;border:1.5px solid #cbd5e1;color:#334155;padding:6px 10px;font-size:12.5px">⚙ Change</button></div>
    ${wmLines().map(x => `<div class="lx-notr" style="font-size:12.5px;padding:2px 0;color:#334155">• ${esc2(x)}</div>`).join('')}
-   <div class="lx-notr" style="font-size:11.5px;color:#94a3b8;margin-top:12px">${esc2(TT('Blue “I” = on the inverter line (default: the fan, one light and one 6A socket in each room; tap a point to change). At most 8M on one plate; more is split into two plates side by side. Module size: switch 1M, socket 2M, DP switch 2M, 20A power switch 2M, regulator 2M, blank 1M. Lights: 2 ceiling lights on 1 switch. Power plugs are placed where they can be used – move them next to the dressing table, study table or TV. Next step: DB place, wire runs and the material list from this plan.'))}</div>`, w => { w.querySelector('#sm-x').onclick = () => w.remove(); w.querySelector('#sm-wm').onclick = () => { w.remove(); wiringSheet(); }; });
+   <div class="lx-notr" style="font-size:11.5px;color:#94a3b8;margin-top:12px">${esc2(TT('Blue “I” = on the inverter line (default: the fan, one light and one 6A socket in each room; tap a point to change). At most 8M on one plate; more is split into two plates side by side. Module size: switch 1M, socket 2M, DP switch 2M, 20A power switch 2M, regulator 2M, blank 1M. Lights: 2 ceiling lights on 1 switch. Power plugs are placed where they can be used – move them next to the dressing table, study table or TV. Next step: DB place and wire runs. Make the material list from this plan with the button above.'))}</div>`, w => { w.querySelector('#sm-x').onclick = () => w.remove(); w.querySelector('#sm-wm').onclick = () => { w.remove(); wiringSheet(); }; w.querySelector('#sm-list').onclick = () => { w.remove(); surveyToList(); }; });
  }
 
  // ---- marked plan as one picture, with counts and switch boards ----
@@ -16661,11 +16662,48 @@ function lxStatusB(s) {
  // Projects (15 Dec 2026): open a saved survey straight away, or start a new one with the customer / project filled in
  window.lxSurveyList = () => sAll().catch(() => []);
  window.lxSurveyOpen = async id => { let all = []; try { all = await sAll(); } catch (e) { } const s = all.find(x => x.id === id); if (!s) return home(); shell(''); S = s; S.rooms = S.rooms || []; S.set = S.set || {}; zoom = 1; sel = -1; editor(); };
- window.lxSurveyNew = async m => { await home(); custForm(); setTimeout(() => { const q = id => document.getElementById(id); const f = (id, v) => { const e = q(id); if (e && v) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } };
+ window.lxSurveyNew = async m => { await home();
+  // from a project (17 Dec 2026): no customer / project questions – the survey goes under that project's ID, straight to the plan
+  if (m && m.pid) { let cu = m.cust && m.cust !== m.pname ? m.cust : '', pj = m.pname || m.proj || '';
+   if (cu && pj.toLowerCase().startsWith(cu.toLowerCase() + ' – ')) pj = pj.slice(cu.length + 3);   // "Nizam – Villa" → customer Nizam, project Villa
+   planPick({ cust: cu, phone: m.phone || '', loc: m.sloc || m.loc || '', cid: m.cid || '', pid: m.pid, proj: pj }); return; }
+  custForm(); setTimeout(() => { const q = id => document.getElementById(id); const f = (id, v) => { const e = q(id); if (e && v) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } };
   f('sc-name', m.cust); f('sc-ph', m.phone); f('sc-loc', m.loc);
   const ps = q('sc-psel'), pn = q('sc-proj'); if (ps && pn && m.proj) { const o = [...ps.options].find(x => x.textContent.trim().toLowerCase() === m.proj.toLowerCase()); ps.value = o ? o.value : ''; pn.style.display = ps.value ? 'none' : ''; if (!o) pn.value = m.proj; } }, 60); };
  window._lxSsPicture = () => picture();
  window._lxSsSuggest = suggest;
+ // ---- 17 Dec 2026 (owner): Site survey → material list → BOQ. The counted points, switches, boards, plates and boxes become a
+ // ListOut list under the same project (meta.pid = the survey's project), so the project's BOQ picks it up.
+ function surveyItems() {
+  const c = counts(), b = boards(), it = [];
+  const add = (name, qty, size) => { qty = Math.round(qty || 0); if (qty <= 0) return; const e = it.find(x => x.name === name && x.size === (size || '')); if (e) e.qty += qty; else it.push({ name, brand: '', size: size || '', qty, unit: 'Nos', diagram: '' }); };
+  const MAP = { light: ['LED Panel Light (Concealed)'], strip: ['LED Strip Light'], wlight: ['Wall Light'], mirror: ['Mirror Light'], foot: ['Foot Lamp'], fanb: ['Ceiling Fan', 'BLDC'], fan: ['Ceiling Fan'], fanw: ['Wall Fan'], exfan: ['Exhaust Fan'],
+   s6: ['Socket 6A'], s16: ['Socket 16A'], usb: ['USB Charger Socket'], tv: ['TV / Data Socket'], geyser: ['Water Heater (Geyser)'], bell: ['Calling Bell'], buzzer: ['Buzzer'], db: ['SPN DB'], glight: ['Gate / Wall Light'], cwlight: ['Gate / Wall Light'], garden: ['Garden / Bollard Light'] };
+  c.forEach(([sy, n]) => { const m = MAP[sy.k]; if (m) add(m[0], n, m[1]); });
+  add('1 Way Switch 6A', (b.T.sw || 0) + b.n6); add('2 Way Switch 6A', b.T.sw2); add('DP Switch 32A with Indicator', b.T.dp); add('Step Dimmer (Fan)', b.T.reg); add('Bell Push', b.T.bp);
+  add(b.pw2 === 2 ? '1 Way Switch 20A' : '1 Way Switch 16A', b.n16); if (b.blank) add('Blank Plate', b.n6 + b.n16, '1M');
+  Object.keys(b.bx).sort((x, y) => parseInt(x) - parseInt(y)).forEach(k => { add('Modular Metal Box', b.bx[k], k); add('Switch Plate', b.bx[k], k); });
+  return it;
+ }
+ async function surveyToList() {
+  if (!S) return; const items = surveyItems(); if (!items.length) { toastS('Mark rooms and points first'); return; }
+  let pn = S.proj || S.name; try { if (window.lxPjEnsure) { const pr = window.lxPjEnsure(S.cust && S.pid ? (JSON.parse(localStorage.getItem('lo_projects') || '[]').find(x => x.pid === S.pid) || {}).name || (S.cust + ' – ' + S.proj) : (S.cust ? S.cust + ' – ' + S.proj : S.proj), { pid: S.pid, cust: S.cust, phone: S.phone, loc: S.loc }); pn = pr.name; if (!S.pid) { S.pid = pr.pid; save(); } } } catch (e) { }
+  const sv = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]'); let i = sv.findIndex(x => (x.meta || {}).sid === S.id);
+  const title = i >= 0 ? sv[i].title : (() => { let t = 'Survey list – ' + (S.proj || S.name); while (sv.some(x => x.title.toLowerCase() === t.toLowerCase())) t += ' (2)'; return t; })();
+  const e = { title, trade: 'Electrical', date: new Date().toLocaleDateString('en-IN'), ts: Date.now(), sent: false, items,
+   meta: { cust: S.cust || '', phone: S.phone || '', loc: S.loc || '', site: S.loc || '', proj: S.proj || '', pid: S.pid || '', cid: S.cid || '', from: 'survey', sid: S.id },
+   note: 'From the site survey: points, switches, plates and boxes. Add wires, conduits, MCB / DB and other items.' };
+  if (i >= 0) sv[i] = e; else sv.unshift(e); localStorage.setItem('lo_saved_lists', JSON.stringify(sv));
+  sheet(`<b style="font-size:17px;display:block;margin-bottom:6px">📝 Material list ready</b>
+   <div style="font-size:13.5px;color:#334155"><b>${esc2(title)}</b> · ${items.length} items, ${items.reduce((a, x) => a + x.qty, 0)} pcs. Saved in My Lists under the project <b>${esc2(pn)}</b>.</div>
+   <div style="font-size:12.5px;color:#64748b;margin:8px 0">Next: open the list to add wires, conduits, MCB / DB and brands. Then Project → 📋 BOQ – this list is already ticked there.</div>
+   ${items.slice(0, 12).map(x => `<div style="display:flex;gap:8px;font-size:13px;padding:3px 0;border-bottom:1px dashed #e2e8f0"><span style="flex:1">${esc2(x.name)}${x.size ? ' · ' + esc2(x.size) : ''}</span><b>${x.qty}</b></div>`).join('')}${items.length > 12 ? `<div style="font-size:12px;color:#64748b;padding-top:4px">+ ${items.length - 12} more</div>` : ''}
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button type="button" id="sl-open" style="${btn}background:#fff;border:1.5px solid #cbd5e1;color:#0f172a">Open the list</button><button type="button" id="sl-boq" style="${btn}background:#f97316;color:#fff">📋 Make BOQ</button></div>`, w => {
+   w.querySelector('#sl-open').onclick = () => { close(); try { const k = (typeof lsLists === 'function' ? lsLists() : []).findIndex(x => x.title === title); if (k >= 0) mlOpen(k); } catch (er) { } };
+   w.querySelector('#sl-boq').onclick = () => { close(); try { window.lxProjectOpen(pn); let n = 0; const t = setInterval(() => { const b = document.querySelector('#lx-ph #pj-x [data-a="boq"]'); if (b || ++n > 30) { clearInterval(t); if (b) b.click(); } }, 200); } catch (er) { } };
+  });
+ }
+ window._lxSsToList = surveyToList;
  // one place only: Tools
  function addEntry() {
   const old = document.getElementById('lx-ss-home'); if (old) old.remove();
@@ -17526,12 +17564,51 @@ try { if (typeof LX_ML_UI === 'object') Object.assign(LX_ML_UI, { 'CPVC brand:':
  const listName = x => { const me = x.meta || {}; return me.site && me.cust ? me.cust + ' – ' + me.site : (me.cust || me.site || String(x.title || '').replace(/ – \d{1,2} \w{3} \d{1,2}:\d{2}.*$/, '')); };
  const projs = () => { try { return JSON.parse(localStorage.getItem('lo_projects') || '[]'); } catch (e) { return []; } };
  const saveProj = p => { const L = projs().filter(x => x.key !== p.key); L.unshift(p); try { localStorage.setItem('lo_projects', JSON.stringify(L)); } catch (e) { } };
+ // ---- 17 Dec 2026 (owner): one record per project with its own ID (pid). The same pid is the customer's project in lo_customers,
+ // the lists' meta.pid and the site surveys' pid, so lists, surveys and the BOQ always find their project (no more name guessing).
+ // Site address in one place: place / town, area / locality, district, landmark, map pin. People, status, building type.
+ const rid = () => 'p_' + Math.random().toString(36).slice(2, 8);
+ const PST = [['enq', 'Enquiry'], ['survey', 'Site survey'], ['quoted', 'Quoted'], ['confirmed', 'Confirmed'], ['work', 'Work in progress'], ['done', 'Completed'], ['hold', 'On hold']];
+ const PTYPE = ['House', 'Villa', 'Flat / apartment', 'Shop', 'Office', 'Commercial building', 'Hospital / school', 'Industrial', 'Other'];
+ const PROLE = ['Owner', 'Architect', 'Engineer', 'MEP consultant', 'Main contractor', 'Site supervisor', 'Other'];
+ const addrText = p => { const a = (p && p.addr) || {}; return [a.place, a.area, a.district].filter(Boolean).join(', ') || (p && (p.site || p.loc)) || ''; };
+ const pidNames = () => { const o = {}; projs().forEach(p => { if (p.pid) o[p.pid] = p.name; }); return o; };
+ function linkCust(p) {
+  if (!p.cust) return;
+  try {
+   const C = JSON.parse(localStorage.getItem('lo_customers') || '[]') || [];
+   let c = (p.cid && C.find(x => x.id === p.cid)) || C.find(x => String(x.name || '').toLowerCase() === p.cust.toLowerCase());
+   if (!c) { c = { id: 'c_' + Date.now(), key: String(p.phone || '').replace(/\D/g, '').slice(-10) || p.cust.toLowerCase(), name: p.cust, phone: p.phone || '', wa: '', loc: p.loc || '', type: 'Owner', ts: Date.now(), projects: [] }; C.push(c); }
+   if (p.phone && !c.phone) c.phone = p.phone; c.projects = c.projects || [];
+   let q = c.projects.find(x => x.id === p.pid); if (!q) { q = { id: p.pid, name: p.name, site: '', owner: '', conn: '' }; c.projects.push(q); }
+   q.name = p.name; q.site = addrText(p); if (p.conn) q.conn = p.conn;
+   p.cid = c.id; localStorage.setItem('lo_customers', JSON.stringify(C));
+  } catch (e) { }
+ }
+ function ensure(name, o) {
+  o = o || {}; const L = projs(), k = key(name);
+  let p = (o.pid && L.find(x => x.pid === o.pid)) || L.find(x => x.key === k);
+  if (!p) { p = { key: k, name: String(name).trim(), ts: Date.now() }; L.unshift(p); }
+  ['cust', 'phone'].forEach(f => { if (o[f] && !p[f]) p[f] = o[f]; });
+  if (!p.pid) {   // reuse an ID the lists or the customer's projects already carry
+   let id = o.pid || '';
+   try { if (!id) { const C = JSON.parse(localStorage.getItem('lo_customers') || '[]') || []; C.some(c => (c.projects || []).some(q => { const hit = key(q.name) === k || key(c.name + ' – ' + q.name) === k || (p.cust && key(c.name) === key(p.cust) && key(q.name) === key(p.site || '')); if (hit) id = q.id; return hit; })); } } catch (e) { }
+   try { if (!id) { const x = (typeof lsGet === 'function' ? lsGet('lo_saved_lists') : []).find(x => (x.meta || {}).pid && key(listName(x)) === k); if (x) id = x.meta.pid; } } catch (e) { }
+   p.pid = id && !L.some(x => x !== p && x.pid === id) ? id : rid();
+  }
+  if (!p.addr) p.addr = { place: String(p.site && p.site !== p.name ? p.site : (p.loc || o.loc || '')).replace(/[,\s–-]*\b(ground|first|second|third|top|1st|2nd|3rd)\s*floor\b/ig, '').trim(), area: '', district: '', landmark: '', map: '' };
+  if (!p.status) p.status = 'enq';
+  try { localStorage.setItem('lo_projects', JSON.stringify(L)); } catch (e) { }
+  linkCust(p); try { localStorage.setItem('lo_projects', JSON.stringify(L)); } catch (e) { } return p;
+ }
+ window.lxPjEnsure = ensure; window.lxPjAddr = addrText;
  async function sites() {
   const m = new Map(), add = (n, t) => { const k = key(n); if (!k) return; const o = m.get(k) || { name: String(n).trim(), n: 0, t: 0, last: null, lists: 0 }; o.t = Math.max(o.t, t || 0); m.set(k, o); return o; };
   projs().forEach(p => add(p.name, p.ts));
-  try { (typeof lsGet === 'function' ? lsGet('lo_saved_lists') : []).forEach(x => { const o = add(listName(x), x.ts); if (o) o.lists++; }); } catch (e) { }
-  try { (typeof lsGet === 'function' ? lsGet('lo_work_diary') : []).forEach(x => add(x.site, x.ts || Date.parse(x.date) || 0)); } catch (e) { }
-  try { const d = await new Promise(ok => { const r = indexedDB.open('lx_survey'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); if (d && d.objectStoreNames.contains('s')) { const L = await new Promise(ok => { const q = d.transaction('s').objectStore('s').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); L.forEach(s => add([s.cust, s.proj].filter(Boolean).join(' – ') || s.name, s.t)); } } catch (e) { }
+  const PN = pidNames();
+  try { (typeof lsGet === 'function' ? lsGet('lo_saved_lists') : []).forEach(x => { const me = x.meta || {}; const o = add((me.pid && PN[me.pid]) || listName(x), x.ts); if (o) o.lists++; }); } catch (e) { }
+  try { (typeof lsGet === 'function' ? lsGet('lo_work_diary') : []).forEach(x => add((x.pid && PN[x.pid]) || x.site, x.ts || Date.parse(x.date) || 0)); } catch (e) { }
+  try { const d = await new Promise(ok => { const r = indexedDB.open('lx_survey'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); if (d && d.objectStoreNames.contains('s')) { const L = await new Promise(ok => { const q = d.transaction('s').objectStore('s').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); L.forEach(s => add((s.pid && PN[s.pid]) || [s.cust, s.proj].filter(Boolean).join(' – ') || s.name, s.t)); } } catch (e) { }
   const P = await all().catch(() => []);
   P.forEach(p => { add(p.siteName, p.ts); const o = m.get(p.site); if (o) { o.n++; if (!o.last || p.ts > o.last.ts) o.last = p; o.t = Math.max(o.t, p.ts); } });
   return [...m.values()].sort((a, b) => b.t - a.t);
@@ -17566,19 +17643,25 @@ try { if (typeof LX_ML_UI === 'object') Object.assign(LX_ML_UI, { 'CPVC brand:':
   const w = shell('📁 ' + esc(name), '<div style="color:#64748b">Loading…</div>');
   w.querySelector('#ph-back').onclick = home;
   const P = (await all().catch(() => [])).filter(p => p.site === k && p.kind !== 'plan').sort((a, b) => b.ts - a.ts);
-  const LS = (typeof lsGet === 'function' ? lsGet('lo_saved_lists') : []).map((x, i) => ({ x, i })).filter(o => { const me = o.x.meta || {}; return key(listName(o.x)) === k || key(me.site) === k || (key(me.cust) === k); }).sort((a, b) => (b.x.ts || 0) - (a.x.ts || 0));
+  const PR = ensure(name), PN = pidNames();
+  const LS = (typeof lsGet === 'function' ? lsGet('lo_saved_lists') : []).map((x, i) => ({ x, i })).filter(o => { const me = o.x.meta || {}; if (me.pid === PR.pid) return true; if (me.pid && PN[me.pid]) return false; return key(listName(o.x)) === k || key(me.site) === k || (key(me.cust) === k); }).sort((a, b) => (b.x.ts || 0) - (a.x.ts || 0));
   const pr = projs().find(p => p.key === k) || {}, lm = (LS[0] && LS[0].x.meta) || {};
   const D = { cust: pr.cust != null ? pr.cust : (lm.cust || (name.includes(' – ') ? name.split(' – ')[0] : '')), phone: pr.phone || lm.phone || '', loc: pr.loc || lm.loc || '', site: pr.site || lm.site || '' };
-  const kc = key(D.cust), SV = ((await (window.lxSurveyList ? window.lxSurveyList() : Promise.resolve([]))) || []).filter(v => { const a = key([v.cust, v.proj].filter(Boolean).join(' – ')); return a === k || key(v.proj) === k || key(v.name) === k || (kc && key(v.cust) === kc && (!v.proj || key(v.proj) === k || k.includes(key(v.proj)))); }).sort((a, b) => (b.t || 0) - (a.t || 0));
-  const WD = (typeof lsGet === 'function' ? lsGet('lo_work_diary') : []).filter(e => key(e.site) === k || (kc && key(e.site) === kc)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const kc = key(D.cust), SV = ((await (window.lxSurveyList ? window.lxSurveyList() : Promise.resolve([]))) || []).filter(v => { if (v.pid === PR.pid) return true; if (v.pid && PN[v.pid]) return false; const a = key([v.cust, v.proj].filter(Boolean).join(' – ')); return a === k || key(v.proj) === k || key(v.name) === k || (kc && key(v.cust) === kc && (!v.proj || key(v.proj) === k || k.includes(key(v.proj)))); }).sort((a, b) => (b.t || 0) - (a.t || 0));
+  const WD = (typeof lsGet === 'function' ? lsGet('lo_work_diary') : []).filter(e => e.pid === PR.pid || key(e.site) === k || (kc && key(e.site) === kc)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const sec = t => `<div style="font-size:13px;font-weight:900;color:#475569;margin:16px 0 8px;text-transform:uppercase;letter-spacing:.3px">${t}</div>`;
   w.querySelector('#ph-body').innerHTML = `<div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:12px">
-    <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">${D.cust ? `<b style="font-size:16px">👤 ${esc(D.cust)}</b>` : `<span style="color:#64748b;font-size:13.5px">Customer details – not needed</span>`}
-     ${D.phone ? `<div style="margin-top:3px"><a href="tel:${esc(D.phone)}" style="color:#1d4ed8;font-weight:700;text-decoration:none">📞 ${esc(D.phone)}</a></div>` : ''}
-     ${D.loc ? `<div style="font-size:13px;color:#475569;margin-top:2px">📍 ${esc(D.loc)}</div>` : ''}${D.site ? `<div style="font-size:13px;color:#475569;margin-top:2px">🏗️ ${esc(D.site)}</div>` : ''}</div>
+    <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0">
+     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="background:${PR.status === 'done' ? '#dcfce7;color:#166534' : PR.status === 'hold' ? '#f1f5f9;color:#475569' : PR.status === 'work' ? '#dbeafe;color:#1e40af' : '#fff7ed;color:#9a3412'};border-radius:99px;padding:3px 10px;font-size:12px;font-weight:900">${esc((PST.find(x => x[0] === PR.status) || PST[0])[1])}</span>${PR.type ? `<span style="font-size:12.5px;color:#475569;font-weight:700">🏠 ${esc(PR.type)}</span>` : ''}</div>
+     ${addrText(PR) ? `<div style="font-size:14px;color:#0f172a;margin-top:7px;font-weight:700">📍 ${esc(addrText(PR))}</div>` : `<div style="font-size:13px;color:#94a3b8;margin-top:7px">📍 Site address not added</div>`}
+     ${(PR.addr || {}).landmark ? `<div style="font-size:12.5px;color:#475569;margin-top:2px">Landmark: ${esc(PR.addr.landmark)}</div>` : ''}
+     ${(PR.addr || {}).map ? `<a href="${esc(/^https?:/.test(PR.addr.map) ? PR.addr.map : 'https://maps.google.com/?q=' + encodeURIComponent(PR.addr.map))}" target="_blank" rel="noopener" style="display:inline-block;margin-top:4px;color:#1d4ed8;font-weight:800;font-size:13px;text-decoration:none">🗺️ Open in Maps</a>` : ''}
+     <div style="margin-top:8px;border-top:1px dashed #e2e8f0;padding-top:7px">${D.cust ? `<b style="font-size:15px">👤 ${esc(D.cust)}</b>${D.phone ? ` · <a href="tel:${esc(D.phone)}" style="color:#1d4ed8;font-weight:700;text-decoration:none">📞 ${esc(D.phone)}</a>` : ''}` : `<span style="color:#64748b;font-size:13px">👤 Customer – not added</span>`}</div>
+     ${(PR.people || []).filter(x => x.name).map(x => `<div style="font-size:13px;color:#334155;margin-top:3px">${esc(x.role)}: <b>${esc(x.name)}</b>${x.phone ? ` · <a href="tel:${esc(x.phone)}" style="color:#1d4ed8;text-decoration:none">📞 ${esc(x.phone)}</a>` : ''}</div>`).join('')}</div>
      <button type="button" id="pj-edit" style="${B}background:#fff;color:#0f172a;border:1.5px solid #cbd5e1;padding:7px 11px;font-size:13px">✎ Edit</button></div></div>
    <div id="pj-y"></div>
    <div id="pj-x"></div>
+   <div id="pj-z"></div>
    ${sec('📝 Lists')}
    ${LS.length ? LS.map(o => `<div style="display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:9px 10px;margin-bottom:6px"><div style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px">${esc(o.x.title)}</b><span style="font-size:12px;color:#64748b"><span>${o.x.items.length}</span> <span>items</span> · ${esc(o.x.date || '')} · <span>${o.x.sent ? 'Sent' : 'Draft'}</span></span></div><button type="button" data-open="${o.i}" style="${B}background:#0f172a;color:#fff;padding:7px 12px;font-size:13px">Open</button></div>`).join('') : '<div style="color:#64748b;font-size:13px">No lists for this project yet.</div>'}
    <button type="button" id="pj-new" style="${B}width:100%;margin-top:6px;background:#fff7ed;color:#9a3412;border:1.5px solid #fdba74">＋ New list for this project</button>
@@ -17593,11 +17676,12 @@ try { if (typeof LX_ML_UI === 'object') Object.assign(LX_ML_UI, { 'CPVC brand:':
   P.forEach((p, i) => { const u = URL.createObjectURL(p.blob); urls.push(u); w.querySelector(`[data-p="${i}"]`).style.backgroundImage = `url("${u}")`; });
   w.querySelectorAll('[data-p]').forEach(b => b.onclick = () => view(name, P, +b.dataset.p));
   w.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { close(); try { mlOpen(+b.dataset.open); } catch (er) { } });
-  w.querySelector('#pj-ss').onclick = () => { close(); try { window.lxSurveyNew ? window.lxSurveyNew({ cust: D.cust || name, phone: D.phone, loc: D.loc, proj: D.cust && key(D.cust) !== k ? (name.includes(' – ') ? name.split(' – ').slice(1).join(' – ') : name) : (D.site || name) }) : lxSiteSurvey(); } catch (er) { } };
+  w.querySelector('#pj-ss').onclick = () => { close(); try { window.lxSurveyNew ? window.lxSurveyNew({ pid: PR.pid, cid: PR.cid || '', pname: PR.name, sloc: addrText(PR), cust: D.cust || name, phone: D.phone, loc: D.loc, proj: D.cust && key(D.cust) !== k ? (name.includes(' – ') ? name.split(' – ').slice(1).join(' – ') : name) : (D.site || name) }) : lxSiteSurvey(); } catch (er) { } };
   w.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { close(); try { window.lxSurveyOpen(b.dataset.sv); } catch (er) { } });
-  w.querySelector('#pj-new').onclick = async () => { close(); try { if (typeof lxNewList === 'function') await lxNewList(); } catch (er) { }
+  w.querySelector('#pj-new').onclick = async () => { close(); try { if (typeof lxNewList === 'function') await lxNewList(); } catch (er) { } window._lxPjNext = { pid: PR.pid, name: PR.name, cust: D.cust || '' };
    setTimeout(() => { const f = (id, v) => { const el = document.getElementById(id); if (el && v && !el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } }; f('cust-name', D.cust); f('cust-phone', D.phone); f('cust-loc', D.loc); f('site-loc', D.site); }, 400); };
   w.querySelector('#pj-edit').onclick = () => edit(name, D);
+  try { if (window.lxPjZ) window.lxPjZ(w, PR, name); } catch (er) { }
   w.querySelector('#ph-cam').onclick = () => w.querySelector('#ph-f1').click();
   w.querySelector('#ph-gal').onclick = () => w.querySelector('#ph-f2').click();
   const take = async e => { const F = [...(e.target.files || [])]; if (!F.length) return; let n = 0;
@@ -17608,12 +17692,36 @@ try { if (typeof LX_ML_UI === 'object') Object.assign(LX_ML_UI, { 'CPVC brand:':
   try { if (window.lxPjPlansUI) window.lxPjPlansUI(w, name, k, D); } catch (er) { console.error(er); }
  }
  function edit(name, D) {
-  const w = shell('✎ ' + esc(name), '');
+  const w = shell('✎ ' + esc(name), ''), PR = ensure(name), A = PR.addr || {};
   w.querySelector('#ph-back').onclick = () => site(name);
-  const f = (id, l, v, t) => `<label style="display:block;font-size:12.5px;font-weight:800;color:#475569;margin:10px 0 4px">${l}</label><input id="${id}" type="${t || 'text'}" value="${esc(v)}" style="width:100%;box-sizing:border-box;padding:11px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:16px">`;
-  w.querySelector('#ph-body').innerHTML = `<div style="font-size:12.5px;color:#64748b">All are optional.</div>` + f('pe-c', 'Customer name (optional)', D.cust) + f('pe-p', 'Mobile (optional)', D.phone, 'tel') + f('pe-l', 'Location (optional)', D.loc) + f('pe-s', 'Site (optional)', D.site) +
-   `<button type="button" id="pe-ok" style="${B}width:100%;margin-top:14px;background:#f97316;color:#fff">Save</button>`;
-  w.querySelector('#pe-ok').onclick = () => { const v = id => w.querySelector(id).value.trim(); saveProj({ ...(projs().find(p => p.key === key(name)) || {}), key: key(name), name, cust: v('#pe-c'), phone: v('#pe-p'), loc: v('#pe-l'), site: v('#pe-s'), ts: Date.now() }); T('Saved'); site(name); };
+  const lab = t => `<label style="display:block;font-size:12.5px;font-weight:800;color:#475569;margin:10px 0 4px">${t}</label>`;
+  const IN = 'width:100%;box-sizing:border-box;padding:11px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:16px;font-family:inherit;background:#fff;color:#0f172a';
+  const f = (id, l, v, t, ph) => lab(l) + `<input id="${id}" type="${t || 'text'}" value="${esc(v || '')}" placeholder="${esc(ph || '')}" style="${IN}">`;
+  const sel = (id, l, v, opts) => lab(l) + `<select id="${id}" style="${IN}">${opts.map(o => `<option value="${esc(o[0])}" ${o[0] === v ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+  const box = (t, inner) => `<div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:4px 12px 12px;margin-top:12px"><div style="font-size:13px;font-weight:900;color:#475569;margin:10px 0 0;text-transform:uppercase;letter-spacing:.3px">${t}</div>${inner}</div>`;
+  const pRow = x => `<div class="pe-pr" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0"><select data-f="role" style="${IN}">${PROLE.map(r => `<option ${r === x.role ? 'selected' : ''}>${r}</option>`).join('')}</select><input data-f="name" value="${esc(x.name || '')}" placeholder="Name" style="${IN}"><input data-f="phone" type="tel" inputmode="tel" value="${esc(x.phone || '')}" placeholder="Mobile" style="${IN}"><button type="button" data-rm style="${B}background:#fff;color:#b91c1c;border:1.5px solid #fecaca">Remove</button></div>`;
+  w.querySelector('#ph-body').innerHTML = `<div style="font-size:18px;font-weight:900">${esc(PR.name)}</div><div style="font-size:12px;color:#64748b">Project ID ${esc(PR.pid)} · only the site place is really needed</div>`
+   + box('📁 Project', sel('pe-st', 'Status', PR.status, PST) + sel('pe-ty', 'Building type', PR.type || '', [['', 'Not set']].concat(PTYPE.map(t => [t, t]))))
+   + box('📍 Site address', f('pe-pl', 'Place / town *', A.place, 'text', 'e.g. Irinjalakuda') + f('pe-ar', 'Area / locality / road', A.area, 'text', 'e.g. Near Christ College, Main road') + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>${f('pe-di', 'District', A.district, 'text', 'e.g. Thrissur')}</div><div>${f('pe-pin', 'PIN code', A.pin, 'text', '680121')}</div></div>` + f('pe-lm', 'Landmark', A.landmark, 'text', 'e.g. Opposite KSEB office')
+     + lab('Map pin (Google Maps link or lat,long)') + `<div style="display:flex;gap:6px"><input id="pe-map" value="${esc(A.map || '')}" placeholder="Paste Maps link" style="${IN};flex:1;min-width:0"><button type="button" id="pe-gps" style="${B}background:#eff6ff;color:#1d4ed8;border:1.5px solid #bfdbfe;white-space:nowrap">📍 I'm here</button></div><div style="font-size:11.5px;color:#64748b;margin-top:4px">Standing at the site? Tap "I'm here" to keep its exact spot.</div>`)
+   + box('👤 Customer', f('pe-c', 'Customer / owner name', D.cust, 'text', 'e.g. Nizam') + f('pe-p', 'Mobile', D.phone, 'tel', '10 digits') + f('pe-l', "Customer's own address (if not at the site)", D.loc, 'text', 'Optional'))
+   + box('👥 People on this project', `<div style="font-size:12px;color:#64748b;margin-top:4px">Architect, engineer, MEP consultant, contractor, supervisor…</div><div id="pe-ppl">${(PR.people || []).map(pRow).join('')}</div><button type="button" id="pe-padd" style="${B}width:100%;margin-top:8px;background:#fff;color:#0f172a;border:1.5px solid #cbd5e1">＋ Add a person</button>`)
+   + `<button type="button" id="pe-ok" style="${B}width:100%;margin-top:14px;background:#f97316;color:#fff">Save</button>`;
+  const ppl = w.querySelector('#pe-ppl');
+  const wire = () => ppl.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => b.closest('.pe-pr').remove());
+  w.querySelector('#pe-padd').onclick = () => { ppl.insertAdjacentHTML('beforeend', pRow({ role: 'Architect' })); wire(); }; wire();
+  w.querySelector('#pe-gps').onclick = () => { if (!navigator.geolocation) { T('Location is not available on this phone'); return; } T('Getting location…');
+   navigator.geolocation.getCurrentPosition(g => { w.querySelector('#pe-map').value = 'https://maps.google.com/?q=' + g.coords.latitude.toFixed(6) + ',' + g.coords.longitude.toFixed(6); T('Site location kept'); }, () => T('Could not get the location – allow location for this app'), { enableHighAccuracy: true, timeout: 15000 }); };
+  w.querySelector('#pe-ok').onclick = () => {
+   const v = id => w.querySelector(id).value.trim();
+   const L = projs(), p = L.find(x => x.pid === PR.pid) || PR;
+   p.status = v('#pe-st'); p.type = v('#pe-ty'); p.addr = { place: v('#pe-pl'), area: v('#pe-ar'), district: v('#pe-di'), pin: v('#pe-pin'), landmark: v('#pe-lm'), map: v('#pe-map') };
+   p.cust = v('#pe-c'); p.phone = v('#pe-p'); p.loc = v('#pe-l'); p.site = addrText(p);
+   p.people = [...ppl.querySelectorAll('.pe-pr')].map(r => ({ role: r.querySelector('[data-f="role"]').value, name: r.querySelector('[data-f="name"]').value.trim(), phone: r.querySelector('[data-f="phone"]').value.trim() })).filter(x => x.name || x.phone);
+   p.ts = Date.now(); if (!L.includes(p)) L.unshift(p);
+   try { localStorage.setItem('lo_projects', JSON.stringify(L)); } catch (e) { } linkCust(p); try { localStorage.setItem('lo_projects', JSON.stringify(L)); } catch (e) { }
+   T('Saved'); site(name);
+  };
  }
  function view(name, P, i) {
   const p = P[i]; if (!p) return site(name);
@@ -17918,7 +18026,7 @@ try { Object.assign(LX_ML_UI, {"Added to the list – Review & Send when ready":
  const desc = i => [String(i.name || '').trim(), i.size && i.size !== '-' ? i.size : '', i.brand ? '(' + i.brand + ')' : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ');
  function boqData() {
   const p = rec(), B = p.boq || {}, all = (typeof lsLists === 'function' ? lsLists() : []);
-  const mine = all.filter(x => bkey(lname(x)) === X.k || bkey((x.meta || {}).proj) === X.k || (p.pid && (x.meta || {}).pid === p.pid));
+  const mine = all.filter(x => !(x.meta || {}).mat && x.kind !== 'return' && (bkey(lname(x)) === X.k || bkey((x.meta || {}).proj) === X.k || (p.pid && (x.meta || {}).pid === p.pid)));
   const picked = B.lists ? all.filter(x => B.lists.includes(x.title)) : mine;
   return { p, B, all, mine, picked };
  }
@@ -17945,7 +18053,7 @@ try { Object.assign(LX_ML_UI, {"Added to the list – Review & Send when ready":
  function boqOpen() {
   document.getElementById('boq-w')?.remove();
   const w = document.createElement('div'); w.id = 'boq-w';
-  w.style.cssText = 'position:fixed;inset:0;z-index:9500;background:#f8fafc;overflow:auto;-webkit-overflow-scrolling:touch';
+  w.style.cssText = 'position:fixed;inset:0;z-index:9995;background:#f8fafc;overflow:auto;-webkit-overflow-scrolling:touch';   // above the project page (9990)
   document.body.appendChild(w); boqDraw0();
  }
  let _boqT = null;
@@ -18554,6 +18662,170 @@ try { Object.assign(LX_ML_UI, { '⭐ My plan & points': '⭐ എന്റെ പ
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 <script>
+// ===== 17 Dec 2026 (owner): Projects – materials at site, labour & payments, testing & handing over, change orders, send status.
+// Kept in the project's own record in lo_projects (found by its ID, pid): mat, lab, tests, chg. Lists of the project = lists with its pid.
+(function () {
+ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+ const T = m => { try { toast(m); } catch (e) { } };
+ const J = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+ const rs = n => '₹' + Math.round(n || 0).toLocaleString('en-IN');
+ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+ const dt = d => d ? new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
+ const uid = () => Math.random().toString(36).slice(2, 9);
+ const ph10 = v => String(v || '').replace(/\D/g, '').slice(-10);
+ let Z = null;   // { w, pid, name, open }
+ const rec = () => J('lo_projects', []).find(p => p.pid === Z.pid) || {};
+ function upd(fn) { const L = J('lo_projects', []), p = L.find(x => x.pid === Z.pid); if (!p) return {}; fn(p); p.ts = Date.now(); try { localStorage.setItem('lo_projects', JSON.stringify(L)); } catch (e) { T('Phone storage is full – could not save'); } return p; }
+ function css() {
+  if (document.getElementById('pjz-css')) return;
+  const src = [...document.querySelectorAll('style')].find(s => s.textContent.includes('#pj-x .pjc')); const st = document.createElement('style'); st.id = 'pjz-css';
+  st.textContent = (src ? src.textContent.replace(/#pj-x/g, '#pj-z') : '') + `
+  #pj-z .mt { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -4px; }
+  #pj-z .mt table { border-collapse:collapse; font-size:12.5px; min-width:100%; }
+  #pj-z .mt th { font-size:11px; color:#64748b; font-weight:800; padding:4px 3px; text-align:center; white-space:nowrap; }
+  #pj-z .mt td { padding:3px; border-top:1px dashed #e2e8f0; text-align:center; }
+  #pj-z .mt td:first-child, #pj-z .mt th:first-child { text-align:left; position:sticky; left:0; background:#fff; min-width:130px; max-width:170px; }
+  #pj-z .mt input { width:54px; padding:6px 4px; font-size:15px; text-align:center; border-radius:8px; }
+  #pj-z .left { font-weight:900; } #pj-z .left.neg { color:#b91c1c; } #pj-z .left.pos { color:#166534; }
+  #pj-z .tg { display:grid; grid-template-columns:26px minmax(0,1fr) 92px; gap:8px; align-items:center; padding:6px 0; border-bottom:1px dashed #e2e8f0; }
+  #pj-z .tg input[type=checkbox] { width:22px; height:22px; } #pj-z .tg input[type=text] { padding:7px; font-size:15px; }
+  #pj-z details > summary { list-style:none; cursor:pointer; } #pj-z details > summary::-webkit-details-marker { display:none; }
+  #pj-z .how { background:#fff7ed; border:1.5px solid #fed7aa; border-radius:14px; padding:10px 12px; font-size:13px; color:#7c2d12; margin-top:12px; }
+  #pj-z .how ol { margin:6px 0 0; padding-left:20px; } #pj-z .how li { margin:3px 0; }`;
+  document.head.appendChild(st);
+ }
+ // the project's lists: by its ID, or (older lists) by the same name the project page uses
+ function lists() { const p = rec(); return (typeof lsLists === 'function' ? lsLists() : []).filter(x => { const m = x.meta || {}; return (m.pid && m.pid === p.pid) || (!m.pid && Z.listKeys.includes(x.title)); }).filter(x => x.kind !== 'return' && !(x.meta || {}).mat); }
+ const lk = it => [it.name, it.size || '', it.brand || '', it.unit || 'Nos'].join('|').toLowerCase();
+ function need() { const m = new Map(); lists().forEach(x => (x.items || []).forEach(it => { const k = lk(it); const o = m.get(k) || { k, name: it.name, size: it.size || '', brand: it.brand || '', unit: it.unit || 'Nos', q: 0 }; o.q += parseFloat(it.qty) || 0; m.set(k, o); })); return [...m.values()]; }
+ const sec = (id, title, sub, inner) => `<details class="pjc" data-z="${id}" ${Z.open[id] ? 'open' : ''} style="padding:0"><summary style="padding:12px;display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:15px">${title}</b><span class="mu">${sub}</span><span style="color:#94a3b8">▾</span></summary><div style="padding:0 12px 12px">${inner}</div></details>`;
+
+ // ---------- materials at site ----------
+ function matHtml() {
+  const p = rec(), M = p.mat || {}, N = need();
+  if (!N.length) return sec('mat', '📦 Materials at site', '', `<div class="mu">No lists for this project yet. Make a list (or Site survey → Summary → 📝 Make material list) – its items come here to track.</div>`);
+  const row = n => { const m = M[n.k] || {}, at = +m.r || 0, used = +m.u || 0, left = at - used, short = n.q - (+m.o || 0);
+   return `<tr data-k="${esc(n.k)}"><td><b>${esc(n.name)}</b>${n.size || n.brand ? `<div class="mu">${esc([n.size, n.brand].filter(Boolean).join(' · '))}</div>` : ''}</td><td>${n.q}</td>
+    <td><input type="number" inputmode="decimal" min="0" data-m="o" value="${m.o || ''}" placeholder="0"></td><td><input type="number" inputmode="decimal" min="0" data-m="r" value="${m.r || ''}" placeholder="0"></td><td><input type="number" inputmode="decimal" min="0" data-m="u" value="${m.u || ''}" placeholder="0"></td>
+    <td class="left ${left < 0 ? 'neg' : left > 0 ? 'pos' : ''}">${at || used ? left : '–'}</td></tr>`; };
+  const tot = N.reduce((a, n) => { const m = M[n.k] || {}; a.o += Math.min(n.q, +m.o || 0) >= n.q ? 1 : 0; a.r += (+m.r || 0) > 0 ? 1 : 0; return a; }, { o: 0, r: 0 });
+  return sec('mat', '📦 Materials at site', `${tot.o}/${N.length} ordered`, `<div class="mu" style="margin-bottom:6px">Need = from the project's lists. Fill <b>Ordered</b>, <b>At site</b> (came to the site) and <b>Used</b>. Left = at site − used.</div>
+   <div class="mt"><table><thead><tr><th>Item</th><th>Need</th><th>Ordered</th><th>At site</th><th>Used</th><th>Left</th></tr></thead><tbody>${N.map(row).join('')}</tbody></table></div>
+   <div class="g2" style="margin-top:10px"><button type="button" class="b bo" data-a="matOrder">🛒 Still to order</button><button type="button" class="b bo" data-a="matRet">↩️ Return list (left)</button></div>
+   <div class="mu" style="margin-top:6px">Both are saved in My Lists for this project – send them to the shop like any list.</div>`);
+ }
+ function matList(kind) {
+  const p = rec(), M = p.mat || {}, N = need();
+  const items = N.map(n => { const m = M[n.k] || {}; const q = kind === 'ret' ? (+m.r || 0) - (+m.u || 0) : n.q - (+m.o || 0); return q > 0 ? { name: n.name, brand: n.brand, size: n.size, qty: Math.round(q * 100) / 100, unit: n.unit, diagram: '' } : null; }).filter(Boolean);
+  if (!items.length) { T(kind === 'ret' ? 'Nothing left over to return' : 'Everything is ordered'); return; }
+  const sv = J('lo_saved_lists', []); let t = (kind === 'ret' ? 'Return – ' : 'To order – ') + Z.name; while (sv.some(x => x.title.toLowerCase() === t.toLowerCase())) t += ' (2)';
+  sv.unshift({ title: t, trade: (lists()[0] || {}).trade || 'Electrical', date: new Date().toLocaleDateString('en-IN'), ts: Date.now(), sent: false, kind: kind === 'ret' ? 'return' : undefined, items,
+   meta: { cust: p.cust || '', phone: p.phone || '', loc: p.loc || '', site: window.lxPjAddr ? lxPjAddr(p) : '', proj: p.name, pid: p.pid, cid: p.cid || '', mat: kind }, note: kind === 'ret' ? 'Left over at the site – to return to the shop.' : 'Still to order for this project.' });
+  try { localStorage.setItem('lo_saved_lists', JSON.stringify(sv)); } catch (e) { T('Phone storage is full'); return; }
+  T(`Saved in My Lists: ${t} (${items.length} items)`);
+ }
+
+ // ---------- labour & payments ----------
+ function labHtml() {
+  const p = rec(), L = p.lab || { days: [], pays: [] }, W = {};
+  (L.days || []).forEach(d => { const w = W[d.name] = W[d.name] || { days: 0, earn: 0, paid: 0 }; w.days += +d.d || 0; w.earn += (+d.d || 0) * (+d.wage || 0); });
+  (L.pays || []).forEach(x => { const w = W[x.name] = W[x.name] || { days: 0, earn: 0, paid: 0 }; w.paid += +x.amt || 0; });
+  const names = Object.keys(W), totE = names.reduce((a, n) => a + W[n].earn, 0), totP = names.reduce((a, n) => a + W[n].paid, 0);
+  const K = p.contracts || []; let cv = 0, cr = 0, cb = 0; K.forEach(k => { try { const c = window.lxPjCalc(k); cv += c.val; cr += c.recv; cb += c.billed; } catch (e) { } });
+  const due = Math.max(0, (cb || cv) - cr);
+  const lastW = J('lo_pj_workers', []);
+  return sec('lab', '👷 Labour & payments', names.length ? `${rs(totE - totP)} to pay` : '', `
+   <b style="font-size:13.5px">Customer payments</b>
+   ${K.length ? `<div class="sum"><span>Contract value</span><b>${rs(cv)}</b><span>Billed</span><b>${rs(cb)}</b><span>Received</span><b>${rs(cr)}</b><span>Balance</span><b class="big">${rs(due)}</b></div>
+    ${due > 0 && ph10(p.phone).length === 10 ? `<a class="b bg bw" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/91${ph10(p.phone)}?text=${encodeURIComponent(`Dear ${p.cust || 'Sir'}, for the work at ${p.name}: billed ${rs(cb || cv)}, received ${rs(cr)}. Balance ${rs(due)}. Kindly arrange the payment. Thank you.`)}">💬 Payment reminder on WhatsApp</a>` : ''}`
+    : `<div class="mu">Add the contract above (📝 Contract &amp; bills) – bills and payments received show here.</div>`}
+   <b style="display:block;font-size:13.5px;margin-top:14px">Workers on this site</b>
+   ${names.length ? names.map(n => `<div class="row"><span style="flex:1"><b>${esc(n)}</b><span class="mu" style="display:block">${W[n].days} day(s) · earned ${rs(W[n].earn)} · paid ${rs(W[n].paid)}</span></span><b style="color:${W[n].earn - W[n].paid > 0 ? '#b91c1c' : '#166534'}">${rs(W[n].earn - W[n].paid)}</b></div>`).join('') + `<div class="sum"><span>Total wages</span><b>${rs(totE)}</b><span>Paid</span><b>${rs(totP)}</b><span>To pay</span><b class="big">${rs(totE - totP)}</b></div>` : '<div class="mu">No days added yet.</div>'}
+   <div class="pjc" style="margin-top:10px;background:#f8fafc">
+    <div class="g2"><div><label>Date</label><input type="date" id="lb-d" value="${today()}"></div><div><label>Worker</label><input id="lb-n" list="lb-nl" placeholder="e.g. Rafeeq"><datalist id="lb-nl">${lastW.map(x => `<option value="${esc(x.n)}">`).join('')}</datalist></div></div>
+    <div class="g2"><div><label>Days</label><select id="lb-q"><option value="1">Full day</option><option value="0.5">Half day</option><option value="1.5">1½ (overtime)</option></select></div><div><label>Wage / day ₹</label><input id="lb-w" type="number" inputmode="numeric" placeholder="e.g. 1100"></div></div>
+    <div class="g2" style="margin-top:8px"><button type="button" class="b bp" data-a="labDay">＋ Add day</button><button type="button" class="b bo" data-a="labPay">₹ Paid to worker</button></div></div>
+   ${(L.days || []).length ? `<details style="margin-top:6px"><summary class="mu">Show all days (${L.days.length})</summary>${[...(L.days || []).map(d => ({ ...d, t: 'd' })), ...(L.pays || []).map(x => ({ ...x, t: 'p' }))].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(x => `<div class="row"><span style="flex:1">${dt(x.date)} · ${esc(x.name)} ${x.t === 'd' ? `· ${x.d} day × ${rs(x.wage)}` : `· paid ${rs(x.amt)}`}</span><button type="button" class="xb" style="height:30px;width:34px" data-a="labDel" data-t="${x.t}" data-i="${esc(x.id)}">✕</button></div>`).join('')}</details>` : ''}`);
+ }
+
+ // ---------- testing & handing over ----------
+ const TESTS = [['earth', 'Earth resistance', 'Ω'], ['ir', 'Insulation resistance (megger)', 'MΩ'], ['rccb', 'RCCB trip test', 'ms / mA'], ['pol', 'Polarity checked', ''], ['ne', 'Neutral – earth voltage', 'V'], ['load', 'Load / function test (all points)', ''],
+  ['kseb', 'KSEB application / meter', ''], ['dbc', 'DB chart / circuit list given', ''], ['draw', 'As-built drawing given', ''], ['warr', 'Warranty cards & bills given', ''], ['keys', 'Keys, spares & manuals handed over', ''], ['sign', 'Customer signed handing over', '']];
+ function testHtml() {
+  const t = rec().tests || {}, n = TESTS.filter(x => (t[x[0]] || {}).ok).length;
+  return sec('test', '✅ Testing & handing over', `${n}/${TESTS.length}`, `<div class="mu">Tick when done; write the reading where there is one.</div>
+   ${TESTS.map(([k, l, u]) => { const v = t[k] || {}; return `<div class="tg"><input type="checkbox" data-t="${k}" ${v.ok ? 'checked' : ''} aria-label="${esc(l)}"><span style="font-size:13.5px;font-weight:700">${esc(l)}${v.date ? `<span class="mu" style="display:block;font-weight:400">${dt(v.date)}</span>` : ''}</span>${u ? `<input type="text" inputmode="decimal" data-tv="${k}" value="${esc(v.v || '')}" placeholder="${esc(u)}">` : '<span></span>'}</div>`; }).join('')}
+   <button type="button" class="b bp bw" data-a="testSend">📤 Send test & handing-over report</button>`);
+ }
+ // ---------- change orders ----------
+ function chgHtml() {
+  const C = rec().chg || [], ap = C.filter(c => c.st !== 'asked').reduce((a, c) => a + (+c.amt || 0), 0), ST = { asked: 'Asked', ok: 'Approved', done: 'Done' };
+  return sec('chg', '🔁 Change orders (extra work)', C.length ? `${C.length} · ${rs(ap)}` : '', `<div class="mu">Extra points or changes the customer asks for after the contract – with the extra amount.</div>
+   ${C.map(c => `<div class="row"><span style="flex:1"><b>${esc(c.desc)}</b><span class="mu" style="display:block">${dt(c.date)} · ${rs(c.amt)}</span></span><select data-cs="${esc(c.id)}" style="width:112px;padding:7px">${Object.keys(ST).map(k => `<option value="${k}" ${c.st === k ? 'selected' : ''}>${ST[k]}</option>`).join('')}</select><button type="button" class="xb" style="height:34px;width:34px" data-a="chgDel" data-i="${esc(c.id)}">✕</button></div>`).join('')}
+   ${C.length ? `<div class="sum"><span>Approved / done extras</span><b class="big">${rs(ap)}</b></div>` : ''}
+   <div class="pjc" style="margin-top:10px;background:#f8fafc"><label>What changed</label><input id="ch-d" placeholder="e.g. 4 extra light points in sit-out"><div class="g2"><div><label>Extra amount ₹</label><input id="ch-a" type="number" inputmode="numeric" placeholder="0"></div><div><label>Status</label><select id="ch-s"><option value="asked">Asked</option><option value="ok">Approved</option><option value="done">Done</option></select></div></div>
+    <button type="button" class="b bp bw" data-a="chgAdd">＋ Add change</button>${C.length && ph10(rec().phone).length === 10 ? `<button type="button" class="b bo bw" data-a="chgSend">💬 Send to customer for approval</button>` : ''}</div>`);
+ }
+ // ---------- send status ----------
+ function statusText() {
+  const p = rec(), K = p.contracts || [], pct = K.length ? Math.round(K.reduce((a, k) => { try { return a + window.lxPjCalc(k).pct; } catch (e) { return a; } }, 0) / K.length) : null;
+  const st = { enq: 'Enquiry', survey: 'Site survey', quoted: 'Quoted', confirmed: 'Confirmed', work: 'Work in progress', done: 'Completed', hold: 'On hold' }[p.status] || '';
+  const t = p.tests || {}, tn = TESTS.filter(x => (t[x[0]] || {}).ok).length, C = (p.chg || []).filter(c => c.st !== 'asked');
+  const D = (typeof lsGet === 'function' ? lsGet('lo_work_diary') : []).filter(e => e.pid === p.pid || String(e.site || '').toLowerCase() === String(p.name).toLowerCase()).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 3);
+  return [`*${p.name}* – status`, window.lxPjAddr && lxPjAddr(p) ? '📍 ' + lxPjAddr(p) : '', st ? '🔖 ' + st : '', pct != null ? `🛠️ Work done: ${pct}%` : '', K.length ? (() => { let v = 0, r = 0; K.forEach(k => { try { const c = window.lxPjCalc(k); v += c.billed || c.val; r += c.recv; } catch (e) { } }); return `💰 Billed ${rs(v)} · received ${rs(r)} · balance ${rs(v - r)}`; })() : '',
+   C.length ? `🔁 Extra work approved: ${rs(C.reduce((a, c) => a + (+c.amt || 0), 0))}` : '', tn ? `✅ Tests / handing over: ${tn} of ${TESTS.length} done` : '', D.length ? 'Last work:\n' + D.map(e => `• ${dt(e.date)} – ${e.work || e.note || e.text || ''}`).join('\n') : ''].filter(Boolean).join('\n');
+ }
+ function shareHtml() {
+  const p = rec(), who = [{ role: 'Customer', name: p.cust, phone: p.phone }].concat(p.people || []).filter(x => ph10(x.phone).length === 10);
+  return sec('share', '📤 Send project status', '', `<div class="mu">A short WhatsApp message: status, work done %, payments, extra work, tests and the last work days.</div>
+   <pre style="white-space:pre-wrap;font:13px/1.45 system-ui,sans-serif;background:#f8fafc;border-radius:10px;padding:10px;margin:8px 0">${esc(statusText())}</pre>
+   ${who.map(x => `<a class="b bg bw" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/91${ph10(x.phone)}?text=${encodeURIComponent(statusText())}">💬 ${esc(x.role)} – ${esc(x.name || x.phone)}</a>`).join('')}
+   <a class="b bo bw" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(statusText())}">💬 Choose on WhatsApp</a>`);
+ }
+ function howHtml() {
+  return `<div class="how"><b>📐 → 📝 → 📋 Site survey to BOQ</b><ol><li>Below, <b>＋ New site survey for this project</b> – plan photo, mark the rooms, suggested points.</li><li>In the survey tap <b>Summary</b> → <b>📝 Make material list → BOQ</b>.</li><li>Open the list – add wires, conduits, MCB / DB, brands.</li><li>Here: <b>📋 BOQ → ＋ Make BOQ</b> – the list is ticked; rates if you want; PDF / Excel.</li></ol></div>`;
+ }
+ function render() {
+  const box = Z && Z.w.querySelector('#pj-z'); if (!box) return;
+  const y = box.getBoundingClientRect().top;
+  box.innerHTML = `<div class="pjs"><span>🧰 Site work</span></div>` + matHtml() + labHtml() + chgHtml() + testHtml() + shareHtml() + howHtml();
+  box.querySelectorAll('details[data-z]').forEach(d => d.ontoggle = () => { Z.open[d.dataset.z] = d.open; });
+  box.querySelectorAll('[data-m]').forEach(i => i.onchange = () => { const k = i.closest('tr').dataset.k; upd(p => { p.mat = p.mat || {}; const m = p.mat[k] = p.mat[k] || {}; m[i.dataset.m] = parseFloat(i.value) || 0; }); render(); });
+  box.querySelectorAll('[data-t]').forEach(c => c.onchange = () => { upd(p => { p.tests = p.tests || {}; const v = p.tests[c.dataset.t] = p.tests[c.dataset.t] || {}; v.ok = c.checked; v.date = c.checked ? today() : ''; }); render(); });
+  box.querySelectorAll('[data-tv]').forEach(i => i.onchange = () => upd(p => { p.tests = p.tests || {}; const v = p.tests[i.dataset.tv] = p.tests[i.dataset.tv] || {}; v.v = i.value.trim(); if (v.v && !v.ok) { v.ok = true; v.date = today(); } }) && render());
+  box.querySelectorAll('[data-cs]').forEach(s => s.onchange = () => { upd(p => { const c = (p.chg || []).find(x => x.id === s.dataset.cs); if (c) c.st = s.value; }); render(); });
+  box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a, b));
+ }
+ function act(a, b) {
+  const v = id => (Z.w.querySelector(id) || {}).value || '';
+  if (a === 'matOrder') matList('ord');
+  else if (a === 'matRet') matList('ret');
+  else if (a === 'labDay' || a === 'labPay') {
+   const n = v('#lb-n').trim(); if (!n) { T('Type the worker\'s name'); return; }
+   if (a === 'labDay') { const w = parseFloat(v('#lb-w')) || 0; upd(p => { p.lab = p.lab || { days: [], pays: [] }; p.lab.days.push({ id: uid(), date: v('#lb-d') || today(), name: n, d: parseFloat(v('#lb-q')) || 1, wage: w }); });
+    const W = J('lo_pj_workers', []).filter(x => x.n.toLowerCase() !== n.toLowerCase()); W.unshift({ n, w }); try { localStorage.setItem('lo_pj_workers', JSON.stringify(W.slice(0, 30))); } catch (e) { } T('Day added'); }
+   else { const amt = parseFloat(prompt('Amount paid to ' + n + ' (₹)') || '') || 0; if (!amt) return; upd(p => { p.lab = p.lab || { days: [], pays: [] }; p.lab.pays = p.lab.pays || []; p.lab.pays.push({ id: uid(), date: v('#lb-d') || today(), name: n, amt }); }); T('Payment added'); }
+   Z.open.lab = true; render();
+  } else if (a === 'labDel') { upd(p => { const L = p.lab || {}; if (b.dataset.t === 'd') L.days = (L.days || []).filter(x => x.id !== b.dataset.i); else L.pays = (L.pays || []).filter(x => x.id !== b.dataset.i); }); render(); }
+  else if (a === 'chgAdd') { const d = v('#ch-d').trim(); if (!d) { T('Write what changed'); return; } upd(p => { p.chg = p.chg || []; p.chg.push({ id: uid(), date: today(), desc: d, amt: parseFloat(v('#ch-a')) || 0, st: v('#ch-s') || 'asked' }); }); Z.open.chg = true; render(); }
+  else if (a === 'chgDel') { upd(p => { p.chg = (p.chg || []).filter(x => x.id !== b.dataset.i); }); render(); }
+  else if (a === 'chgSend') { const p = rec(), C = (p.chg || []); const t = `*${p.name}* – extra work\n` + C.map((c, i) => `${i + 1}. ${c.desc} – ${rs(c.amt)} (${{ asked: 'please approve', ok: 'approved', done: 'done' }[c.st]})`).join('\n') + `\nTotal: ${rs(C.reduce((a2, c) => a2 + (+c.amt || 0), 0))}`; window.open(`https://wa.me/91${ph10(p.phone)}?text=${encodeURIComponent(t)}`, '_blank'); }
+  else if (a === 'testSend') { const p = rec(), t = p.tests || {}; const txt = `*Testing & handing over – ${p.name}*\n` + (window.lxPjAddr ? '📍 ' + lxPjAddr(p) + '\n' : '') + TESTS.map(([k, l, u]) => { const x = t[k] || {}; return `${x.ok ? '✅' : '⬜'} ${l}${x.v ? ': ' + x.v + ' ' + u : ''}${x.date ? ' (' + dt(x.date) + ')' : ''}`; }).join('\n') + `\n\n– ${localStorage.getItem('lo_user_name') || ''} ${localStorage.getItem('lo_user_phone') || ''}`;
+   window.open(ph10(p.phone).length === 10 ? `https://wa.me/91${ph10(p.phone)}?text=${encodeURIComponent(txt)}` : `https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); }
+ }
+ window.lxPjZ = function (w, PR, name) {
+  css();
+  const k = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  // older lists of this project have no ID: the same ones the project page shows
+  const keys = [...w.querySelectorAll('[data-open]')].map(b => { try { return (lsLists()[+b.dataset.open] || {}).title; } catch (e) { return null; } }).filter(Boolean);
+  Z = { w, pid: PR.pid, name: PR.name, open: (Z && Z.pid === PR.pid) ? Z.open : {}, listKeys: keys, k };
+  render();
+ };
+ // a new list started from a project carries that project's ID
+ { const _m = lxListMeta; lxListMeta = function () { const m = _m.apply(this, arguments) || {}; const n = window._lxPjNext; if (n && n.pid && (!m.cust || !n.cust || String(m.cust).trim().toLowerCase() === String(n.cust).trim().toLowerCase())) { m.pid = n.pid; m.proj = n.name; } return m; }; }
+ { const _n = lxNewList; lxNewList = async function () { window._lxPjNext = null; return _n.apply(this, arguments); }; }
+})();
+
 // ===== Update check: if a newer version is on the server, show "Update now" (works even when the phone keeps an old copy) =====
 (function () {
  const mine = (document.querySelector('meta[name=lo-build]') || {}).content || '';
