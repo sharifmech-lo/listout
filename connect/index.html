@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1000">
+<meta name="lo-build" content="20261217-1215">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -693,11 +693,24 @@ function parseLoose(t) {
 
 /* ---------- price matching ---------- */
 const SYN = { bend: 'elbow', elbo: 'elbow', socket: 'coupler', coupling: 'coupler', mtr: 'm', cable: 'wire', 'sq.mm': 'sqmm' };
+// typing mistakes (owner, 17 Dec 2026): one wrong / missing / extra / swapped letter in a word of 4+, two in a word of 7+
+function lcLev(a, b, max) { const m = a.length, n = b.length; if (Math.abs(m - n) > max) return max + 1; let p2 = null, p = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const c = [i]; let lo = i;
+    for (let j = 1; j <= n; j++) { let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1); c[j] = v; if (v < lo) lo = v; }
+    if (lo > max) return max + 1; p2 = p; p = c; }
+  return p[n]; }
+function lcNear(t, u) { if (t === u) return true; if (t.length < 4 || u.length < 4 || /\d/.test(t) || /\d/.test(u)) return false; const k = t.length >= 7 ? 2 : 1; return lcLev(t, u, k) <= k; }
+// a search box: every word typed is found in the text, as part of a word or as a word with a typing mistake (also while still typing)
+function lcFz(text, q) {
+  text = String(text || '').toLowerCase(); q = String(q || '').toLowerCase().trim(); if (!q || text.includes(q)) return true;
+  const W = text.split(/[^a-z0-9.\/"]+/).filter(Boolean);
+  return q.split(/\s+/).every(t => text.includes(t) || (t.length >= 4 && !/\d/.test(t) && W.some(w => lcNear(t, w) || (w.length > t.length && lcNear(t, w.slice(0, t.length))))));
+}
 function toks(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\/."]+/g, ' ').split(/\s+/).filter(Boolean).map(t => SYN[t] || t.replace(/s$/, '')); }
 function nsz(s) { return String(s || '').toLowerCase().replace(/\s+/g, '').replace(/inches|inch|''|in$/g, '"').replace(/sq\.?mm/g, 'sqmm').replace(/amps?$/, 'a'); }
-function score(it, p) {
+function score(it, p, strict) {
   const a = new Set(toks(it.name)), b = new Set(toks(p.name)); if (!a.size || !b.size) return 0;
-  let inter = 0; a.forEach(t => { if (b.has(t)) inter++; });
+  let inter = 0; a.forEach(t => { if (b.has(t)) inter++; else if (!strict) for (const u of b) if (lcNear(t, u)) { inter += 0.85; break; } });   // "condut" = conduit (suggestions only; a rate is filled by itself only on exact words)
   let sc = (inter / Math.min(a.size, b.size)) * 0.6 + (inter / (a.size + b.size - inter)) * 0.4;
   const sa = nsz(it.size), sb = nsz(p.size); if (sa && sb) sc += sa === sb ? 0.3 : -0.6; else if (sa !== sb) sc -= 0.1;
   // brand (owner, 15 Dec 2026: a Supreme pipe from ListOut was quoted as a Star or Astral pipe). Many price lists keep the brand in the
@@ -721,11 +734,11 @@ function shopBrands() {
   _shopBr = new Set(known.concat(S.p.map(x => String(x.brand || '').toLowerCase().replace(/[^a-z0-9]/g, '')).filter(x => x.length >= 2)));
   _shopBrN = S.p.length; return _shopBr;
 }
-function ranked(it, n) { return S.p.map(p => ({ p, s: score(it, p) })).filter(x => x.s > 0.15).sort((a, b) => b.s - a.s).slice(0, n); }
+function ranked(it, n, strict) { return S.p.map(p => ({ p, s: score(it, p, strict) })).filter(x => x.s > 0.15).sort((a, b) => b.s - a.s).slice(0, n); }
 // the price is filled only for exactly what came in the list (owner, 15 Dec 2026): same size, and the same brand when the list names one.
 // With no brand in the list, it is filled only when the shop's close matches are all of one brand; otherwise the shop chooses.
 function bestMatch(it) {
-  const r = ranked(it, 6), top = r[0]; if (!top || top.s < 0.62) return null;
+  const r = ranked(it, 6, true), top = r[0]; if (!top || top.s < 0.62) return null;
   const sa = nsz(it.size), sb = nsz(top.p.size); if (sa && sa !== sb) return null;
   if (bkey(it.brand)) return sameBrand(bkey(it.brand), top.p) ? top.p : null;
   const near = r.filter(x => x.s >= top.s - 0.12), brands = new Set(near.map(x => brandOfShop(x.p)));
@@ -795,7 +808,7 @@ function enqCard(e) {
 function renderEnqs() {
   renderToday(); renderStats();
   const q = $('e-search').value.trim().toLowerCase();
-  const list = S.e.filter(e => (fStatus === 'all' || (fStatus === 'confirmed' ? (e.status === 'confirmed' || enqKind(e) === 'order') : fStatus === 'new' ? (e.status === 'new' && enqKind(e) !== 'order') : e.status === fStatus)) && (!q || [e.customer, e.from, e.site, e.quoteNo, e.phone].join(' ').toLowerCase().includes(q)));
+  const list = S.e.filter(e => (fStatus === 'all' || (fStatus === 'confirmed' ? (e.status === 'confirmed' || enqKind(e) === 'order') : fStatus === 'new' ? (e.status === 'new' && enqKind(e) !== 'order') : e.status === fStatus)) && (!q || lcFz([e.customer, e.from, e.site, e.quoteNo, e.phone].join(' '), q)));
   if (!S.e.length) { $('enq-list').innerHTML = '<div class="empty"><b>No lists yet.</b><br>When an electrician or plumber sends a list from ListOut, paste it in <b>Add list</b>. Photos of handwritten lists, PDFs and voice work too.<br><br><button class="btn bp" data-a="tab" data-i="add">Add a list</button></div>'; return; }
   $('enq-list').innerHTML = list.length ? list.map(enqCard).join('') : '<div class="empty">Nothing here.</div>';
 }
@@ -1103,12 +1116,12 @@ function renderContacts() {
   $('ct-seg').innerHTML = `<button class="${cSeg === 'el' ? 'on' : ''}" data-a="cSeg" data-i="el">Electricians & plumbers (${S.c.length})</button><button class="${cSeg === 'su' ? 'on' : ''}" data-a="cSeg" data-i="su">Suppliers (${S.v.length})</button>`;
   const q = $('c-search').value.trim().toLowerCase();
   if (cSeg === 'el') {
-    const list = S.c.filter(c => !q || [c.name, c.phone, c.place, c.trade].join(' ').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    const list = S.c.filter(c => !q || lcFz([c.name, c.phone, c.place, c.trade].join(' '), q)).sort((a, b) => a.name.localeCompare(b.name));
     $('c-list').innerHTML = !S.c.length ? '<div class="empty"><b>No electricians yet.</b><br>They are added automatically when their lists come in. You can also add them here.</div>' : !list.length ? '<div class="empty">No match.</div>' :
       list.map(c => { const es = S.e.filter(e => e.cid === c.id), won = es.filter(e => e.status === 'confirmed').reduce((s, e) => s + calc(e).total, 0);
         return `<div class="card eq" data-a="conEdit" data-i="${esc(c.id)}"><div class="row" style="align-items:flex-start"><div style="flex:1"><div class="h">${esc(c.name)}</div><div class="mu">${esc([c.trade, c.place, phTxt(c.phone, c.call)].filter(Boolean).join(' · ') || '—')}</div><div class="mu">${es.length} lists${es.length ? ' · last ' + esc(ago(Math.max(...es.map(e => e.received)))) : ''}</div></div><div style="flex:0 0 auto;text-align:right"><div class="amt">${won ? esc(rs(won)) : ''}</div><div class="mu">${won ? 'orders won' : ''}</div></div></div></div>`; }).join('');
   } else {
-    const list = S.v.filter(v => !q || [v.name, v.person, v.phone, v.place, v.cats, v.brands].join(' ').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    const list = S.v.filter(v => !q || lcFz([v.name, v.person, v.phone, v.place, v.cats, v.brands].join(' '), q)).sort((a, b) => a.name.localeCompare(b.name));
     $('c-list').innerHTML = !S.v.length ? '<div class="empty"><b>No suppliers yet.</b><br>Add each supplier or distributor with the materials and brands they give, and their weekly order day.</div>' : !list.length ? '<div class="empty">No match.</div>' :
       list.map(v => { const open = S.o.filter(o => o.sid === v.id && poOpen(o)).length, nx = nextOrderDay(v);
         return `<div class="card eq" data-a="openSup" data-i="${esc(v.id)}"><div class="h">${esc(v.name)}</div><div class="mu">${esc([v.person, v.place, phTxt(v.phone, v.call)].filter(Boolean).join(' · ') || '—')}</div>
@@ -1142,7 +1155,7 @@ function openSupV(id) {
 let editPrice = null, itemCtx = 'e', editItem = null, picked = null;
 function renderPrices() {
   const q = $('p-search').value.trim().toLowerCase();
-  const list = S.p.filter(p => !q || [p.name, p.size, p.brand, (getSup(p.sid) || {}).name].join(' ').toLowerCase().includes(q)).sort((a, b) => (a.name + a.size).localeCompare(b.name + b.size));
+  const list = S.p.filter(p => !q || lcFz([p.name, p.size, p.brand, (getSup(p.sid) || {}).name].join(' '), q)).sort((a, b) => (a.name + a.size).localeCompare(b.name + b.size));
   $('p-count').textContent = S.p.length ? S.p.length + ' items in your price list' + (q ? ' · ' + list.length + ' match' : '') : '';
   if (!S.p.length) { $('price-list').innerHTML = '<div class="empty"><b>Your price list is empty.</b><br>Add items one by one, paste many lines, upload a CSV, or let AI read a supplier price list photo.<br><br><button class="btn bp" data-a="openImp">Import price list</button></div>'; return; }
   if (!list.length) { $('price-list').innerHTML = '<div class="empty">No item matches your search.</div>'; return; }
@@ -2304,7 +2317,7 @@ renderContacts = function () {
   document.querySelectorAll('.desk-sub').forEach(b => b.classList.toggle('on', $('tab-contacts').classList.contains('on') && b.dataset.i === cSeg));
   if (cSeg !== 'cu') return;
   const q = $('c-search').value.trim().toLowerCase();
-  const list = S.u.filter(u => !q || [u.name, u.phone, u.call, u.place].join(' ').toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+  const list = S.u.filter(u => !q || lcFz([u.name, u.phone, u.call, u.place].join(' '), q)).sort((a, b) => a.name.localeCompare(b.name));
   $('c-list').innerHTML = !S.u.length ? '<div class="empty"><b>No customers yet.</b><br>Customers are added automatically from the lists that come in. You can also add them here.</div>' : !list.length ? '<div class="empty">No match.</div>' :
     list.map(u => { const es = S.e.filter(e => e.kid === u.id), won = es.filter(e => e.status === 'confirmed').reduce((s, e) => s + calc(e).total, 0);
       return `<div class="card eq" data-a="custEdit" data-i="${esc(u.id)}"><div class="row" style="align-items:flex-start"><div style="flex:1"><div class="h">${esc(u.name)}</div><div class="mu">${esc([u.place, phTxt(u.phone, u.call)].filter(Boolean).join(' · ') || '—')}</div><div class="mu">${es.length} lists${es.length ? ' · last ' + esc(ago(Math.max(...es.map(e => e.received)))) : ''}</div></div><div style="flex:0 0 auto;text-align:right"><div class="amt">${won ? esc(rs(won)) : ''}</div><div class="mu">${won ? 'orders won' : ''}</div></div></div></div>`; }).join('');
@@ -3334,7 +3347,7 @@ function netRender() {
   if (NET.view === 'all') {
     const q = NET.q.toLowerCase();
     let L = NET.needs.map(n => Object.assign(n, { km: netKm(me, netLatLng(n.loc)) }))
-      .filter(n => !q || (n.shop + ' ' + n.place + ' ' + n.note + ' ' + netItems(n).map(i => i.n).join(' ')).toLowerCase().includes(q));
+      .filter(n => !q || lcFz(n.shop + ' ' + n.place + ' ' + n.note + ' ' + netItems(n).map(i => i.n).join(' '), q));
     L.sort((a, b) => (a.km == null) - (b.km == null) || (a.km || 0) - (b.km || 0) || b.at - a.at);
     B.innerHTML = `<input type="search" id="nt-q" name="q-nt" autocomplete="off" placeholder="Search item, shop or place" value="${esc(NET.q)}" style="margin-bottom:10px">
       ${L.length ? L.map(n => `<div class="nt-card ${n.at > seen ? 'nt-new' : ''}"><h3>${esc(n.shop)}</h3><div class="mu">${esc(n.place || '')}${n.km != null ? ' · ' + (n.km < 1 ? '<1' : Math.round(n.km)) + ' km' : ''} · ${netAgo(n.at)} · open till ${new Date(n.until).toLocaleDateString('en-GB')}</div>
