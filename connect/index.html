@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-0930">
+<meta name="lo-build" content="20261217-0935">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7603,6 +7603,21 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
     if (ra && staff && !accCan('return_approve') && !document.getElementById('ret-wait')) ra.insertAdjacentHTML('afterend', '<div id="ret-wait" class="mu" style="margin-top:8px"><b>⏳ Waiting for the admin to accept.</b> Stock and the customer\'s credit change after that.</div>');
   }
   setInterval(apply, 1000); document.addEventListener('click', () => setTimeout(apply, 50), true);
+})();
+</script>
+<script>
+/* the signed-in staff member's name under the shop's place in the header (17 Dec 2026) */
+(function () {
+  function put() {
+    const sub = document.getElementById('h-sub'); if (!sub) return;
+    let el = document.getElementById('h-staff');
+    const a = window.LC_ACC ? window.LC_ACC() : null, n = a ? (a.name || a.login || '') : '';
+    if (!n) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'h-staff'; el.style.cssText = 'font-size:12.5px;font-weight:800;color:#1f2937;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; }
+    if (el.previousElementSibling !== sub) sub.after(el);
+    el.textContent = '👤 ' + n + (a.main ? ' · Owner' : a.role === 'manager' ? ' · Manager' : '');
+  }
+  setInterval(put, 1500); document.addEventListener('visibilitychange', put); setTimeout(put, 300);
 })();
 </script>
 </body>
