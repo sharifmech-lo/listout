@@ -10625,6 +10625,7 @@ nav.nav-bar .nav-item.v47-nl.v47-co span.v47-col { color:#15803d !important; }
  #v47-listbar button { flex:1; border:none; border-radius:10px; padding:9px 6px; font-weight:900; font-size:13px; cursor:pointer; background:#1e293b; color:#fff; }
  #v47-listbar button.pri { background:#ea580c; }
  #v47-listbar .nav-badge { position:static; display:inline-block; margin-left:4px; }
+ #top-checkout-btn { display:none !important; }
  #v47-prof-btn { width:38px; height:38px; flex:0 0 38px; border-radius:50%; border:2px solid rgba(255,255,255,.85); background:rgba(255,255,255,.18); color:#fff; font-weight:900; font-size:16px; cursor:pointer; margin-left:8px; }
  .v47-card { background:#fff; border:1.5px solid #e2e8f0; border-radius:14px; padding:12px; margin-top:10px; }
  .v47-h { font-weight:900; font-size:14px; color:var(--dark); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
@@ -10690,7 +10691,7 @@ function v47BuildNav() {
   <button class="nav-item" data-nav="tools" onclick="v47Nav('tools')"><span class="nav-icon">🛠️</span><span>Tools</span></button>`;
  if (!document.getElementById('v47-listbar')) {
   const bar = document.createElement('div'); bar.id = 'v47-listbar'; bar.className = 'no-print';
-  bar.innerHTML = `<button type="button" onclick="v47Nav('list')">📋 List<span id="nav-badge" class="nav-badge">0</span></button><button type="button" class="pri" onclick="startCheckout()">✅ Checkout</button><button type="button" onclick="lxSaveNav()">💾 Save</button>`;
+  bar.innerHTML = `<button type="button" onclick="v47Nav('list')">📋 List<span id="nav-badge" class="nav-badge">0</span></button><button type="button" onclick="lxSaveNav()">💾 Save</button>`;  // 17 Dec 2026: no Checkout here – one Send button, the centre of the bottom bar
   document.body.appendChild(bar);
  }
  v47NavSync();
@@ -10716,7 +10717,7 @@ function v47NavSync() {
  document.querySelectorAll('nav.nav-bar .nav-item').forEach(b => b.classList.toggle('active', b.dataset.nav === key));
  const bar = document.getElementById('v47-listbar'), nav = document.querySelector('nav.nav-bar');
  if (bar) {
-  const show = (typeof cart !== 'undefined') && cart.length > 0 && v !== 'export';
+  const show = (typeof cart !== 'undefined') && cart.length > 0 && v !== 'export' && v !== 'list';
   bar.style.display = show ? 'flex' : 'none';
   if (nav) bar.style.bottom = (nav.offsetHeight + 22) + 'px';
   const b = document.getElementById('nav-badge'); if (b) b.textContent = cart.length;
