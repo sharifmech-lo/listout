@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-0700">
+<meta name="lo-build" content="20261217-0930">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2343,13 +2343,15 @@ let ACC = null, AU = null, _accUnsub = null;
 const KMOD = { e: 'sales', p: 'prices', o: 'purchase', v: 'purchase', c: 'crm', u: 'crm', f: 'crm', pt: 'crm', cr: 'crm', h: 'hr', a: 'hr', y: 'hr', l: 'hr', s: 'shop' };
 const modOfKey = key => KMOD[kindOfKey(key)] || 'sales';
 const myMods = () => { const m = myMods0(); return (ACC.main || ACC.role === 'owner') && !m.includes('firm') ? m.concat(['firm']) : m; };   // firm & partners: main owner and partners only
-const myMods0 = () => ACC.main ? ['shop', 'sales', 'prices', 'stock', 'purchase', 'crm', 'hr', 'costs'] : (p => ['shop'].concat(p).concat(p.includes('sales') ? ['prices'] : []).filter((x, i, a) => !['settings', 'bills', 'logins'].includes(x) && a.indexOf(x) === i))(myPerms()) ||  ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
+const myMods0 = () => ACC.main ? ['shop', 'sales', 'prices', 'stock', 'purchase', 'crm', 'hr', 'costs'] : (p => ['shop'].concat(p).concat(p.includes('rates') ? ['prices'] : []).filter((x, i, a) => !['settings', 'bills', 'logins', 'quote', 'rates', 'sorder', 'return_approve', 'r2'].includes(x) && a.indexOf(x) === i))(myPerms()) ||  ['shop'].concat(ACC.perms || []).concat((ACC.perms || []).includes('sales') ? ['prices'] : []).filter((x, i, a) => x !== 'settings' && a.indexOf(x) === i);
 const docRef = (F, db, key) => F.doc(db, 'shops', ACC.code, 'mods', modOfKey(key), 'docs', key);
-const ALL_MODS = ['sales', 'bills', 'prices', 'costs', 'purchase', 'crm', 'hr', 'settings', 'logins'];
+const ALL_MODS = ['sales', 'quote', 'rates', 'sorder', 'return_approve', 'bills', 'prices', 'costs', 'purchase', 'crm', 'hr', 'settings', 'logins'];
 const OLD_MODS = ['sales', 'prices', 'purchase', 'crm', 'hr', 'settings'];
-const MOD_NAMES = { sales: 'Inbox & quotes', bills: 'Invoices & bills', prices: 'Edit prices', costs: 'See buying cost & profit', purchase: 'Purchase orders & vendor quotes', crm: 'Contacts', hr: 'Staff records', settings: 'Shop settings', logins: 'Add logins & set rights' };
-const myPerms = () => { const p = (ACC && ACC.perms) || []; return ACC && ACC.role === 'owner' && OLD_MODS.every(x => p.includes(x)) && !p.includes('costs') && !p.includes('logins') ? ALL_MODS.slice() : p; };   // partners made before v13 keep everything
+const MOD_NAMES = { quote: 'Make and send quotations', rates: 'See selling prices', sorder: 'Make sales orders', return_approve: 'Approve sales returns (admin)', sales: 'Inbox & quotes', bills: 'Invoices & bills', prices: 'Edit prices', costs: 'See buying cost & profit', purchase: 'Purchase orders & vendor quotes', crm: 'Contacts', hr: 'Staff records', settings: 'Shop settings', logins: 'Add logins & set rights' };
+const permsR2 = p => (p || []).includes('r2') || !(p || []).includes('sales') ? (p || []) : (p || []).concat(['quote', 'rates', 'sorder']);   // before 17 Dec 2026 sales held all three
+const myPerms = () => { const p = permsR2((ACC && ACC.perms) || []); return ACC && ACC.role === 'owner' && OLD_MODS.every(x => p.includes(x)) && !p.includes('costs') && !p.includes('logins') ? ALL_MODS.slice() : p; };   // partners made before v13 keep everything
 const accCan = mod => !ACC || ACC.main || myPerms().includes(mod);
+window.LC_ACC = () => ACC; window.LC_CAN = m => accCan(m);   // for the add-on scripts after the main block (17 Dec 2026)
 const loginEmail = (u, code) => /@/.test(u) ? u.trim().toLowerCase() : (u.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@' + String(code || '').toLowerCase() + '.lo-connect.app');
 async function authMods() { const fb = await lcFb(); if (!AU) { const [Au, Ap] = await Promise.all([import(FBV + 'firebase-auth.js'), import(FBV + 'firebase-app.js')]); AU = { Au, Ap, auth: Au.getAuth() }; } return Object.assign({}, fb, AU); }
 function kindOfKey(key) { return key === 'shop' ? 's' : key.split('_')[0]; }
@@ -2541,7 +2543,7 @@ A.accAddUser = () => accForm('Add a login', `<label for="au-n">Name</label><inpu
   <div class="g2"><div><label for="au-u">Username</label><input id="au-u" autocapitalize="none" placeholder="e.g. ravi"></div><div><label for="au-p">Password (6+)</label><input id="au-p" type="text" autocomplete="off"></div></div>
   <label for="au-r">Role</label><select id="au-r"><option value="staff">Staff</option><option value="manager">Manager</option><option value="owner">Partner (owner)</option></select>${permBoxes(['sales'])}
   <div class="mu" style="margin-top:6px">They sign in with shop code <b>${esc(ACC.code)}</b>, this username and password.</div>`, async () => {
-  const n = $('au-n').value.trim(), u = $('au-u').value.trim().toLowerCase(), p = $('au-p').value, perms = Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value);
+  const n = $('au-n').value.trim(), u = $('au-u').value.trim().toLowerCase(), p = $('au-p').value, perms = Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value).concat(['r2']);
   if (!n || !/^[a-z0-9._-]{3,30}$/.test(u)) { toast('Enter a name and a username (letters and numbers)'); return false; }
   if (p.length < 6) { toast('Password must be at least 6 characters'); return false; }
   try {
@@ -2556,8 +2558,8 @@ A.accAddUser = () => accForm('Add a login', `<label for="au-n">Name</label><inpu
 }, 'Add login');
 A.accEditUser = async uid => {
   const { F, db } = await authMods(); const d = await F.getDoc(F.doc(db, 'shops', ACC.code, 'members', uid)); const m = d.data();
-  accForm('Access – ' + m.name, `<label for="au-r">Role</label><select id="au-r"><option value="staff" ${m.role === 'staff' ? 'selected' : ''}>Staff</option><option value="manager" ${m.role === 'manager' ? 'selected' : ''}>Manager</option><option value="owner" ${m.role === 'owner' ? 'selected' : ''}>Partner (owner)</option></select>${permBoxes(m.role === 'owner' && OLD_MODS.every(x => (m.perms || []).includes(x)) && !(m.perms || []).includes('costs') && !(m.perms || []).includes('logins') ? ALL_MODS : m.perms)}`, async () => {
-    await F.setDoc(F.doc(db, 'shops', ACC.code, 'members', uid), Object.assign({}, m, { role: $('au-r').value, perms: Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value) }));
+  accForm('Access – ' + m.name, `<label for="au-r">Role</label><select id="au-r"><option value="staff" ${m.role === 'staff' ? 'selected' : ''}>Staff</option><option value="manager" ${m.role === 'manager' ? 'selected' : ''}>Manager</option><option value="owner" ${m.role === 'owner' ? 'selected' : ''}>Partner (owner)</option></select>${permBoxes(m.role === 'owner' && OLD_MODS.every(x => (m.perms || []).includes(x)) && !(m.perms || []).includes('costs') && !(m.perms || []).includes('logins') ? ALL_MODS : permsR2(m.perms))}`, async () => {
+    await F.setDoc(F.doc(db, 'shops', ACC.code, 'members', uid), Object.assign({}, m, { role: $('au-r').value, perms: Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value).concat(['r2']) }));
     toast('Saved'); accListStaff(); return true;
   }, 'Save');
 };
@@ -3991,6 +3993,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   }
   document.addEventListener('click', ev => {
     if (!ev.target.closest || !ev.target.closest('#ret-accept')) return;
+    if (ACC && !accCan('return_approve')) { toast('Only the admin can accept a return. It waits in the Inbox for approval.'); ev.stopImmediatePropagation(); return; }
     const e = getEnq(openId); if (!e || e.retAt) return;
     const lines = e.items.filter(it => it.avail && num(it.qty) > 0).map(it => ({ k: skKey(it), qty: r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name }));
     if (!lines.length) { toast('Nothing ticked as returned'); return; }
@@ -7574,6 +7577,32 @@ body>header .in>div[style*="flex:1"]{flex:1 1 140px!important;min-width:0}
     new MutationObserver(() => { if (t.classList.contains('on')) { if (next) { mode(next); next = null; } } else next = null; }).observe(t, { attributes: true, attributeFilter: ['class'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+})();
+</script>
+<script>
+/* staff rights on this phone (owner, 17 Dec 2026): without "See selling prices" no rates, amounts or totals are shown and the
+   price list is not downloaded; without "Make and send quotations" a list can be matched but not sent as a quotation; without "Make sales orders" a list cannot be made an order; a sales return is entered by anyone
+   (who brought it back, the customer) and accepted only by those with "Approve sales returns". */
+(function () {
+  const st = document.createElement('style'); st.textContent = `
+body.lc-norates #ev-body div:has(> input[data-f="price"]), body.lc-norates #ev-body .num.h, body.lc-norates #ev-sum, body.lc-norates .amt,
+body.lc-norates [data-a="refill"], body.lc-norates [data-a="toList"], body.lc-norates #nv-prices { display:none !important }
+body.lc-noretok #ret-accept { display:none !important }
+body.lc-noquote #ev-sum .g3 { display:none !important }`;
+  document.head.appendChild(st);
+  function apply() {
+    if (!window.LC_ACC) return;
+    const ACC = window.LC_ACC(), accCan = window.LC_CAN;
+    const staff = !!(ACC && !ACC.main);
+    document.body.classList.toggle('lc-norates', staff && !accCan('rates'));
+    document.body.classList.toggle('lc-noretok', staff && !accCan('return_approve'));
+    document.body.classList.toggle('lc-noquote', staff && !accCan('quote'));
+    const k = document.getElementById('e-kind');
+    if (k) { const o = k.querySelector('option[value="order"]'), no = staff && !accCan('sorder'); if (o) { o.disabled = no && k.value !== 'order'; o.textContent = no ? 'Order (no right)' : 'Order'; } }
+    const ra = document.getElementById('ret-accept');
+    if (ra && staff && !accCan('return_approve') && !document.getElementById('ret-wait')) ra.insertAdjacentHTML('afterend', '<div id="ret-wait" class="mu" style="margin-top:8px"><b>⏳ Waiting for the admin to accept.</b> Stock and the customer\'s credit change after that.</div>');
+  }
+  setInterval(apply, 1000); document.addEventListener('click', () => setTimeout(apply, 50), true);
 })();
 </script>
 </body>
