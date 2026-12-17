@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1000">
+<meta name="lo-build" content="20261217-1200">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -528,7 +528,21 @@ function rDel(key) { if (!COL) return; clearTimeout(pend[key]); UNS.delete(key);
 function save(k, obj) { svl(K[k], S[k]); if (obj) rPut(k + '_' + obj.id, Object.assign({ _k: k }, obj)); }
 const DELE = new Set(ld('lc_del_e', []));   // lists deleted on purpose (any device), so a list from ListOut is never brought back after a delete
 const delMark = id => { DELE.add(id); svl('lc_del_e', [...DELE].slice(-800)); };
-function remove(k, id) { if (k === 'e') delMark(id); S[k] = S[k].filter(x => x.id !== id); svl(K[k], S[k]); rDel(k + '_' + id); }
+// 17 Dec 2026: a deleted list is not wiped – it is kept as a "deleted" record (del = time, delBy = who) in the cloud and in
+// lc_e_del on each phone, out of every list. So no other phone brings it back, and it stays for backup and statistics.
+const EDEL = ld('lc_e_del', []);
+const archiveEnq = x => { const i = EDEL.findIndex(y => y.id === x.id); if (i >= 0) EDEL[i] = x; else EDEL.push(x); if (EDEL.length > 2000) EDEL.splice(0, EDEL.length - 2000); svl('lc_e_del', EDEL); };
+window.lcDeletedLists = () => EDEL.slice();
+function remove(k, id) {
+  if (k === 'e') {
+    delMark(id); const e = S.e.find(x => x.id === id);
+    S.e = S.e.filter(x => x.id !== id); svl(K.e, S.e);
+    if (e) { const t = Object.assign({}, e, { del: Date.now(), delBy: (typeof ACC !== 'undefined' && ACC && (ACC.name || ACC.login)) || '' }); archiveEnq(t); rPut('e_' + id, Object.assign({ _k: 'e' }, t)); }
+    else rDel('e_' + id);
+    return;
+  }
+  S[k] = S[k].filter(x => x.id !== id); svl(K[k], S[k]); rDel(k + '_' + id);
+}
 function putShop() { svl('so_shop', shop); rPut('shop', Object.assign({ _k: 's' }, shop)); }
 const strip = o => { const c = JSON.parse(JSON.stringify(o)); delete c._k; return c; };
 async function initDb() {
@@ -548,6 +562,7 @@ async function initDb() {
         const ids = new Set(R[k].map(x => x.id)), localOnly = S[k].filter(x => !ids.has(x.id));
         S[k] = R[k].concat(localOnly); localOnly.forEach(x => rPut(k + '_' + x.id, Object.assign({ _k: k }, x))); svl(K[k], S[k]);
       });
+      S.e.filter(x => x.del).forEach(x => { delMark(x.id); archiveEnq(x); }); S.e = S.e.filter(x => !x.del && !DELE.has(x.id)); svl(K.e, S.e);
       S.e.forEach(fixEnq); S.o.forEach(fixPo); S.e.sort((a, b) => b.received - a.received);
       if (SS) { shop = Object.assign({}, SHOP0, SS); svl('so_shop', shop); }
     } else if (!cached) {
@@ -2440,6 +2455,7 @@ function applyShared(key, data, del) {
   const id = key.slice(k.length + 1);
   if (del && k === 'e') delMark(id);
   S[k] = S[k].filter(x => x.id !== id);
+  if (!del && data && k === 'e' && data.del) { delMark(id); archiveEnq(strip(data)); svl(K[k], S[k]); return; }
   if (!del && data) { let v = strip(data); if (k === 'e') v = fixEnq(v); if (k === 'o') v = fixPo(v); S[k].push(v); }
   if (k === 'e') S.e.sort((a, b) => b.received - a.received);
   svl(K[k], S[k]);
@@ -2529,7 +2545,7 @@ startInbox = async function () {
       if (at && Date.now() - at > KEEP) { if (accCan('sales')) F.deleteDoc(ref).catch(() => { }); mark(id); return; }   // old: every device has had it
       // a list marked as received here but missing from the inbox (lost before it reached the cloud), and not deleted, comes back
       const lost = seen.includes(id) && o && !S.e.some(x => x.id === 'x' + id) && !DELE.has('x' + id);
-      if ((seen.includes(id) && !lost) || S.e.some(x => x.id === 'x' + id) || !o) { mark(id); return; }
+      if ((seen.includes(id) && !lost) || S.e.some(x => x.id === 'x' + id) || DELE.has('x' + id) || !o) { mark(id); return; }
       try {
         const had = new Set(S.e.map(x => x.id)), dd = v2ToDraft(o), e = addEnquiry(dd, 'direct');
         mark(id);
