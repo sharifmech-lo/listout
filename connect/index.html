@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="en" translate="no" class="notranslate">
 <head>
-<meta name="lo-build" content="20261216-2310">
+<meta name="lo-build" content="20261216-2355">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<!-- always light, also when the phone is in dark mode (owner, 16 Dec 2026) -->
 <meta name="theme-color" content="#F7CD47">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -25,8 +27,8 @@
    PICTURE: the inbox of lists, the week of supplier order days, the priced quote
    COLOUR+TYPE: ListOut slate + orange, Inter
    LAYOUT: one-column phone app, bottom tabs, full-screen sheets */
-:root{color-scheme:light dark;--bg:light-dark(#f1f5f9,#0b1120);--card:light-dark(#fff,#131b2e);--ink:light-dark(#0f172a,#e5e9f0);--muted:light-dark(#64748b,#94a3b8);--line:light-dark(#e2e8f0,#243049);--in:light-dark(#fff,#0f1627);--inl:light-dark(#cbd5e1,#334155);--dark:#0f172a;--or:#ea580c;--orl:light-dark(#fff7ed,#2a1709);--gr:#16a34a;--rd:#dc2626}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:only light;--bg:light-dark(#f1f5f9,#0b1120);--card:light-dark(#fff,#131b2e);--ink:light-dark(#0f172a,#e5e9f0);--muted:light-dark(#64748b,#94a3b8);--line:light-dark(#e2e8f0,#243049);--in:light-dark(#fff,#0f1627);--inl:light-dark(#cbd5e1,#334155);--dark:#0f172a;--or:#ea580c;--orl:light-dark(#fff7ed,#2a1709);--gr:#16a34a;--rd:#dc2626}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:only light}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(76px + env(safe-area-inset-bottom));overflow-x:clip}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -536,9 +538,14 @@ async function initCaps() {
   try { SAMPLE = await claude.use('sample'); if (SAMPLE) { try { const l = await SAMPLE.limits(); IMG = !!(l && l.images); } catch (e) { IMG = true; } } } catch (e) { SAMPLE = null; }
   aiNote();
 }
+document.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('.ai-only.ai-off'); if (!b) return;
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  toast('AI is off in this app. Turn it on in My shop → 🤖 AI in this app (paste the Claude API key). Or open LO Connect inside the Claude app.');
+  try { document.querySelectorAll('.sheet.on,.modal.open').forEach(m => m.classList.remove('on', 'open')); A.tab('shop'); setTimeout(() => document.getElementById('ai-key-card')?.scrollIntoView({ block: 'center' }), 400); } catch (e) { } }, true);
 function aiNote() {
   $('ai-note').textContent = SAMPLE ? 'AI reading is on: Claude turns photos, PDFs, messy text and speech into a clean list. You check it before it is saved.' : 'AI reading is not available in this view. Pasted ListOut lists and manual entry still work. Open this app in Claude to read photos, PDFs and voice.';
-  document.querySelectorAll('.ai-only').forEach(b => { b.disabled = !SAMPLE; });
+  // a grey button said nothing (owner, 16 Dec 2026): it stays tappable and tells where AI is turned on
+  document.querySelectorAll('.ai-only').forEach(b => { b.disabled = false; b.classList.toggle('ai-off', !SAMPLE); b.style.opacity = SAMPLE ? '' : '.55'; });
 }
 function parseJSON(t) { const s = String(t || ''); const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a < 0 || b < a) throw new Error('no json'); return JSON.parse(s.slice(a, b + 1)); }
 async function ask(prompt, images, progEl) {
