@@ -3889,6 +3889,7 @@ function syncPipeSolventInCart(pipeNameLower, pipeQty, unitStr) {
 }
 
 function ensureThreadedAccessoriesInCart() {
+ return;   // owner, 17 Dec 2026: Teflon tape, Shellac and M-Seal are never added by themselves (they appeared at the end of lists, e.g. "Cooper")
  const hasThreaded = cart.some(c => {
  const n = (c.name || '').toLowerCase();
  return n.includes('mta') || n.includes('fta') || n.includes('btmta') || n.includes('point elbow') || n.includes('point tee') || n.includes('point socket') || n.includes('diverter') || n.includes('stop cock');
