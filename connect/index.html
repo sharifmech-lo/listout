@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1830">
+<meta name="lo-build" content="20261217-2005">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7626,6 +7626,34 @@ body>header .hbtn .hi{display:none}
 })();
 </script>
 <style>
+/* 17 Dec 2026 (owner): the top bar has one "My shop" button – no 👁 cost eye and no 🏪 shops button there
+   (cost is shown or hidden inside a list; other shops are opened from My shop) */
+body>header #cost-eye, body>header #nt-btn{display:none!important}
+body>header .hbtn[data-a="tab"][data-i="shop"] .hi{display:none!important}
+body>header .hbtn[data-a="tab"][data-i="shop"] .hl{display:inline!important;font-size:14px;font-weight:800;white-space:nowrap}
+#tab-shop .my-net{margin-bottom:10px}
+</style>
+<script>
+(function () {
+  // the other-shops button, under Settings on the My shop page (it is no longer in the top bar)
+  function arrange() {
+    const t = document.getElementById('tab-shop'), sc = document.getElementById('shop-card'); if (!t || !sc) return;
+    if (!document.getElementById('my-net') && document.getElementById('nt-btn')) {
+      sc.insertAdjacentHTML('afterend', '<button class="btn bo bb my-net" id="my-net" data-a="netOpen">🏪 Other shops – what they need, ask them</button>');
+    }
+  }
+  function label() {
+    const b = document.querySelector('body>header .hbtn[data-a="tab"][data-i="shop"]'); if (!b) return;
+    const ml = (document.documentElement.lang || '').startsWith('ml') || /ഷോപ്പ്|ലിസ്റ്റ്/.test(document.querySelector('nav') ? document.querySelector('nav').textContent : '');
+    const want = ml ? 'എന്റെ ഷോപ്പ്' : 'My shop', hl = b.querySelector('.hl');
+    if (hl) { if (hl.textContent !== want) hl.textContent = want; } else if (b.textContent.trim() !== want) b.textContent = want;
+  }
+  function go() { try { arrange(); label(); } catch (e) { } }
+  const st = () => { go(); new MutationObserver(() => { clearTimeout(st._t); st._t = setTimeout(go, 60); }).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', st); else st();
+})();
+</script>
+<style>
 .biz-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
 .biz-row .t{flex:1 1 180px;display:flex;flex-direction:column}.biz-row .t small{color:var(--muted);font-size:12.5px}.biz-row .act{display:flex;gap:6px;flex-wrap:wrap}
 .perm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
@@ -7907,7 +7935,7 @@ body>header .in>div[style*="flex:1"]{flex:1 1 140px!important;min-width:0}
 <script>
 /* My shop and Settings apart (owner, 17 Dec 2026): 🏪 My shop has only the shop's own details (name, phone, address, GST, logo,
    timings & contacts, firm); everything else – language, trial, account, ListOut link, backup, AI, notifications… – is ⚙️ Settings.
-   The ⚙️ button at the top opens Settings; "My shop" (desktop menu, "set your shop details first") opens My shop. */
+   The top button ("My shop") opens My shop; "My shop" (desktop menu, "set your shop details first") opens My shop. */
 (function () {
   const MY = ['shop-card', 'logo-card', 'info-card', 'fm-card'];
   let next = null;
@@ -7925,7 +7953,7 @@ body>header .in>div[style*="flex:1"]{flex:1 1 140px!important;min-width:0}
     t.querySelectorAll(':scope>.shop-seg [data-m]').forEach(x => x.classList.toggle('on', x.dataset.m === m)); }
   document.addEventListener('click', e => {
     const h = e.target.closest && e.target.closest('[data-a="tab"][data-i="shop"]'); if (!h) return;
-    next = h.classList.contains('hbtn') ? 'settings' : 'shop';
+    next = 'shop';   // 17 Dec 2026 (owner): the top button is "My shop" and opens the shop's own details; Settings is the second tab there
   }, true);
   function watch() {
     const t = document.getElementById('tab-shop'); if (!t) return; bar();
