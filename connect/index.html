@@ -8100,5 +8100,54 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
   setInterval(put, 1500); document.addEventListener('visibilitychange', put); setTimeout(put, 300);
 })();
 </script>
+<script>
+/* ===== Rate request to the supplier when stock is short (owner, 18 Dec 2026) =====
+   When a list needs more than the stock (LO stock, else the SincA Stock Qty), the short quantity goes straight away
+   into a RATE REQUEST for that item's supplier: the supplier whose Brands has the item's brand, else whose Materials
+   matches the item. One request per supplier per list; it waits in Orders as a draft with a Send button. */
+function lcSupFor(it) {
+  const parts = s => String(s || '').toLowerCase().split(/[,;/|]+/).map(x => x.trim()).filter(x => x.length > 1);
+  const b = String(bOf(it) || '').toLowerCase().trim(), n = (String(it.name || '') + ' ' + String(it.size || '')).toLowerCase();
+  if (b) { const v = S.v.find(v => parts(v.brands).some(x => x === b || b.startsWith(x + ' ') || x.startsWith(b + ' '))); if (v) return v; }
+  return S.v.find(v => parts(v.cats).some(x => x.length > 2 && n.includes(x))) || null;
+}
+function lcShortOf(e) {
+  let SM = null; try { SM = stockMap(); } catch (er) { }
+  const out = [];
+  (e.items || []).forEach((it, i) => {
+    if (!it.avail || !(num(it.qty) > 0)) return;
+    const r = it.sc ? SCX.get(String(it.sc)) : null, k = (() => { try { return skKey(it); } catch (er) { return ''; } })();
+    const lo = SM && k && SM.has(k) ? SM.get(k) : null, sca = r && r.stk != null && r.stk !== '' ? num(r.stk) : null, have = lo != null ? lo : sca;
+    if (have == null) return;
+    const f = it.sc ? (num(it.f) || 1) : 1, need = r2(num(it.qty) * f); if (have >= need) return;
+    out.push({ it, i, short: r2((need - Math.max(0, have)) / f) });
+  });
+  return out;
+}
+function lcAutoRfq(e) {
+  if (!e || !e.items || e.kind === 'return' || (typeof RT === 'function' && RT(e))) return [];
+  e.rfqAsk = e.rfqAsk || {}; const made = new Set(), none = []; let changed = false;
+  lcShortOf(e).forEach(({ it, short }) => {
+    const key = liKey(it), v = lcSupFor(it); if (!v) { none.push(it); return; }
+    if (e.rfqAsk[key] && num(e.rfqAsk[key].q) >= short) return;
+    let o = S.o.find(x => x.rfqOf === e.id && x.sid === v.id && x.rate && x.status === 'draft');
+    if (!o) { o = newPo(v.id, []); o.rate = 1; o.rfqOf = e.id; o.note = 'Rate request' + (e.customer ? ' for ' + e.customer : '') + ' – please send your best rate and delivery date.'; }
+    const row = o.items.find(x => liKey(x) === key);
+    if (row) row.qty = short; else o.items.push({ name: it.name, size: it.size || '', brand: bOf(it) || it.brand || '', qty: short, unit: it.unit || 'Nos', price: '', recv: '', ...(it.cq ? { cq: it.cq } : {}) });
+    save('o', o); e.rfqAsk[key] = { q: short, po: o.id }; made.add(o.id); changed = true;
+  });
+  if (changed) save('e', e);
+  return { made: [...made], none };
+}
+function lcRfqBanner(e) {
+  const L = S.o.filter(o => o.rfqOf === e.id && o.rate), none = lcShortOf(e).filter(x => !lcSupFor(x.it));
+  if (!L.length && !none.length) return '';
+  return `<div class="card" id="lc-rfq" style="border:1.5px solid #fcd34d;background:#fffbeb"><div class="h">📨 Rate requests for short stock</div>
+    ${L.map(o => { const v = getSup(o.sid) || {}; return `<div class="row" style="margin-top:6px;align-items:center"><div style="flex:1;min-width:0"><b>${esc(v.name || 'Supplier')}</b><div class="mu">${o.items.length} item${o.items.length > 1 ? 's' : ''} · ${o.status === 'draft' ? 'ready to send' : 'sent'}</div></div><button class="btn ${o.status === 'draft' ? 'bp' : 'bo'} bs" data-a="openPo" data-i="${esc(o.id)}">${o.status === 'draft' ? 'Send' : 'Open'}</button></div>`; }).join('')}
+    ${none.length ? `<div class="mu" style="margin-top:8px;color:#b45309">No supplier for: ${esc(none.map(x => liName(x.it)).slice(0, 4).join(', '))}${none.length > 4 ? '…' : ''}. Add the brand to a supplier (Suppliers → Brands) and it goes there next time.</div>` : ''}</div>`;
+}
+{ const _re = renderEnq; renderEnq = function () { const r = _re.apply(this, arguments); try { const e = getEnq(openId); if (e) { lcAutoRfq(e); const b = $('ev-body'), old = $('lc-rfq'); if (old) old.remove(); const h = lcRfqBanner(e); if (h && b) { const first = b.querySelector('.card'); if (first) first.insertAdjacentHTML('afterend', h); else b.insertAdjacentHTML('afterbegin', h); } } } catch (er) { } return r; }; }
+{ const _pt = poText; poText = function (o) { const t = _pt.apply(this, arguments); return o && o.rate ? t.replace('*PURCHASE ORDER ' + o.no + '*', '*RATE REQUEST ' + o.no + '*').replace(/\nApprox\. total:[^\n]*/, '') : t; }; }
+</script>
 </body>
 </html>
