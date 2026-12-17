@@ -485,11 +485,13 @@ function readLP(t) {
   let s = (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
   if (!s) { s = { id: uid(), name: sd.n || 'New shop', phone: ph10(sd.p), gstin: sd.g || '', address: sd.a || '', place: '', added: today() }; put('shops', s); }
   if (sd.c && s.lc !== sd.c) { s.lc = String(sd.c); put('shops', s); }
-  const dup = S.docs.find(x => x.kind === 'order' && x.shopId === s.id && d.no && x.poNo === d.no);
-  if (dup) return { o: dup, dup: true };
-  const o = { id: uid(), kind: 'order', no: nextNo('order'), poNo: d.no || '', date: today(), need: d.x || '', shopId: s.id, note: d.n || '', status: 'new', src: 'LO Connect', items: [], by: ME.name };
+  // Request for quotation (owner, 18 Dec 2026): k 'rfq' from LO Connect is a QUOTATION to fill with our rates, kept apart from orders
+  const rfq = d.k === 'rfq', kind = rfq ? 'quote' : 'order';
+  const dup = S.docs.find(x => x.kind === kind && x.shopId === s.id && d.no && x.poNo === d.no);
+  if (dup) return { o: dup, dup: true, rfq };
+  const o = { id: uid(), kind, no: nextNo(kind), poNo: d.no || '', date: today(), need: d.x || '', shopId: s.id, note: d.n || '', status: rfq ? 'draft' : 'new', src: 'LO Connect', items: [], by: ME.name, ...(rfq ? { rfq: 1 } : {}) };
   (d.i || []).forEach(r => { const p = (r[5] && get('products', r[5])) || matchProduct(r[0], r[1], r[2]); const it = p ? lineFrom(p, num(r[3]), o.date, s.id) : { pid: '', name: r[0], size: r[1] || '', brand: r[2] || '', unit: r[4] || 'Nos', qty: num(r[3]), free: 0, rate: 0, disc: 0, gst: 18 }; it.asked = [r[0], r[1], r[2]].filter(Boolean).join(' '); o.items.push(it); });
-  o.tot = totals(o).tot; put('docs', o); return { o };
+  o.tot = totals(o).tot; put('docs', o); return { o, rfq };
 }
 const bizCard = () => ({ n: biz.name, p: ph10(biz.phone), g: biz.gstin || '', c: CLOUD ? CLOUD.code : '' });
 function lv1(d) { const o = d.kind === 'order' ? null : get('docs', d.fromOrder), dn = d.dnId && get('docs', d.dnId), inv = d.kind === 'invoice', del = d.kind === 'dn', x = totals(d);
@@ -2038,7 +2040,7 @@ function inboxIn(v) {
   const t = String(v.p || ''), who = v.fn || 'A shop';
   try {
     if (/^LQ1:/.test(t)) { const sh = readLQ(t); render(); if (sh) vNotify(sh.name + ' asks for your price list – open the shop and tap Send price list'); return; }
-    if (/^LP1:/.test(t)) { const r = readLP(t); if (!r) return; render(); if (!r.dup) vNotify('New order ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – open it and Accept & confirm'); }
+    if (/^LP1:/.test(t)) { const r = readLP(t); if (!r) return; render(); if (!r.dup) vNotify(r.rfq ? 'Request for quotation ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – check your rates and stock, then send the quotation' : 'New order ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – open it and Accept & confirm'); }
     else if (/^LG1:/.test(t)) { const dn = readLG(t); render(); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; vNotify(who + ' received ' + dn.no + (sh ? ' – ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : ' in full') + '. Make the invoice.'); }
   } catch (e) { }
 }
