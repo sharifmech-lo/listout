@@ -14069,7 +14069,7 @@ function lxQuoteStore(q, qid) {
   const all = JSON.parse(localStorage.getItem('lo_quotes') || '[]');
   const k = all.findIndex(x => (qid && x.qid === qid) || (x.q && x.q === q.q && x.sp === q.sp));
   const rec = Object.assign({}, k >= 0 ? all[k] : {}, q, { at: Date.now() }, qid ? { qid } : {}, (k < 0 || (qid && all[k].qid !== qid)) && !q._opened ? { unread: 1 } : {});
-  if (k >= 0) all.splice(k, 1); all.unshift(rec); localStorage.setItem('lo_quotes', JSON.stringify(all.slice(0, 60)));
+  if (k >= 0) all.splice(k, 1); all.unshift(rec); localStorage.setItem('lo_quotes', JSON.stringify(all.slice(0, 400)));   // kept as the shop folder (was 60)
   lxQuotesBadge();
  } catch (e) { }
 }
@@ -14213,23 +14213,78 @@ function lxFileSheet(blob, name) {
   return r;
  };
 })();
-function lxQuotesList() {
+// 17 Dec 2026 (owner): a folder for everything from shops – quotations, invoices, receipts, orders, messages – with filters,
+// search, and an account statement for each shop (invoices − receipts − payments you note yourself) to share or ask for.
+function lxQuotesList(view, shopKey) {
  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+ const rs = n => 'Rs. ' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN');
  const all = JSON.parse(localStorage.getItem('lo_quotes') || '[]');
+ const kind = q => q.kd === 'msg' ? 'msg' : q.kd === 'rcpt' ? 'rcpt' : q.kd === 'bill' ? 'bill' : q.kd === 'bp' ? 'msg' : q.k === 'order' ? 'order' : 'quote';
+ const KN = { quote: ['📄', 'Quotations'], bill: ['🧾', 'Invoices'], rcpt: ['💵', 'Receipts'], order: ['📦', 'Orders'], msg: ['💬', 'Messages'] };
+ const skey = q => String(q.cd || (q.sp || '').replace(/\D/g, '').slice(-10) || q.sh || 'shop').toLowerCase();
+ const myPay = () => { try { return JSON.parse(localStorage.getItem('lo_shop_pay') || '[]'); } catch (e) { return []; } };
+ const dOf = q => { const t = q.dt || ''; const m = String(t).match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : (Date.parse(t) || q.at || 0); };
+ const shops = () => { const m = new Map(); all.forEach(q => { const k = skey(q); const o = m.get(k) || { k, sh: q.sh || 'Shop', sp: q.sp || '', lg: q.lg || '', docs: [] }; o.docs.push(q); if (!o.lg && q.lg) o.lg = q.lg; m.set(k, o); });
+  myPay().forEach(p => { if (!m.has(p.k)) m.set(p.k, { k: p.k, sh: p.sh || 'Shop', sp: p.sp || '', docs: [] }); }); return [...m.values()]; };
+ function stmt(o) {
+  const rows = [...o.docs.filter(q => ['bill', 'rcpt'].includes(kind(q)) && !/estimate|proforma/i.test(q.bt || '')).map(q => ({ d: dOf(q), t: kind(q) === 'bill' ? (q.bt || 'Invoice') + (q.q ? ' ' + q.q : '') : 'Receipt' + (q.q ? ' ' + q.q : ''), dr: kind(q) === 'bill' ? +q.t || 0 : 0, cr: kind(q) === 'rcpt' ? +q.t || 0 : 0 })),
+   ...myPay().filter(p => p.k === o.k).map(p => ({ d: Date.parse(p.date) || p.at, t: 'Paid by me' + (p.mode ? ' · ' + p.mode : '') + (p.note ? ' · ' + p.note : ''), dr: 0, cr: +p.amt || 0, mine: p.id }))].sort((a, b) => a.d - b.d);
+  let bal = 0; rows.forEach(r => { bal += r.dr - r.cr; r.bal = bal; });
+  return { rows, bill: rows.reduce((a, r) => a + r.dr, 0), paid: rows.reduce((a, r) => a + r.cr, 0), bal };
+ }
  const w = document.createElement('div'); w.className = 'v50-kind';
- w.innerHTML = `<div class="bx" style="max-height:88vh;overflow:auto;"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:16px;font-weight:900;">🧾 Quotations, invoices &amp; messages</div><button type="button" class="btn btn-sm btn-outline" data-x="0">✕</button></div>
-  ${all.length ? all.map((q, k) => `<button type="button" data-k="${k}" style="all:unset;display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer">
-    ${q.lg ? `<img src="${String(q.lg).replace(/"/g, '')}" alt="" style="width:54px;height:30px;object-fit:contain;flex:0 0 auto">` : '<span style="font-size:22px">🏪</span>'}
-    <span style="flex:1;min-width:0"><b style="display:block">${esc(q.sh || 'Shop')}${q.kd === 'msg' ? ' · 💬 MESSAGE' : q.kd === 'rcpt' ? ' · 🧾 RECEIPT' : q.kd === 'bill' ? ' · ' + esc(q.bt || 'INVOICE') : q.k === 'order' ? ' · ORDER' : ' · QUOTATION'}${q.ordered ? ' · ✅ ordered' : ''}${q.unread ? ' <span style="background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:11px">NEW</span>' : ''}</b><small style="color:#64748b">${q.kd === 'msg' ? esc(String(q.text || '').slice(0, 90)) : esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}</small></span>
-    ${q.kd === 'msg' ? '' : `<b style="color:#ea580c;white-space:nowrap">Rs. ${(Number(q.t) || 0).toLocaleString('en-IN')}</b>`}</button>`).join('') : '<div style="color:#64748b;margin-top:10px">No quotations yet. When a shop sends one from LO Connect, it comes here.</div>'}</div>`;
- w.addEventListener('click', e => { if (e.target === w || (e.target.closest && e.target.closest('[data-x="0"]'))) { w.remove(); return; } const b = e.target.closest && e.target.closest('[data-k]'); if (b) { w.remove(); lcQuoteShow(all[+b.dataset.k]); } });
- document.body.appendChild(w);
+ const head = t => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:16px;font-weight:900;">${t}</div><button type="button" class="btn btn-sm btn-outline" data-x="0">Close</button></div>`;
+ const tabs = cur => `<div style="display:flex;gap:6px;overflow-x:auto;margin:10px 0 4px;padding-bottom:2px">${[['all', '📂 All'], ['shops', '🏪 By shop'], ...Object.keys(KN).map(k => [k, KN[k].join(' ')])].map(([k, l]) => `<button type="button" data-v="${k}" style="flex:none;border:1.5px solid ${cur === k ? '#ea580c' : '#e2e8f0'};background:${cur === k ? '#fff7ed' : '#fff'};color:${cur === k ? '#9a3412' : '#334155'};border-radius:99px;padding:6px 11px;font-weight:800;font-size:12.5px">${l}${k !== 'all' && k !== 'shops' ? ` ${all.filter(q => kind(q) === k).length || ''}` : ''}</button>`).join('')}</div>`;
+ const docRow = (q, k) => `<button type="button" data-k="${k}" style="all:unset;display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer">
+    ${q.lg ? `<img src="${String(q.lg).replace(/"/g, '')}" alt="" style="width:54px;height:30px;object-fit:contain;flex:0 0 auto">` : `<span style="font-size:22px">${KN[kind(q)][0]}</span>`}
+    <span style="flex:1;min-width:0"><b style="display:block">${esc(q.sh || 'Shop')} · ${kind(q) === 'bill' ? esc(q.bt || 'INVOICE') : KN[kind(q)][1].replace(/s$/, '').toUpperCase()}${q.unread ? ' <span style="background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:11px">NEW</span>' : ''}</b><span style="display:block;font-size:12.5px;color:#64748b">${esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}</span></span>
+    ${kind(q) === 'msg' ? '' : `<b style="color:#ea580c;white-space:nowrap">${rs(q.t)}</b>`}</button>`;
+ function draw(v, sk) {
+  const qs = (w.querySelector('#fs-q') || {}).value || '';
+  let body = '';
+  if (v === 'shop') {
+   const o = shops().find(x => x.k === sk); if (!o) return draw('shops');
+   const S = stmt(o);
+   body = head('🏪 ' + esc(o.sh)) + `<div style="display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px;margin-top:10px;background:#f8fafc;border-radius:12px;padding:10px"><span>Invoices</span><b style="text-align:right">${rs(S.bill)}</b><span>Paid (receipts + noted by me)</span><b style="text-align:right">${rs(S.paid)}</b><span><b>Balance to pay</b></span><b style="text-align:right;color:${S.bal > 0 ? '#b91c1c' : '#166534'};font-size:16px">${rs(S.bal)}</b></div>
+    <div style="font-size:13px;font-weight:900;color:#475569;margin:12px 0 4px">ACCOUNT STATEMENT</div>
+    ${S.rows.length ? `<div style="font-size:12.5px">${S.rows.map(r => `<div style="display:grid;grid-template-columns:62px 1fr 74px 74px;gap:6px;padding:6px 0;border-bottom:1px dashed #e2e8f0;align-items:center"><span style="color:#64748b">${r.d ? new Date(r.d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''}</span><span>${esc(r.t)}${r.mine ? ` <button type="button" data-del="${r.mine}" style="border:0;background:none;color:#94a3b8;padding:0 4px">✕</button>` : ''}</span><span style="text-align:right;color:#b91c1c">${r.dr ? rs(r.dr) : ''}</span><span style="text-align:right;color:#166534">${r.cr ? rs(r.cr) : ''}</span></div>`).join('')}</div>` : '<div style="color:#64748b;font-size:13px">No invoices or payments yet.</div>'}
+    <div style="background:#f8fafc;border-radius:12px;padding:10px;margin-top:10px"><b style="font-size:13px">＋ Note a payment I made</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><input id="fs-amt" type="number" inputmode="decimal" placeholder="Amount ₹" style="padding:9px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:16px"><input id="fs-dt" type="date" value="${new Date().toISOString().slice(0, 10)}" style="padding:9px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:15px"><select id="fs-md" style="padding:9px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:15px"><option>UPI</option><option>Cash</option><option>Bank</option><option>Cheque</option></select><input id="fs-nt" placeholder="Note" style="padding:9px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:15px"></div><button type="button" class="btn btn-primary" data-x="pay" style="width:100%;margin-top:6px">Save payment</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button type="button" class="btn btn-outline" data-x="share">📤 Share statement</button>${o.sp ? `<button type="button" class="btn btn-outline" data-x="ask">💬 Ask shop for statement</button>` : '<span></span>'}</div>
+    <div style="font-size:13px;font-weight:900;color:#475569;margin:14px 0 0">ALL FROM THIS SHOP</div>${o.docs.map(q => docRow(q, all.indexOf(q))).join('')}
+    <button type="button" class="btn btn-outline" data-v="shops" style="width:100%;margin-top:12px">← All shops</button>`;
+   w.querySelector('.bx').innerHTML = body;
+   const B = w.querySelector('.bx');
+   B.querySelector('[data-x="pay"]').onclick = () => { const amt = parseFloat(B.querySelector('#fs-amt').value) || 0; if (!amt) { toast('Enter the amount'); return; } const L = myPay(); L.push({ id: 'p' + Date.now(), k: o.k, sh: o.sh, sp: o.sp, amt, date: B.querySelector('#fs-dt').value, mode: B.querySelector('#fs-md').value, note: B.querySelector('#fs-nt').value.trim(), at: Date.now() }); localStorage.setItem('lo_shop_pay', JSON.stringify(L)); toast('Payment noted'); draw('shop', o.k); };
+   B.querySelectorAll('[data-del]').forEach(b => b.onclick = e => { e.stopPropagation(); localStorage.setItem('lo_shop_pay', JSON.stringify(myPay().filter(p => p.id !== b.dataset.del))); draw('shop', o.k); });
+   const txt = () => `*Account statement – ${o.sh}*\n` + S.rows.map(r => `${r.d ? new Date(r.d).toLocaleDateString('en-IN') : ''}  ${r.t}  ${r.dr ? '+' + rs(r.dr) : '-' + rs(r.cr)}`).join('\n') + `\n\nInvoices ${rs(S.bill)} · Paid ${rs(S.paid)} · *Balance ${rs(S.bal)}*\n– ${localStorage.getItem('lo_user_name') || ''}`;
+   B.querySelector('[data-x="share"]').onclick = () => openExternal(`https://wa.me/?text=${encodeURIComponent(txt())}`);
+   const ak = B.querySelector('[data-x="ask"]'); if (ak) ak.onclick = () => openExternal(`https://wa.me/91${String(o.sp).replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hello ${o.sh}, please send my account statement (invoices, payments and balance). As per my records the balance is ${rs(S.bal)}. – ${localStorage.getItem('lo_user_name') || ''}`)}`);
+   return;
+  }
+  if (v === 'shops') {
+   const L = shops();
+   body = head('📂 From shops') + tabs('shops') + (L.length ? L.map(o => { const S = stmt(o); return `<button type="button" data-s="${esc(o.k)}" style="all:unset;display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer">${o.lg ? `<img src="${String(o.lg).replace(/"/g, '')}" alt="" style="width:54px;height:30px;object-fit:contain">` : '<span style="font-size:22px">🏪</span>'}<span style="flex:1;min-width:0"><b style="display:block">${esc(o.sh)}</b><span style="font-size:12.5px;color:#64748b">${Object.keys(KN).map(k => { const n = o.docs.filter(q => kind(q) === k).length; return n ? n + ' ' + KN[k][1].toLowerCase() : ''; }).filter(Boolean).join(' · ') || 'payments'}</span></span>${S.rows.length ? `<b style="white-space:nowrap;color:${S.bal > 0 ? '#b91c1c' : '#166534'}">${rs(S.bal)}</b>` : ''}</button>`; }).join('') : '<div style="color:#64748b;margin-top:10px">Nothing from shops yet.</div>');
+  } else {
+   const L = all.map((q, k) => ({ q, k })).filter(({ q }) => (v === 'all' || kind(q) === v) && (!qs || [q.sh, q.q, q.c, q.dt, q.bt].join(' ').toLowerCase().includes(qs.toLowerCase())));
+   body = head('📂 From shops') + tabs(v) + `<input id="fs-q" value="${esc(qs)}" placeholder="Search shop, customer, number…" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:16px;margin-top:4px">`
+    + (L.length ? L.map(({ q, k }) => docRow(q, k)).join('') : `<div style="color:#64748b;margin-top:10px">${all.length ? 'Nothing here.' : 'No quotations yet. When a shop sends one from LO Connect, it comes here.'}</div>`);
+  }
+  w.querySelector('.bx').innerHTML = body;
+  const q = w.querySelector('#fs-q'); if (q) { q.oninput = () => { const p = q.selectionStart; draw(v); const n = w.querySelector('#fs-q'); n.focus(); try { n.setSelectionRange(p, p); } catch (e) { } }; }
+ }
+ w.innerHTML = `<div class="bx" style="max-height:88vh;overflow:auto;"></div>`;
+ w.addEventListener('click', e => {
+  if (e.target === w || (e.target.closest && e.target.closest('[data-x="0"]'))) { w.remove(); return; }
+  const t = e.target.closest && e.target.closest('[data-v],[data-s],[data-k]'); if (!t) return;
+  if (t.dataset.v) draw(t.dataset.v); else if (t.dataset.s) draw('shop', t.dataset.s); else { w.remove(); lcQuoteShow(all[+t.dataset.k]); }
+ });
+ document.body.appendChild(w); draw(view || 'all', shopKey);
 }
 (function lxQBtn() {
  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', lxQBtn); return; }
  if (document.getElementById('lx-qbtn')) return;
  const b = document.createElement('button'); b.type = 'button'; b.id = 'lx-qbtn'; b.className = 'no-print'; b.onclick = () => lxQuotesList();
- b.innerHTML = '🧾 Quotations &amp; invoices from shops<span id="lx-qbtn-n"></span>';
+ b.innerHTML = '📂 From shops: quotations, invoices, statements<span id="lx-qbtn-n"></span>';
  b.style.cssText = 'position:fixed;left:12px;right:12px;z-index:900;display:none;border:1.5px solid #fdba74;background:#fff7ed;color:#9a3412;font-weight:900;font-size:15px;border-radius:14px;padding:12px 14px;box-shadow:0 6px 18px rgba(0,0,0,.12);cursor:pointer';
  document.body.appendChild(b); lxQuotesBadge();
  const place = () => {   // only on the home screen, just above the bottom bar
@@ -15335,18 +15390,29 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
  async function start() {
   try {
    const fb = await lxFb(); const { F, db, uid } = fb;
-   F.onSnapshot(F.query(F.collection(db, 'replies'), F.where('to', '==', uid)), snap => {
-    snap.docChanges().forEach(ch => {
-     if (ch.type === 'removed' || seen.has(ch.doc.id)) return; seen.add(ch.doc.id);
-     const r = ch.doc.data(), ref = ch.doc.ref;
-     F.getDoc(F.doc(db, 'links', r.q)).then(d => { let what = ''; if (d.exists()) { const q = JSON.parse(d.data().p); q.dt = q.dt || new Date().toLocaleDateString('en-IN'); lxQuoteStore(q, r.q); what = q.kd === 'bp' ? 'a question about brands' : q.kd === 'msg' ? 'a message' : q.kd === 'rcpt' ? 'a payment receipt' : q.kd === 'bill' ? 'an invoice (' + (q.bt || 'bill') + ')' : q.k === 'order' ? 'an order confirmation' : 'a quotation'; } notify(r, what); banner(r, () => { location.hash = 'q=' + r.q; }, what); })
+   // 17 Dec 2026 (owner: a quotation took long to reach ListOut): the shop's message can come before its quotation is saved,
+   // so the quotation is fetched again for up to ~20 s; the watcher is started again when the app comes back to the screen or the
+   // internet comes back (a phone that slept keeps a dead connection), on any error, and every 2 minutes while open.
+   const getLink = async (id, n) => { for (let k = 0; k < (n || 8); k++) { try { const d = await F.getDoc(F.doc(db, 'links', id)); if (d.exists()) return d; } catch (e) { } await new Promise(ok => setTimeout(ok, 2500)); } return null; };
+   const take = docs => docs.forEach(doc => {
+     if (seen.has(doc.id)) return; seen.add(doc.id);
+     const r = doc.data(), ref = doc.ref;
+     getLink(r.q).then(d => { let what = ''; if (d) { const q = JSON.parse(d.data().p); q.dt = q.dt || new Date().toLocaleDateString('en-IN'); lxQuoteStore(q, r.q); what = q.kd === 'bp' ? 'a question about brands' : q.kd === 'msg' ? 'a message' : q.kd === 'rcpt' ? 'a payment receipt' : q.kd === 'bill' ? 'an invoice (' + (q.bt || 'bill') + ')' : q.k === 'order' ? 'an order confirmation' : 'a quotation'; } notify(r, what); banner(r, () => { location.hash = 'q=' + r.q; }, what);
+      if (d) F.deleteDoc(ref).catch(() => { }); else seen.delete(doc.id); })   // not found yet: kept, tried again next time
       .catch(() => { notify(r); banner(r, () => { location.hash = 'q=' + r.q; }); });
-     F.deleteDoc(ref).catch(() => { });          // shown once; the quotation itself stays in My quotations after View
-    });
-   }, () => { });
-  } catch (e) { }
+   });
+   const Q = F.query(F.collection(db, 'replies'), F.where('to', '==', uid));
+   let un = null, last = 0;
+   const watch = () => { try { if (un) un(); } catch (e) { } last = Date.now();
+    un = F.onSnapshot(Q, snap => take(snap.docChanges().filter(ch => ch.type !== 'removed').map(ch => ch.doc)), () => { un = null; setTimeout(watch, 10000); }); };
+   const poll = () => F.getDocs(Q).then(s2 => take(s2.docs)).catch(() => { });
+   watch(); poll();
+   document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); if (Date.now() - last > 30000) watch(); } });
+   window.addEventListener('online', () => { poll(); watch(); });
+   setInterval(() => { if (!document.hidden) { poll(); if (Date.now() - last > 120000) watch(); } }, 30000);
+  } catch (e) { setTimeout(start, 15000); }
  }
- setTimeout(start, 1800);
+ setTimeout(start, 400);
  // ask for phone notifications once, after the first list is sent to a LO Connect shop
  const _ss = lxSentSheet; lxSentSheet = function (sent) { const r = _ss.apply(this, arguments); try { if (sent && sent.length && window.Notification && Notification.permission === 'default' && !localStorage.getItem('lo_notif_asked')) { localStorage.setItem('lo_notif_asked', '1'); setTimeout(() => { if (confirm('Get a notification when the shop sends the quotation?')) Notification.requestPermission(); }, 800); } } catch (e) { } return r; };
  const st = document.createElement('style');
@@ -18824,6 +18890,15 @@ try { Object.assign(LX_ML_UI, { '⭐ My plan & points': '⭐ എന്റെ പ
  // a new list started from a project carries that project's ID
  { const _m = lxListMeta; lxListMeta = function () { const m = _m.apply(this, arguments) || {}; const n = window._lxPjNext; if (n && n.pid && (!m.cust || !n.cust || String(m.cust).trim().toLowerCase() === String(n.cust).trim().toLowerCase())) { m.pid = n.pid; m.proj = n.name; } return m; }; }
  { const _n = lxNewList; lxNewList = async function () { window._lxPjNext = null; return _n.apply(this, arguments); }; }
+})();
+// Tools → 📂 From shops (quotations, invoices, receipts, statements) – also reachable when the home button is hidden
+(function () {
+ function add() { const pj = document.getElementById('lx-ph-tools'); if (!pj || document.getElementById('lx-fs-tools')) return;
+  const h = document.createElement('div'); h.id = 'lx-fs-tools';
+  h.innerHTML = '<div class="tp-hdr">📂 From shops</div><div class="tp-line"><div style="font-size:12.5px;color:#64748b;margin-bottom:8px">Quotations, invoices, receipts, orders and messages from shops – and the account statement with each shop.</div><button type="button" class="btn btn-primary btn-block" onclick="lxQuotesList()">📂 Open</button></div>';
+  pj.after(h); }
+ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
+ setTimeout(add, 2000); setTimeout(add, 4500);
 })();
 
 // ===== Update check: if a newer version is on the server, show "Update now" (works even when the phone keeps an old copy) =====

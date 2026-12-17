@@ -3157,8 +3157,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && cos
   try {
     if (e && e._appSend && e.lxBy && e.qid && e.rq !== e.qid && LCFB) {   // only when the shop presses Send with 'ListOut app' ticked – never by itself
       const { F, db } = LCFB, code = (ACC && ACC.code) || shop.code;
-      if (code) F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: e.qid, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() })
-        .then(() => { e.rq = e.qid; save('e', e); }).catch(() => { });
+      // 17 Dec 2026: the quotation is saved first, then ListOut is told – so it never looks for a quotation that is not there yet
+      const qid = e.qid, linkP = e.qsig ? F.setDoc(F.doc(db, 'links', qid), { t: 'q', p: e.qsig, by: LCFB.uid, at: F.serverTimestamp() }).catch(() => { }) : Promise.resolve();
+      if (code) linkP.then(() => F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: qid, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() }))
+        .then(() => { e.rq = qid; e.qw = true; save('e', e); }).catch(() => { });
     }
   } catch (er) { }
   return r;
