@@ -81,6 +81,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font
  <button data-tab="route"><span>🗺️</span>Route</button>
  <button data-tab="visits"><span>🏪</span>Shops</button>
  <button data-tab="codes"><span>🔑</span>Codes</button>
+ <button data-tab="res"><span>📁</span>Resources</button>
 </nav>
 <div id="toast"></div>
 <script type="module">
@@ -185,6 +186,7 @@ function home() {
   $('form').hidden = true; $('tabs').hidden = false; nav(); const h = $('home'); h.hidden = false; scrollTo(0, 0);
   if (TAB === 'route') return routeView(h);
   if (TAB === 'codes') return codesView(h);
+  if (TAB === 'res') return resView(h);
   const t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const c = k => VISITS.filter(v => v.interest === k).length, due = VISITS.filter(v => v.next && v.next <= today());
   h.innerHTML = `<div class="stats"><div class="stat"><span>Today</span><b>${VISITS.filter(v => ms(v.at) >= +t0).length}</b></div><div class="stat"><span>All shops</span><b>${VISITS.length}</b></div><div class="stat"><span>Shop IDs made</span><b>${VISITS.filter(v => v.inv).length}</b></div></div>
@@ -202,6 +204,20 @@ function home() {
 
 /* ---------- Route (17 Dec 2026): the admin plans the day's shops; the staff mark each one ---------- */
 const stopSt = s => s.st || (s.v ? 'done' : '');
+// 📁 Resources (owner, 18 Dec 2026): the marketing team's documents – rewards, plans, how vendors connect, scripts.
+// They live in Firestore (fres), not in this page, so only signed-in staff can read them. The admin adds them in LO Admin → 📁 Resources.
+let RES = null, RESF = '';
+async function resView(h) {
+  h.innerHTML = '<div class="card mu">Loading…</div>';
+  if (!RES) { try { const q = await F.getDocs(F.collection(db, 'fres')); RES = q.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(r => !r.hide); }
+    catch (e) { h.innerHTML = `<div class="card mu">Could not load the resources${/perm/i.test(String(e.code)) ? ' – the admin needs to publish the new Firestore rules' : ''}.</div>`; return; } }
+  const folders = [...new Set(RES.map(r => r.folder || 'Other'))].sort();
+  const L = RES.filter(r => !RESF || (r.folder || 'Other') === RESF).sort((a, b) => (a.folder || '').localeCompare(b.folder || '') || (a.order || 0) - (b.order || 0) || (a.title || '').localeCompare(b.title || ''));
+  h.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="tag ${RESF ? '' : 'ok'}" data-rf="" style="cursor:pointer">All</span>${folders.map(f => `<span class="tag ${RESF === f ? 'ok' : ''}" data-rf="${esc(f)}" style="cursor:pointer">📁 ${esc(f)}</span>`).join('')}</div>
+    ${L.length ? L.map(r => `<details class="card" style="padding:12px"><summary style="cursor:pointer;font-weight:800">${esc(r.title || '')}<span class="mu" style="display:block;font-weight:500;font-size:12.5px">📁 ${esc(r.folder || 'Other')}</span></summary>
+      <div style="white-space:pre-wrap;margin-top:8px;font-size:14.5px;line-height:1.5">${esc(r.body || '')}</div>${r.link ? `<a class="btn bo w" style="margin-top:8px;display:block;text-align:center" href="${esc(r.link)}" target="_blank" rel="noopener">Open</a>` : ''}</details>`).join('') : '<div class="card mu">No documents yet.</div>'}`;
+  h.querySelectorAll('[data-rf]').forEach(x => x.onclick = () => { RESF = x.dataset.rf; resView(h); });
+}
 function routeView(h) {
   const td = today(), now = ROUTES.filter(r => r.date === td), next = ROUTES.filter(r => r.date > td), past = ROUTES.filter(r => r.date < td).reverse();
   const card = (r, open) => { open = open || OPEN.has(r.id); const S = r.stops || [], done = S.filter(s => stopSt(s)).length;

@@ -71,7 +71,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -228,6 +228,7 @@ function news(alert) {
 async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
+  try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
   try { D.vreg = (await all('vreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.vreg = D.vreg || []; }
   try { D.reclaim = (await all('reclaim')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.reclaim = D.reclaim || []; }
   try { const d = await F.getDoc(F.doc(db, 'cfg', 'support')); D.support = d.exists() ? d.data() : {}; } catch (e) { D.support = D.support || {}; }
@@ -272,6 +273,13 @@ function draw() {
     v.innerHTML = `<div class="stats"><div class="stat"><span>Waiting</span><b>${L.filter(a => a.st === 'pending').length}</b></div><div class="stat"><span>Live</span><b>${L.filter(a => a.st === 'live').length}</b></div><div class="stat"><span>Paid ₹</span><b>${L.reduce((s, a) => s + (a.paid ? +a.amt || 0 : 0), 0).toLocaleString('en-IN')}</b></div></div>
      ${search}<div class="row" style="margin:0 0 8px"><button class="btn bp" data-a="adNew">＋ Brand ad</button></div>
      ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Ad</th><th>By</th><th>Shows</th><th>Dates</th><th>Paid</th><th>Status</th><th>Seen / taps</th></tr></thead><tbody>${L.map(a => { const h = (D.hits || {})[a.id] || {}, st = AST[a.st] || AST.pending; return `<tr data-a="adOpen" data-i="${esc(a.id)}" style="cursor:pointer"><td data-l="Ad"><b>${esc(a.title)}</b></td><td data-l="By">${esc(a.who || '')}${a.code ? ' · ' + esc(a.code) : ' · brand'}</td><td data-l="Shows">${esc(wh(a.where || {}))} · ${esc(tg(a.tgt || {}))}</td><td data-l="Dates">${esc(a.from || '')} → ${esc(a.to || '')}</td><td data-l="Paid">${a.paid ? '₹' + esc(a.amt || 0) : '–'}</td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Seen / taps">${h.view || 0} / ${h.click || 0}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card">No ads yet. Shops send ads from LO Connect → My shop → 📣 Ads.</div>'}`;
+    return;
+  }
+  if (TAB === 'res') {
+    const L = filt((D.res || []).slice().sort((a, b) => (a.folder || '').localeCompare(b.folder || '') || (a.order || 0) - (b.order || 0)), r => [r.folder, r.title, r.body].join(' '));
+    v.innerHTML = `<div class="card mu">Documents for the marketing team. They show in ListOut Field → 📁 Resources for signed-in staff only.</div>${search}
+     <div class="row" style="margin:0 0 8px;gap:8px"><button class="btn bp" data-a="resOpen">＋ New document</button><button class="btn bo" data-a="resSeed">Load baseline documents</button></div>
+     ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Folder</th><th>Title</th><th>Shown</th></tr></thead><tbody>${L.map(r => `<tr data-a="resOpen" data-i="${esc(r.id)}" style="cursor:pointer"><td data-l="Folder">📁 ${esc(r.folder || '')}</td><td data-l="Title"><b>${esc(r.title || '')}</b></td><td data-l="Shown">${r.hide ? 'Hidden' : 'Yes'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card mu">No documents yet. Tap “Load baseline documents”.</div>'}`;
     return;
   }
   if (TAB === 'vreg') {   // 🏭 Vendor details forms (vendors/join, 16 Dec 2026): distributors fill them; the admin makes their access code
@@ -389,6 +397,67 @@ function pwHelp() {
     <div class="mu" style="margin-top:8px">When an owner writes "forgot password": 1. <a href="https://console.firebase.google.com/project/listout-c95a3/authentication/users" target="_blank" rel="noopener">Firebase → Authentication</a>, search <b>91&lt;mobile&gt;@phone.lo-connect.app</b>, ⋮ → <b>Delete account</b>. 2. Reply "ready" – they set a new password in the app. 3. It shows below: give the business to the new login.</div>
     ${R.length ? R.map(r => { const M = pwMatch(r); return `<div class="row" style="justify-content:space-between;gap:8px;border-top:1px solid #eef;padding:8px 0;margin-top:6px;flex-wrap:wrap"><div><b>${esc(r.ph)}</b> <span class="mu">${esc(r.app || '')} · ${esc(ms_(r.at) ? new Date(ms_(r.at)).toLocaleString('en-IN') : '')}</span><br>${M.length ? M.map(z => `<button class="btn bp" style="margin-top:4px" data-a="pwGive" data-i="${esc(r.id + '|' + z.id)}">Give ${esc(z.name || z.id)} (${esc(z.id)}) to this login</button>`).join(' ') : '<span class="mu">No business with this mobile number – check the number with them.</span>'}</div><button class="btn bo" data-a="pwDel" data-i="${esc(r.id)}">Remove</button></div>`; }).join('') : '<div class="mu" style="margin-top:6px">No requests.</div>'}</div>`;
 }
+// 📁 Resources (owner, 18 Dec 2026): documents for the marketing team, shown in ListOut Field → 📁 Resources.
+// Stored in Firestore (fres) so they are not in the public pages. "Load baseline" adds the documents agreed so far (it never overwrites).
+const RES_BASE = [
+ { id: 'rw-points', folder: 'Worker rewards', order: 1, title: 'How workers earn points', body: `Points are paid only when the worker confirms an order that came back as a quote from a shop. Making or sending a list earns nothing.
+1 point = ₹0.10.
+
+• Line typed, spoken or picked by the worker: 4 points
+• Line added from a template: 2 points
+• Order value incl. GST: 1 point per ₹100
+• Wires & cables: same line points, value points half (1 per ₹200). Glands, lugs, ferrules, ties: normal.
+• First confirmed order: 100 points (₹10)
+• 10 confirmed orders in the first 30 days: 500 points (₹50)
+• Every 100 confirmed lines in a month: 100 points (₹10)
+
+Points are "pending" at confirmation and "available" when the shop marks it delivered or billed. A cancellation within 7 days takes them back.
+Example: 40 lines (30 typed, 10 template), ₹48,000 order = 120 + 20 + 480 = 620 points (₹62).` },
+ { id: 'rw-invite', folder: 'Worker rewards', order: 2, title: 'Bonus for bringing a worker', body: `Up to 500 points (₹50) for each worker brought in:
+• 200 points (₹20) when the new worker's first order is confirmed
+• 300 points (₹30) more when the new worker reaches 10 confirmed orders
+The new worker gets the 100-point (₹10) welcome bonus.
+
+Invite by your ListOut link or QR. Only a phone number that has never used ListOut counts. The two workers cannot share a phone, UPI ID or device.` },
+ { id: 'rw-suggest', folder: 'Worker rewards', order: 3, title: 'Rewards for suggestions', body: `Paid when the ListOut team approves the suggestion. Only the first sender gets the points.
+• Spelling, Malayalam name or wrong detail corrected: 10 points (₹1)
+• Missing item, size, brand or colour added: 25 points (₹2.50)
+• New ready-made template taken into the app: 100 points (₹10)
+• New feature or change built: 250 points (₹25)
+At most 1,000 points (₹100) a month from suggestions.` },
+ { id: 'rw-use', folder: 'Worker rewards', order: 4, title: 'Using points, cash-out and limits', body: `• ListOut credit (Pro, voice, features): 1 point = ₹0.12, any time
+• Cash to UPI: 1 point = ₹0.10, from 2,000 points (₹200)
+• Gift voucher: 1 point = ₹0.10, from 500 points (₹50)
+
+Cash and vouchers open 3 months after launch, or when ListOut starts earning revenue if that is later. Points can be earned and used as credit from day one.
+Limits: 5,000 points (₹500) a month per worker; at most 3,000 points a month from one shop; points expire 12 months after they become available.` },
+ { id: 'pl-voice', folder: 'Plans and pricing', order: 1, title: 'Voice limits', body: `• ListOut workers, sub-vendors: 20 minutes a month
+• Shops and vendors on trial: 10 minutes in all, within 30 days – only to try it
+• Shops and vendors after the trial without Pro: no voice
+• Pro: 300 minutes a month
+A warning shows at 80% used, with an invite to upgrade to Pro.` },
+ { id: 'pl-credits', folder: 'Plans and pricing', order: 2, title: 'Line credits', body: `A shop uses line credits when a ListOut list becomes a quote, invoice or order.
+• Only lines matched automatically count. Lines matched by hand do not (100 lines, 10 by hand = 90 credits).
+• A quote that becomes an order counts once.
+• Sending a PO to a vendor costs the shop nothing more. The vendor's credits are used when the vendor receives the PO.
+• Wires and tape in several colours are one line, so one credit.` },
+ { id: 'vd-software', folder: 'Shops and vendors', order: 1, title: 'How a vendor\'s accounting software connects', body: `Vendors keep the software they use today.
+• Tally Prime / ERP 9: an agent on the office PC – items, rates and stock come in; invoices and receipts go back as vouchers
+• Busy, Marg, Zoho Books, SincA, Vyapar: their Excel export in, our bill export out
+• Their own software: an API or a daily CSV, set up with their IT person
+• No software: ListOut Vendors does the billing and accounts
+
+At the visit, fill the vendor form (vendors/join): software, version, who supports it, what it can export, and for their own software who built it and the IT contact.` },
+ { id: 'vd-flow', folder: 'Shops and vendors', order: 2, title: 'ListOut Vendors: how an order flows', body: `1. A shop's order arrives from LO Connect with codes, quantities, delivery date and site delivery.
+2. The vendor checks it, changes a quantity or marks an item not available, adds their order number and confirms.
+3. Delivery note from the confirmed order: vehicle, driver, site address for the big items.
+4. The shop ticks what arrived; the goods-received note comes back.
+5. Invoice from the received quantities, GST worked out, sent on WhatsApp and into their accounts software.
+6. Shop account: balance, due date, payments.` },
+ { id: 'pr-colours', folder: 'Product', order: 1, title: 'Wire and tape colours', body: `Several colours of one wire or tape are ONE line: "1 sq mm Wire (Colours: Red 5, Yellow 2, Black 3) – 10 Rolls".
+Shops choose in My Shop → Wire & tape colours: one item with a colour-wise count, or a separate item per colour. Stock shows the count by colour. Wire roll length (default 90 m) converts rolls to metres.` },
+];
+
 const A = {
   async pwWa() { const wa = ph10($('pw-wa').value); try { await F.setDoc(F.doc(db, 'cfg', 'support'), { wa, at: F.serverTimestamp() }, { merge: true }); D.support = { wa }; toast('Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
   async pwGive(v) { const [rid, code] = String(v).split('|'), r = (D.reclaim || []).find(x => x.id === rid), z = D.shops.find(x => x.id === code); if (!r || !z) return;
@@ -407,7 +476,7 @@ const A = {
       ${(() => { const t = vrR(r); return row('Route', t.route) + row('Working days', t.work) + row('Off day', t.off) + row('Contact on Sunday / off day', t.sun) + row('Ordering', t.order); })()}${row('Orders a week', r.times)}${row('Cut-off', r.cut)}${row('Visit days', vrDays(r.visit))}${row('Delivery', vrR(r).deliv)}${row('Delivered by', vrR(r).dby)}${row('Delivery after (days)', r.lead)}${row('Minimum order ₹', r.min)}${row('Credit days', r.credit)}${row('Salesmen', r.sales)}
       ${(() => { const l = sy.rel; if (!l) return ''; const PL = { now: 'Will add in the app', send: 'Will send (PDF / Excel)', later: 'Later', no: 'No' }, AP = { yes: 'Will install', demo: 'Wants a demo first', later: 'Later' };
         return '<tr><td colspan="2"><b>🤝 With ' + esc(byName(x.by) || x.by || 'us') + '</b></td></tr>' + row('Our rating', l.rate ? '★'.repeat(l.rate) + '☆'.repeat(5 - l.rate) + ' (' + l.rate + '/5)' : '') + row('Could be better', l.say) + row('Dealing since', l.since) + row('Our purchase / month', l.vol ? '₹' + (+l.vol).toLocaleString('en-IN') : '') + row('Orders / month', l.ord) + row('Main items', l.items) + row('Stock they recommend (min)', (l.rec || []).map(r => r.i + (r.q ? ' – ' + r.q + ' ' + (r.u || '') : '')).join('; ')) + row('Price list', [PL[l.pl], l.plink].filter(Boolean).join(' – ')) + row('Additional discount', l.add) + row('CD', l.cd) + row('Schemes', l.sch) + row('App', AP[l.app]); })()}
-      ${row('Accounting software', [sy.acct, sy.other, sy.years ? sy.years + ' yr' : ''].filter(Boolean).join(' · '))}${row('Order app', [sy.app, sy.appname].filter(Boolean).join(' – '))}${row('Price list', (sy.plist || []).join(', '))}${row('Other products', x.otherp)}${row('Notes', x.notes)}${row('For', x.by)}</table>
+      ${row('Accounting software', [sy.acct, sy.other, sy.ver, sy.years ? sy.years + ' yr' : '', sy.host].filter(Boolean).join(' · '))}${row('Software support', [sy.sup, sy.supph].filter(Boolean).join(' '))}${row('Can give out', (sy.exp || []).join(', '))}${row('Own software', [sy.own, [sy.itn, sy.itp].filter(Boolean).join(' '), sy.tech, sy.link ? 'link: ' + sy.link : ''].filter(Boolean).join(' · '))}${row('Order app', [sy.app, sy.appname].filter(Boolean).join(' – '))}${row('Price list', (sy.plist || []).join(', '))}${row('Other products', x.otherp)}${row('Notes', x.notes)}${row('For', x.by)}</table>
       <h3 style="margin-top:12px">Products</h3>${grp || '<div class="mu">–</div>'}
       ${(((x.sys || {}).rel || {}).rec || []).length ? `<button class="btn bo" style="width:100%;margin-top:10px" data-a="vrRec" data-i="${esc(x.id)}">📦 ${x.vrec ? 'Send again' : 'Send'} ${x.sys.rel.rec.length} stock suggestions to ${esc(vrShopOf(x.by) || 'the shop')}'s LO Connect${x.vrec ? ' ✓' : ''}</button>` : ''}
       ${x.code ? `<div class="card"><b>Access code ${esc(fmtCode(x.code))}</b><div class="mu">Made from this form. When the vendor types it in ListOut Vendors, the business is filled from this form.</div><div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${cbtn(x)}</div></div>` : `<button class="btn bp" style="width:100%;margin-top:10px" data-a="vrCode" data-i="${esc(x.id)}">🔑 Make access code and send on WhatsApp</button>`}`);
@@ -655,6 +724,22 @@ function rtPick() {
     .sort((a, b) => String(a.next || '9').localeCompare(String(b.next || '9'))).slice(0, 60);
 }
 Object.assign(A, {
+  resOpen(id) { const r = (D.res || []).find(x => x.id === id) || {};
+    sheet(r.id ? 'Edit document' : 'New document', `<label for="rs-f">Folder</label><input id="rs-f" value="${esc(r.folder || '')}" list="rs-fl"><datalist id="rs-fl">${[...new Set((D.res || []).map(x => x.folder).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+      <label for="rs-t">Title</label><input id="rs-t" value="${esc(r.title || '')}"><label for="rs-b">Text</label><textarea id="rs-b" rows="12">${esc(r.body || '')}</textarea>
+      <label for="rs-l">Link (optional)</label><input id="rs-l" value="${esc(r.link || '')}" placeholder="https://…"><label for="rs-o">Order in folder</label><input id="rs-o" type="number" value="${esc(r.order || '')}">
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="rs-h" ${r.hide ? 'checked' : ''} style="width:auto">Hide from the Field app</label>
+      <div class="row" style="gap:8px;margin-top:12px">${r.id ? `<button class="btn bo" data-a="resDel" data-i="${esc(r.id)}">Delete</button>` : ''}<button class="btn bp" style="flex:1" data-a="resSave" data-i="${esc(r.id || '')}">Save</button></div>`); },
+  async resSave(id) { const m = [...document.querySelectorAll('.modal')].pop(), o = { folder: val(m, 'rs-f') || 'Other', title: val(m, 'rs-t'), body: (m.querySelector('#rs-b') || {}).value || '', link: val(m, 'rs-l'), order: +val(m, 'rs-o') || 0, hide: !!(m.querySelector('#rs-h') || {}).checked, upd: F.serverTimestamp() };
+    if (!o.title) { toast('Type a title'); return; } if (o.link && !/^https:\/\//.test(o.link)) { toast('The link must start with https://'); return; }
+    try { if (id) await F.setDoc(F.doc(db, 'fres', id), o, { merge: true }); else await F.addDoc(F.collection(db, 'fres'), o); closeTop(); await load(); draw(); toast('Saved'); }
+    catch (e) { toast('Not saved: ' + (e.code || e.message) + (/perm/i.test(String(e.code)) ? ' – publish the new Firestore rules' : '')); } },
+  async resDel(id) { if (!confirm('Delete this document?')) return; try { await F.deleteDoc(F.doc(db, 'fres', id)); closeTop(); await load(); draw(); toast('Deleted'); } catch (e) { toast('Not deleted: ' + (e.code || e.message)); } },
+  async resSeed() { const have = new Set((D.res || []).map(r => r.id)); let n = 0;
+    try { for (const r of RES_BASE) { if (have.has(r.id)) continue; const { id, ...o } = r; await F.setDoc(F.doc(db, 'fres', id), Object.assign(o, { upd: F.serverTimestamp() })); n++; }
+      await load(); draw(); toast(n ? n + ' documents added' : 'All baseline documents are already here'); }
+    catch (e) { toast('Not saved: ' + (e.code || e.message) + (/perm/i.test(String(e.code)) ? ' – publish the new Firestore rules' : '')); } },
+
   msub(k) { MS = k; Q = ''; draw(); },
   rtOpen(id) {
     const r = (D.rt || []).find(x => x.id === id); RT = r ? JSON.parse(JSON.stringify(r)) : { fm: '', date: today(), name: '', area: '', note: '', stops: [] }; RT.stops = RT.stops || [];
