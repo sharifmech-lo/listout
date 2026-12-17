@@ -248,6 +248,11 @@ main{padding:12px;max-width:680px;margin:0 auto}
    <div><label for="s-gstMode">GST on quotes</label><select id="s-gstMode"><option value="none">Don't show GST</option><option value="incl">Rates include GST</option><option value="add">Add GST on top</option></select></div>
    <div><label for="s-gst">Default GST %</label><input id="s-gst" type="number" inputmode="decimal" min="0" max="28"></div>
   </div>
+  <div class="g2">
+   <div><label for="s-colMode">Wire &amp; tape colours</label><select id="s-colMode"><option value="">One item, colour-wise qty</option><option value="split">A separate item for each colour</option></select></div>
+   <div><label for="s-rollM">Wire roll length (m)</label><input id="s-rollM" type="number" inputmode="decimal" min="1" placeholder="90"></div>
+  </div>
+  <div class="mu" style="font-size:12px;margin-top:4px">One item: a list with Red 5, Yellow 2, Black 3 comes as one line of 10 (one line credit); stock shows the colours under it. Separate: each colour is its own item, line and stock. Roll length is used when a list asks for rolls and you keep wire in metres.</div>
   <button class="btn bo bb" style="margin-top:12px" data-a="locFind">📍 Find my shop by location</button>
   <div class="prog" id="loc-prog"></div><div id="loc-res"></div>
   <details class="note-box" style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:var(--muted);padding:6px 0">Note at the end of every quote (tap to open)</summary><textarea id="s-note" aria-label="Note at the end of every quote" style="min-height:90px;margin-top:4px" placeholder="Prices valid for 3 days. Free delivery within 5 km."></textarea></details>
@@ -781,14 +786,34 @@ function linkAll() { S.e.forEach(e => { if (!e.cid || !getCon(e.cid)) { const be
 
 /* ---------- enquiries ---------- */
 let openId = null, fStatus = 'all';
+// Colours from ListOut (owner, 18 Dec 2026): "Wire 1 sq mm (Colours: Red 5, Yellow 2, Black 3)" is one line of 10 with
+// it.cq = { Red: 5, Yellow: 2, Black: 3 }. A shop that keeps each colour as its own item (My Shop → Wire & tape colours:
+// separate) gets one line per colour instead: "Wire 1 sq mm [Red]" 5, and so on.
+function lcColIn(items) {
+  const out = [];
+  items.forEach(x => {
+    let name = String(x.name || ''), cq = x.cq && typeof x.cq === 'object' ? Object.assign({}, x.cq) : null;
+    const m = name.match(/\s*\(Colou?rs?:\s*([^)]*)\)/i);
+    if (m) { name = (name.slice(0, m.index) + name.slice(m.index + m[0].length)).replace(/\s{2,}/g, ' ').trim(); cq = cq || {};
+      m[1].split(/[,;]/).forEach(p => { const t = p.trim().match(/^(.*?)\s*[:=x×-]?\s*(\d+(?:\.\d+)?)$/); if (t && t[1]) cq[t[1].trim()] = num(t[2]); }); }
+    const E = cq ? Object.entries(cq).filter(([, q]) => num(q) > 0) : [];
+    if (!E.length) { out.push(Object.assign({}, x, { name }, { cq: undefined })); return; }
+    if (shop.colMode === 'split') { E.forEach(([c, q]) => out.push(Object.assign({}, x, { name: name + ' [' + c + ']', qty: num(q), cq: undefined }))); return; }
+    const tot = E.reduce((a, [, q]) => a + num(q), 0);
+    out.push(Object.assign({}, x, { name, qty: num(x.qty) || tot, cq: Object.fromEntries(E.map(([c, q]) => [c, num(q)])) }));
+  });
+  return out;
+}
+// colour break-up in stock units (a roll of 90 m kept in metres: Red 5 rolls = Red 450 m)
+function lcCqStk(it, qty) { const E = cqE(it); if (!E.length || Math.abs(cqSum(it) - num(qty)) > 1e-9) return null; const f = it.sc ? (num(it.f) || 1) : 1; return Object.fromEntries(E.map(([c, q]) => [c, r2(num(q) * f)])); }
 function addEnquiry(d, source) {
-  const items = (d.items || []).filter(x => x && String(x.name || '').trim());
+  const items = lcColIn((d.items || []).filter(x => x && String(x.name || '').trim()));
   if (!items.length) throw new Error('empty');
   if (d.docNo) { const dup = S.e.find(e => e.docNo === d.docNo && e.items.length === items.length); if (dup) return dup; }
   const e = fixEnq({
     id: uid(), received: Date.now(), source: source || 'text', docNo: d.docNo || '', from: d.from || '', fromPhone: ph10(d.fromPhone),
     customer: d.customer || '', phone: d.phone || '', site: d.site || '', status: 'new', disc: 0, quoteNo: '',
-    items: items.map(x => ({ name: String(x.name).trim(), size: x.size || '', brand: x.brand || '', qty: num(x.qty), unit: normUnit(x.unit), price: '', gst: '', avail: true, matched: null, note: x.note || '' }))
+    items: items.map(x => ({ name: String(x.name).trim(), size: x.size || '', brand: x.brand || '', qty: num(x.qty), unit: normUnit(x.unit), price: '', gst: '', avail: true, matched: null, note: x.note || '', ...(x.cq ? { cq: x.cq } : {}) }))
   });
   autoFill(e, false); linkContact(e); S.e.unshift(e); save('e', e); return e;
 }
@@ -1291,7 +1316,7 @@ function renderSug() {
 }
 
 /* ---------- shop ---------- */
-const SF = ['name', 'phone', 'place', 'address', 'gstin', 'prefix', 'poPrefix', 'gstMode', 'gst', 'note'];
+const SF = ['name', 'phone', 'place', 'address', 'gstin', 'prefix', 'poPrefix', 'gstMode', 'gst', 'note', 'colMode', 'rollM'];
 function renderShop() { $('h-shop').textContent = shop.name || 'LO Connect'; $('h-sub').textContent = shop.place || 'Lists from ListOut → quotations'; SF.forEach(k => { $('s-' + k).value = shop[k] == null ? '' : shop[k]; }); }
 function renderAll() { renderShop(); renderPrices(); renderEnqs(); renderOrders(); renderContacts(); if (openId) renderEnq(); if (openPo) renderPo(); }
 
@@ -1705,7 +1730,7 @@ function guessF(liUnit, r) {
   if (pk && !/box|pkt|pack/i.test(liUnit || '') && su === 'Box') return 1 / pk;  // list says pieces, shop sells boxes
   if (su === 'Mtr' && m) return num(m[1]);
   if (su === 'Mtr' && /length/i.test(liUnit)) return 3;
-  if (su === 'Mtr' && /roll|coil/i.test(liUnit)) return 90;
+  if (su === 'Mtr' && /roll|coil/i.test(liUnit)) return num(shop.rollM) || 90;
   return 1;
 }
 const enqKind = e => e.kind === 'order' ? 'order' : e.kind === 'return' ? 'return' : 'rfq';
@@ -3535,14 +3560,14 @@ function mvPut(mv) {   // add or replace one movement; an empty one is removed
 // bills take stock out
 function stockFromBill(e, k, no) {
   if (k === 'est') return;
-  const lines = e.items.filter(it => it.avail && it.price !== '' && num(it.qty) > 0).map(it => ({ k: skKey(it), qty: r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name }));
+  const lines = e.items.filter(it => it.avail && it.price !== '' && num(it.qty) > 0).map(it => { const cq = lcCqStk(it, it.qty); return { k: skKey(it), qty: r2(num(it.qty) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name, ...(cq ? { cq } : {}) }; });
   mvPut({ id: 'b-' + no.replace(/[^A-Za-z0-9-]/g, ''), type: 'out', date: todayISO(), ref: no + (e.customer ? ' · ' + e.customer : ''), lines });
 }
 { const _bp = billPdf; billPdf = async function (e, k, opt) { const r = await _bp.apply(this, arguments); const b = BILLS[k]; if (e[b.f]) stockFromBill(e, k, e[b.f]); return r; }; }
 // purchase orders bring stock in as items are received
 function stockFromPo(o) {
   if (!o || o.status === 'cancelled') { if (o) mvPut({ id: 'po-' + o.id, type: 'po', lines: [] }); return; }
-  const lines = (o.items || []).filter(it => num(it.recv) > 0).map(it => ({ k: skKey(it), qty: r2(num(it.recv) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name }));
+  const lines = (o.items || []).filter(it => num(it.recv) > 0).map(it => { const cq = lcCqStk(it, it.recv); return { k: skKey(it), qty: r2(num(it.recv) * (it.sc ? (num(it.f) || 1) : 1)), name: it.sc ? '' : it.name, ...(cq ? { cq } : {}) }; });
   const v = getSup(o.sid);
   mvPut({ id: 'po-' + o.id, type: 'po', date: todayISO(), ref: (o.no || 'PO') + (v ? ' · ' + v.name : ''), lines });
 }
@@ -3915,12 +3940,16 @@ async function skOpening(file) {
     renderStock();
   } catch (e) { pr.textContent = 'Could not read that file.'; }
 }
+// stock by colour under one item: bills and received orders that carry a colour break-up move each colour too
+function skColMap(k) { const m = {}; S.k.forEach(v => (v.lines || []).forEach(l => { if (l.k !== k || !l.cq) return; const s = v.type === 'out' || v.type === 'pret' ? -1 : 1; Object.entries(l.cq).forEach(([c, q]) => { m[c] = r2((m[c] || 0) + s * num(q)); }); })); return m; }
+function skColHtml(k) { const E = Object.entries(skColMap(k)).filter(([, q]) => q); if (!E.length) return '';
+  return `<div class="h" style="margin-top:12px">By colour</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${E.map(([c, q]) => `<span style="display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:700"><span style="width:11px;height:11px;border-radius:50%;border:1px solid #94a3b8;background:${CQ_DOT[c] || '#cbd5e1'}"></span>${esc(c)} <span class="${q < 0 ? 'sk-neg' : ''}">${esc(q)}</span></span>`).join('')}</div><div class="mu" style="font-size:12px;margin-top:4px">Only bills and orders that had a colour break-up are counted here; the total above is the item's stock.</div>`; }
 function skItemSheet(k) {
   skOpen = k; const m = stockMap(), q = m.get(k) || 0; let bal = 0;
   const led = S.k.slice().filter(v => (v.lines || []).some(l => l.k === k)).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.type === 'open' ? -1 : 1))
     .map(v => { const l = v.lines.filter(x => x.k === k).reduce((s, x) => s + num(x.qty), 0) * (v.type === 'out' ? -1 : 1); bal = r2(bal + l); return { v, l, bal }; }).reverse();
   accForm(skName(k), `<div class="mu">${esc(skUnit(k))}${SCX.get(k) ? ' · #' + esc(k) : ''}</div>
-   <div class="sk-kpi"><div><b class="${q < 0 ? 'sk-neg' : ''}">${esc(q)}</b><span>in stock</span></div><div><b>${esc(num(SKL[k]) || '—')}</b><span>low-stock level</span></div><div><b>${led.length}</b><span>movements</span></div></div>
+   <div class="sk-kpi"><div><b class="${q < 0 ? 'sk-neg' : ''}">${esc(q)}</b><span>in stock</span></div><div><b>${esc(num(SKL[k]) || '—')}</b><span>low-stock level</span></div><div><b>${led.length}</b><span>movements</span></div></div>${skColHtml(k)}
    <label for="sk-min">Low-stock level (alert when stock is at or below)</label><input id="sk-min" type="number" inputmode="decimal" min="0" value="${esc(SKL[k] || '')}">
    <div class="g2" style="margin-top:10px"><button class="btn bo" data-a="skAdj" data-i="${esc(k)}">Adjust this item</button><button class="btn bo" data-a="skIn" data-i="${esc(k)}">Stock in</button></div>
    <div class="h" style="margin-top:12px">Item ledger</div>

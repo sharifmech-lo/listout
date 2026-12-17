@@ -5392,21 +5392,34 @@ function tpCollectEntries() {
  _tpLines.forEach((l, i) => { const st0 = out.length; tpCollectLine(l, i, out); tpDecorate(l, out.slice(st0)); });
  return out;
 }
+// Colours (owner, 18 Dec 2026): wires and insulation tape in several colours make ONE line – the total quantity,
+// with the colour break-up kept in cq and written in the name as "(Colours: Red 5, Yellow 2, Black 3)" so it travels
+// in WhatsApp text, PDFs and codes. One colour only stays as before: "… [Red]". LO Connect reads the break-up back.
+function lxColLine(base, cols) {
+ const E = Object.entries(cols || {}).filter(([, q]) => q > 0); if (!E.length) return null;
+ const qty = E.reduce((a, [, q]) => a + q, 0);
+ if (E.length === 1) return { name: `${base} [${E[0][0]}]`.replace(/\s{2,}/g, ' '), qty };
+ const cq = {}; E.forEach(([c, q]) => { cq[c] = q; });
+ return { name: `${base} (Colours: ${E.map(([c, q]) => c + ' ' + q).join(', ')})`.replace(/\s{2,}/g, ' '), qty, cq };
+}
 function tpCollectLine(l, i, out) {
   if (l.def.header || !tpVisible(l)) return;
   const d = l.def;
   if (d.wireGrid) {
    const vv = (d.varieties[l.brand] || [])[l.variety || 0];
    const unit = l.pack.startsWith('Loose') ? 'Meters' : `Rolls (${l.pack.replace(' Roll','')})`;
-   Object.entries(l.grid).forEach(([sz, cols]) => Object.entries(cols).forEach(([c, q]) => {
-    if (q > 0) out.push({ name: `Wire ${sz} – ${vv ? `${vv.v} ${vv.ins} (Class ${vv.cls})` : ''} [${c}]`, brand: l.brand, size: sz, qty: q, unit });
-   }));
+   Object.entries(l.grid).forEach(([sz, cols]) => { const e = lxColLine(`Wire ${sz} – ${vv ? `${vv.v} ${vv.ins} (Class ${vv.cls})` : ''}`, cols); if (e) out.push({ ...e, brand: l.brand, size: sz, unit }); });
    return;
   }
   if (d.sizeBlock) { out.push(...sbCollect(l)); return; }
   if (d.dbRows) { l.rows.forEach(r => { if (r.qty > 0) out.push({ name: r.type, brand: r.brand, size: r.ways, qty: r.qty, unit: 'Nos' }); }); return; }
   if (d.matrix) { Object.entries(l.mq).forEach(([k, q]) => { if (!(q > 0)) return; const [r, c] = k.split('|'); const tag = l.opt ? ` [${l.opt}]` : ''; if (d.rowInName) out.push({ name: `${d.name} ${r}${tag}`, brand: l.brand || '', size: c + (d.colSuffix || ''), qty: q, unit: tpUnit(l) }); else out.push({ name: `${d.name} [${c}]${tag}`, brand: l.brand || '', size: r, qty: q, unit: tpUnit(l) }); }); return; }
   if (tpIsTypeMx(d)) { Object.entries(l.tq).forEach(([k, q]) => { if (!(q > 0)) return; const [sp, v] = k.split('|'); out.push({ name: d.optAsName ? v : `${d.name} [${v}]`, brand: d.useSwitchBrand ? tpSwBrandLabel(l) : (l.brand || ''), size: sp === 'Standard' ? '-' : sp, qty: q, unit: tpUnit(l) }); }); return; }
+  if (tpIsGrid(d) && d.specLabel === 'Colour') {
+   const e = lxColLine(d.name + (l.opt ? ` [${l.opt}]` : ''), l.gq);
+   if (e) out.push({ ...e, brand: d.useSwitchBrand ? tpSwBrandLabel(l) : (l.brand || ''), size: '-', unit: tpUnit(l) });
+   return;
+  }
   if (tpIsGrid(d)) {
    Object.entries(l.gq).forEach(([sp, q]) => {
     if (!(q > 0)) return;
@@ -5842,9 +5855,7 @@ async function cwAdd() {
  const need = Object.entries(_cw.grid).find(([sz, cols]) => !cwPack(sz) && Object.values(cols).some(q => q > 0));
  if (need) { toast('Choose the packing for ' + need[0] + ' (e.g. 100 m or 50 m)'); return; }
  const out = [];
- Object.entries(_cw.grid).forEach(([sz, cols]) => Object.entries(cols).forEach(([c, q]) => {
-  if (q > 0) out.push({ name: `Wire ${sz} – ${vv ? `${vv.v} ${vv.ins} (Class ${vv.cls})` : ''} [${c}]`, brand: _cw.brand, size: sz, qty: q, unit: cwUnit(cwPack(sz)) });
- }));
+ Object.entries(_cw.grid).forEach(([sz, cols]) => { const e = lxColLine(`Wire ${sz} – ${vv ? `${vv.v} ${vv.ins} (Class ${vv.cls})` : ''}`, cols); if (e) out.push({ ...e, brand: _cw.brand, size: sz, unit: cwUnit(cwPack(sz)) }); });
  const n = out.length;
  if (!n) { toast('Enter quantity under a colour first'); return; }
  if (!(await lxPutEntries(out, 'These wires'))) return;
