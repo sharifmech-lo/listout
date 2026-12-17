@@ -14188,6 +14188,61 @@ const _lcLink56 = lcLink;
 // only ever the short link (#e=ABCD2345). If LO Connect cannot be reached, no link at all: the shop can paste the WhatsApp text itself.
 lcLink = function () { const id = lxShortLink('e', lcPayload()); return id ? LX_CONNECT_URL + '#e=' + id : ''; };
 lcLinkText = function () { const u = lcLink(); return u ? '🔗 ListOut: ' + u : ''; };
+/* 🔳 List code + QR on every list file (17 Dec 2026): each PDF / image gets the list's short code (e.g. ABCD-2345) and a QR.
+   In LO Connect: scan the QR or type the code → the list opens with all its items. The code is the same short link
+   (#e=CODE in links/) the WhatsApp message already carries. Quotations and other files are not touched. */
+let LX_STAMP = null, _lxQRL = null;
+const lxLoadQR = () => _lxQRL || (_lxQRL = new Promise((res, rej) => { if (window.qrcode) return res(); const s = document.createElement('script'); s.src = 'lib/qrcode.js'; s.onload = res; s.onerror = () => { _lxQRL = null; rej(); }; document.head.appendChild(s); }));
+const lxCodeFmt = c => String(c || '').slice(0, 4) + '-' + String(c || '').slice(4);
+async function lxStampPrep() {
+  try { await Promise.race([lxFb(), new Promise((_, r) => setTimeout(r, 4000))]); await lxLoadQR(); } catch (e) { return null; }
+  const id = lxShortLink('e', lcPayload()); if (!id) return null;
+  const q = window.qrcode(0, 'M'); q.addData(LX_CONNECT_URL + '#e=' + id); q.make();
+  return { id, q };
+}
+// PDF: a white box with the QR and the code in the top-right corner of every page (inside the dark header band)
+function lxStampPdfOps(W, H) {
+  const st = LX_STAMP; if (!st) return '';
+  const mini = W < 400, sz = mini ? 36 : 42, x = mini ? W - 6 - sz - 4 : 382, y = H - (mini ? 6 : 23) - sz - 4, n = st.q.getModuleCount(), m = sz / (n + 2);
+  let o = `q 1 1 1 rg ${x} ${y} ${sz + 4} ${sz + 4} re f 0 0 0 rg`;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (st.q.isDark(r, c)) o += ` ${(x + 2 + (c + 1) * m).toFixed(2)} ${(y + 2 + sz - (r + 2) * m).toFixed(2)} ${(m + 0.05).toFixed(2)} ${(m + 0.05).toFixed(2)} re`;
+  o += ' f Q\n';
+  // the code in words, under the footer line
+  o += mini ? `q 0.06 0.09 0.16 rg BT /F2 7 Tf ${W - 112} 12 Td (List code: ${lxCodeFmt(st.id)}) Tj ET Q\n`
+    : `q 0.06 0.09 0.16 rg BT /F2 8 Tf 36 14 Td (List code: ${lxCodeFmt(st.id)}  -  shop: scan the QR or type this code in LO Connect) Tj ET Q\n`;
+  return o;
+}
+{ const _wm = pdfWatermark; pdfWatermark = function (W, H, WMID) { return _wm.apply(this, arguments) + lxStampPdfOps(W, H); }; }
+// images (and PDFs made from images): a strip under the list with the QR, the code and how to use it
+function lxStampCanvas(cv) {
+  const st = LX_STAMP; if (!st || !cv) return cv;
+  const k = cv.width / 600, hS = Math.round(120 * k), o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height + hS;
+  const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(cv, 0, 0);
+  g.fillStyle = '#f3f5fb'; g.fillRect(0, cv.height, o.width, hS); g.fillStyle = '#f97316'; g.fillRect(0, cv.height, o.width, Math.max(2, 3 * k));
+  const n = st.q.getModuleCount(), qs = Math.round(96 * k), m = qs / (n + 2), qx = Math.round(14 * k), qy = cv.height + Math.round(12 * k);
+  g.fillStyle = '#fff'; g.fillRect(qx, qy, qs, qs); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (st.q.isDark(r, c)) g.fillRect(qx + (c + 1) * m, qy + (r + 1) * m, Math.ceil(m), Math.ceil(m));
+  const tx = qx + qs + Math.round(16 * k); g.fillStyle = '#13204a';
+  g.font = `800 ${Math.round(26 * k)}px Inter, Arial, sans-serif`; g.fillText('List code: ' + lxCodeFmt(st.id), tx, qy + Math.round(34 * k));
+  g.font = `600 ${Math.round(15 * k)}px Inter, Arial, sans-serif`; g.fillStyle = '#5a6788';
+  g.fillText('Shop: scan this QR or type the code in LO Connect', tx, qy + Math.round(62 * k));
+  g.fillText('to open the full list with every item.', tx, qy + Math.round(82 * k));
+  return o;
+}
+{ const _cp = canvasesToPdfBlob; canvasesToPdfBlob = function (cvs, PW) { if (LX_STAMP && cvs && cvs.length) { cvs = cvs.slice(); cvs[cvs.length - 1] = lxStampCanvas(cvs[cvs.length - 1]); } return _cp.call(this, cvs, PW); }; }
+async function lxStampBlob(b) {
+  if (!LX_STAMP || !b) return b;
+  try { const im = await createImageBitmap(b), cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0);
+    const o = lxStampCanvas(cv); return await new Promise(r => o.toBlob(r, 'image/png')); } catch (e) { return b; }
+}
+{ const _cb = coBuildFiles; coBuildFiles = async function (fmt) {
+  LX_STAMP = await lxStampPrep();
+  try { const files = await _cb.apply(this, arguments);
+    if (LX_STAMP && fmt !== 'pdf' && files && files.length) { const last = files[files.length - 1]; if (/\.png$/i.test(last.name)) last.blob = await lxStampBlob(last.blob); }
+    return files;
+  } finally { LX_STAMP = null; }
+}; }
+
 // which saved shops are on LO Connect (looked up by WhatsApp number, refreshed once a day)
 async function lxShopCodes(force) {
  let fb; try { fb = await lxFb(); } catch (e) { return; }
