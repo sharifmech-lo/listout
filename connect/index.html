@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1815">
+<meta name="lo-build" content="20261217-1830">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1744,7 +1744,8 @@ renderEnq = function () {
    ${SC.length ? '' : `<div class="mu" style="margin-top:6px;color:var(--rd)">Price list not imported yet – Prices tab → Import price list.</div>`}`;
   const od = $('e-disc'); if (od) od.parentElement.remove();
   if (first) first.after(k); else body.prepend(k);
-  const tools = body.querySelector('[data-a="refill"]'); if (tools) { const g = tools.parentElement; if (!g.querySelector('[data-a="scExport"]')) { const b = document.createElement('button'); b.className = 'btn bo bs'; b.dataset.a = 'scExport'; b.textContent = 'SincA Excel'; g.appendChild(b); if (!g.querySelector('[data-a="tlOrder"]') && scMeta && scMeta.src === 'Tally') { const t = document.createElement('button'); t.className = 'btn bo bs'; t.dataset.a = 'tlOrder'; t.textContent = e.tally ? '✓ In Tally' : '➜ Tally'; g.appendChild(t); } g.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))'; } }
+  const tools = body.querySelector('[data-a="refill"]'); if (tools) { const g = tools.parentElement; if (!g.querySelector('[data-a="scExport"]')) { const b = document.createElement('button'); b.className = 'btn bo bs'; b.dataset.a = 'scExport'; b.textContent = 'SincA Excel'; g.appendChild(b);
+    { const o = document.createElement('button'); o.className = 'btn bo bs'; o.dataset.a = 'flOut'; o.textContent = e.lnk ? '✓ In To software' : '➜ Software (CSV)'; g.appendChild(o); } if (!g.querySelector('[data-a="tlOrder"]') && scMeta && scMeta.src === 'Tally') { const t = document.createElement('button'); t.className = 'btn bo bs'; t.dataset.a = 'tlOrder'; t.textContent = e.tally ? '✓ In Tally' : '➜ Tally'; g.appendChild(t); } g.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))'; } }
   const dfr = discFrac(e, calc(e).sub);
   e.items.forEach((it, i) => {
     const inp = $('r' + i); if (!inp) return; const card = inp.closest('.card'); const r = it.sc ? SCX.get(String(it.sc)) : null;
@@ -1798,7 +1799,9 @@ function renderScCard() {
    <div class="mu" style="margin:4px 0 8px">${SC.length ? `<b>${SC.length.toLocaleString('en-IN')}</b> items · imported ${esc(scMeta ? new Date(scMeta.at).toLocaleDateString('en-IN') : '')}${scMeta && scMeta.file ? ' · ' + esc(scMeta.file) : ''} · ${Object.keys(MAP).length} saved matches` : 'Import your item / price list from your billing software: SincA, Tally (XML), Busy, Marg, Vyapar or any Excel / CSV with item name and rate.'}</div>
    <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">Import price list<input type="file" id="sc-in" accept=".xlsx,.xls,.csv,.xml" hidden></label><button class="btn bo" data-a="scBrowse" ${SC.length ? '' : 'disabled'}>Search price list</button></div>
    <button class="btn bo bb" data-a="tlSync" style="margin-top:8px">⟳ Bring items, rates and stock from Tally (this PC)</button>
-   <div class="mu" style="font-size:12px;margin-top:4px"><a href="tally-agent.zip" download>⬇ LO Tally helper</a> <span>– once, on the Tally PC (steps inside).</span></div>
+   <button class="btn bo bb" data-a="flSync" style="margin-top:6px">📂 Bring from the LO Link folder (this PC)</button>
+   <label class="row" style="gap:8px;align-items:center;margin-top:6px;font-weight:600"><span style="flex:1">Bring by itself every 15 min (this PC)</span><select id="lk-auto" style="flex:0 0 auto;width:auto">${(m => `<option value="">Off</option><option value="tally"${m === 'tally' ? ' selected' : ''}>From Tally</option><option value="folder"${m === 'folder' ? ' selected' : ''}>From the folder</option>`)(ld('lc_link_auto', ''))}</select></label>
+   <div class="mu" style="font-size:12px;margin-top:4px"><a href="tally-agent.zip" download>⬇ LO Connect Link (Tally + folder helper)</a> <span>– once, on the PC with your billing software (steps inside).</span></div>
    ${plSwBox()}
    ${(() => { try { return accCan('costs'); } catch (e) { return true; } })() ? plCostBox() : ''}
    <div class="prog" id="sc-prog"></div>`;
@@ -1932,8 +1935,71 @@ Object.assign(A, {
     scBrowse() { scSheet('Search price list', '', null, null); },
   scExport() { scExport(); },
   tlSync() { tlSync(); },
-  tlOrder() { tlOrder(); }
+  tlOrder() { tlOrder(); },
+  flSync() { flSync(false); },
+  flOut() { flOut(); }
 });
+/* LO Connect Link folder (17 Dec 2026): for SincA, Busy, Marg, Vyapar or any software. The helper (tally-agent v2) keeps
+   C:\LO Link\From software (the shop's item / price / stock export – the newest file is taken) and
+   C:\LO Link\To software (each quotation / order sent from here, as CSV, ready to import into the software). */
+async function flSync(quiet) {
+  const pr = $('sc-prog'); if (pr && !quiet) pr.textContent = 'Looking in the LO Link folder…';
+  try {
+    const r = await fetch(TL + '/folder/file', { signal: AbortSignal.timeout(90000), targetAddressSpace: 'loopback' });
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (e) { } if (pr && !quiet) pr.textContent = m || 'No file in the folder yet.'; return false; }
+    const name = decodeURIComponent(r.headers.get('X-File-Name') || 'items.xlsx'), at = r.headers.get('X-File-Time') || '';
+    if (quiet && at && ld('lc_fold_at', '') === name + '|' + at) return false;          // nothing new since last time
+    const f = new File([await r.blob()], name);
+    await scImport(f); svl('lc_fold_at', name + '|' + at); return true;
+  } catch (e) { if (pr && !quiet) pr.textContent = tlDown.replace('LO Tally helper', 'LO Connect Link (LO Tally helper)'); if (!quiet) toast('LO Link helper not found'); return false; }
+}
+// a quotation / order as CSV lines for the shop's software: into "To software" through the helper, or downloaded
+function flCsv(e) {
+  const c = calc(e), dp = c.sub ? r2(c.disc / c.sub * 100) : 0, q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const kind = enqKind(e) === 'order' ? 'Sales Order' : 'Quotation';
+  // the same rates as "➜ Tally": the line rate in LO Connect includes GST, so Rate is without GST (Rate incl. GST beside it)
+  const rows = [['Type', 'No', 'Date', 'Party', 'Phone', 'Site', 'Through', 'Item code', 'Item', 'Qty', 'Unit', 'Rate', 'Rate incl. GST', 'Disc %', 'GST %', 'Amount (without GST)']];
+  e.items.filter(it => it.avail && it.price !== '').forEach(it => {
+    const r = it.sc && typeof SCX !== 'undefined' ? SCX.get(String(it.sc)) : null, f = num(it.f) || 1, tx = r ? taxOf(r) : num(it.gst), qty = r ? r2(num(it.qty) * f) : num(it.qty);
+    const inc = r2(num(it.price) / f), ex = r2(inc / (1 + (tx || 0) / 100));
+    rows.push([kind, e.quoteNo || '', todayISO(), e.customer || e.from || '', ph10(e.phone || e.custCall || e.fromPhone || ''), e.site || '', e.from || '', r ? (r.code || r.id || '') : '', r ? r.name : liName(it), qty, r ? r.unit : (it.unit || ''), ex, inc, dp, tx || '', r2(qty * ex * (1 - dp / 100))]);
+  });
+  return rows.map(a => a.map(q).join(',')).join('\r\n');
+}
+async function flOut() {
+  const e = getEnq(openId); if (!e) return;
+  if (!e.items.some(it => it.avail && it.price !== '')) { toast('No priced items'); return; }
+  ensureQNo(e); save('e', e);
+  const csv = flCsv(e), name = (enqKind(e) === 'order' ? 'Sales Order ' : 'Quotation ') + (e.quoteNo || '') + ' ' + (e.customer || e.from || '');
+  try {
+    const r = await fetch(TL + '/folder/out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, csv }), signal: AbortSignal.timeout(20000), targetAddressSpace: 'loopback' });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Error');
+    e.lnk = { at: Date.now(), file: j.files[0] }; save('e', e); renderEnq(); toast('In ' + j.folder + ': ' + j.files[0]);
+  } catch (er) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = name.replace(/[^\w .-]+/g, ' ').trim() + '.csv'; a.click();
+    toast('LO Link helper not on this PC – the CSV is downloaded; import it into your software');
+  }
+}
+// bring by itself every 15 minutes while LO Connect is open on the shop PC (this PC only)
+let _lkT = null, _lkH = '';
+function lkStart() {
+  clearInterval(_lkT); const m = ld('lc_link_auto', '');
+  if (!m) return;
+  const run = async () => {
+    if (document.hidden && m === 'tally') { /* still runs in the background tab */ }
+    try {
+      if (m === 'folder') { if (await flSync(true)) toast('Rates and stock updated from the LO Link folder'); return; }
+      const st = JSON.parse(await tlFetch('/status')); if (!st.ok) return;
+      const xml = await tlFetch('/items'); let h = 0; for (let i = 0; i < xml.length; i += 7) h = (h * 31 + xml.charCodeAt(i)) | 0; h = xml.length + ':' + h;
+      if (h === (_lkH || ld('lc_tally_h', ''))) return;
+      const out = plTallyXml(xml); if (!out.length) return;
+      await plSave(out, 'Tally' + (st.company ? ' – ' + st.company : ''), 'Tally'); _lkH = h; svl('lc_tally_h', h); svl('lc_tally_at', Date.now()); toast('Rates and stock updated from Tally');
+    } catch (e) { }
+  };
+  setTimeout(run, 20000); _lkT = setInterval(run, 15 * 60000);
+}
+document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'lk-auto') { svl('lc_link_auto', ev.target.value); lkStart(); toast(ev.target.value ? 'Every 15 minutes on this PC, from ' + (ev.target.value === 'tally' ? 'Tally' : 'the LO Link folder') : 'Off'); } });
+setTimeout(lkStart, 3000);
 /* Tally on this PC (15 Dec 2026): the LO Tally helper (connect/tally-agent) runs beside Tally on the shop PC.
    ⟳ Tally brings every stock item with its selling rate, cost, GST, HSN and closing stock; ➜ Tally makes the order a Sales Order in Tally,
    where the bill and its number are made. */
@@ -3604,7 +3670,8 @@ async function erpState() {
   const _r = renderScCard; renderScCard = function () {
     _r.apply(this, arguments); const c = $('sc-card'); if (!c || !fromErp()) return;
     const imp = $('sc-in'); if (imp && imp.closest('label')) imp.closest('label').remove();
-    c.querySelectorAll('[data-a="tlSync"], a[href="tally-agent.zip"]').forEach(x => (x.closest('.mu') || x).remove());
+    c.querySelectorAll('[data-a="tlSync"], [data-a="flSync"], a[href="tally-agent.zip"]').forEach(x => (x.closest('.mu') || x).remove());
+    { const la = $('lk-auto'); if (la && la.closest('label')) la.closest('label').remove(); }
     const ev = $('sc-every'); if (ev && ev.closest('.row')) ev.closest('.row').remove();
     c.querySelectorAll('.alert, .late').forEach(x => x.remove());
     const sw = $('pl-sw'); if (sw && sw.parentElement) sw.parentElement.remove();

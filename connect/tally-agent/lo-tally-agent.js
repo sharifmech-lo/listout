@@ -4,6 +4,7 @@
 //   GET  /status          – is Tally running, which company
 //   GET  /items           – stock items with selling rate, cost, GST, HSN, unit and closing stock (Tally's own XML)
 //   POST /sales-order     – a confirmed LO Connect order becomes a Sales Order in Tally (the bill and its number are made in Tally)
+//   GET  /folder, /folder/file, POST /folder/out – the "LO Link" folder for any other software (17 Dec 2026)
 // Only LO Connect's own pages may call it, and only from this PC. Nothing is sent anywhere else.
 'use strict';
 const http = require('http');
@@ -18,6 +19,7 @@ const CFG = Object.assign({
   salesLedger: 'Sales',
   partyGroup: 'Sundry Debtors',
   cashParty: 'Cash',           // used when an order has no customer name
+  folder: 'C:\\LO Link',      // 17 Dec 2026: "From software" (item lists in) and "To software" (orders out)
   origins: ['https://sharifmech-lo.github.io', 'https://listout.co', 'http://localhost:8765', 'http://127.0.0.1:8765']
 }, (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); } catch (e) { return {}; } })());
 
@@ -42,6 +44,27 @@ async function status() {
 
 function itemsXml() {
   return `<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>Collection</TYPE><ID>LO Stock Items</ID></HEADER><BODY><DESC><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>${company()}</STATICVARIABLES><TDL><TDLMESSAGE><COLLECTION NAME="LO Stock Items" ISMODIFY="No"><TYPE>StockItem</TYPE><FETCH>Name, Parent, BaseUnits, ClosingBalance, StandardPriceList, StandardCostList, GSTDetails, LanguageName, PartNo</FETCH></COLLECTION></TDLMESSAGE></TDL></DESC></BODY></ENVELOPE>`;
+}
+
+/* Folder (17 Dec 2026): for SincA, Busy, Marg, Vyapar or any software – and for Tally too.
+   <folder>\From software : the shop saves its item / price / stock list here (Excel, CSV or Tally XML); LO Connect takes the newest.
+   <folder>\To software   : each quotation / order sent from LO Connect is written here as CSV (and Tally XML), ready to import. */
+const IN = () => path.join(CFG.folder, 'From software'), OUT = () => path.join(CFG.folder, 'To software');
+function folderReady() { try { fs.mkdirSync(IN(), { recursive: true }); fs.mkdirSync(OUT(), { recursive: true }); return true; } catch (e) { return false; } }
+function newest() {
+  if (!folderReady()) return null;
+  const L = fs.readdirSync(IN()).filter(f => /\.(xlsx|xls|csv|xml)$/i.test(f) && !/^~\$/.test(f))
+    .map(f => { const st = fs.statSync(path.join(IN(), f)); return { name: f, mtime: st.mtimeMs, size: st.size }; }).sort((a, b) => b.mtime - a.mtime);
+  return L[0] || null;
+}
+const safeName = s => String(s || 'LO Connect').replace(/[^\w .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'LO Connect';
+function writeOut(o) {
+  if (!folderReady()) throw new Error('Cannot make the folder ' + CFG.folder);
+  const base = safeName(o.name), done = [];
+  if (o.csv) { fs.writeFileSync(path.join(OUT(), base + '.csv'), '\ufeff' + String(o.csv), 'utf8'); done.push(base + '.csv'); }
+  if (o.xml) { fs.writeFileSync(path.join(OUT(), base + '.xml'), String(o.xml), 'utf8'); done.push(base + '.xml'); }
+  if (!done.length) throw new Error('Nothing to write');
+  return { ok: true, folder: OUT(), files: done };
 }
 
 // a party ledger for the customer (made once, under Sundry Debtors), then the Sales Order with every line
@@ -78,7 +101,13 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') { res.setHeader('Access-Control-Allow-Methods', 'GET, POST'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); res.writeHead(204); return res.end(); }
   try {
     const u = new URL(req.url, 'http://x');
-    if (u.pathname === '/status') return send(res, 200, await status());
+    if (u.pathname === '/status') { const st = await status(); const f = newest(); st.folder = CFG.folder; st.folderOk = folderReady(); st.file = f; st.v = 2; return send(res, 200, st); }
+    if (u.pathname === '/folder') return send(res, 200, { ok: folderReady(), folder: CFG.folder, file: newest() });
+    if (u.pathname === '/folder/file') { const f = newest(); if (!f) return send(res, 404, { error: 'No Excel, CSV or XML file in ' + IN() }); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(f.name), 'X-File-Time': String(f.mtime), 'Access-Control-Expose-Headers': 'X-File-Name, X-File-Time' }); return fs.createReadStream(path.join(IN(), f.name)).pipe(res); }
+    if (u.pathname === '/folder/out' && req.method === 'POST') {
+      let b = ''; for await (const c of req) { b += c; if (b.length > 5e6) throw new Error('Too big'); }
+      const r = writeOut(JSON.parse(b || '{}')); console.log(new Date().toLocaleTimeString(), 'Written to', r.folder, r.files.join(', ')); return send(res, 200, r);
+    }
     if (u.pathname === '/items') return send(res, 200, await tally(itemsXml()), 'text/xml; charset=utf-8');
     if (u.pathname === '/sales-order' && req.method === 'POST') {
       let b = ''; for await (const c of req) { b += c; if (b.length > 2e6) throw new Error('Too big'); }
@@ -86,4 +115,4 @@ http.createServer(async (req, res) => {
     }
     send(res, 404, { error: 'Not found' });
   } catch (e) { send(res, 500, { error: String(e && e.message || e) }); }
-}).listen(CFG.port, '127.0.0.1', () => console.log(`LO Connect ⇄ Tally is running on http://127.0.0.1:${CFG.port} (Tally at ${CFG.tally}). Keep this window open.`));
+}).listen(CFG.port, '127.0.0.1', () => { folderReady(); console.log(`LO Connect Link is running on http://127.0.0.1:${CFG.port}\n  Tally: ${CFG.tally}\n  Folder: ${IN()}  →  LO Connect\n          ${OUT()}  ←  LO Connect\nKeep this window open.`); });

@@ -5,5 +5,6 @@
   "voucherType": "Sales Order",
   "salesLedger": "Sales",
   "partyGroup": "Sundry Debtors",
-  "cashParty": "Cash"
+  "cashParty": "Cash",
+  "folder": "C:\\LO Link"
 }

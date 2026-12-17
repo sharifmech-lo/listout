@@ -1,4 +1,4 @@
-LO Connect ⇄ Tally  (LO Tally helper)
+LO Connect Link – Tally and folder  (LO Tally helper)
 =====================================
 
 What it does
@@ -28,3 +28,16 @@ config.json (change only if needed)
   "Start LO Tally.bat" തുറന്ന് ആ വിൻഡോ തുറന്നുവെക്കുക.
 - LO Connect (അതേ PC-യിൽ): വില → "⟳ Tally-ൽ നിന്ന് ഐറ്റം, റേറ്റ്, സ്റ്റോക്ക് എടുക്കുക".
   ലിസ്റ്റിൽ: ടൂളുകൾ → "➜ Tally-ലേക്ക്" – ഓർഡർ Tally-യിൽ Sales Order ആയി എത്തും. ബില്ലും നമ്പറും GST-യും Tally-യിൽ തന്നെ.
+
+Folder – for SincA, Busy, Marg, Vyapar or any software (17 Dec 2026)
+- The helper makes C:\LO Link with two folders:
+  From software : save your item / price / stock list here (Excel, CSV or Tally XML) from your billing software.
+                  LO Connect → Prices → "📂 Bring from the LO Link folder (this PC)" takes the newest file.
+  To software   : in a list, Tools → "➜ Software (CSV)" writes the quotation / sales order here as CSV
+                  (Item code, Item, Qty, Unit, Rate without GST, Rate incl. GST, Disc %, GST %, Amount). Import it into your software.
+- Prices → "Bring by itself every 15 min (this PC)": From Tally or From the folder. LO Connect must stay open on this PC;
+  it updates only when something changed, and every phone of the shop gets the new rates and stock.
+- Change the folder in config.json ("folder").
+
+ഫോൾഡർ (SincA, Busy, Marg …): C:\LO Link\From software-ൽ ഐറ്റം / റേറ്റ് / സ്റ്റോക്ക് Excel ഇടുക → LO Connect-ൽ "📂 ഫോൾഡറിൽ നിന്ന്".
+ക്വട്ടേഷൻ / ഓർഡർ "➜ Software (CSV)" അമർത്തിയാൽ C:\LO Link\To software-ൽ CSV ആയി വരും – അത് സോഫ്റ്റ്‌വെയറിൽ ഇമ്പോർട്ട് ചെയ്യുക.
