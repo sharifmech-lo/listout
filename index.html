@@ -18981,6 +18981,66 @@ try { Object.assign(LX_ML_UI, { '⭐ My plan & points': '⭐ എന്റെ പ
  { const _m = lxListMeta; lxListMeta = function () { const m = _m.apply(this, arguments) || {}; const n = window._lxPjNext; if (n && n.pid && (!m.cust || !n.cust || String(m.cust).trim().toLowerCase() === String(n.cust).trim().toLowerCase())) { m.pid = n.pid; m.proj = n.name; } return m; }; }
  { const _n = lxNewList; lxNewList = async function () { window._lxPjNext = null; return _n.apply(this, arguments); }; }
 })();
+// ===== Load test (owner, 18 Dec 2026): send many test lists (RFQ and orders) from ListOut to one LO Connect shop to see how the shop
+// side copes. Open ListOut with #lx-loadtest. Items are picked at random from the catalogue (not templates), each with a brand and size.
+(function () {
+ function open() {
+  if (document.getElementById('lx-lt')) return;
+  const shops = (typeof getShops === 'function' ? getShops() : []).filter(s => s.lc);
+  const w = document.createElement('div'); w.id = 'lx-lt';
+  w.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#f8fafc;overflow:auto;padding:14px;font-family:inherit';
+  const IN = 'width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:16px';
+  w.innerHTML = `<div style="max-width:520px;margin:0 auto"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:18px">🧪 Load test – lists to LO Connect</b><button type="button" id="lt-x" class="btn btn-outline btn-sm">Close</button></div>
+   <div style="font-size:13px;color:#64748b;margin:6px 0 10px">Sends test lists straight to the shop's LO Connect Inbox. Each list is marked <b>TEST</b> in the customer name and note – delete them in LO Connect afterwards.</div>
+   <label style="font-weight:800;font-size:13px">Shop (LO Connect code)</label>
+   <select id="lt-shop" style="${IN}">${shops.map(s => `<option value="${s.lc}">${String(s.name).replace(/</g, '&lt;')} · ${s.lc}</option>`).join('')}<option value="">Type a code…</option></select>
+   <input id="lt-code" placeholder="6-letter shop code" style="${IN};margin-top:6px;${shops.length ? 'display:none' : ''}">
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+    <div><label style="font-weight:800;font-size:13px">Lists</label><input id="lt-n" type="number" value="20" style="${IN}"></div>
+    <div><label style="font-weight:800;font-size:13px">Items per list</label><input id="lt-i" type="number" value="50" style="${IN}"></div>
+    <div><label style="font-weight:800;font-size:13px">Of them RFQ</label><input id="lt-r" type="number" value="10" style="${IN}"></div>
+    <div><label style="font-weight:800;font-size:13px">Seconds between</label><input id="lt-d" type="number" value="3" style="${IN}"></div></div>
+   <div style="font-size:12.5px;color:#64748b;margin-top:4px">The rest go as orders. RFQ and orders are mixed in turn.</div>
+   <button type="button" id="lt-go" class="btn btn-primary btn-block" style="margin-top:12px">▶ Send test lists</button>
+   <pre id="lt-log" style="white-space:pre-wrap;font:12.5px/1.5 ui-monospace,monospace;background:#0f172a;color:#e2e8f0;border-radius:12px;padding:10px;margin-top:12px;min-height:120px"></pre></div>`;
+  document.body.appendChild(w);
+  const $ = id => w.querySelector(id), log = t => { $('#lt-log').textContent += t + '\n'; $('#lt-log').scrollTop = 1e9; };
+  $('#lt-x').onclick = () => { w.remove(); if (location.hash === '#lx-loadtest') history.replaceState(null, '', location.pathname + location.search); };
+  $('#lt-shop').onchange = () => { $('#lt-code').style.display = $('#lt-shop').value ? 'none' : ''; };
+  let busy = false;
+  $('#lt-go').onclick = async () => {
+   if (busy) return; const code = ($('#lt-shop').value || $('#lt-code').value || '').trim().toUpperCase();
+   if (!/^[A-Z0-9]{6}$/.test(code)) { toast('Choose the shop or type its 6-letter code'); return; }
+   const N = Math.min(100, +$('#lt-n').value || 20), I = Math.min(150, +$('#lt-i').value || 50), R = Math.min(N, Math.max(0, +$('#lt-r').value || 0)), D = Math.max(0, +$('#lt-d').value || 0);
+   if (!confirm(`Send ${N} test lists (${I} items each, ${R} RFQ + ${N - R} orders) to ${code}?`)) return;
+   busy = true; $('#lt-go').disabled = true; $('#lt-log').textContent = '';
+   const pool = CATALOG.filter(c => c && c.name && !c.tpl && !/template/i.test(c.cat || ''));
+   const pick = a => a[Math.floor(Math.random() * a.length)];
+   let fb; try { fb = await lxFb(); } catch (e) { log('✖ No connection to LO Connect: ' + lxWhy(e)); busy = false; $('#lt-go').disabled = false; return; }
+   const me = localStorage.getItem('lo_user_name') || 'Test', ph = localStorage.getItem('lo_user_phone') || '';
+   const kinds = Array.from({ length: N }, (_, k) => { const rfqEvery = R ? N / R : Infinity; return Math.floor(k / rfqEvery) !== Math.floor((k - 1) / rfqEvery) && R ? 'rfq' : 'order'; });
+   let rc = kinds.filter(k => k === 'rfq').length; for (let k = N - 1; rc > R; k--) if (kinds[k] === 'rfq') { kinds[k] = 'order'; rc--; } for (let k = N - 1; rc < R; k--) if (kinds[k] === 'order') { kinds[k] = 'rfq'; rc++; }
+   const t0 = Date.now(); let ok = 0, bad = 0;
+   for (let n = 0; n < N; n++) {
+    const used = new Set(), rows = [];
+    while (rows.length < I && used.size < pool.length) { const c = pick(pool); if (used.has(c.name)) continue; used.add(c.name);
+     const br = (c.brands || []).filter(Boolean), sz = (c.sizes || []).filter(x => x && x !== '-' && !/standard/i.test(x));
+     rows.push([c.name, sz.length ? pick(sz) : '', br.length ? pick(br) : '', Math.max(1, Math.round(Math.random() * (/m$|mtr|coil/i.test(c.unit || '') ? 90 : 20))), c.unit || 'Nos']); }
+    const pay = { v: 2, k: kinds[n], d: 'TEST-' + String(n + 1).padStart(2, '0'), f: me, p: ph, c: `TEST ${n + 1} – load test`, cp: '', s: 'Test site', n: 'TEST list from the ListOut load test – please delete', i: rows };
+    const a = Date.now();
+    try { await Promise.race([fb.F.addDoc(fb.F.collection(fb.db, 'inbox'), { to: code, by: fb.uid, p: JSON.stringify(pay), fn: me, at: fb.F.serverTimestamp() }), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout 15 s')), 15000))]);
+     ok++; log(`✔ ${String(n + 1).padStart(2)}/${N} ${kinds[n] === 'rfq' ? 'RFQ  ' : 'ORDER'} ${rows.length} items · ${(JSON.stringify(pay).length / 1024).toFixed(1)} KB · ${Date.now() - a} ms`); }
+    catch (e) { bad++; log(`✖ ${n + 1}/${N} ${lxWhy(e)}`); }
+    if (D && n < N - 1) await new Promise(r => setTimeout(r, D * 1000));
+   }
+   log(`\nDone: ${ok} sent, ${bad} failed, ${Math.round((Date.now() - t0) / 1000)} s. Now check LO Connect: Inbox (RFQ) and Orders – how fast they come, matching, phone speed.`);
+   busy = false; $('#lt-go').disabled = false;
+  };
+ }
+ const chk = () => { if (location.hash === '#lx-loadtest') setTimeout(open, 600); };
+ window.addEventListener('hashchange', chk); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', chk); else chk();
+ window.lxLoadTest = open;
+})();
 // Tools → 📂 From shops (quotations, invoices, receipts, statements) – also reachable when the home button is hidden
 (function () {
  function add() { const pj = document.getElementById('lx-ph-tools'); if (!pj || document.getElementById('lx-fs-tools')) return;
