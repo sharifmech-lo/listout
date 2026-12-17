@@ -16987,15 +16987,24 @@ function lxStatusB(s) {
  }
  function addBtn(el) { const fl = el.closest('.v47p-sec.lx-flow'); if (fl) { const b = fl.querySelector('button[onclick^="vpAdd"]'); return b && vis(b) ? b : null; } const row = el.closest('.v47p-row'); const b = row && row.querySelector('.v48-rowadd'); return b && vis(b) ? b : null; }
  function place() {
-  if (!cur || !cur.isConnected || document.activeElement !== cur) { btn.style.display = 'none'; back.style.display = 'none'; return; }
-  const L = group(cur); if (!L) { btn.style.display = 'none'; back.style.display = 'none'; return; }
+  if (!cur || !cur.isConnected || document.activeElement !== cur) { btn.style.display = 'none'; back.style.display = 'none'; spacer.style.height = '0'; return; }
+  const L = group(cur); if (!L) { btn.style.display = 'none'; back.style.display = 'none'; spacer.style.height = '0'; return; }
   const i = L.indexOf(cur), last = i === L.length - 1, ab = last && addBtn(cur);
+  // on the last box there is nothing next: no Next / Back over the boxes (owner, 17 Dec 2026); Enter or the keyboard's ✓ finishes
+  if (last) { btn.style.display = 'none'; back.style.display = 'none'; return; }
+  spacer.style.height = '45vh';   // room to scroll the box above the buttons even at the end of the page
   btn.textContent = last ? (ab ? '+ Add' : 'Done ✓') : 'Next ›';
   btn.style.background = last ? (ab ? '#ea580c' : '#475569') : '#16a34a';
   const vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
   btn.style.top = Math.max(70, bottom - 54) + 'px'; btn.style.display = 'block';
   if (i > 0) { back.style.top = btn.style.top; back.style.left = '12px'; back.style.display = 'block'; } else back.style.display = 'none';
+  // never over the box being typed in: if it is under a button, move the page; if it still is, that button steps aside
+  const r = cur.getBoundingClientRect(), bt = parseFloat(btn.style.top), bb = bt + 56;
+  if (r.bottom > bt - 6 && r.top < bb && moved !== cur) { moved = cur; window.scrollBy(0, r.bottom - bt + 14);
+   setTimeout(() => { if (!cur) return; const r2 = cur.getBoundingClientRect(); if (r2.bottom > bt - 6 && r2.top < bb) [btn, back].forEach(b => { const q = b.getBoundingClientRect(); if (q.left < r2.right && q.right > r2.left) b.style.display = 'none'; }); }, 260); }
  }
+ let moved = null;
+ const spacer = document.createElement('div'); spacer.id = 'lx-next-pad'; spacer.style.cssText = 'height:0';
  function goBack() { const L = group(cur); if (!L) return; const i = L.indexOf(cur), pv = L[i - 1]; if (pv) { pv.focus(); try { pv.select(); } catch (e) { } } }
  function go() {
   const L = group(cur); if (!L) return;
@@ -17012,7 +17021,7 @@ function lxStatusB(s) {
   cur = el; try { el.setAttribute('enterkeyhint', 'next'); } catch (er) { }
   place(); setTimeout(place, 350); setTimeout(place, 800);
  });
- document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== cur) { cur = null; btn.style.display = 'none'; back.style.display = 'none'; } }, 120));
+ document.addEventListener('focusout', () => setTimeout(() => { if (document.activeElement !== cur) { cur = null; btn.style.display = 'none'; back.style.display = 'none'; spacer.style.height = '0'; } }, 120));
  document.addEventListener('keydown', e => { if (e.key === 'Enter' && cur && document.activeElement === cur) { e.preventDefault(); go(); } });
  if (window.visualViewport) { visualViewport.addEventListener('resize', place); visualViewport.addEventListener('scroll', place); }
  window.addEventListener('scroll', place, { passive: true });
@@ -17026,7 +17035,7 @@ function lxStatusB(s) {
  }
  document.addEventListener('focusin', () => { setTimeout(keepSeen, 320); setTimeout(keepSeen, 700); });
  if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(keepSeen, 60));
- const add = () => { document.body.appendChild(btn); document.body.appendChild(back); };
+ const add = () => { document.body.appendChild(btn); document.body.appendChild(back); document.body.appendChild(spacer); };
  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
 })();
 </script>
