@@ -139,7 +139,7 @@ const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // what the buyer says to its vendors before the form (17 Dec 2026): voice note (vendors/join/voice/<by>.m4a) and a short note
 const BYNOTE = { chakkingal: { voice: 'voice/chakkingal.m4a', note: 'Chakkingal Traders wants to make dealing easier and better for both of us. With the free ListOut Vendors app:\n✅ Our orders reach you clearly in writing – no missed calls, no wrong items\n✅ Your price list, schemes and offers reach us directly – we order more of what you give\n✅ Delivery, bills and payments are easy to follow for both sides\n\nഇരുകൂട്ടർക്കും ഗുണമുള്ള രീതിയിൽ: ഓർഡറുകൾ വ്യക്തമായി എഴുത്തായി കിട്ടും, നിങ്ങളുടെ പ്രൈസ് ലിസ്റ്റും സ്കീമുകളും ഞങ്ങൾക്ക് നേരിട്ട്, ഡെലിവറിയും പേയ്മെന്റും എളുപ്പം.' } };
-const qs = new URLSearchParams(location.search), IC = /^LV[A-Z0-9]{8}$/.test((qs.get('c') || '').toUpperCase()) ? qs.get('c').toUpperCase() : '', by = (qs.get('by') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
+const qs = new URLSearchParams(location.search); let IC = /^LV[A-Z0-9]{8}$/.test((qs.get('c') || '').toUpperCase()) ? qs.get('c').toUpperCase() : '', by = (qs.get('by') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
 // a shop's own link or QR (17 Dec 2026): ?by=<its LO Connect code> – this form is then for that shop's vendors
 const SHOPBY = !BY[by] && /^[a-z0-9]{6}$/.test(by) ? by.toUpperCase() : '';
 const noteFor = n => `${n} wants to make dealing easier and better for both of us. With the free ListOut Vendors app:\n✅ Our orders reach you clearly in writing – no missed calls, no wrong items\n✅ Your price list, schemes and offers reach us directly – we order more of what you give\n✅ Delivery, bills and payments are easy to follow for both sides\n\nഇരുകൂട്ടർക്കും ഗുണമുള്ള രീതിയിൽ: ഓർഡറുകൾ വ്യക്തമായി എഴുത്തായി കിട്ടും, നിങ്ങളുടെ പ്രൈസ് ലിസ്റ്റും സ്കീമുകളും ഞങ്ങൾക്ക് നേരിട്ട്, ഡെലിവറിയും പേയ്മെന്റും എളുപ്പം.`;
@@ -366,6 +366,18 @@ async function send(part) {
     const doc = Object.assign(d, { uid: auth.currentUser.uid, at: F.serverTimestamp() });
     if (DOCID) { try { await F.setDoc(F.doc(db, 'vreg', DOCID), doc, { mergeFields: ['by', 'biz', 'people', 'pri', 'groups', 'otherp', 'route', 'sys', 'notes', 'uid', 'at'] }); } catch (e) { DOCID = ''; } }
     if (!DOCID) { const r = await F.addDoc(F.collection(db, 'vreg'), doc); DOCID = r.id; localStorage.setItem('vreg_id', DOCID); }
+    // no code in the link: the form makes this vendor's access code itself (17 Dec 2026), so it shows at once
+    if (!IC && DOCID && d.biz.willing !== 'no') {
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', pp = d.people[d.pri] || {};
+      for (let t = 0; t < 3 && !IC; t++) {
+        const c = 'LV' + Array.from(crypto.getRandomValues(new Uint8Array(8)), z => A[z % 32]).join('');
+        try {
+          await F.setDoc(F.doc(db, 'invites', c), { status: 'given', given: new Date().toISOString().slice(0, 10), name: d.biz.name, person: pp.name || '', phone: ph10(pp.phone || d.biz.phone), place: d.biz.place || '',
+            products: Object.keys(d.groups || {}).join(', ').slice(0, 200), note: 'Made by the vendor form' + (by ? ' · ' + by : ''), vreg: DOCID, vby: by || '', self: true, made: F.serverTimestamp() });
+          await F.setDoc(F.doc(db, 'vreg', DOCID), { code: c }, { merge: true }); IC = c;
+        } catch (e) { if (t === 2) console.warn('code', e); }
+      }
+    }
     if (IC) try { localStorage.setItem('lv_pending_code', IC); } catch (e) { }
     const pp = d.people[d.pri] || {}, who = esc(pp.name || ''), ph = esc(pp.phone || d.biz.phone), byn = BY[by] ? esc(BY[by]) : '', codeF = IC ? IC.slice(0, 2) + '-' + IC.slice(2, 6) + '-' + IC.slice(6) : '';
     $('main').innerHTML = `<div class="card done"><div class="big">✅</div><h2>Thank you!</h2>
