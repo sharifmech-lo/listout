@@ -4553,7 +4553,6 @@ const SWITCH_SERIES = {   // model ranges checked on the makers' sites (17 Dec 2
 const EL_SW_BRANDS = Object.keys(SWITCH_SERIES);
 // Official pages (model page where found, else the brand's switch range page)
 const SWITCH_LINKS = {
- 'Legrand': 'https://legrand.co.in/commercial',
  'L&T / LK': 'https://www.lk-ea.com/products/home-and-distribution-products/modular-switches/',
  'Anchor|Roma': 'https://lsin.panasonic.com/roma-retrofit',
  'Anchor|Roma Plus': 'https://lsin.panasonic.com/roma-retrofit',
@@ -4565,10 +4564,40 @@ const SWITCH_LINKS = {
  'Schneider': 'https://shop.schneider-electric.co.in/shop-by-category/switches-and-sockets/electrical-switches.html',
  'Havells|Coral': 'https://havells.com/crabtree/switches/modular-range/coral-modular-range.html',
  'Havells|Fabio': 'https://havells.com/en/consumer/switches/fabio%20modular%20range.html',
- 'Havells|Verona': 'https://havells.com/crabtree/switches/modular-range/verona.html',
- 'Havells': 'https://havells.com/crabtree/switches/modular-range/coral-modular-range.html',
+ 'Havells|Verona': 'https://havells.com/switches/modular-range/verona.html',
  'GM': 'https://www.gmmodular.com/blog/why-gm-modular-switches-are-smart-choice-for-modern-home',
- 'Polycab': 'https://polycab.com/products/switches/'
+ 'Polycab': 'https://polycab.com/products/switches/',
+ 'Legrand|Arteor': 'https://legrand.co.in/Arteor',
+ 'Legrand|Arteor Advance': 'https://legrand.co.in/residential',
+ 'Legrand|Myrius': 'https://legrand.co.in/Myrius',
+ 'Legrand|Myrius Next Gen': 'https://legrand.co.in/Myrius',
+ 'Legrand|Mylinc': 'https://legrand.co.in/Mylinc',
+ 'Legrand|Lyncus': 'https://shop.legrand.co.in/switches-accessories/lyncus/switch?cat=2304',
+ 'Legrand|Allzy': 'https://legrand.co.in/Allzy',
+ 'Legrand|Living Now': 'https://www.legrand.co.in/smart-spaces/myrius-vs-arteor-advance-vs-living-now-which-legrand-switch-range-should-you-choose',
+ 'Anchor|Roma Urban': 'https://lsin.panasonic.com/roma-retrofit',
+ 'Schneider|Livia': 'https://se.com/in/en/product-subcategory/5620-flush-mounted-light-switches-and-sockets',
+ 'Schneider|Opale': 'https://se.com/in/en/product-subcategory/5620-flush-mounted-light-switches-and-sockets',
+ 'Schneider|ZENcelo': 'https://se.com/in/en/product-subcategory/5620-flush-mounted-light-switches-and-sockets',
+ 'Schneider|Unica Pure': 'https://se.com/in/en/product-subcategory/5620-flush-mounted-light-switches-and-sockets',
+ 'Schneider|Neo': 'https://se.com/in/en/product-subcategory/5620-flush-mounted-light-switches-and-sockets',
+ 'Schneider|Ulti': 'https://eshop.se.com/in/shop-by-category/switches-and-sockets/ulti-switch.html',
+ 'Schneider|AvatarOn': 'https://eshop.se.com/in/shop-by-category/switches-and-sockets/ulti-switch.html',
+ 'Havells|Carbon': 'https://havells.com/en/consumer/switches/carbon-modular-range.html',
+ 'Havells|Signia': 'https://havells.com/crabtree/switches/modular-range/signia.html',
+ 'Havells|Athena': 'https://havells.com/crabtree/switches/modular-range.html',
+ 'Havells|Murano': 'https://havells.com/crabtree/',
+ 'Havells|Magnus': 'https://havells.com/crabtree/switches/modular-range.html',
+ 'L&T / LK': 'https://www.lk-ea.com/products/home-and-distribution-products/modular-switches/',
+ 'L&T / LK|Entice': 'https://www.lk-ea.com/products/home-and-distribution-products/modular-switches/entice/',
+ 'L&T / LK|enCurve': 'https://www.lk-ea.com/products/home-and-distribution-products/modular-switches/encurve',
+ 'L&T / LK|Englaze': 'https://smartshop.lk-ea.com/shop-by-category/home-improvement/modular-switch/englaze.html',
+ 'L&T / LK|enGem': 'https://smartshop.lk-ea.com/blog-articles/post/englaze-entice-engem-comparison.html',
+ 'Polycab|Levana': 'https://polycab.com/products/switches/',
+ 'Polycab|Etira': 'https://polycab.com/products/switches/',
+ 'ABB|IVIE': 'https://new.abb.com/news/detail/4666/abb-launches-premium-make-in-india-switch-of-the-future-range',
+ 'Legrand': 'https://legrand.co.in/switches-accessories/overview',
+ 'Havells': 'https://havells.com/crabtree/switches/modular-range.html'
 };
 function switchLinkHTML(brand, model) {
  const url = SWITCH_LINKS[brand + '|' + model] || SWITCH_LINKS[brand];
