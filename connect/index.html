@@ -938,7 +938,7 @@ function quoteText(e) {
   if (c.disc) { L.push('Subtotal: ' + rs(c.sub)); L.push('Discount ' + e.disc + '%: −' + rs(c.disc)); }
   if (shop.gstMode === 'add') L.push('GST: ' + rs(c.tax));
   L.push('*Total: ' + rs(c.total) + '*' + (shop.gstMode === 'incl' ? ' (incl. GST)' : ''));
-  if (shop.note) { L.push(''); L.push(shop.note); }
+  { const nt = noteFor(e, shop.gstMode === 'add'); if (nt) { L.push(''); L.push(nt); } }
   L.push(''); L.push('– ' + (shop.name || 'Shop') + (shop.phone ? ' · ' + shop.phone : '') + (shop.place ? ' · ' + shop.place : ''));
   return L.join('\n');
 }
@@ -1128,7 +1128,12 @@ async function docPdf(c) {
   });
   d.setTextColor(15, 23, 42); if (y > 250) { d.addPage(); y = 20; } y += 3;
   c.totals.forEach(t => { d.setFont('helvetica', t[2] ? 'bold' : 'normal'); d.setFontSize(t[2] ? 12 : 10); d.text(t[0], 150, y, { align: 'right' }); d.text(money(t[1]), W - M, y, { align: 'right' }); y += t[2] ? 7 : 5.5; });
-  if (c.note) { y += 4; d.setFont('helvetica', 'normal'); d.setFontSize(9); d.setTextColor(71, 85, 105); d.text(d.splitTextToSize(c.note, W - 2 * M), M, y); }
+  if (c.note && /[^\x00-\x7F₹–—·…]/.test(c.note)) {   // Malayalam (or other script) terms: the PDF font cannot write them, so they go in as a picture
+    const pxmm = 8, cw = Math.round((W - 2 * M) * pxmm), cv = document.createElement('canvas'), g = cv.getContext('2d'), F = '400 ' + Math.round(3.4 * pxmm) + 'px sans-serif', lh = Math.round(4.6 * pxmm);
+    g.font = F; const ls = []; String(c.note).split('\n').forEach(l => { let cur = ''; l.split(' ').forEach(wd => { const t = cur ? cur + ' ' + wd : wd; if (g.measureText(t).width > cw && cur) { ls.push(cur); cur = wd; } else cur = t; }); ls.push(cur); });
+    cv.width = cw; cv.height = ls.length * lh + Math.round(lh * 0.4); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.font = F; g.fillStyle = '#475569'; g.textBaseline = 'top'; ls.forEach((l, i) => g.fillText(l, 0, i * lh));
+    const hmm = cv.height / pxmm; y += 2; if (y + hmm > 284) { d.addPage(); y = 18; } d.addImage(cv.toDataURL('image/png'), 'PNG', M, y, W - 2 * M, hmm);
+  } else if (c.note) { y += 4; d.setFont('helvetica', 'normal'); d.setFontSize(9); d.setTextColor(71, 85, 105); d.text(d.splitTextToSize(c.note, W - 2 * M), M, y); }
   try { d.addImage($('lo-logo').src, 'PNG', W / 2 - 33, 286.6, 4.5, 4.5); } catch (er) { }
   d.setFontSize(8); d.setTextColor(148, 163, 184); d.text('Made with LO Connect · part of ListOut', W / 2, 290, { align: 'center' });
   await saveFile(c.file.replace(/[^\w .-]+/g, '').trim() + '.pdf', d.output('blob'));
@@ -1139,7 +1144,7 @@ async function quotePdf(e) {
   if (c.disc) { tot.push(['Subtotal', c.sub]); tot.push(['Discount ' + e.disc + '%', -c.disc]); }
   if (G) tot.push(['GST', c.tax]);
   tot.push(['Total (Rs.)' + (shop.gstMode === 'incl' ? ' incl. GST' : ''), c.total, 1]);
-  await docPdf({ title: 'QUOTATION', no: e.quoteNo, date: today(), gst: G, file: 'Quotation ' + e.quoteNo + ' ' + (e.customer || ''), note: shop.note,
+  await docPdf({ title: 'QUOTATION', no: e.quoteNo, date: today(), gst: G, file: 'Quotation ' + e.quoteNo + ' ' + (e.customer || ''), note: noteFor(e, G),
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
     rows: e.items.map(it => ({ d: liName(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
@@ -1712,7 +1717,7 @@ quoteText = function (e) {
   L.push('');
   if (c.disc) { L.push('Total: ' + rs(c.sub)); L.push(discLabel(e) + ': − ' + rs(c.disc)); }
   L.push('*Net Total: ' + rs(c.total) + '*');
-  if (shop.note) { L.push(''); L.push(shop.note); }
+  { const nt = noteFor(e, shop.gstMode === 'add'); if (nt) { L.push(''); L.push(nt); } }
   L.push(''); L.push('– ' + [shop.name || 'Shop', phTxt(shop.phone, shop.call), shop.place].filter(Boolean).join(' · '));
   L.push(''); L.push('🔗 Open in ListOut:'); L.push(lcqLink(e));
   return L.join('\n');
@@ -1721,7 +1726,7 @@ quotePdf = async function (e) {
   ensureQNo(e); const c = calc(e), ord = enqKind(e) === 'order', tot = [];
   if (c.disc) { tot.push(['Total', c.sub]); tot.push([discLabel(e), -c.disc]); }
   tot.push(['Net Total (Rs.)', c.total, 1]);
-  await docPdf({ title: ord ? 'ORDER CONFIRMATION' : 'QUOTATION', no: e.quoteNo, date: today(), gst: false, file: (ord ? 'Order ' : 'Quotation ') + e.quoteNo + ' ' + (e.customer || ''), note: shop.note,
+  await docPdf({ title: ord ? 'ORDER CONFIRMATION' : 'QUOTATION', no: e.quoteNo, date: today(), gst: false, file: (ord ? 'Order ' : 'Quotation ') + e.quoteNo + ' ' + (e.customer || ''), note: noteFor(e, false),
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
     rows: e.items.map(it => ({ d: liName(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
@@ -1739,6 +1744,7 @@ renderEnq = function () {
    <select style="flex:0 0 auto;width:auto" id="e-kind" aria-label="Send as"><option value="rfq" ${rfq ? 'selected' : ''}>Quotation</option><option value="order" ${rfq ? '' : 'selected'}>Order</option></select></div>
    <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-dpct">Discount %</label><input id="e-dpct" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${esc(num(e.discAmt) > 0 ? '' : (e.disc || ''))}" placeholder="0"></div>
    <div><label style="margin-top:0" for="e-damt">or Discount Rs.</label><input id="e-damt" type="number" inputmode="decimal" min="0" step="1" value="${esc(num(e.discAmt) > 0 ? e.discAmt : '')}" placeholder="0"></div></div>
+   <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:700;cursor:pointer"><input type="checkbox" id="e-delincl" ${e.delIncl ? 'checked' : ''} style="width:20px;height:20px;flex:none"> 🚚 Delivery included <span class="mu" style="font-weight:500">– the delivery-charge line goes off the terms</span></label>
    <div class="mu" style="margin-top:6px">Rates are the selling price from your price list (final price). The customer sees Total, Discount and Net Total. Your cost and profit are shown only to you.</div>
    ${e.listNote ? `<div class="mu" style="margin-top:6px">📝 ${esc(e.listNote)}</div>` : ''}
    ${SC.length ? '' : `<div class="mu" style="margin-top:6px;color:var(--rd)">Price list not imported yet – Prices tab → Import price list.</div>`}`;
@@ -2041,6 +2047,7 @@ document.addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'sc-in' && el.files[0]) { scImport(el.files[0]); el.value = ''; }
   if (el.id === 'e-kind') { const e = getEnq(openId); e.kind = el.value; save('e', e); renderEnq(); renderEnqs(); }
+  if (el.id === 'e-delincl') { const e = getEnq(openId); if (e) { e.delIncl = el.checked; save('e', e); toast(el.checked ? 'Delivery included – that line is off the terms' : 'Delivery charge line is back on the terms'); } }
   if (el.id === 'e-dpct' || el.id === 'e-damt') {   // a discount asks: adjust the unit rates (by margin, never below cost) or show it only on the total
     const e = getEnq(openId); if (!e) return; const v = Math.max(0, num(el.value)), pct = el.id === 'e-dpct';
     if (!v) { if (window.lcUndoRates && e.items.some(it => it.origPrice != null)) window.lcUndoRates(e); e.disc = 0; e.discAmt = ''; save('e', e); renderEnq(); return; }
@@ -2060,7 +2067,21 @@ renderShop = function () {
 const _saveShop = A.saveShop; A.saveShop = function () { _saveShop.apply(this, arguments); shop.gstMode = 'none'; putShop(); renderEnqs(); };
 /* 304: default note at the end of every quotation */
 const LC_NOTE = 'Terms:\n1. Delivery charges extra, if any.\n2. Payment: full payment on or before delivery.\n3. Cut pipes, cut wires and special-order items are not returnable.\n4. Brand, size and quantity as per our quotation. Please check before confirming the order.\nThank you for your enquiry.';
-if (!shop.note && !shop.noteInit) { shop.note = LC_NOTE; shop.noteInit = 1; putShop(); }
+// 18 Dec 2026: Malayalam terms (the owner's wording). {shop} = the shop's name. Lines are dropped per quotation by noteFor().
+const LC_NOTE_ML = 'നിബന്ധനകൾ:\n1. മെറ്റീരിയലുകൾ ഡെലിവറി ചെയ്ത് 2 ദിവസത്തിനുള്ളിൽ എല്ലാ സാധനങ്ങളും കിട്ടിയെന്ന് പരിശോധിച്ച് ഉറപ്പിക്കേണ്ടതാണ്. അതിനുശേഷം അറിയിക്കുന്ന കുറവുകൾക്കോ വ്യത്യാസങ്ങൾക്കോ {shop} ഉത്തരവാദികളല്ല.\n2. മുകളിൽ കൊടുത്തിരിക്കുന്ന റേറ്റുകൾ GST ഉൾപ്പെടെയാണ്.\n3. നിങ്ങളുടെ സൈറ്റിലേക്ക് ഡെലിവറി ചാർജ് ഉണ്ടെങ്കിൽ, അത് മുകളിൽ കാണിച്ച തുകയ്ക്ക് പുറമെ നൽകേണ്ടതാണ്.\n4. പേയ്മെന്റ്: ഡെലിവറിക്ക് മുമ്പോ ഡെലിവറി സമയത്തോ മുഴുവൻ തുകയും നൽകണം.\n5. മുറിച്ച കഷ്ണങ്ങൾ (വയർ, കോപ്പർ മുതലായവ), പ്രത്യേക ഓർഡർ സാധനങ്ങൾ എന്നിവ തിരിച്ചെടുക്കില്ല.\n6. ബാക്കി വരുന്ന മെറ്റീരിയലുകൾ ഇൻവോയ്സ് തീയതി മുതൽ പരമാവധി 2 മാസത്തിനുള്ളിൽ, കൊടുത്ത അതേ രീതിയിൽ വൃത്തിയോടെ (പാക്കിങ് സഹിതം) ഷോപ്പിൽ തിരിച്ചേൽപ്പിക്കേണ്ടതാണ്. അല്ലാത്തപക്ഷം അവ തിരിച്ചെടുക്കാൻ {shop} ബാധ്യസ്ഥരല്ല.\n7. ബ്രാൻഡ് / മോഡൽ, സൈസ്, എണ്ണം ഈ ക്വട്ടേഷൻ പ്രകാരം. ഓർഡർ ചെയ്യുന്നതിന് മുമ്പ് ഒന്ന് പരിശോധിക്കുക.\nനന്ദി.';
+const lcShopMl = () => /chakkingal/i.test(shop.name || '') ? 'ചക്കിങ്ങൽ ട്രേഡേഴ്സ്' : (shop.name || 'ഞങ്ങൾ');
+if (!shop.note && !shop.noteInit) { shop.note = LC_NOTE_ML.replace(/\{shop\}/g, lcShopMl()); shop.noteInit = 2; putShop(); }
+else if (shop.note === LC_NOTE && shop.noteInit !== 2) { shop.note = LC_NOTE_ML.replace(/\{shop\}/g, lcShopMl()); shop.noteInit = 2; putShop(); }   // the old English default, never edited -> the new terms
+// the terms for one quotation: no delivery-charge line when delivery is included; no 'rates include GST' line when GST is added separately; numbers 1, 2, 3 … again
+function noteFor(e, gstAdded) {
+  const t = String(shop.note || '').replace(/\{shop\}/g, shop.name || ''); if (!t) return '';
+  let n = 0;
+  return t.split('\n').filter(l => {
+    if (e && e.delIncl && /ഡെലിവറി ചാർജ്|delivery charge/i.test(l)) return false;
+    if (gstAdded && /GST ഉൾപ്പെടെ|inclusive of GST|including GST|GST included/i.test(l)) return false;
+    return true;
+  }).map(l => /^\s*\d+\.\s/.test(l) ? l.replace(/^\s*\d+\./, String(++n) + '.') : l).join('\n');
+}
 /* 305: shop link fills the shop's own details; other shops are asked first */
 const LC_SHOPS = { chakkingal: { name: 'Chakkingal Traders', phone: '9074540858', place: 'Mukkam', address: 'Karuthaparamba, Mukkam, Kerala 673602', gstin: '32CZBPA8160M1ZG' } };
 // Chakkingal Traders' own matching rules (SincA names, codes, default brands) are for that shop only (owner, 13 Dec 2026)
@@ -5368,7 +5389,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     y += 16; cuts.push(y - 30); const tl = (a, b, big) => { g.fillStyle = '#0f172a'; g.font = (big ? '900 30px' : '600 23px') + ' sans-serif'; g.textAlign = 'right'; g.fillText(a, W - 280, y); g.fillText(b, W - 60, y); g.textAlign = 'left'; y += big ? 48 : 36; };
     if (c.disc) { tl('Total', 'Rs. ' + money(c.sub)); tl(discLabel(e), '− Rs. ' + money(c.disc)); }
     tl('Net Total', 'Rs. ' + money(c.total), true);
-    if (shop.note && !SO) { y += 6; g.fillStyle = '#475569'; g.font = '500 18px sans-serif'; String(shop.note).split('\n').slice(0, 8).forEach(l => wrapT(l, W - 100, '500 18px sans-serif').forEach(x => { g.fillText(x, 50, y); y += 24; })); }
+    const NT = SO ? '' : noteFor(e, false); if (NT) { y += 6; g.fillStyle = '#475569'; g.font = '500 18px sans-serif'; NT.split('\n').slice(0, 16).forEach(l => wrapT(l, W - 100, '500 18px sans-serif').forEach(x => { g.fillText(x, 50, y); y += 24; })); }
     y += 24; g.fillStyle = '#94a3b8'; g.font = '500 16px sans-serif'; g.textAlign = 'center'; g.fillText('Made with LO Connect · ListOut', W / 2, y); g.textAlign = 'left'; y += 24;
     const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y); const o = out.getContext('2d'); o.drawImage(cv, 0, 0); out._cuts = cuts; out._hdr = hdr; return out;
   }
