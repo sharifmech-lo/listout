@@ -1793,6 +1793,7 @@ function authErr(e) {
   if (/too-many-requests/.test(c)) return 'Too many tries – wait a few minutes';
   if (/permission/.test(c)) return 'No access to this business';
   if (/nobiz/.test(c)) return 'No business found for this login. Type the business code.';
+  if (/needcode/.test(c)) return 'Staff: type the 6-letter business code too (the owner sees it in Settings). Owner: sign in with your email. No business yet? Tap New business.';
   if (/nocode/.test(c)) return 'No business with this code';
   if (/inactive/.test(c)) return 'This login is switched off. Ask the owner.';
   return 'Could not sign in (' + c.replace(/^auth\//, '') + ')';
@@ -1883,7 +1884,7 @@ async function cloudSignIn(code, u, p) {
   const { Au, F, auth, db } = await fbLoad(); code = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   let em = /@/.test(u) ? u.trim().toLowerCase() : '';
   if (!em) {
-    if (!code) throw new Error('nocode');
+    if (!code) throw new Error('needcode');
     if (!auth.currentUser) await Au.signInAnonymously(auth);
     try { const d = await F.getDoc(F.doc(db, 'shops', code, 'logins', u.trim().toLowerCase())); em = d.exists() && d.data().e ? d.data().e : loginEmail(u, code); } catch (e) { em = loginEmail(u, code); }
   }
@@ -2383,7 +2384,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v39';
+const APPV = 'v40';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
