@@ -14466,17 +14466,18 @@ function lxStampPdfOps(W, H) {
 // images (and PDFs made from images): a strip under the list with the QR, the code and how to use it
 function lxStampCanvas(cv) {
   const st = LX_STAMP; if (!st || !cv) return cv;
-  const k = cv.width / 600, hS = Math.round(120 * k), o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height + hS;
+  const k = cv.width / 600, hS = Math.round(80 * k),   // 17 Dec 2026: smaller strip and QR (was 120 / 96)
+  o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height + hS;
   const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(cv, 0, 0);
   g.fillStyle = '#f3f5fb'; g.fillRect(0, cv.height, o.width, hS); g.fillStyle = '#f97316'; g.fillRect(0, cv.height, o.width, Math.max(2, 3 * k));
-  const n = st.q.getModuleCount(), qs = Math.round(96 * k), m = qs / (n + 2), qx = Math.round(14 * k), qy = cv.height + Math.round(12 * k);
+  const n = st.q.getModuleCount(), m = Math.max(2, Math.floor(64 * k / (n + 2))), qs = m * (n + 2), qx = Math.round(12 * k), qy = cv.height + Math.round(8 * k);   // whole-pixel dots: sharp, scans even when WhatsApp shrinks it
   g.fillStyle = '#fff'; g.fillRect(qx, qy, qs, qs); g.fillStyle = '#000';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (st.q.isDark(r, c)) g.fillRect(qx + (c + 1) * m, qy + (r + 1) * m, Math.ceil(m), Math.ceil(m));
-  const tx = qx + qs + Math.round(16 * k); g.fillStyle = '#13204a';
-  g.font = `800 ${Math.round(26 * k)}px Inter, Arial, sans-serif`; g.fillText('List code: ' + lxCodeFmt(st.id), tx, qy + Math.round(34 * k));
-  g.font = `600 ${Math.round(15 * k)}px Inter, Arial, sans-serif`; g.fillStyle = '#5a6788';
-  g.fillText('Shop: scan this QR or type the code in LO Connect', tx, qy + Math.round(62 * k));
-  g.fillText('to open the full list with every item.', tx, qy + Math.round(82 * k));
+  const tx = qx + qs + Math.round(12 * k); g.fillStyle = '#13204a';
+  g.font = `800 ${Math.round(19 * k)}px Inter, Arial, sans-serif`; g.fillText('List code: ' + lxCodeFmt(st.id), tx, qy + Math.round(23 * k));
+  g.font = `600 ${Math.round(12 * k)}px Inter, Arial, sans-serif`; g.fillStyle = '#5a6788';
+  g.fillText('Shop: scan this QR or type the code in LO Connect', tx, qy + Math.round(42 * k));
+  g.fillText('to open the full list with every item.', tx, qy + Math.round(58 * k));
   return o;
 }
 { const _cp = canvasesToPdfBlob; canvasesToPdfBlob = function (cvs, PW) { if (LX_STAMP && cvs && cvs.length) { cvs = cvs.slice(); cvs[cvs.length - 1] = lxStampCanvas(cvs[cvs.length - 1]); } return _cp.call(this, cvs, PW); }; }
