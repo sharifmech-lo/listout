@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-0700">
+<meta name="lo-build" content="20261217-0840">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7574,6 +7574,21 @@ body>header .in>div[style*="flex:1"]{flex:1 1 140px!important;min-width:0}
     new MutationObserver(() => { if (t.classList.contains('on')) { if (next) { mode(next); next = null; } } else next = null; }).observe(t, { attributes: true, attributeFilter: ['class'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+})();
+</script>
+<script>
+/* the signed-in staff member's name under the shop's place in the header (17 Dec 2026) */
+(function () {
+  function put() {
+    const sub = document.getElementById('h-sub'); if (!sub) return;
+    let el = document.getElementById('h-staff');
+    const a = (typeof ACC !== 'undefined' && ACC) ? ACC : null, n = a ? (a.name || a.login || '') : '';
+    if (!n) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'h-staff'; el.style.cssText = 'font-size:12.5px;font-weight:800;color:#1f2937;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; }
+    if (el.previousElementSibling !== sub) sub.after(el);
+    el.textContent = '👤 ' + n + (a.main ? ' · Owner' : a.role === 'manager' ? ' · Manager' : '');
+  }
+  setInterval(put, 1500); document.addEventListener('visibilitychange', put); setTimeout(put, 300);
 })();
 </script>
 </body>
