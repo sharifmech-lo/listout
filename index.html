@@ -7811,9 +7811,9 @@ function runConcealedCalc(previewOnly = false) {
  return addedEntries;
 }
 
-// items kept without a brand (owner, 17 Dec 2026): end plugs and thread seal (Teflon) tape – no Master, Cooper or other brand;
+// items kept without a brand (owner, 17 Dec 2026): end plugs – no Master or other brand;
 // the shop gives its own. Applied to every line before the list is shown, saved or sent.
-const LX_BRANDLESS = /^(?:(?:pvc|cpvc|upvc|ppr|gi|brass)\s+)?end\s*plugs?\b|^thread\s*seal\s*tape|^teflon/i;
+const LX_BRANDLESS = /^(?:(?:pvc|cpvc|upvc|ppr|gi|brass)\s+)?end\s*plugs?\b/i;   // Teflon tape keeps its brand (owner, 17 Dec 2026)
 function lxNoBrand() { try { (cart || []).forEach(c => { if (c && c.brand && LX_BRANDLESS.test(String(c.name || '').trim())) c.brand = ''; }); } catch (e) { } }
 function updateCartUI() {
  lxNoBrand();
