@@ -2750,7 +2750,7 @@ async function accListStaff() {
     const { F, db } = await authMods(); const q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members'));
     const sd = await F.getDoc(F.doc(db, 'shops', ACC.code)).catch(() => null), mainOwner = sd && sd.exists() ? sd.data().owner : '';
     const el = $('acct-staff'); if (!el) return;
-    el.innerHTML = '<label style="margin-top:0">Logins</label>' + q.docs.map(d => { const m = d.data(); return `<div class="biz-row" data-uid="${esc(d.id)}"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.login || '')} · ${esc(d.id === mainOwner ? 'Main owner – everything' : (m.role === 'owner' ? 'Partner: ' : m.role === 'manager' ? 'Manager: ' : 'Staff: ') + ((m.perms || []).map(p => MOD_NAMES[p] || p).join(', ') || 'nothing'))}</small></div>${d.id === mainOwner || d.id === ACC.uid ? '' : `<div class="act"><button class="btn bo bs" data-a="accEditUser" data-i="${esc(d.id)}">Access</button><button class="btn bo bs" data-a="accPw" data-i="${esc(d.id)}">Password</button><button class="btn bo bs" data-a="accToggleUser" data-i="${esc(d.id)}">${m.active === false ? 'Turn on' : 'Turn off'}</button></div>`}</div>`; }).join('');
+    el.innerHTML = '<label style="margin-top:0">Logins</label>' + q.docs.map(d => { const m = d.data(); return `<div class="biz-row" data-uid="${esc(d.id)}"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.login || '')} · ${esc(d.id === mainOwner ? 'Main owner – everything' : (m.role === 'owner' ? 'Partner: ' : m.role === 'admin' ? 'Admin: ' : m.role === 'manager' ? 'Manager: ' : 'Staff: ') + ((m.perms || []).map(p => MOD_NAMES[p] || p).join(', ') || 'nothing'))}</small></div>${d.id === mainOwner || d.id === ACC.uid ? '' : `<div class="act"><button class="btn bo bs" data-a="accEditUser" data-i="${esc(d.id)}">Access</button><button class="btn bo bs" data-a="accPw" data-i="${esc(d.id)}">Password</button><button class="btn bo bs" data-a="accToggleUser" data-i="${esc(d.id)}">${m.active === false ? 'Turn on' : 'Turn off'}</button></div>`}</div>`; }).join('');
   } catch (e) { }
 }
 function accForm(title, html, ok, label) { $('ask-t').textContent = title; $('ask-m').innerHTML = html; $('ask-y').textContent = label || 'OK'; askFn = null; accOk = ok; $('ask-modal').classList.add('open'); setTimeout(() => { const i = $('ask-m').querySelector('input'); if (i) i.focus(); }, 60); }
@@ -2806,7 +2806,7 @@ A.accCreate = () => accForm('Create shop account', `<div class="mu" style="margi
 }, 'Create');
 A.accAddUser = () => accForm('Add a login', `<label for="au-n">Name</label><input id="au-n">
   <div class="g2"><div><label for="au-u">Username</label><input id="au-u" autocapitalize="none" placeholder="e.g. ravi"></div><div><label for="au-p">Password (6+)</label><input id="au-p" type="text" autocomplete="off"></div></div>
-  <label for="au-r">Role</label><select id="au-r"><option value="staff">Staff</option><option value="manager">Manager</option><option value="owner">Partner (owner)</option></select>${permBoxes(['sales'])}
+  <label for="au-r">Role</label><select id="au-r"><option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Admin – almost every right</option><option value="owner">Partner (owner)</option></select>${permBoxes(['sales'])}
   <div class="mu" style="margin-top:6px">They sign in with shop code <b>${esc(ACC.code)}</b>, this username and password.</div>`, async () => {
   const n = $('au-n').value.trim(), u = $('au-u').value.trim().toLowerCase(), p = $('au-p').value, perms = Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value).concat(['r2']);
   if (!n || !/^[a-z0-9._-]{3,30}$/.test(u)) { toast('Enter a name and a username (letters and numbers)'); return false; }
@@ -2823,7 +2823,7 @@ A.accAddUser = () => accForm('Add a login', `<label for="au-n">Name</label><inpu
 }, 'Add login');
 A.accEditUser = async uid => {
   const { F, db } = await authMods(); const d = await F.getDoc(F.doc(db, 'shops', ACC.code, 'members', uid)); const m = d.data();
-  accForm('Access – ' + m.name, `<label for="au-r">Role</label><select id="au-r"><option value="staff" ${m.role === 'staff' ? 'selected' : ''}>Staff</option><option value="manager" ${m.role === 'manager' ? 'selected' : ''}>Manager</option><option value="owner" ${m.role === 'owner' ? 'selected' : ''}>Partner (owner)</option></select>${permBoxes(m.role === 'owner' && OLD_MODS.every(x => (m.perms || []).includes(x)) && !(m.perms || []).includes('costs') && !(m.perms || []).includes('logins') ? ALL_MODS : permsR2(m.perms))}`, async () => {
+  accForm('Access – ' + m.name, `<label for="au-r">Role</label><select id="au-r"><option value="staff" ${m.role === 'staff' ? 'selected' : ''}>Staff</option><option value="manager" ${m.role === 'manager' ? 'selected' : ''}>Manager</option><option value="admin" ${m.role === 'admin' ? 'selected' : ''}>Admin – almost every right</option><option value="owner" ${m.role === 'owner' ? 'selected' : ''}>Partner (owner)</option></select>${permBoxes(m.role === 'owner' && OLD_MODS.every(x => (m.perms || []).includes(x)) && !(m.perms || []).includes('costs') && !(m.perms || []).includes('logins') ? ALL_MODS : permsR2(m.perms))}`, async () => {
     await F.setDoc(F.doc(db, 'shops', ACC.code, 'members', uid), Object.assign({}, m, { role: $('au-r').value, perms: Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value).concat(['r2']) }));
     toast('Saved'); accListStaff(); return true;
   }, 'Save');
@@ -2834,7 +2834,9 @@ A.accOut = () => confirmBox('Sign out of this device?', 'The shop data is remove
   Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
   location.reload();
 });
-document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'au-r' && ev.target.value === 'owner') document.querySelectorAll('.acc-m').forEach(x => { x.checked = true; }); });
+// Partner and Admin (owner, 17 Dec 2026): every right ticked. An admin has all of LO Connect – sales, quotations, rates, orders,
+// returns, bills, prices, costs, purchase, customers, staff, settings and logins – but not Firm & partners (partners only).
+document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'au-r' && (ev.target.value === 'owner' || ev.target.value === 'admin')) document.querySelectorAll('.acc-m').forEach(x => { x.checked = true; }); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && accOk && $('ask-modal').classList.contains('open') && ev.target.tagName === 'INPUT') A.askYes(); });
 /* ---- sign-in screen: shop code first, then the person's own user ID and password ---- */
 function gateHtml() {
@@ -7969,7 +7971,7 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
     if (!n) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'h-staff'; el.style.cssText = 'font-size:12.5px;font-weight:800;color:#1f2937;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; }
     if (el.previousElementSibling !== sub) sub.after(el);
-    el.textContent = '👤 ' + n + (a.main ? ' · Owner' : a.role === 'manager' ? ' · Manager' : '');
+    el.textContent = '👤 ' + n + (a.main ? ' · Owner' : a.role === 'admin' ? ' · Admin' : a.role === 'manager' ? ' · Manager' : '');
   }
   setInterval(put, 1500); document.addEventListener('visibilitychange', put); setTimeout(put, 300);
 })();
