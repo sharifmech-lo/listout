@@ -1800,7 +1800,7 @@ const mobOf = em => { const m = String(em || '').match(/^91(\d{10})@phone\.lo-co
 const loginOf = v => { v = String(v || '').trim(); return /@/.test(v) ? v.toLowerCase() : isMob(v) ? mobEmail(v) : ''; };
 async function mobHelp(app, ph, mods) {
   ph = String(ph || '').replace(/\D/g, '').slice(-10);
-  let wa = ''; try { const { F, db } = await mods(); const d = await F.getDoc(F.doc(db, 'cfg', 'support')); if (d.exists()) wa = String(d.data().wa || '').replace(/\D/g, '').slice(-10); } catch (e) { }
+  let wa = ''; try { const { F, db } = await mods(); const d = await F.getDoc(F.doc(db, 'cfg', 'support')); if (d.exists()) wa = String(d.data().wa || '').replace(/\D/g, '').slice(-10); } catch (e) { } if (!wa) wa = '7012282360';
   const old = document.getElementById('mob-help'); if (old) old.remove();
   const o = document.createElement('div'); o.id = 'mob-help';
   o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,20,48,.6);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif';

@@ -125,7 +125,7 @@ main{padding:12px;max-width:680px;margin:0 auto}
 </style>
 <section class="tab on" id="tab-inbox">
  <div id="today-card"></div>
- <div class="card" id="lcode-card" style="padding:10px 12px"><div class="row" style="gap:8px;align-items:center"><input id="lcode-in" placeholder="List code, e.g. ABCD-2345" autocomplete="off" autocapitalize="characters" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:1px" aria-label="List code"><button class="btn bp bs" style="flex:0 0 auto" id="lcode-go">Open</button><button class="btn bo bs" style="flex:0 0 auto" id="lcode-scan" title="Scan the QR on a ListOut list">📷 Scan</button></div><div class="mu" style="margin-top:4px;font-size:12.5px">A ListOut list (PDF, image or print): type its list code or scan its QR – the list opens with every item.</div></div>
+ <div class="card" id="lcode-card" style="padding:10px 12px"><div class="row" style="gap:8px;align-items:center"><input id="lcode-in" placeholder="List code, e.g. ABCD-2345" autocomplete="off" autocapitalize="characters" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:1px" aria-label="List code"><button class="btn bp bs" style="flex:0 0 auto" id="lcode-go">Open</button><button class="btn bo bs" style="flex:0 0 auto" id="lcode-scan" title="Scan the QR on a ListOut list">📷 Scan</button></div><div class="mu" style="margin-top:4px;font-size:12.5px">A ListOut list (PDF, image or print): type its list code or scan its QR – the list opens with every item.</div><a href="#" onclick="event.preventDefault();lcDelListSheet()" style="font-size:12.5px;color:var(--mu,#64748b)">🗑 Deleted lists</a></div>
  <div class="stats" id="stats"></div>
  <div class="card">
   <input type="search" id="e-search" name="q-e-search" readonly autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search customer, electrician, site" aria-label="Search enquiries">
@@ -830,7 +830,33 @@ function renderEnqs() {
 // the list first (owner, 16 Dec 2026): customer name and "by …" on one line; the details open only when tapped
 const EHD_OPEN = new Set();
 document.addEventListener('toggle', ev => { const d = ev.target; if (d && d.id === 'ehd-box') { if (d.open) EHD_OPEN.add(openId); else EHD_OPEN.delete(openId); } }, true);
-function openEnq(id) { openId = id; $('enq-view').classList.add('open'); renderEnq(); $('enq-view').scrollTop = 0; }
+function openEnq(id, again) {
+  // 17 Dec 2026: never an empty "Enquiry" page – a list not on this phone (yet) waits for the sync once, a deleted one can be brought back
+  if (!getEnq(id)) {
+    const d = (typeof EDEL !== 'undefined' ? EDEL : []).find(x => x.id === id);
+    if (d) { confirmBox('This list was deleted', (d.customer || d.from || 'List') + ' · deleted' + (d.delBy ? ' by ' + d.delBy : '') + (d.del ? ' on ' + new Date(d.del).toLocaleString('en-IN') : '') + '. Bring it back?', 'Bring back', () => { restoreEnq(id); openEnq(id); }); return; }
+    if (!again) { toast('Opening the list…'); setTimeout(() => openEnq(id, true), 2500); return; }
+    $('enq-view').classList.remove('open'); openId = null; try { A.tab('inbox'); renderAll(); } catch (e) { }
+    toast('This list is not on this phone yet. It is in the Inbox once the sync finishes.'); return;
+  }
+  openId = id; $('enq-view').classList.add('open'); renderEnq(); $('enq-view').scrollTop = 0;
+}
+// a deleted list back in the Inbox, on every phone
+function restoreEnq(id) {
+  const i = EDEL.findIndex(x => x.id === id); if (i < 0) return false;
+  const e = Object.assign({}, EDEL[i]); delete e.del; delete e.delBy; EDEL.splice(i, 1); svl('lc_e_del', EDEL);
+  DELE.delete(id); svl('lc_del_e', [...DELE]); S.e = S.e.filter(x => x.id !== id); S.e.unshift(fixEnq(e)); S.e.sort((a, b) => b.received - a.received); save('e', e); renderAll(); return true;
+}
+window.lcRestoreEnq = restoreEnq;
+function delListSheet() {
+  const L = EDEL.slice().sort((a, b) => (b.del || 0) - (a.del || 0)).slice(0, 60);
+  const m = document.createElement('div'); m.className = 'modal open'; m.id = 'del-m';
+  m.innerHTML = `<div class="sheet" style="max-width:560px"><div class="row" style="justify-content:space-between"><div class="ttl" style="margin:0">🗑 Deleted lists</div><button class="btn bo bs" style="flex:0 0 auto" data-dl="x">✕</button></div>
+    ${L.length ? L.map(e => `<div class="row" style="justify-content:space-between;border-bottom:1px solid #e5e7eb;padding:8px 0;gap:8px"><div style="min-width:0"><b>${esc(e.customer || e.from || 'List')}</b><div class="mu">${(e.items || []).length} items · deleted ${e.del ? esc(new Date(e.del).toLocaleString('en-IN')) : ''}${e.delBy ? ' by ' + esc(e.delBy) : ''}</div></div><button class="btn bp bs" style="flex:0 0 auto" data-dl="${esc(e.id)}">Bring back</button></div>`).join('') : '<div class="mu" style="margin-top:8px">No deleted lists on this phone.</div>'}</div>`;
+  m.addEventListener('click', ev => { const b = ev.target.closest('[data-dl]'); if (!b) return; if (b.dataset.dl === 'x') return m.remove(); if (restoreEnq(b.dataset.dl)) { m.remove(); toast('Back in the Inbox'); openEnq(b.dataset.dl); } });
+  document.body.appendChild(m);
+}
+window.lcDelListSheet = delListSheet;
 function renderEnq() {
   const e = getEnq(openId); if (!e) return;
   $('ev-title').textContent = e.customer || e.from || 'Enquiry';
@@ -2137,8 +2163,29 @@ window.lcOpenCode = lcOpenCode;
 function shortFromHash() {
   const m = location.hash.match(/(?:^#|&)e=([A-Za-z0-9]{6,})/); if (!m) return;
   history.replaceState(null, '', location.pathname + location.search);
+  // a list QR scanned by someone without an LO Connect shop on this phone (17 Dec 2026): say what it is and how to get LO Connect
+  let signed = false; try { signed = !!(ACC || (ld('lo_acc', null) || {}).code); } catch (e) { signed = !!(ld('lo_acc', null) || {}).code; }
+  if (!signed && !(shop && shop.name)) { try { sessionStorage.setItem('lc_pending_e', m[1]); } catch (e) { } return lcNoShopCard(m[1]); }
   lcOpenCode(m[1]);
 }
+const LC_SUPPORT = '7012282360';
+function lcNoShopCard(id) {
+  const o = document.createElement('div'); o.id = 'lc-noshop';
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,20,48,.65);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Inter,system-ui,sans-serif';
+  const code = String(id).slice(0, 4) + '-' + String(id).slice(4), wa = encodeURIComponent('Hello, I want LO Connect for my shop (list code ' + code + ').');
+  o.innerHTML = `<div style="width:100%;max-width:440px;background:#fff;border-radius:20px;padding:22px 18px;color:#13204a">
+    <div style="font-size:34px">📋</div><b style="font-size:20px">This is a ListOut material list</b>
+    <div style="margin-top:6px;color:#5a6788;font-size:15px">List code <b>${code}</b>. Shops open lists like this in <b>LO Connect</b> – every item, ready for a quotation.</div>
+    <div id="lc-ns-b"><button type="button" id="lc-ns-dl" style="width:100%;margin-top:16px;background:#f5c84b;color:#13204a;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:16px">⬇ Download LO Connect</button>
+    <button type="button" id="lc-ns-in" style="width:100%;margin-top:8px;background:#fff;color:#13204a;border:1.5px solid #c9d1e3;border-radius:12px;padding:12px;font-weight:700;font-size:15px">I have LO Connect – sign in</button></div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#lc-ns-dl').onclick = () => { o.querySelector('#lc-ns-b').innerHTML = `<div style="margin-top:16px;padding:12px;border-radius:12px;background:#fff7e6;border:1.5px solid #f5c84b;font-size:15px"><b>LO Connect is not available for download right now.</b><br>Please contact <b>${LC_SUPPORT}</b>.</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><a href="tel:+91${LC_SUPPORT}" style="flex:1;text-align:center;background:#13204a;color:#fff;border-radius:12px;padding:12px;font-weight:800;text-decoration:none">📞 Call</a><a href="https://wa.me/91${LC_SUPPORT}?text=${wa}" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#16a34a;color:#fff;border-radius:12px;padding:12px;font-weight:800;text-decoration:none">WhatsApp</a></div>
+      <button type="button" onclick="this.closest('#lc-noshop').remove()" style="width:100%;margin-top:8px;background:#fff;border:0;color:#5a6788;padding:8px">Close</button>`; };
+  o.querySelector('#lc-ns-in').onclick = () => o.remove();
+}
+// after signing in, the list that was scanned opens
+setInterval(() => { try { const p = sessionStorage.getItem('lc_pending_e'); if (p && typeof ACC !== 'undefined' && ACC && ACC.code) { sessionStorage.removeItem('lc_pending_e'); lcOpenCode(p); } } catch (e) { } }, 3000);
 // 🔳 list code / QR (17 Dec 2026): type the code from a ListOut list, or scan its QR with the camera (or a photo of it)
 (function () {
   let JQ = null; const loadJQ = () => JQ || (JQ = new Promise((res, rej) => { if (window.jsQR) return res(); const s = document.createElement('script'); s.src = '../lib/jsQR.js'; s.onload = res; s.onerror = () => { JQ = null; rej(); }; document.head.appendChild(s); }));
@@ -2421,7 +2468,7 @@ const mobOf = em => { const m = String(em || '').match(/^91(\d{10})@phone\.lo-co
 const loginOf = v => { v = String(v || '').trim(); return /@/.test(v) ? v.toLowerCase() : isMob(v) ? mobEmail(v) : ''; };
 async function mobHelp(app, ph, mods) {
   ph = String(ph || '').replace(/\D/g, '').slice(-10);
-  let wa = ''; try { const { F, db } = await mods(); const d = await F.getDoc(F.doc(db, 'cfg', 'support')); if (d.exists()) wa = String(d.data().wa || '').replace(/\D/g, '').slice(-10); } catch (e) { }
+  let wa = ''; try { const { F, db } = await mods(); const d = await F.getDoc(F.doc(db, 'cfg', 'support')); if (d.exists()) wa = String(d.data().wa || '').replace(/\D/g, '').slice(-10); } catch (e) { } if (!wa) wa = '7012282360';
   const old = document.getElementById('mob-help'); if (old) old.remove();
   const o = document.createElement('div'); o.id = 'mob-help';
   o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,20,48,.6);display:flex;align-items:flex-end;justify-content:center;font-family:Inter,system-ui,sans-serif';
