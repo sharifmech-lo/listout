@@ -911,6 +911,7 @@ function renderEnq() {
     <div><label style="margin-top:0" for="r${i}">Rate</label><input id="r${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(it.price)}" data-c="e" data-f="price" data-i="${i}"></div>
     <div><label style="margin-top:0" for="a${i}">Stock</label><select id="a${i}" data-c="e" data-f="avail" data-i="${i}"><option value="1" ${it.avail ? 'selected' : ''}>Have</option><option value="0" ${it.avail ? '' : 'selected'}>No stock</option></select></div>
    </div>
+   ${cqRow(it, i, 'e')}
    <div class="row" style="margin-top:8px"><div>${it.matched ? `<span class="badge ${it.how === 'ai' ? 'b-ai' : 'b-q'}">${it.how === 'ai' ? 'AI matched' : 'From price list'}</span>` : it.price === '' ? '<span class="badge b-no">Enter rate</span>' : `<button class="btn bo bs" data-a="toList" data-i="${i}">Save rate to price list</button>`}${showG ? ` <span class="mu">GST ${gstOf(it)}%</span>` : ''}</div>
     <div class="num h">${it.avail && it.price !== '' ? esc(rs(num(it.price) * num(it.qty))) : '—'}</div></div>
   </div>`).join('') +
@@ -927,7 +928,7 @@ function renderSum() {
 }
 function ensureQNo(e) { if (!e.quoteNo) { e.quoteNo = (shop.prefix || 'Q') + '-' + pad4(shop.next || 1); shop.next = (shop.next || 1) + 1; putShop(); } return e.quoteNo; }
 const pad4 = n => String(n).padStart(4, '0');
-function itemLine(it, i) { return (i + 1) + '. ' + liName(it) + ' – ' + it.qty + ' ' + it.unit; }
+function itemLine(it, i) { const t = cqTxt(it); return (i + 1) + '. ' + liName(it) + ' – ' + it.qty + ' ' + it.unit + (t ? ' (' + t + ')' : ''); }
 function quoteText(e) {
   const c = calc(e), L = [];
   L.push('*QUOTATION' + (e.quoteNo ? ' ' + e.quoteNo : '') + '*' + (shop.name ? ' – ' + shop.name : ''));
@@ -1019,6 +1020,7 @@ function renderPo() {
     <div><label style="margin-top:0" for="or${i}">Rate</label><input id="or${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(it.price)}" data-c="o" data-f="price" data-i="${i}" placeholder="optional"></div>
     <div><label style="margin-top:0" for="ov${i}">Received</label><input id="ov${i}" type="number" inputmode="decimal" min="0" value="${esc(it.recv)}" data-c="o" data-f="recv" data-i="${i}" placeholder="0"></div>
    </div>
+   ${cqRow(it, i, 'o')}
    <div class="row" style="margin-top:6px"><div class="mu">${it.recv !== '' && num(it.recv) < num(it.qty) ? '<b style="color:var(--rd)">' + esc(num(it.qty) - num(it.recv)) + ' pending</b>' : it.recv !== '' ? 'Received' : ''}</div><div class="num h">${it.price !== '' ? esc(rs(num(it.price) * num(it.qty))) : '—'}</div></div>
   </div>`).join('') : '<div class="empty">No items yet. Tap <b>Add item</b>.</div>') + `
   <div class="card">
@@ -1146,14 +1148,14 @@ async function quotePdf(e) {
   tot.push(['Total (Rs.)' + (shop.gstMode === 'incl' ? ' incl. GST' : ''), c.total, 1]);
   await docPdf({ title: 'QUOTATION', no: e.quoteNo, date: today(), gst: G, file: 'Quotation ' + e.quoteNo + ' ' + (e.customer || ''), note: noteFor(e, G),
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
-    rows: e.items.map(it => ({ d: liName(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
+    rows: e.items.map(it => ({ d: liNameC(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
 }
 async function poPdf(o) {
   const v = getSup(o.sid) || {}, tot = poTotal(o);
   await docPdf({ title: 'PURCHASE ORDER', no: o.no, date: fmtD(o.orderDate), gst: false, file: 'Order ' + o.no + ' ' + (v.name || ''), note: [o.note && 'Note: ' + o.note, 'Deliver to: ' + [shop.name, shop.address || shop.place, shop.phone].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
     to: [v.name && 'To: ' + v.name + (v.person ? ' (' + v.person + ')' : ''), v.phone && 'Ph: ' + v.phone, o.expDate && 'Delivery needed by: ' + fmtD(o.expDate)].filter(Boolean),
-    rows: o.items.map(it => ({ d: liName(it), qty: qtyTxt(it), rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot ? [['Approx. total (Rs.)', tot, 1]] : [] });
+    rows: o.items.map(it => ({ d: liNameC(it), qty: qtyTxt(it), rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot ? [['Approx. total (Rs.)', tot, 1]] : [] });
   if (o.status === 'draft') { o.status = 'sent'; save('o', o); } renderPo();
 }
 async function saveFile(name, blob) {
@@ -1394,6 +1396,14 @@ const A = {
   },
   itemNew() { itemCtx = 'e'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '', gst: '' }); },
   itemEdit(i) { itemCtx = 'e'; editItem = +i; openItem(getEnq(openId).items[+i]); },
+  cqOpen(a) { const [c, i] = String(a).split('|'); cqOpen(c, i); },
+  cqAddCol() { const v = String($('cq-new').value || '').trim().replace(/[<>"'`|]/g, '').slice(0, 24); if (!v) return; $('cq-sheet').querySelectorAll('[data-cqk]').forEach(x => { CQ.q[x.dataset.cqk] = x.value === '' ? 0 : num(x.value); }); if (!CQ_COL.concat(CQ.x).some(k => k.toLowerCase() === v.toLowerCase())) CQ.x.push(v); cqDraw(); },
+  cqClear() { CQ.q = {}; A.cqSave(); },
+  cqSave(how) { const o = CQ.c === 'o' ? getPo(openPo) : getEnq(openId), it = o && o.items[CQ.i]; if (!it) return;
+    const q = {}; Object.entries(CQ.q).forEach(([k, v]) => { if (num(v) > 0) q[k] = num(v); });
+    if (Object.keys(q).length) it.cq = q; else delete it.cq;
+    if (how === 'sum') it.qty = Object.values(q).reduce((a, v) => a + v, 0);
+    save(CQ.c === 'o' ? 'o' : 'e', o); $('cq-modal').classList.remove('open'); CQ.c === 'o' ? renderPo() : (renderEnq(), renderSum()); toast(Object.keys(q).length ? 'Colours saved' : 'Colours cleared'); },
   itemNewPo() { itemCtx = 'o'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '' }); },
   itemEditPo(i) { itemCtx = 'o'; editItem = +i; openItem(getPo(openPo).items[+i]); },
   itemSave() {
@@ -1613,6 +1623,45 @@ function liName(it) {
   const z = it.size && it.size !== '-' && !n.toLowerCase().includes(String(it.size).toLowerCase()) ? String(it.size) : '';
   return [b && !n.toLowerCase().includes(b.toLowerCase()) ? b : '', n, z].filter(Boolean).join(' ');
 }
+// Colour-wise quantity (18 Dec 2026): a wire line keeps ONE total quantity (it.qty – stock, rates and amounts use only this);
+// it.cq = { Red: 4, Yellow: 3, Blue: 3 } is the break-up by colour, kept on the line and shown on quotations, bills,
+// purchase orders and purchase invoices. The break-up never changes the total by itself.
+const CQ_COL = ['Red', 'Yellow', 'Blue', 'Black', 'Green', 'Grey', 'White', 'Purple', 'Yellow-Green', 'Brown', 'Orange'];
+const CQ_DOT = { Red: '#dc2626', Yellow: '#eab308', Blue: '#2563eb', Black: '#111827', Green: '#16a34a', Grey: '#9ca3af', White: '#fff', Purple: '#7e22ce', 'Yellow-Green': 'linear-gradient(135deg,#eab308 50%,#16a34a 50%)', Brown: '#78350f', Orange: '#f97316' };
+const cqE = it => Object.entries(it && it.cq || {}).filter(([, q]) => num(q) > 0);
+const cqSum = it => cqE(it).reduce((a, [, q]) => a + num(q), 0);
+const cqTxt = it => cqE(it).map(([c, q]) => c + ' ' + num(q)).join(', ');
+const cqWire = it => /\b(wires?|cables?|flexible|flex|cords?|tapes?|sleeves?)\b/i.test(String(it.name || '') + ' ' + String(it.cat || ''));
+function liNameC(it) { const t = cqTxt(it); return liName(it) + (t ? '  [Colours: ' + t + ']' : ''); }
+function cqRow(it, i, c) {
+  const E = cqE(it), sm = cqSum(it); if (!E.length && !cqWire(it)) return '';
+  if (!E.length) return `<button type="button" class="btn bo bs" style="margin-top:6px" data-a="cqOpen" data-i="${c}|${i}">🎨 Colour-wise qty</button>`;
+  const ok = Math.abs(sm - num(it.qty)) < 1e-9;
+  return `<div style="margin-top:8px;border:1.5px solid ${ok ? '#bbf7d0' : '#fecaca'};background:${ok ? '#f0fdf4' : '#fef2f2'};border-radius:10px;padding:6px 8px;cursor:pointer" data-a="cqOpen" data-i="${c}|${i}">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${E.map(([k, q]) => `<span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:99px;padding:2px 8px;font-size:13px;font-weight:700"><span style="width:11px;height:11px;border-radius:50%;border:1px solid #94a3b8;background:${CQ_DOT[k] || '#cbd5e1'}"></span>${esc(k)} ${esc(num(q))}</span>`).join('')}</div>
+    <div class="mu" style="margin-top:3px">${ok ? '✓ Colours add up to the total ' + esc(num(it.qty)) + ' ' + esc(it.unit || '') : '⚠ Colours ' + esc(sm) + ' · total qty ' + esc(num(it.qty)) + ' – tap to check'}</div></div>`;
+}
+let CQ = null;
+function cqOpen(c, i) {
+  const o = c === 'o' ? getPo(openPo) : getEnq(openId), it = o && o.items[+i]; if (!it) return;
+  CQ = { c, i: +i, q: Object.assign({}, it.cq || {}), x: Object.keys(it.cq || {}).filter(k => !CQ_COL.includes(k)) };
+  let m = $('cq-modal'); if (!m) { document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="cq-modal"><div class="sheet" id="cq-sheet"></div></div>'); m = $('cq-modal'); m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }); }
+  cqDraw(); m.classList.add('open');
+}
+function cqDraw() {
+  const o = CQ.c === 'o' ? getPo(openPo) : getEnq(openId), it = o.items[CQ.i], cols = CQ_COL.concat(CQ.x), sm = Object.values(CQ.q).reduce((a, q) => a + num(q), 0);
+  $('cq-sheet').innerHTML = `<div class="ttl">🎨 Colour-wise quantity</div><div class="mu">${esc(loShown(it))}</div>
+   <div class="mu" style="margin:6px 0 2px">Total qty (master): <b>${esc(num(it.qty))} ${esc(it.unit || '')}</b>. Type how many of each colour – the total stays as it is.</div>
+   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px">${cols.map(k => `<label style="margin:0;border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:700;color:var(--ink)"><span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:50%;border:1px solid #94a3b8;background:${CQ_DOT[k] || '#cbd5e1'}"></span>${esc(k)}</span><input type="number" inputmode="decimal" min="0" data-cqk="${esc(k)}" value="${CQ.q[k] ? esc(CQ.q[k]) : ''}" placeholder="0" style="padding:6px 8px"></label>`).join('')}</div>
+   <div style="display:flex;gap:6px;margin-top:8px"><input id="cq-new" placeholder="Other colour / variety" style="flex:1"><button type="button" class="btn bo bs" data-a="cqAddCol">＋ Add</button></div>
+   <div id="cq-sum" style="margin-top:10px;font-weight:700"></div>
+   <div class="g2" style="margin-top:10px"><button type="button" class="btn bo" data-a="cqClear">Clear colours</button><button type="button" class="btn bp" data-a="cqSave">Save</button></div>
+   <button type="button" class="btn bo" id="cq-tot" data-a="cqSave" data-i="sum" style="width:100%;margin-top:8px" hidden></button>`;
+  const upd = () => { $('cq-sheet').querySelectorAll('[data-cqk]').forEach(x => { CQ.q[x.dataset.cqk] = x.value === '' ? 0 : Math.max(0, num(x.value)); }); const t = Object.values(CQ.q).reduce((a, q) => a + num(q), 0), ok = Math.abs(t - num(it.qty)) < 1e-9;
+    $('cq-sum').innerHTML = t ? (ok ? '<span style="color:var(--gr)">✓ Colours ' + esc(t) + ' = total ' + esc(num(it.qty)) + '</span>' : '<span style="color:var(--rd)">Colours ' + esc(t) + ' · total qty ' + esc(num(it.qty)) + ' (' + (t > num(it.qty) ? '+' : '') + esc(Math.round((t - num(it.qty)) * 1000) / 1000) + ')</span>') : '<span class="mu">No colours yet</span>';
+    const b = $('cq-tot'); b.hidden = !t || ok; b.textContent = 'Save and make the total qty ' + t; };
+  $('cq-sheet').querySelectorAll('[data-cqk]').forEach(x => x.addEventListener('input', upd)); upd();
+}
 // a list line as the shop reads item names (owner, 16 Dec 2026): Brand · Item · Size · Type · Colour – "Polycab · JB 4-Way · 20 mm · ISI · Black"
 // (type and colour from ListOut's own fields, or from the [ ] in the name for older lists)
 function loShown(it) {
@@ -1728,7 +1777,7 @@ quotePdf = async function (e) {
   tot.push(['Net Total (Rs.)', c.total, 1]);
   await docPdf({ title: ord ? 'ORDER CONFIRMATION' : 'QUOTATION', no: e.quoteNo, date: today(), gst: false, file: (ord ? 'Order ' : 'Quotation ') + e.quoteNo + ' ' + (e.customer || ''), note: noteFor(e, false),
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
-    rows: e.items.map(it => ({ d: liName(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
+    rows: e.items.map(it => ({ d: liNameC(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
 };
 
@@ -3412,7 +3461,7 @@ async function billPdf(e, k, opt) {
     const base = G && incl ? line / (1 + g / 100) : line, gst = G ? base * g / 100 : 0;
     taxable += base; tax += gst;
     const rate = G && incl ? num(it.price) / (1 + g / 100) : num(it.price);
-    return { d: liName(it) + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
+    return { d: liNameC(it) + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
   });
   if (G) {
     if (df) tot.push(["Discount", -r2((incl ? sub / (1 + num(shop.gst) / 100) : sub) - taxable)]);
@@ -5379,7 +5428,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const NP = it => it.avail && it.price === '', ordI = e.items.filter(it => !NP(it)).concat(e.items.filter(NP));
     ordI.forEach((it, k) => {
       if (NP(it) && (k === 0 || !NP(ordI[k - 1]))) { y += 8; cuts.push(y - 30); g.fillStyle = '#fef3c7'; g.fillRect(50, y - 30, W - 100, 42); g.fillStyle = '#92400e'; g.font = '800 20px sans-serif'; g.fillText('Not priced – rate on request (not in the total)', 60, y - 2); y += 44; }
-      const nm = liName(it) + (it.note ? ' ' + it.note : '');
+      const nm = liNameC(it) + (it.note ? ' ' + it.note : '');
       const ls = wrapT(nm, W - 560, '600 21px sans-serif'), h = ls.length * 28 + 14; cuts.push(y - 30);
       g.fillStyle = it.avail ? '#0f172a' : '#94a3b8'; g.font = '600 21px sans-serif'; g.fillText(String(k + 1), 60, y); ls.forEach((l, j) => g.fillText(l, 100, y + j * 28));
       g.textAlign = 'right'; g.fillText(num(it.qty) + ' ' + (it.unit || ''), W - 380, y);
