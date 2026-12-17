@@ -1656,7 +1656,9 @@ const CQ_DOT = { Red: '#dc2626', Yellow: '#eab308', Blue: '#2563eb', Black: '#11
 const cqE = it => Object.entries(it && it.cq || {}).filter(([, q]) => num(q) > 0);
 const cqSum = it => cqE(it).reduce((a, [, q]) => a + num(q), 0);
 const cqTxt = it => cqE(it).map(([c, q]) => c + ' ' + num(q)).join(', ');
-const cqWire = it => /\b(wires?|cables?|flexible|flex|cords?|tapes?|sleeves?)\b/i.test(String(it.name || '') + ' ' + String(it.cat || ''));
+// colour-wise qty only for wires, cables and insulation tape – not thread seal (teflon), masking or other tapes, nor cable ties or glands (18 Dec 2026)
+const cqWire = it => { const t = String(it.name || '') + ' ' + String(it.cat || ''); if (/\b(teflon|thread\s*seal|ptfe|masking|double\s*sided|foam|duct|tie|ties|gland|lug|clip|clamp|tray)\b/i.test(t)) return false;
+  return /\b(wires?|cables?|flexible|flex|cords?|sleeves?)\b/i.test(t) || /\b(insulation|pvc|electrical)\s*tapes?\b/i.test(t); };
 function liNameC(it) { const t = cqTxt(it); return liName(it) + (t ? '  [Colours: ' + t + ']' : ''); }
 function cqRow(it, i, c) {
   const E = cqE(it), sm = cqSum(it); if (!E.length && !cqWire(it)) return '';
@@ -1695,10 +1697,14 @@ function loShown(it) {
   const sz = it.size && it.size !== '-' ? it.size : '', type = it.ty ? [it.ty] : br.filter(x => !CL.test(x)), col = it.cs || br.find(x => CL.test(x)) || '';
   return [bOf(it), base, sz, ...type, col].filter(Boolean).join(' · ');
 }
+// brand names spelt wrong in a price list (owner, 18 Dec 2026): SincA has "Kooper" for COOPER thread seal tape
+const BRAND_FIX = { kooper: 'Cooper', gomac: 'GOMEC' };
+const bFix = b => BRAND_FIX[String(b || '').trim().toLowerCase()] || b;
 function bOf(it) {
   try { const r = it && it.sc && typeof SCX !== 'undefined' ? SCX.get(String(it.sc)) : null, rb = r ? String(r.brand || '').trim() : '';
+    if (rb && BRAND_FIX[rb.toLowerCase()]) return BRAND_FIX[rb.toLowerCase()];
     if (rb && !/^(local|gen|general|others?|copper|na|n\/a|-|none)$/i.test(rb)) return rb.length <= 3 ? rb.toUpperCase() : rb.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()); } catch (er) { }
-  const b = String((it && it.brand) || '').trim(); return b && b !== '-' && !/^non ?brand$/i.test(b) ? b : '';
+  const b = bFix(String((it && it.brand) || '').trim()); return b && b !== '-' && !/^non ?brand$/i.test(b) ? b : '';
 }
 const liKey = it => [it.name, it.size, it.brand].map(x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
 function scRank(q, n, brand) {
@@ -7852,7 +7858,7 @@ wrapAll();new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.n
 .sum.mini{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
 .full.sum-mini{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 .lc-mini{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px}
-.lc-mini .t{font-weight:900;font-size:18px;white-space:nowrap}
+.lc-mini .t{font-weight:900;font-size:16px;white-space:nowrap;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .lc-mini .w,.lc-mini .ok{flex:1;min-width:0;font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lc-mini .w{color:#991b1b}.lc-mini .ok{color:var(--mu,#6b6355)}
 .lc-mini .nx{flex:0 0 auto;border:0;border-radius:10px;background:#1f1a14;color:#F7CD47;font-weight:800;padding:8px 12px;font-size:14px;cursor:pointer}
