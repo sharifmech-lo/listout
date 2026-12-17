@@ -677,9 +677,11 @@ async function vregLook() {
   const n = String($('cn-inv').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n.length < 8 || vregLook.n === n) return; vregLook.n = n;
   try {
     const { Au, F, auth, db } = await fbLoad(); if (!auth.currentUser) await Au.signInAnonymously(auth);
-    const d = await F.getDoc(F.doc(db, 'invites', n)); if (!d.exists() || !d.data().vreg || d.data().usedBy) return;
-    const r = await F.getDoc(F.doc(db, 'vreg', d.data().vreg)); if (!r.exists()) return;
-    VREG = r.data(); VREG._id = d.data().vreg; VREG._code = n; const b = VREG.biz || {}, pp = (VREG.people || [])[VREG.pri || 0] || (VREG.people || [])[0] || {};
+    const d = await F.getDoc(F.doc(db, 'invites', n)); if (!d.exists() || d.data().usedBy) return;
+    // the form on this phone was just sent and the admin has not tied it to the code yet: use it when it names this code
+    let vid = d.data().vreg || ''; if (!vid) { const loc = localStorage.getItem('vreg_id'); if (loc) { const t = await F.getDoc(F.doc(db, 'vreg', loc)).catch(() => null); if (t && t.exists() && (t.data().biz || {}).inv === n) vid = loc; } }
+    if (!vid) return; const r = await F.getDoc(F.doc(db, 'vreg', vid)); if (!r.exists()) return;
+    VREG = r.data(); VREG._id = vid; VREG._code = n; const b = VREG.biz || {}, pp = (VREG.people || [])[VREG.pri || 0] || (VREG.people || [])[0] || {};
     const set = (id, v) => { const e = $(id); if (e && !e.value && v) e.value = v; };
     set('cn-biz', b.name); set('cn-ph', b.phone || pp.phone); set('cn-place', b.place); set('cn-name', pp.name); set('cn-em', pp.email || b.email);
     toast('Details filled from your vendor form – check them');
@@ -2376,7 +2378,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v38';
+const APPV = 'v39';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
