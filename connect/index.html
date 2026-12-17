@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1230">
+<meta name="lo-build" content="20261217-1320">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2453,7 +2453,10 @@ const docRef = (F, db, key) => F.doc(db, 'shops', ACC.code, 'mods', modOfKey(key
 const ALL_MODS = ['sales', 'quote', 'rates', 'sorder', 'return_approve', 'bills', 'prices', 'costs', 'purchase', 'crm', 'hr', 'settings', 'logins'];
 const OLD_MODS = ['sales', 'prices', 'purchase', 'crm', 'hr', 'settings'];
 const MOD_NAMES = { quote: 'Make and send quotations', rates: 'See selling prices', sorder: 'Make sales orders', return_approve: 'Approve sales returns (admin)', sales: 'Inbox: open and match lists', bills: 'Invoices & bills', prices: 'Edit prices', costs: 'See buying cost & profit', purchase: 'Purchase orders & vendor quotes', crm: 'Contacts', hr: 'Staff records', settings: 'Shop settings', logins: 'Add logins & set rights' };
-const permsR2 = p => (p || []).includes('r2') || !(p || []).includes('sales') ? (p || []) : (p || []).concat(['quote', 'rates', 'sorder']);   // before 17 Dec 2026 sales held all three
+const permsR2 = p => { p = p || []; if (p.includes('r2')) return p; let q = p.slice();   // logins saved before 17 Dec 2026 keep what they could do
+  if (p.includes('sales')) q = q.concat(['quote', 'rates', 'sorder']);
+  if (['bills', 'prices', 'costs', 'purchase'].some(m => p.includes(m))) q = q.concat(['rates']);   // they always saw rates
+  return [...new Set(q)]; };
 const myPerms = () => { const p = permsR2((ACC && ACC.perms) || []); return ACC && ACC.role === 'owner' && OLD_MODS.every(x => p.includes(x)) && !p.includes('costs') && !p.includes('logins') ? ALL_MODS.slice() : p; };   // partners made before v13 keep everything
 const accCan = mod => !ACC || ACC.main || myPerms().includes(mod);
 window.LC_ACC = () => ACC; window.LC_CAN = m => accCan(m);   // for the add-on scripts after the main block (17 Dec 2026)
@@ -7750,7 +7753,7 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
     if (!window.LC_ACC) return;
     const ACC = window.LC_ACC(), accCan = window.LC_CAN;
     const staff = !!(ACC && !ACC.main);
-    document.body.classList.toggle('lc-norates', staff && !accCan('rates'));
+    document.body.classList.toggle('lc-norates', staff && !accCan('rates') && !accCan('prices'));   // who edits prices sees them
     document.body.classList.toggle('lc-noretok', staff && !accCan('return_approve'));
     document.body.classList.toggle('lc-noquote', staff && !accCan('quote'));
     const k = document.getElementById('e-kind');
