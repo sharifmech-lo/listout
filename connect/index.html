@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1725">
+<meta name="lo-build" content="20261217-1735">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -836,13 +836,22 @@ document.addEventListener('toggle', ev => { const d = ev.target; if (d && d.id =
 function openEnq(id, again) {
   // 17 Dec 2026: never an empty "Enquiry" page – a list not on this phone (yet) waits for the sync once, a deleted one can be brought back
   if (!getEnq(id)) {
-    const d = (typeof EDEL !== 'undefined' ? EDEL : []).find(x => x.id === id);
+    const d = (typeof EDEL !== 'undefined' ? EDEL : []).find(x => String(x.id) === String(id));
     if (d) { confirmBox('This list was deleted', (d.customer || d.from || 'List') + ' · deleted' + (d.delBy ? ' by ' + d.delBy : '') + (d.del ? ' on ' + new Date(d.del).toLocaleString('en-IN') : '') + '. Bring it back?', 'Bring back', () => { restoreEnq(id); openEnq(id); }); return; }
     if (!again) {
       try { const L = ld(K.e, []), x = L.find(e => String(e.id) === String(id)); if (x) { S.e.unshift(fixEnq(x)); return openEnq(id, true); } } catch (e) { }
       toast('Opening the list…'); setTimeout(() => openEnq(id, true), 2500); return; }
+    // 17 Dec 2026: still not here – fetch this one list straight from the shop's cloud instead of waiting for the sync
+    if (again !== 2 && window.lcFetchEnq) {
+      toast('Getting the list from the cloud…');
+      window.lcFetchEnq(String(id)).then(r => {
+        if (r === 'ok' || r === 'del') return openEnq(id, 2);
+        $('enq-view').classList.remove('open'); openId = null; try { A.tab('inbox'); renderAll(); } catch (e) { }
+        toast(r === 'gone' ? 'This list was deleted on another phone. It is no longer in the shop\'s lists.' : r === 'net' ? 'Could not reach the cloud. Check the internet and try again.' : 'This list is not on this phone. Sign in to the shop account to get the shop\'s lists.');
+      }); return;
+    }
     $('enq-view').classList.remove('open'); openId = null; try { A.tab('inbox'); renderAll(); } catch (e) { }
-    toast('This list is not on this phone yet. It is in the Inbox once the sync finishes.'); return;
+    toast('This list is not on this phone yet. Pull down or reopen LO Connect and try again.'); return;
   }
   openId = id; $('enq-view').classList.add('open'); renderEnq(); $('enq-view').scrollTop = 0;
 }
@@ -2528,6 +2537,16 @@ function applyShared(key, data, del) {
   if (k === 'e') S.e.sort((a, b) => b.received - a.received);
   svl(K[k], S[k]);
 }
+// 17 Dec 2026: one list straight from the shop's cloud (a card in the Inbox that this phone's copy does not have yet)
+window.lcFetchEnq = async id => {
+  try {
+    if (typeof ACC === 'undefined' || !ACC || !ACC.code) return 'none';
+    const fb = await lcFb(), d = await fb.F.getDoc(docRef(fb.F, fb.db, 'e_' + id));
+    if (!d.exists()) { S.e = S.e.filter(x => String(x.id) !== String(id)); svl(K.e, S.e); return 'gone'; }
+    const v = JSON.parse(d.data().d); applyShared('e_' + id, v, false);
+    return v.del ? 'del' : 'ok';
+  } catch (e) { return 'net'; }
+};
 let _accRt = null;
 function accRenderSoon() { clearTimeout(_accRt); _accRt = setTimeout(() => { const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.closest('.full,.modal.open')) { accRenderSoon(); return; } renderAll(); renderAcct(); }, 600); }
 function accCol(fb) {
