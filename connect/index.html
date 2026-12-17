@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1715">
+<meta name="lo-build" content="20261217-1725">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -838,7 +838,9 @@ function openEnq(id, again) {
   if (!getEnq(id)) {
     const d = (typeof EDEL !== 'undefined' ? EDEL : []).find(x => x.id === id);
     if (d) { confirmBox('This list was deleted', (d.customer || d.from || 'List') + ' · deleted' + (d.delBy ? ' by ' + d.delBy : '') + (d.del ? ' on ' + new Date(d.del).toLocaleString('en-IN') : '') + '. Bring it back?', 'Bring back', () => { restoreEnq(id); openEnq(id); }); return; }
-    if (!again) { toast('Opening the list…'); setTimeout(() => openEnq(id, true), 2500); return; }
+    if (!again) {
+      try { const L = ld(K.e, []), x = L.find(e => String(e.id) === String(id)); if (x) { S.e.unshift(fixEnq(x)); return openEnq(id, true); } } catch (e) { }
+      toast('Opening the list…'); setTimeout(() => openEnq(id, true), 2500); return; }
     $('enq-view').classList.remove('open'); openId = null; try { A.tab('inbox'); renderAll(); } catch (e) { }
     toast('This list is not on this phone yet. It is in the Inbox once the sync finishes.'); return;
   }
@@ -2333,7 +2335,7 @@ const bigScreen = () => DESK.matches;
   const _re = renderEnqs; renderEnqs = function () { _re.apply(this, arguments); mark(); };
   const _ro = renderOrders; renderOrders = function () { _ro.apply(this, arguments); mark(); };
   const _rc = renderContacts; renderContacts = function () { _rc.apply(this, arguments); mark(); };
-  const _oe = openEnq; openEnq = function (id) { $('po-view').classList.remove('open'); $('sup-view').classList.remove('open'); openPo = null; _oe(id); mark(); };
+  const _oe = openEnq; openEnq = function (id, again) { $('po-view').classList.remove('open'); $('sup-view').classList.remove('open'); openPo = null; _oe(id, again); mark(); };   // 17 Dec 2026: pass 'again', else a list that is not found said "Opening the list…" for ever
   const _op = openPoV; openPoV = function (id) { $('enq-view').classList.remove('open'); openId = null; _op(id); mark(); };
   const _os = openSupV; openSupV = function (id) { _os(id); mark(); };
   // wording: "On this computer"
