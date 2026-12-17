@@ -11227,10 +11227,20 @@ function v47SizeKey(s) { return String(s || '').toLowerCase().replace(/[“”�
 function v47Tok(s) { return v47Norm(s).split(/[^a-z0-9."\/+-]+/).filter(Boolean); }
 function v47TokMatch(q, words) {
  if (words.some(w => w === q || w.startsWith(q))) return true;
- if (q.length >= 4) return words.some(w => w.length >= 4 && v47Lev(q, w.slice(0, q.length + 1)) <= 1);
+ // a typing mistake: one wrong / missing / extra / swapped letter in a word of 4+, two in a word of 7+ (also while still typing it)
+ if (q.length >= 4 && !/^\d/.test(q)) { const k = q.length >= 7 ? 2 : 1;
+  return words.some(w => w.length >= 4 && !/^\d/.test(w) && (v47Lev(q, w, k) <= k || v47Lev(q, w.slice(0, q.length), k) <= k || v47Lev(q, w.slice(0, q.length + 1), k) <= k)); }
  return false;
 }
-function v47Lev(a, b) { const m = a.length, n = b.length; if (Math.abs(m - n) > 1) return 2; const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+// edit distance with swapped letters counted as one mistake ("cabel" = cable); stops early above 2 (owner, 17 Dec 2026: typing mistakes)
+function v47Lev(a, b, max) { max = max == null ? 1 : max; const m = a.length, n = b.length; if (Math.abs(m - n) > max) return max + 1;
+ let p2 = null, p = Array.from({ length: n + 1 }, (_, j) => j);
+ for (let i = 1; i <= m; i++) { const c = [i]; let lo = i;
+  for (let j = 1; j <= n; j++) { let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+   if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1);
+   c[j] = v; if (v < lo) lo = v; }
+  if (lo > max) return max + 1; p2 = p; p = c; }
+ return p[n]; }
 
 // ---- 125: search index ----
 let _v47Idx = null;
@@ -14577,6 +14587,41 @@ function lxUsual(n) {
   items.forEach((r, i) => { const o = lxLearnOf(r.e.name); r._r = i - (o ? Math.min(6, Math.log2(1 + o.w) * 2) : 0); if (o && !r.size && o.size && (r.e.sizes || []).includes(o.size)) r.size = o.size; if (o) r.used = o.n; });
   items.sort((a, b) => a._r - b._r);
   return [...items, ...rest];
+ };
+}
+// 0) typing mistakes (owner, 17 Dec 2026): when no item matches, each word that the catalogue does not know is changed to the
+// nearest one it knows (brands too) and the search runs again: "swich 6a" → "switch 6a", "condut pipe" → "conduit pipe".
+{
+ const _s = v47Search;
+ let VOC = null;
+ const vocab = () => { if (VOC) return VOC; if (!_v47Idx) v47BuildIndex(); const m = new Map();
+  _v47Idx.forEach(e => (e.words || []).forEach(w => { if (w.length >= 3 && /^[a-z]/.test(w)) m.set(w, (m.get(w) || 0) + 1); }));
+  _v47Idx.forEach(e => (e.brands || []).forEach(b => { const k = String(b).toLowerCase().split(/[^a-z0-9]+/)[0]; if (k.length >= 3) m.set(k, (m.get(k) || 0) + 1); }));
+  return VOC = m; };
+ window.v47Fix = function (q) {
+  const V = vocab(); let changed = false;
+  const out = v47Norm(q).split(/\s+/).filter(Boolean).map(t => {
+   if (t.length === 2 && !/\d/.test(t) && !V.has(t)) { const w = [...V.keys()].find(w => w.length === 3 && w[0] === t[0] && v47Lev(t, w, 1) <= 1 && V.get(w) >= 3); if (w) { changed = true; return w; } }   // "bx" → box
+   if (t.length < 3 || /\d/.test(t) || V.has(t) || [...V.keys()].some(w => w.startsWith(t))) return t;
+   const k = t.length >= 7 ? 2 : 1; let best = null, bd = 9, bf = 0;
+   V.forEach((f, w) => { if (Math.abs(w.length - t.length) > k + 1) return; const d = Math.min(v47Lev(t, w, k), t.length >= 4 ? v47Lev(t, w.slice(0, t.length), k) : 9);
+    if (d <= k && (d < bd || (d === bd && f > bf))) { best = w; bd = d; bf = f; } });
+   if (best && (t.length >= 4 || bd === 0 || best[0] === t[0])) { changed = true; return best; }
+   return t; });
+  return changed ? out.join(' ') : '';
+ };
+ v47Search = function (qRaw) {
+  const res = _s(qRaw);
+  if (res.some(r => r.kind === 'item') || !String(qRaw || '').trim()) return res;
+  const f = window.v47Fix(qRaw); if (!f) return res;
+  const r2 = _s(f); if (!r2.some(r => r.kind === 'item')) return res;
+  r2._fix = f; return r2;
+ };
+ const _run = v47SearchRun;
+ v47SearchRun = function () {
+  const r = _run.apply(this, arguments), box = document.getElementById('v47-sres');
+  if (box && _v47SR && _v47SR._fix && box.style.display !== 'none') box.insertAdjacentHTML('afterbegin', `<div class="v47-sh" style="background:#ecfdf5;color:#065f46">🔤 Showing results for: <b style="color:#065f46">${v47Esc(_v47SR._fix)}</b></div>`);
+  return r;
  };
 }
 // 1) empty search box: show the usual items
