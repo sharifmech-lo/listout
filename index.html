@@ -2257,7 +2257,7 @@ const CATALOG = [
  { id:'el-p-fit', cat:'Electrical', subCat:'Conduit Fittings', secGroup:'Electrical Conduit Fittings', name:'PVC Conduit Fittings', ml:'ബെൻഡ് / ടീ / കപ്ലർ / എൽബോ', unit:'Nos', brands:['-'], sizes:['-'], sbPanel:'fit', defaultQty:0 },
  { id:'el-box', cat:'Electrical', subCat:'Switch Boxes', secGroup:'📦 Metal Box', name:'Modular Metal Box', ml:'മെറ്റൽ ബോക്സ് (GI / SS)', unit:'Nos', brands:['GM','Gold Medal','Polycab','Legrand','Schneider'], sizes:['2MD','3MD','4MD','6MD','8MD','12MD','16MD','18MD'], boxMaterials:['GI','SS'], defaultQty:0 },
  { id:'el-cobox', cat:'Electrical', subCat:'Switch Boxes', secGroup:'📦 Metal Box', name:'Co-Box (PVC Concealed Box)', ml:'കോ-ബോക്സ്', unit:'Nos', brands:['Cawin','Imco','Best','Non Brand'], sizes:['3x3','4x4','6x3','7x3.5','8x6'], boxMaterials:['Hole','Plain'], boxMatLabel:'Type (Hole / Plain)', defaultQty:0 },
- { id:'el-wire', cat:'Electrical', subCat:'Wires & Cables', secGroup:'🧵 Electrical Wires & Cables', name:'FR / FRLS Copper Wire (90m)', ml:'വയർ കോയിൽ', unit:'Coils', brands:['RR Kabel','Polycab','Apar','V-Guard','GEFTEN','Luker','Finolex'], sizes:['1.0 sqmm','1.5 sqmm','2.5 sqmm','4.0 sqmm','6.0 sqmm'], wireGridCard:true, defaultQty:0 },
+ { id:'el-wire', cat:'Electrical', subCat:'Wires & Cables', secGroup:'🧵 Electrical Wires & Cables', name:'FR / FRLS Copper Wire (45 / 90 / 100 / 180 m)', ml:'വയർ കോയിൽ', unit:'Coils', brands:['RR Kabel','Polycab','Apar','V-Guard','GEFTEN','Luker','Finolex'], sizes:['0.5 sqmm','0.75 sqmm','1.0 sqmm','1.5 sqmm','2.5 sqmm','4.0 sqmm','6.0 sqmm','10 sqmm','16 sqmm','25 sqmm'], wireGridCard:true, defaultQty:0 },
  { id:'el-t-cable', cat:'Electrical', subCat:'Wires & Cables', secGroup:'🧵 Electrical Wires & Cables', name:'Multi Core & UG Cables', ml:'മൾട്ടി കോർ / സബ്മേഴ്സിബിൾ / UG കേബിൾ', unit:'Meters', brands:['-'], sizes:['-'], tplOpen:'cables', tplDesc:'Round multi core (2/3/4 core) • Submersible flat • UG armoured (Aluminium / Copper)', defaultQty:0 },
  { id:'el-t-cableacc', cat:'Electrical', subCat:'Cable Accessories', secGroup:'🔩 Cable Accessories', name:'Cable Glands & Lugs', ml:'കേബിൾ ഗ്ലാൻഡ് / ലഗ്', unit:'Nos', brands:['-'], sizes:['-'], tplOpen:'cableacc', tplDesc:'Cable gland • Copper / Aluminium / Bi-metallic lug • Banana socket • Ring / Fork lug • Ferrules', defaultQty:0 },
  { id:'el-lug', cat:'Electrical', subCat:'Accessories', secGroup:'🔩 Cable Accessories', name:'Copper Lug (Copper Socket)', ml:'കോപ്പർ സോക്കറ്റ്', unit:'Nos', brands:[''], noCustomBrand:true, noBrand:true, sizes:['1.5 sq mm','2.5 sq mm','4 sq mm','6 sq mm','10 sq mm','16 sq mm','25 sq mm'], defaultQty:0 },
@@ -4539,7 +4539,7 @@ const WIRE_VARIETIES = {
 };
 const EL_WIRE_BRANDS = Object.keys(WIRE_VARIETIES);
 const INS_TAPE_BRANDS = ['EFAB','Steelgrip','Gold Medal','GOMEC'];   // EFAB first = the usual one (owner, 16 Dec 2026)
-const WIRE_COLOURS = ['Red','Black','Green','Yellow','Blue','Grey','White'];
+const WIRE_COLOURS = ['Red','Black','Green','Yellow','Blue','Grey','White','Purple','Yellow-Green'];
 const TAPE_COLOURS = ['Red','Yellow','Blue','Black','Green','White'];
 const GRADE = ['Medium','Heavy','Light'];
 
@@ -4891,7 +4891,7 @@ function tpSel(label, onchange, opts, cur, valFn) {
  return `<div><label>${label}</label><select onchange="${onchange}">${opts.map((v, k) => { const val = valFn ? valFn(v, k) : v; return `<option value="${tpEsc(val)}" ${String(val) === String(cur) ? 'selected' : ''}>${tpEsc(v)}</option>`; }).join('')}</select></div>`;
 }
 
-const WIRE_DOT = { Red:'#dc2626', Yellow:'#eab308', Blue:'#2563eb', Black:'#111827', Green:'#16a34a', Grey:'#9ca3af', White:'#ffffff', Orange:'#f97316' };
+const WIRE_DOT = { Red:'#dc2626', Yellow:'#eab308', Blue:'#2563eb', Black:'#111827', Green:'#16a34a', Grey:'#9ca3af', White:'#ffffff', Orange:'#f97316', Purple:'#7e22ce', 'Yellow-Green':'linear-gradient(135deg,#eab308 50%,#16a34a 50%)', Brown:'#78350f' };
 
 function tpCurrentCombo(ln) {
  return { spec: ln.spec, opt: ln.opt, opt2: ln.opt2, brand: ln.brand, model: ln.model, ownBrand: ln.ownBrand, variety: ln.variety };
@@ -5580,7 +5580,15 @@ async function csbAdd(k) {
 
 // ================= CATALOG SIZE GRIDS (all sizes as tiles, qty under each) =================
 const CAT_GRID_EXCLUDE = new Set(['sup-cchannel']);
-let _cw = { brand: 'RR Kabel', variety: 0, pack: '90 m Roll', showMore: false, grid: {} };
+let _cw = { brand: 'RR Kabel', variety: 0, pack: '90 m Roll', showMore: false, grid: {}, packs: {}, xcol: [] };
+// Wires (17 Dec 2026): sizes from 0.5 sq mm; each size has its own packing (45 / 50 / 90 / 100 / 180 / 200 m or loose).
+// Up to 6 sq mm follows the packing chosen at the top; 10, 16 and 25 sq mm must be chosen (usually 100 m, some 50 m).
+// Colours include Purple and Yellow-Green; "+ Colour / variety" adds any other for this list.
+const CW_PACKS = ['45 m Roll', '50 m Roll', '90 m Roll', '100 m Roll', '180 m Roll', '200 m Roll', 'Loose (Meters)'];
+const CW_BIG = ['10 sq mm', '16 sq mm', '25 sq mm'];
+try { const x = JSON.parse(localStorage.getItem('lo_cw_xcol') || '[]'); if (Array.isArray(x)) _cw.xcol = x.slice(0, 8); } catch (e) { }
+const cwPack = sz => _cw.packs[sz] || (CW_BIG.includes(sz) ? '' : _cw.pack);
+const cwUnit = pk => !pk ? '' : pk.startsWith('Loose') ? 'Meters' : `Rolls (${pk.replace(' Roll', '')})`;
 
 function enhanceCatalogGrids() {
  document.querySelectorAll('.item-card[id^="card-"]').forEach(card => {
@@ -5649,9 +5657,8 @@ function catalogGridAdd(id) {
 function renderCatalogWireCard(card) {
  const vars = WIRE_VARIETIES[_cw.brand] || [];
  const vObj = vars[_cw.variety] || vars[0];
- const sizes = ['1 sq mm','1.5 sq mm','2.5 sq mm','4 sq mm','6 sq mm'].concat(_cw.showMore ? ['10 sq mm','16 sq mm'] : []);
- const colours = ['Red','Yellow','Blue','Black','Green','Grey','White'];
- const unitTxt = _cw.pack.startsWith('Loose') ? 'Meters' : `Rolls (${_cw.pack.replace(' Roll','')})`;
+ const sizes = ['0.5 sq mm','0.75 sq mm','1 sq mm','1.5 sq mm','2.5 sq mm','4 sq mm','6 sq mm'].concat(_cw.showMore ? CW_BIG : []);
+ const colours = ['Red','Yellow','Blue','Black','Green','Grey','White','Purple','Yellow-Green'].concat(_cw.xcol);
  const head = card.querySelector('.item-head');
  card.innerHTML = '';
  if (head) { head.querySelector('.item-name') && (head.querySelector('.item-name').textContent = 'Electrical Wires & Cables'); card.appendChild(head); }
@@ -5659,36 +5666,43 @@ function renderCatalogWireCard(card) {
  body.innerHTML = `<div class="tp-fields">
    ${tpSel('Wire Brand', "cwSet('brand',this.value)", EL_WIRE_BRANDS, _cw.brand)}
    ${tpSel('Variety', "cwSet('variety',+this.value)", vars.map(v => `${v.v} (${v.ins})`), _cw.variety, (v, k) => k)}
-   ${tpSel('Packing / Unit', "cwSet('pack',this.value)", ['90 m Roll','180 m Roll','200 m Roll','Loose (Meters)'], _cw.pack)}
+   ${tpSel('Packing (up to 6 sq mm)', "cwSet('pack',this.value)", CW_PACKS, _cw.pack)}
   </div>
   ${vObj ? `<div class="tp-note">Class ${vObj.cls} ${vObj.cls === '5' ? '(Flexible)' : '(Stranded)'} • ${tpEsc(vObj.d)}</div>` : ''}
   ${sizes.map(sz => {
-   const g = _cw.grid[sz] || {};
+   const g = _cw.grid[sz] || {}, pk = cwPack(sz), big = CW_BIG.includes(sz);
    const tot = Object.values(g).reduce((a, b) => a + (b || 0), 0);
    const key = sz.replace(/[^0-9a-z]/gi, '');
-   return `<div class="wg-size"><div class="wg-size-head"><span>${sz}</span><span class="wg-total" id="cw-tot-${key}">${tot ? `Total: ${tot} ${unitTxt}` : ''}</span></div>
-    <div class="wg-grid">${colours.map(c => `<label class="wg-cell"><span class="wg-dot" style="background:${WIRE_DOT[c]}"></span><span class="wg-cname">${c}</span><input type="number" class="lx-q" min="0" step="1" inputmode="numeric" value="${g[c] || ''}" placeholder="0" oninput="cwQty('${sz}','${c}',this.value)"></label>`).join('')}</div></div>`;
+   return `<div class="wg-size"><div class="wg-size-head"><span>${sz}</span><select aria-label="Packing for ${sz}" onchange="cwPk('${sz}',this.value)" style="width:auto;padding:4px 6px;font-size:13px;margin:0 6px;${big && !pk ? 'border:2px solid #dc2626;' : ''}">${big && !pk ? '<option value="">Choose packing *</option>' : ''}${CW_PACKS.map(x => `<option${x === pk ? ' selected' : ''}>${x}</option>`).join('')}</select><span class="wg-total" id="cw-tot-${key}">${tot ? `Total: ${tot} ${cwUnit(pk)}` : ''}</span></div>
+    <div class="wg-grid">${colours.map(c => `<label class="wg-cell"><span class="wg-dot" style="background:${WIRE_DOT[c] || '#cbd5e1'}"></span><span class="wg-cname">${tpEsc(c)}</span><input type="number" class="lx-q" min="0" step="1" inputmode="numeric" value="${g[c] || ''}" placeholder="0" oninput="cwQty('${sz}','${tpEsc(c).replace(/'/g, '')}',this.value)"></label>`).join('')}</div></div>`;
   }).join('')}
-  ${_cw.showMore ? '' : `<button type="button" class="tp-link" onclick="_cw.showMore=true; cwRerender();">+ More sizes (10, 16 sq mm)</button>`}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${_cw.showMore ? '' : `<button type="button" class="tp-link" onclick="_cw.showMore=true; cwRerender();">+ More sizes (10, 16, 25 sq mm)</button>`}<button type="button" class="tp-link" onclick="cwAddCol()">+ Colour / variety</button></div>
   <button type="button" class="btn btn-primary btn-block" style="margin-top:10px;" onclick="cwAdd()">+ Add Wires to List</button>`;
  card.appendChild(body);
 }
 function cwRerender() { const c = document.getElementById('card-el-wire'); if (c) renderCatalogWireCard(c); }
 function cwSet(f, v) { _cw[f] = v; if (f === 'brand') _cw.variety = 0; cwRerender(); }
+function cwPk(sz, v) { _cw.packs[sz] = v; cwRerender(); }
+async function cwAddCol() {
+ const v = await lxPrompt('Colour or variety (e.g. Brown, Orange, Pink, Red with stripe)', '');
+ const t = String(v || '').trim().replace(/[<>"'`]/g, '').slice(0, 24); if (!t) return;
+ if (!_cw.xcol.some(x => x.toLowerCase() === t.toLowerCase())) { _cw.xcol.push(t); try { localStorage.setItem('lo_cw_xcol', JSON.stringify(_cw.xcol.slice(-8))); } catch (e) { } }
+ cwRerender();
+}
 function cwQty(sz, c, v) {
  _cw.grid[sz] = _cw.grid[sz] || {};
  _cw.grid[sz][c] = Math.max(0, parseFloat(v) || 0);
  const tot = Object.values(_cw.grid[sz]).reduce((a, b) => a + (b || 0), 0);
- const unitTxt = _cw.pack.startsWith('Loose') ? 'Meters' : `Rolls (${_cw.pack.replace(' Roll','')})`;
  const el = document.getElementById('cw-tot-' + sz.replace(/[^0-9a-z]/gi, ''));
- if (el) el.textContent = tot ? `Total: ${tot} ${unitTxt}` : '';
+ if (el) el.textContent = tot ? `Total: ${tot} ${cwUnit(cwPack(sz))}` : '';
 }
 async function cwAdd() {
  const vv = (WIRE_VARIETIES[_cw.brand] || [])[_cw.variety];
- const unit = _cw.pack.startsWith('Loose') ? 'Meters' : `Rolls (${_cw.pack.replace(' Roll','')})`;
+ const need = Object.entries(_cw.grid).find(([sz, cols]) => !cwPack(sz) && Object.values(cols).some(q => q > 0));
+ if (need) { toast('Choose the packing for ' + need[0] + ' (e.g. 100 m or 50 m)'); return; }
  const out = [];
  Object.entries(_cw.grid).forEach(([sz, cols]) => Object.entries(cols).forEach(([c, q]) => {
-  if (q > 0) out.push({ name: `Wire ${sz} – ${vv ? `${vv.v} ${vv.ins} (Class ${vv.cls})` : ''} [${c}]`, brand: _cw.brand, size: sz, qty: q, unit });
+  if (q > 0) out.push({ name: `Wire ${sz} – ${vv ? `${vv.v} ${vv.ins} (Class ${vv.cls})` : ''} [${c}]`, brand: _cw.brand, size: sz, qty: q, unit: cwUnit(cwPack(sz)) });
  }));
  const n = out.length;
  if (!n) { toast('Enter quantity under a colour first'); return; }

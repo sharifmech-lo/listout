@@ -160,6 +160,26 @@ const chip = (k, v, on) => `<span class="chip ${on ? 'on' : ''}" data-${k}="${es
 $('cats').innerHTML = `<div class="t" style="margin-bottom:4px">What do you deal in? · എന്തൊക്കെ</div><div class="chips" id="c-f">${CAT.map(c => `<span class="chip" data-cf="${c.id}">${esc(c.n)}</span>`).join('')}<span class="chip" data-cf="all">All</span></div>` + CAT.map(c => `<div class="cat" data-c="${c.id}"><b>${esc(c.n)}</b>${c.subs.map((s, si, SA) => `${s.sec && s.sec !== (SA[si - 1] || {}).sec ? `<div class="t" style="margin:10px 0 2px;text-transform:uppercase;letter-spacing:.5px">${esc(s.sec)}</div>` : ''}<div class="grp" data-g="${s.id}"><label class="hd" style="margin:0;color:var(--ink)"><input type="checkbox" data-gc="${s.id}"> ${esc(s.n)}</label>
   <div class="bd" hidden><div class="t">Items</div><div class="chips">${s.items.map(x => chip('it', x)).join('')}<span class="chip" data-all="it">All items</span></div>
   <div class="t">Brands</div><div class="chips">${s.brands.map(x => chip('br', x)).join('')}<span class="chip addbr" data-addbr="1">＋ Add brand</span></div></div></div>`).join('')}</div>`).join('');
+// Wires (17 Dec 2026): which sizes they supply (0.5 sq mm up), the packings of each size (45 / 50 / 90 / 100 / 180 / 200 m,
+// drum or loose; at least one per size) and the colours, plus any other colour or variety.
+const W_SZ = ['0.5 sqmm', '0.75 sqmm', '1 sqmm', '1.5 sqmm', '2.5 sqmm', '4 sqmm', '6 sqmm', '10 sqmm', '16 sqmm', '25 sqmm', '35 sqmm', '50 sqmm'];
+const W_PK = ['45 m', '50 m', '90 m', '100 m', '180 m', '200 m', 'Drum / loose'];
+const W_COL = ['Red', 'Black', 'Blue', 'Yellow', 'Green', 'Grey', 'White', 'Purple', 'Yellow-Green', 'Brown', 'Orange'];
+let WP = {};
+{ const bd = document.querySelector('.grp[data-g="el-wire"] .bd'); if (bd) bd.insertAdjacentHTML('beforeend', `<div id="wire" style="border-top:1px dashed var(--line);margin-top:8px;padding-top:6px">
+  <div class="t">Wire sizes you supply (single core) · ഏതൊക്കെ സൈസ് വരെ</div><div class="chips" id="w-sz">${W_SZ.map(x => `<span class="chip" data-wsz="${x}">${x}</span>`).join('')}</div>
+  <div id="w-pk"></div>
+  <div class="t">Colours available · ലഭ്യമായ കളറുകൾ</div><div class="chips" id="w-col">${W_COL.map(x => `<span class="chip" data-wc="${x}">${x}</span>`).join('')}</div>
+  <input id="w-oth" placeholder="Other colour / variety, e.g. Pink, striped, FR-LSH, flexible 0.5 sqmm in 100 m" style="margin-top:6px"></div>`); }
+function wRead() { document.querySelectorAll('#w-pk [data-wps]').forEach(r => { WP[r.dataset.wps] = [...r.querySelectorAll('.chip.on')].map(x => x.dataset.wp); }); }
+function wDraw() { const box = document.getElementById('w-pk'); if (!box) return; wRead();
+  const S = [...document.querySelectorAll('#w-sz .chip.on')].map(x => x.dataset.wsz);
+  S.forEach(sz => { if (!WP[sz]) WP[sz] = parseFloat(sz) <= 6 ? ['90 m'] : []; });
+  box.innerHTML = S.length ? `<div class="t">Packing available for each size · പാക്കിങ് <span style="color:var(--rd)">*</span></div>` + S.map(sz => `<div data-wps="${sz}" style="margin:4px 0"><b style="font-size:13px">${sz}</b><div class="chips">${W_PK.map(p => `<span class="chip${(WP[sz] || []).includes(p) ? ' on' : ''}" data-wp="${p}">${p}</span>`).join('')}</div></div>`).join('') : ''; }
+document.addEventListener('click', e => { if (e.target.closest('#w-sz .chip')) setTimeout(wDraw, 0); });
+function wCollect() { wRead(); const S = [...document.querySelectorAll('#w-sz .chip.on')].map(x => x.dataset.wsz); if (!S.length && !document.querySelector('#w-col .chip.on') && !(document.getElementById('w-oth') || {}).value) return null;
+  return { sizes: Object.fromEntries(S.map(sz => [sz, WP[sz] || []])), colours: [...document.querySelectorAll('#w-col .chip.on')].map(x => x.dataset.wc), other: (document.getElementById('w-oth').value || '').trim().slice(0, 200) }; }
+function wFill(w) { if (!w) return; Object.keys(w.sizes || {}).forEach(sz => { const c = document.querySelector(`#w-sz [data-wsz="${sz}"]`); if (c) c.classList.add('on'); WP[sz] = w.sizes[sz] || []; }); (w.colours || []).forEach(x => { const c = document.querySelector(`#w-col [data-wc="${x}"]`); if (c) c.classList.add('on'); }); const o = document.getElementById('w-oth'); if (o) o.value = w.other || ''; wDraw(); }
 // show only the groups they deal in (Electrical, Plumbing, both …); none picked = all
 function cfShow() { const on = [...document.querySelectorAll('#c-f [data-cf].on')].map(x => x.dataset.cf); document.querySelectorAll('.cat[data-c]').forEach(c => c.hidden = on.length && !on.includes('all') && !on.includes(c.dataset.c) && !c.querySelector('[data-gc]:checked')); }
 document.addEventListener('click', e => { const f = e.target.closest('[data-cf]'); if (!f) return; e.stopPropagation();
@@ -215,7 +235,8 @@ function collect() {
   const groups = {};
   document.querySelectorAll('.grp').forEach(g => { if (!g.querySelector('[data-gc]').checked) return;
     const ob = [];
-    groups[g.dataset.g] = { items: [...g.querySelectorAll('[data-it].on')].map(x => x.dataset.it), brands: [...g.querySelectorAll('[data-br].on')].map(x => x.dataset.br).concat(ob) }; });
+    groups[g.dataset.g] = { items: [...g.querySelectorAll('[data-it].on')].map(x => x.dataset.it), brands: [...g.querySelectorAll('[data-br].on')].map(x => x.dataset.br).concat(ob) };
+    if (g.dataset.g === 'el-wire') { const w = wCollect(); if (w) groups[g.dataset.g].wire = w; } });
   const v = id => $(id).value.trim();
   return {
     by, biz: { name: v('c-name').slice(0, 100), gstin: v('c-gst').toUpperCase().replace(/\s/g, '').slice(0, 15), phone: ph10(v('c-phone')), addr: v('c-addr').slice(0, 300), place: v('c-place').slice(0, 60), dist: v('c-dist').slice(0, 40), email: v('c-email').slice(0, 80), type: v('c-type'), inv: IC, willing: WILL, loc: LOC.o, map: v('o-map').slice(0, 200),
@@ -294,7 +315,8 @@ function fillFrom(d) {
   if ((d.people || []).length) { P = d.people.map(p => Object.assign({ name: '', pos: '', phone: '', email: '' }, p)); while (P.length < 2) P.push({ name: '', pos: '', phone: '', email: '' }); PRI = d.pri || 0; drawP(); }
   Object.entries(d.groups || {}).forEach(([k, o]) => { const gc = document.querySelector(`[data-gc="${k}"]`); if (!gc) return; gc.checked = true; gc.onchange();
     const grp = gc.closest('.grp'); (o.items || []).forEach(x => { const c = [...grp.querySelectorAll('[data-it]')].find(y => y.dataset.it === x); if (c) c.classList.add('on'); });
-    (o.brands || []).forEach(x => { const c = [...grp.querySelectorAll('[data-br]')].find(y => y.dataset.br === x); if (c) c.classList.add('on'); else grp.querySelector('[data-addbr]').insertAdjacentHTML('beforebegin', chip('br', x, true)); }); });
+    (o.brands || []).forEach(x => { const c = [...grp.querySelectorAll('[data-br]')].find(y => y.dataset.br === x); if (c) c.classList.add('on'); else grp.querySelector('[data-addbr]').insertAdjacentHTML('beforebegin', chip('br', x, true)); });
+    if (k === 'el-wire') wFill(o.wire); });
   setv('c-otherp', d.otherp);
   const r = d.route || {}, one = (id, v) => { if (!v) return; const c = document.querySelector(`#${id} [data-v="${v}"]`); if (c) c.classList.add('on'); }, dset = (k, a) => (a || []).forEach(x => { const c = document.querySelector(`[data-days="${k}"] [data-d="${x}"]`); if (c) c.classList.add('on'); });
   one('r-rmode', r.rmode); one('r-omode', r.omode); one('r-dmode', r.dmode); one('r-dby', r.dby); one('r-sun', r.sun); dset('work', r.work); dset('off', r.off); dset('order', r.order); dset('visit', r.visit); dset('deliv', r.deliv);
@@ -314,7 +336,8 @@ async function fb() {
 }
 async function send(part) {
   const d = collect(), err = $('err'); err.textContent = ''; d.biz.part = !!part;
-  const bad = !d.biz.name ? 'Company name is needed' : d.biz.phone.length !== 10 ? 'Office phone: 10 digits' : !d.biz.place ? 'Place is needed' : !(d.people[0] && d.people[0].name && d.people[0].phone.length === 10) ? 'Contact person 1: name and 10-digit phone' : d.biz.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(d.biz.gstin) ? 'GST number looks wrong (15 letters, e.g. 32ABCDE1234F1Z5)' : !part && !Object.keys(d.groups).length && !d.otherp ? 'Tick at least one product group' : !$('c-ok').checked ? 'Please tick the agreement' : '';
+  const wz = d.groups['el-wire'] && d.groups['el-wire'].wire, wno = wz ? Object.keys(wz.sizes).filter(k => !wz.sizes[k].length) : [];
+  const bad = wno.length ? 'Wires: choose the packing for ' + wno.join(', ') + ' (e.g. 100 m or 50 m)' : !d.biz.name ? 'Company name is needed' : d.biz.phone.length !== 10 ? 'Office phone: 10 digits' : !d.biz.place ? 'Place is needed' : !(d.people[0] && d.people[0].name && d.people[0].phone.length === 10) ? 'Contact person 1: name and 10-digit phone' : d.biz.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(d.biz.gstin) ? 'GST number looks wrong (15 letters, e.g. 32ABCDE1234F1Z5)' : !part && !Object.keys(d.groups).length && !d.otherp ? 'Tick at least one product group' : !$('c-ok').checked ? 'Please tick the agreement' : '';
   if (bad) { err.textContent = bad; err.scrollIntoView({ block: 'center' }); return; }
   const b = $(part ? 'send-b' : 'send'), bt = b.textContent; b.disabled = true; b.textContent = 'Sending…';
   try {
