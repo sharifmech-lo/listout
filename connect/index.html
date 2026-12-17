@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1830">
+<meta name="lo-build" content="20261217-2015">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1622,8 +1622,13 @@ function bOf(it) {
   const b = String((it && it.brand) || '').trim(); return b && b !== '-' && !/^non ?brand$/i.test(b) ? b : '';
 }
 const liKey = it => [it.name, it.size, it.brand].map(x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
+// a pipe's length in brackets ("PVC Conduit Pipe (3m)") is a note, not a size the item must carry (owner, 17 Dec 2026: Espee conduit 20 mm
+// was "not matched" though ESPEE CONDUIT PIPE 20MM ISI LIGHT was the first suggestion)
+const SC_COL = /^(red|black|blue|green|yellow|grey|gray|white|brown|orange|pink|violet|ivory|silver|golden|gold)$/;
 function scRank(q, n, brand) {
+  q = String(q || '').replace(/\(\s*\d+(?:\.\d+)?\s*(?:m|mtr|mtrs|meter|metre)s?\s*\)/gi, ' ');
   const Q = [...new Set(stoks(q))]; if (!Q.length || !SC.length) return [];
+  const qCol = Q.filter(t => SC_COL.test(t));
   const cand = new Map();
   Q.forEach(t => { const a = SCT.get(t); if (a && a.length < 3000) a.forEach(r => cand.set(r, (cand.get(r) || 0) + 1)); });
   const sz = Q.filter(isSize), b = String(brand || '').toLowerCase().trim();
@@ -1633,6 +1638,8 @@ function scRank(q, n, brand) {
     const rSz = [...r.t].some(isSize); sz.forEach(t => { if (!r.t.has(t)) s -= rSz ? 0.35 : 0.1; });   // SincA item with no size at all (e.g. KANGAROO SHELLAC): small penalty only
     if (b) { const rb = String(r.brand || '').toLowerCase(); if (rb.includes(b.split(' ')[0]) || r.t.has(b.split(' ')[0])) s += 0.2; else if (rb && rb !== 'local') s -= 0.15; }
     s -= Math.max(0, r.t.size - Q.length) * 0.01;
+    // another colour named in the item (Ivory for a Black line) is not it; an item naming no colour may still be (ESP20B)
+    if (qCol.length && !qCol.some(c => r.t.has(c)) && [...r.t].some(t => SC_COL.test(t))) s -= 0.3;
     if (Q.includes('jb') && r.t.has('jb') && lcIsChak()) {   // Chakkingal: a JB with no colour / grade given means ISI black
       if (!Q.some(t => /^(white|ivory|grey|gray|red|blue)$/.test(t))) s += r.t.has('black') ? 0.12 : -0.05;
       if (!Q.includes('isi') && !Q.includes('non')) s += r.t.has('isi') ? 0.12 : 0;
