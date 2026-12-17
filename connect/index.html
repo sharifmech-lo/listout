@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261217-1735">
+<meta name="lo-build" content="20261217-1745">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -815,7 +815,10 @@ function renderStats() {
   const F = [['all', 'All'], ['new', 'To quote'], ['quoted', 'Quoted'], ['confirmed', 'Orders'], ['lost', 'Closed']];
   $('filters').innerHTML = F.map(f => `<button class="${fStatus === f[0] ? 'on' : ''}" data-a="filter" data-i="${f[0]}">${f[1]}</button>`).join('');
 }
+// 17 Dec 2026: what a card in the Inbox shows is kept, so tapping it always opens that list even if this phone's list was replaced meanwhile
+const CARD_E = new Map();
 function enqCard(e) {
+  CARD_E.set(String(e.id), e);
   const priced = e.items.filter(i => i.price !== '').length, s = ST[e.status] || ST.new;
   return `<div class="card eq" data-a="openEnq" data-i="${esc(e.id)}"><div class="row" style="align-items:flex-start">
    <div style="flex:1"><div class="h">${esc(e.customer || e.from || 'Enquiry')}</div>
@@ -838,6 +841,8 @@ function openEnq(id, again) {
   if (!getEnq(id)) {
     const d = (typeof EDEL !== 'undefined' ? EDEL : []).find(x => String(x.id) === String(id));
     if (d) { confirmBox('This list was deleted', (d.customer || d.from || 'List') + ' · deleted' + (d.delBy ? ' by ' + d.delBy : '') + (d.del ? ' on ' + new Date(d.del).toLocaleString('en-IN') : '') + '. Bring it back?', 'Bring back', () => { restoreEnq(id); openEnq(id); }); return; }
+    const ce = CARD_E.get(String(id));
+    if (ce && !DELE.has(ce.id) && !ce.del) { S.e.unshift(fixEnq(ce)); svl(K.e, S.e); try { save('e', ce); } catch (er) { } return openEnq(ce.id, 2); }
     if (!again) {
       try { const L = ld(K.e, []), x = L.find(e => String(e.id) === String(id)); if (x) { S.e.unshift(fixEnq(x)); return openEnq(id, true); } } catch (e) { }
       toast('Opening the list…'); setTimeout(() => openEnq(id, true), 2500); return; }
@@ -851,7 +856,7 @@ function openEnq(id, again) {
       }); return;
     }
     $('enq-view').classList.remove('open'); openId = null; try { A.tab('inbox'); renderAll(); } catch (e) { }
-    toast('This list is not on this phone yet. Pull down or reopen LO Connect and try again.'); return;
+    toast('This list is not on this phone yet. Reopen LO Connect and try again. [' + String(id).slice(0, 10) + ' · ' + S.e.length + ' lists' + (DELE.has(id) || DELE.has(String(id)) ? ' · deleted' : '') + ']'); return;
   }
   openId = id; $('enq-view').classList.add('open'); renderEnq(); $('enq-view').scrollTop = 0;
 }
