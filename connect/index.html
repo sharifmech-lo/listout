@@ -2347,7 +2347,7 @@ const myMods0 = () => ACC.main ? ['shop', 'sales', 'prices', 'stock', 'purchase'
 const docRef = (F, db, key) => F.doc(db, 'shops', ACC.code, 'mods', modOfKey(key), 'docs', key);
 const ALL_MODS = ['sales', 'quote', 'rates', 'sorder', 'return_approve', 'bills', 'prices', 'costs', 'purchase', 'crm', 'hr', 'settings', 'logins'];
 const OLD_MODS = ['sales', 'prices', 'purchase', 'crm', 'hr', 'settings'];
-const MOD_NAMES = { quote: 'Make and send quotations', rates: 'See selling prices', sorder: 'Make sales orders', return_approve: 'Approve sales returns (admin)', sales: 'Inbox & quotes', bills: 'Invoices & bills', prices: 'Edit prices', costs: 'See buying cost & profit', purchase: 'Purchase orders & vendor quotes', crm: 'Contacts', hr: 'Staff records', settings: 'Shop settings', logins: 'Add logins & set rights' };
+const MOD_NAMES = { quote: 'Make and send quotations', rates: 'See selling prices', sorder: 'Make sales orders', return_approve: 'Approve sales returns (admin)', sales: 'Inbox: open and match lists', bills: 'Invoices & bills', prices: 'Edit prices', costs: 'See buying cost & profit', purchase: 'Purchase orders & vendor quotes', crm: 'Contacts', hr: 'Staff records', settings: 'Shop settings', logins: 'Add logins & set rights' };
 const permsR2 = p => (p || []).includes('r2') || !(p || []).includes('sales') ? (p || []) : (p || []).concat(['quote', 'rates', 'sorder']);   // before 17 Dec 2026 sales held all three
 const myPerms = () => { const p = permsR2((ACC && ACC.perms) || []); return ACC && ACC.role === 'owner' && OLD_MODS.every(x => p.includes(x)) && !p.includes('costs') && !p.includes('logins') ? ALL_MODS.slice() : p; };   // partners made before v13 keep everything
 const accCan = mod => !ACC || ACC.main || myPerms().includes(mod);
