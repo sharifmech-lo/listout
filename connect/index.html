@@ -734,7 +734,9 @@ function score(it, p, strict) {
   if (ba) sc += sameBrand(ba, p) ? 0.3 : -0.9;   // another brand's item (or one with no brand) is never the match
   return sc;
 }
-const bkey = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// a size or a dealer's name in a price list's brand column is not a brand (owner, 17 Dec 2026: "2 Core", "ABS Marketing")
+const LC_NOTB = /^(?!\s*3m\s*$)\s*(\d+(\.\d+)?\s*(core|c|sq\.?\s*mm|sqmm|mm|mtrs?|m|a|w|ways?|poles?|kg|ltrs?|l|inch|")?|single\s*core|multi\s*core|flat|round|armou?red|frls|fr|hffr|zhfr|isi|copper|aluminium)\s*$|\b(marketing|traders|trading|agenc(y|ies)|enterprises?|distributors?|associates|corporation|wholesale|stores?|depot)\b/i;
+const bkey = x => LC_NOTB.test(String(x || '')) ? '' : String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // the shop item's brand: its brand column, or a known brand word in its name ("STAR PVC PIPE 6KG")
 function brandOfShop(p) { const bb = bkey(p.brand); if (bb) return bb; const t = toks(p.name).map(bkey).find(w => shopBrands().has(w)); return t || ''; }
 function sameBrand(ba, p) {
@@ -746,7 +748,7 @@ let _shopBr = null, _shopBrN = -1;
 function shopBrands() {
   if (_shopBr && _shopBrN === S.p.length) return _shopBr;
   const known = ['supreme', 'star', 'astral', 'prince', 'finolex', 'ashirvad', 'kisan', 'sudhakar', 'jain', 'apollo', 'oriplast', 'tirupati', 'polycab', 'havells', 'anchor', 'legrand', 'schneider', 'lt', 'gm', 'goldmedal', 'rr', 'kei', 'vguard', 'crompton', 'bajaj', 'orient', 'usha', 'philips', 'wipro', 'syska', 'surya', 'jaquar', 'jaguar', 'hindware', 'cera', 'parryware', 'watertec', 'runs', 'livo', 'lovi', 'sharon', 'fybros', 'luker', 'conty', 'grafdoer', 'atomberg', 'salzer', 'esdee', 'rtc', 'sany', 'indigo', 'toya', 'biocon', 'jobson', 'savic', 'tiso', 'shk'];
-  _shopBr = new Set(known.concat(S.p.map(x => String(x.brand || '').toLowerCase().replace(/[^a-z0-9]/g, '')).filter(x => x.length >= 2)));
+  _shopBr = new Set(known.concat(S.p.map(x => bkey(x.brand)).filter(x => x.length >= 2)));
   _shopBrN = S.p.length; return _shopBr;
 }
 function ranked(it, n, strict) { return S.p.map(p => ({ p, s: score(it, p, strict) })).filter(x => x.s > 0.15).sort((a, b) => b.s - a.s).slice(0, n); }
@@ -5860,7 +5862,7 @@ a plus = Aplus`;
   let BR = null, brN = -1;
   function brands() {
     if (BR && brN === SC.length) return BR; BR = new Map(); brN = SC.length;
-    SC.forEach(r => { const b = String(r.brand || '').trim(); if (!b || /^(local|gen|general|others?|na|n\/a|-|none)$/i.test(b)) return; const k = sq(b); if (k && !BR.has(k)) BR.set(k, b); });
+    SC.forEach(r => { const b = String(r.brand || '').trim(); if (!b || /^(local|gen|general|others?|na|n\/a|-|none)$/i.test(b) || LC_NOTB.test(b)) return; const k = sq(b); if (k && !BR.has(k)) BR.set(k, b); });
     return BR;
   }
   const niceB = b => { b = String(b || '').trim(); return b.length <= 3 ? b.toUpperCase() : b.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()); };
