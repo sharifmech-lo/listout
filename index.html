@@ -14362,7 +14362,7 @@ function lxQuotesList(view, shopKey) {
  }
  const w = document.createElement('div'); w.className = 'v50-kind';
  const head = t => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:16px;font-weight:900;">${t}</div><button type="button" class="btn btn-sm btn-outline" data-x="0">Close</button></div>`;
- const tabs = cur => `<div style="display:flex;gap:6px;overflow-x:auto;margin:10px 0 4px;padding-bottom:2px">${[['all', '📂 All'], ['shops', '🏪 By shop'], ...Object.keys(KN).map(k => [k, KN[k].join(' ')])].map(([k, l]) => `<button type="button" data-v="${k}" style="flex:none;border:1.5px solid ${cur === k ? '#ea580c' : '#e2e8f0'};background:${cur === k ? '#fff7ed' : '#fff'};color:${cur === k ? '#9a3412' : '#334155'};border-radius:99px;padding:6px 11px;font-weight:800;font-size:12.5px">${l}${k !== 'all' && k !== 'shops' ? ` ${all.filter(q => kind(q) === k).length || ''}` : ''}</button>`).join('')}</div>`;
+ const tabs = cur => `<div style="display:flex;gap:6px;overflow-x:auto;margin:10px 0 4px;padding-bottom:2px">${[['sum', '📊 My orders'], ['all', '📂 All'], ['shops', '🏪 By shop'], ...Object.keys(KN).map(k => [k, KN[k].join(' ')])].map(([k, l]) => `<button type="button" data-v="${k}" style="flex:none;border:1.5px solid ${cur === k ? '#ea580c' : '#e2e8f0'};background:${cur === k ? '#fff7ed' : '#fff'};color:${cur === k ? '#9a3412' : '#334155'};border-radius:99px;padding:6px 11px;font-weight:800;font-size:12.5px">${l}${k !== 'all' && k !== 'shops' ? ` ${all.filter(q => kind(q) === k).length || ''}` : ''}</button>`).join('')}</div>`;
  const docRow = (q, k) => `<button type="button" data-k="${k}" style="all:unset;display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer">
     ${q.lg ? `<img src="${String(q.lg).replace(/"/g, '')}" alt="" style="width:54px;height:30px;object-fit:contain;flex:0 0 auto">` : `<span style="font-size:22px">${KN[kind(q)][0]}</span>`}
     <span style="flex:1;min-width:0"><b style="display:block">${esc(q.sh || 'Shop')} · ${kind(q) === 'bill' ? esc(q.bt || 'INVOICE') : KN[kind(q)][1].replace(/s$/, '').toUpperCase()}${q.unread ? ' <span style="background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:11px">NEW</span>' : ''}</b><span style="display:block;font-size:12.5px;color:#64748b">${esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}</span></span>
@@ -14387,6 +14387,33 @@ function lxQuotesList(view, shopKey) {
    const txt = () => `*Account statement – ${o.sh}*\n` + S.rows.map(r => `${r.d ? new Date(r.d).toLocaleDateString('en-IN') : ''}  ${r.t}  ${r.dr ? '+' + rs(r.dr) : '-' + rs(r.cr)}`).join('\n') + `\n\nInvoices ${rs(S.bill)} · Paid ${rs(S.paid)} · *Balance ${rs(S.bal)}*\n– ${localStorage.getItem('lo_user_name') || ''}`;
    B.querySelector('[data-x="share"]').onclick = () => openExternal(`https://wa.me/?text=${encodeURIComponent(txt())}`);
    const ak = B.querySelector('[data-x="ask"]'); if (ak) ak.onclick = () => openExternal(`https://wa.me/91${String(o.sp).replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hello ${o.sh}, please send my account statement (invoices, payments and balance). As per my records the balance is ${rs(S.bal)}. – ${localStorage.getItem('lo_user_name') || ''}`)}`);
+   return;
+  }
+  if (v === 'sum') {   // owner 18 Dec 2026: the electrician sees his own number of orders and order value (kept on this phone only)
+   const P = w._per || 'month', now = new Date();
+   const from = P === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1).getTime() : P === 'last' ? new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime() : P === 'year' ? new Date(now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, 3, 1).getTime() : 0;
+   const upto = P === 'last' ? new Date(now.getFullYear(), now.getMonth(), 1).getTime() : Infinity;
+   const inP = t => t && t >= from && t < upto;
+   let sv = []; try { sv = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]'); } catch (e) { }
+   const sent = sv.filter(x => x.sent && inP(x.sentAt || x.ts));
+   const ord = sent.filter(x => (x.kind || 'order') === 'order'), rfq = sent.filter(x => x.kind === 'rfq');
+   const qOrd = all.filter(q => q.ordered && inP(q.ordered));
+   const bills = all.filter(q => kind(q) === 'bill' && !/estimate|proforma/i.test(q.bt || '') && inP(dOf(q)));
+   const qVal = qOrd.reduce((a, q) => a + (+q.t || 0), 0), bVal = bills.reduce((a, q) => a + (+q.t || 0), 0);
+   const nOrd = ord.length + qOrd.length;
+   const byShop = new Map(); bills.forEach(q => { const k = skey(q), o = byShop.get(k) || { sh: q.sh || 'Shop', n: 0, t: 0 }; o.n++; o.t += +q.t || 0; byShop.set(k, o); });
+   const SL = [...byShop.values()].sort((a, b) => b.t - a.t);
+   const tile = (n, l, c) => `<div style="background:#f8fafc;border-radius:12px;padding:10px"><div style="font-size:20px;font-weight:900;color:${c || '#0f172a'}">${n}</div><div style="font-size:12.5px;color:#64748b">${l}</div></div>`;
+   const per = [['month', 'This month'], ['last', 'Last month'], ['year', 'This year (Apr–Mar)'], ['all', 'All time']];
+   body = head('📊 My orders') + tabs('sum')
+    + `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${per.map(([k, l]) => `<button type="button" data-per="${k}" style="border:1.5px solid ${P === k ? '#0f766e' : '#e2e8f0'};background:${P === k ? '#f0fdfa' : '#fff'};color:${P === k ? '#115e59' : '#334155'};border-radius:99px;padding:5px 10px;font-weight:800;font-size:12.5px">${l}</button>`).join('')}</div>`
+    + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tile(nOrd, 'Orders sent')}${tile(rs(bVal), 'Order value (shop invoices)', '#ea580c')}${tile(rfq.length, 'Price requests (RFQ) sent')}${tile(bills.length, 'Invoices received')}</div>`
+    + (qOrd.length ? `<div style="font-size:12.5px;color:#475569;margin-top:8px">${qOrd.length} order(s) placed from quotations · quoted value ${rs(qVal)}</div>` : '')
+    + `<div style="font-size:13px;font-weight:900;color:#475569;margin:14px 0 4px">BY SHOP</div>`
+    + (SL.length ? SL.map(o => `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:14px"><span>${esc(o.sh)} <span style="color:#64748b;font-size:12.5px">· ${o.n} invoice(s)</span></span><b>${rs(o.t)}</b></div>`).join('') : `<div style="color:#64748b;font-size:13px">No invoices from shops in this period.</div>`)
+    + `<div style="font-size:12px;color:#94a3b8;margin-top:12px">Order value is the total of invoices that shops sent you through LO Connect. These numbers stay on your phone.</div>`;
+   w.querySelector('.bx').innerHTML = body;
+   w.querySelectorAll('[data-per]').forEach(b => b.onclick = e => { e.stopPropagation(); w._per = b.dataset.per; draw('sum'); });
    return;
   }
   if (v === 'shops') {
@@ -19085,7 +19112,7 @@ try { Object.assign(LX_ML_UI, { '⭐ My plan & points': '⭐ എന്റെ പ
 (function () {
  function add() { const pj = document.getElementById('lx-ph-tools'); if (!pj || document.getElementById('lx-fs-tools')) return;
   const h = document.createElement('div'); h.id = 'lx-fs-tools';
-  h.innerHTML = '<div class="tp-hdr">📂 From shops</div><div class="tp-line"><div style="font-size:12.5px;color:#64748b;margin-bottom:8px">Quotations, invoices, receipts, orders and messages from shops – and the account statement with each shop.</div><button type="button" class="btn btn-primary btn-block" onclick="lxQuotesList()">📂 Open</button></div>';
+  h.innerHTML = '<div class="tp-hdr">📂 From shops</div><div class="tp-line"><div style="font-size:12.5px;color:#64748b;margin-bottom:8px">Quotations, invoices, receipts, orders and messages from shops – and the account statement with each shop.</div><button type="button" class="btn btn-primary btn-block" onclick="lxQuotesList()">📂 Open</button><button type="button" class="btn btn-outline btn-block" style="margin-top:8px" onclick="lxQuotesList(\'sum\')">📊 My orders: number and value</button></div>';
   pj.after(h); }
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
  setTimeout(add, 2000); setTimeout(add, 4500);
