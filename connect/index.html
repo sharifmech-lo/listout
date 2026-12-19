@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0705">
+<meta name="lo-build" content="20261219-0715">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1051,7 +1051,9 @@ function renderPo() {
    <div class="g2"><div><label for="o-trkEta">Expected arrival (day and time)</label><input id="o-trkEta" type="datetime-local" data-c="o" data-f="trkEta" value="${esc(o.trkEta || '')}"></div>
     <div><label for="o-trkArr">Arrived (day and time)</label><input id="o-trkArr" type="datetime-local" data-c="o" data-f="trkArr" value="${esc(o.trkArr || '')}"></div></div>
    ${o.trkArr ? `<div class="mu" style="margin-top:6px">Arrived ${esc(fmtTrk(o.trkArr))}${o.trkEta ? (o.trkArr > o.trkEta ? ' · late by ' + esc(trkGap(o.trkEta, o.trkArr)) : ' · on time') : ''}</div>` : o.trkEta ? `<div class="mu" style="margin-top:6px">Expected ${esc(fmtTrk(o.trkEta))}${o.trkEta < nowLocal() ? ' · <b style="color:var(--rd)">late</b>' : ''}</div>` : ''}
+   <label for="o-trkUrl">GPS / tracking link (from the transport's GPS, Google Maps share or app)</label><input id="o-trkUrl" data-c="o" data-f="trkUrl" inputmode="url" value="${esc(o.trkUrl || '')}" placeholder="paste the link they send">
    <div class="g2" style="margin-top:8px">${o.trkPh ? `<a class="btn bo bs" href="tel:${esc(ph10(o.trkPh))}">📞 Call driver</a>` : '<span></span>'}<button class="btn bo bs" data-a="trkNow">✓ Arrived now</button></div>
+   <div class="g2" style="margin-top:6px">${o.trkPh ? `<a class="btn bo bs" target="_blank" rel="noopener" href="https://wa.me/91${esc(ph10(o.trkPh))}?text=${encodeURIComponent('Hello, this is ' + (shop.name || 'the shop') + '. Our goods' + (o.trkRef ? ' (' + o.trkRef + ')' : '') + ' are with you. Please share your live location on WhatsApp (📎 → Location → Share live location) so we know when you will reach. Thank you.')}">📍 Ask driver for live location</a>` : '<span class="mu" style="font-size:12px">Add the driver\'s number to ask for live location</span>'}${/^https?:\/\//i.test(o.trkUrl || '') ? `<a class="btn bp bs" target="_blank" rel="noopener" href="${esc(o.trkUrl)}">🗺 Open tracking</a>` : '<span></span>'}</div>
   </div>
   <div class="card"><div class="g2"><button class="btn bo bs" data-a="itemNewPo">Add item</button><button class="btn bo bs" data-a="openSup" data-i="${esc(o.sid)}">Supplier details</button></div></div>` +
   (o.items.length ? o.items.map((it, i) => `
