@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>LO Systems Book – ListOut Admin</title>
+<style>
+:root{--n:#13213f;--o:#F26A21;--y:#F7CD47;--b:#1E44B0;--bg:#F3F5FA;--card:#fff;--ink:#131a2e;--mu:#5d6880;--line:#e1e6f1;--gr:#15803d;--rd:#c62828;--am:#9a6700;--soft:#eaf0ff;
+ --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--grid:#e6e9f0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.65 Inter,"Noto Sans Malayalam","Manjari",system-ui,sans-serif}
+h1,h2,h3{font-family:Outfit,Inter,"Noto Sans Malayalam",sans-serif;line-height:1.25;margin:0}
+a{color:var(--b)}
+header{background:var(--n);color:#fff;padding:18px 16px 16px;box-shadow:inset 0 -4px 0 var(--o)}
+header .in{max-width:1000px;margin:0 auto}
+header h1{font-size:24px}header p{margin:4px 0 0;color:#c7d2ee;font-size:13.5px}
+main{max-width:1000px;margin:0 auto;padding:10px 14px 60px}
+nav.toc{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:10px 0}
+nav.toc a{flex:none;text-decoration:none;color:var(--ink);background:#fff;border:1.5px solid #c9d1e3;border-radius:99px;padding:5px 12px;font-size:13.5px;font-weight:600}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 16px 10px;margin:14px 0;scroll-margin-top:60px}
+section h2{font-size:20px;margin-bottom:6px;display:flex;gap:8px;align-items:baseline}
+section h2 .no{color:var(--o);font-size:15px}
+h3{font-size:16.5px;margin:16px 0 4px}
+.lead{font-size:16px}
+.mu{color:var(--mu);font-size:13.5px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fbfcff}
+.box.warn{border-color:#f3c9c9;background:#fff7f7}.box.ok{border-color:#bfe5cc;background:#f5fcf7}.box.am{border-color:#f0dca6;background:#fffaf0}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f7f9fd;font-size:12.5px;color:var(--mu);font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.st.r{background:#fde8e8;color:var(--rd)}.st.a{background:#fff3d1;color:var(--am)}.st.g{background:#e3f6ea;color:var(--gr)}.st.x{background:#eef0f4;color:var(--mu)}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--soft);color:var(--b)}
+.chip.o{background:#fff0e6;color:#a8480f}
+figure{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+figure svg{display:block;width:100%;height:auto}
+@media(max-width:760px){figure{overflow-x:auto;-webkit-overflow-scrolling:touch}figure svg{min-width:720px}figure .ttl::after{content:' ↔';color:var(--mu);font-weight:400}}
+figcaption{font-size:13.5px;color:var(--mu);margin-top:6px}
+figure .ttl{font-weight:700;font-size:14.5px;margin-bottom:4px}
+details{margin:6px 0}summary{cursor:pointer;color:var(--b);font-weight:600;font-size:13.5px}
+ol,ul{padding-left:22px;margin:6px 0}li{margin:3px 0}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.kpi div{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff}
+.kpi span{display:block;font-size:12.5px;color:var(--mu)}.kpi b{font-family:Outfit,Inter,sans-serif;font-size:24px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mu);margin:4px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+svg text{font-family:Inter,"Noto Sans Malayalam",system-ui,sans-serif}
+.foot{font-size:12.5px;color:var(--mu)}
+@media print{nav.toc{display:none}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="in">
+ <h1>🛠 LO Systems Book</h1>
+ <p>ListOut, LO Connect, ListOut Vendors, LO Admin, LO Connect ERP, ProMan – സിസ്റ്റം, ശേഷി, തയ്യാറെടുപ്പ്, Play Store, പരസ്യം. പതിപ്പ് 1 · 19 ഡിസംബർ 2026</p>
+</div></header>
+<main>
+<nav class="toc" aria-label="ഉള്ളടക്കം">
+ <a href="#sum">ചുരുക്കം</a><a href="#map">സിസ്റ്റം മാപ്പ്</a><a href="#facts">അളന്ന കണക്കുകൾ</a><a href="#l1">ലെവൽ 1: 25K</a><a href="#fix">തയ്യാറെടുപ്പ്</a><a href="#cost">ചെലവ്</a><a href="#l2">ലെവൽ 2</a><a href="#road">റോഡ്മാപ്പ്</a><a href="#play">Play Store</a><a href="#ads">പരസ്യം</a><a href="#dec">തീരുമാനങ്ങൾ</a><a href="#src">സ്രോതസ്സുകൾ</a>
+</nav>
+
+<!-- 1 -->
+<section id="sum">
+ <h2><span class="no">1</span> ചുരുക്കം</h2>
+ <p class="lead">ലക്ഷ്യം: <b>1 ലക്ഷം ഡൗൺലോഡ്</b>, ഒരു ദിവസം <b>25,000 പേർ</b> വരെ ഒരേ സമയം (ലെവൽ 1). അതിനുശേഷം <b>10 ലക്ഷം ഡൗൺലോഡ്</b>, 3 സംസ്ഥാനങ്ങൾ (ലെവൽ 2).</p>
+ <div class="grid2">
+  <div class="box ok"><b>✅ നമ്മുടെ ശക്തി</b><br>ListOut-ന്റെ പ്രധാന ജോലി (കാറ്റലോഗ് തിരയൽ, ലിസ്റ്റ്, PDF, WhatsApp) ഫോണിൽ തന്നെ നടക്കുന്നു. ഉപയോക്താക്കൾ എത്ര കൂടിയാലും ഈ ഭാഗത്തിന് സെർവർ ഭാരമില്ല.</div>
+  <div class="box warn"><b>⛔ ഇപ്പോഴത്തെ അവസ്ഥയിൽ 25K-ൽ നിന്നുപോകും</b><br>സൗജന്യ Firebase (Spark), GitHub Pages ഹോസ്റ്റിംഗ്, വോയ്സിന്റെ സൗജന്യ KV – ഇവയുടെ ദിവസ/മാസ പരിധി 5 മുതൽ 80 മടങ്ങ് വരെ കവിയും (വിഭാഗം 4).</div>
+  <div class="box am"><b>🛠 പരിഹാരം വലുതല്ല</b><br>ആർക്കിടെക്ചർ മാറ്റേണ്ട. 3 കോഡ് മാറ്റങ്ങളും (ആപ്പ് അപ്ഡേറ്റ് രീതി, പരസ്യ ഡാറ്റ, പരസ്യ കണക്ക്) 4 പ്ലാൻ/സജ്ജീകരണ മാറ്റങ്ങളും മതി. ശരിയാക്കിയാൽ ക്ലൗഡ് ചെലവ് മാസം ഏകദേശം ₹1,000-ൽ താഴെ.</div>
+  <div class="box am"><b>💸 ശ്രദ്ധിക്കേണ്ട ചെലവ്: വോയ്സ് AI</b><br>വോയ്സ് എല്ലാവർക്കും സൗജന്യമാക്കിയാൽ 25K ഉപയോക്താക്കളിൽ മാസം ഏകദേശം ₹34,000. Pro പ്ലാനിൽ ഉൾപ്പെടുത്തുകയോ ദിവസ പരിധി കുറയ്ക്കുകയോ വേണം.</div>
+ </div>
+
+ <h3>തയ്യാറെടുപ്പ് സ്കോർകാർഡ് (ലെവൽ 1, ഇന്നത്തെ നില)</h3>
+ <div class="tw"><table>
+  <thead><tr><th>സിസ്റ്റം</th><th>നില</th><th>കാരണം</th><th>വിഭാഗം</th></tr></thead>
+  <tbody>
+   <tr><td>ഫോണിലെ ആപ്പ് (ലിസ്റ്റ്, തിരയൽ, ഓഫ്‌ലൈൻ)</td><td><span class="st g">✔ തയ്യാർ</span></td><td>ജോലി ഫോണിൽ; സെർവർ ആവശ്യമില്ല</td><td>2</td></tr>
+   <tr><td>ഹോസ്റ്റിംഗ് (GitHub Pages)</td><td><span class="st r">✖ തയ്യാറല്ല</span></td><td>ഓരോ ആപ്പ് തുറക്കലിലും 635 KB ഡൗൺലോഡ്; മാസം ~1,430 GB vs 100 GB; SaaS-ന് അനുവാദമില്ല</td><td>3, 5</td></tr>
+   <tr><td>Firestore പ്ലാൻ (Spark)</td><td><span class="st r">✖ തയ്യാറല്ല</span></td><td>ദിവസ പരിധി കഴിഞ്ഞാൽ എല്ലാ ആപ്പുകൾക്കും ക്ലൗഡ് നിൽക്കും</td><td>4</td></tr>
+   <tr><td>പരസ്യ ഡാറ്റ രീതി</td><td><span class="st r">✖ തയ്യാറല്ല</span></td><td>ഓരോ തുറക്കലിലും എല്ലാ ലൈവ് പരസ്യങ്ങളും വായിക്കുന്നു; ഓരോ കാഴ്ചയ്ക്കും ഒരു റൈറ്റ്</td><td>3, 5</td></tr>
+   <tr><td>വോയ്സ് (Worker + KV)</td><td><span class="st r">✖ തയ്യാറല്ല</span></td><td>സൗജന്യ KV ദിവസം 1,000 റൈറ്റ്; ഒരൊറ്റ മാസ-കൗണ്ടർ key; മാസ പരിധി 2,000 മിനിറ്റ്</td><td>4</td></tr>
+   <tr><td>നിരീക്ഷണം, ബജറ്റ് അലേർട്ട്</td><td><span class="st r">✖ ഇല്ല</span></td><td>പ്രശ്നം അറിയുന്നത് ഉപയോക്താക്കൾ പരാതിപ്പെടുമ്പോൾ മാത്രം</td><td>5</td></tr>
+   <tr><td>Admin കണക്ക് Worker (രാത്രി)</td><td><span class="st a">! പ്ലാൻ മാറ്റണം</span></td><td>എല്ലാ ഇവന്റുകളും രാത്രി വായിക്കുന്ന പ്ലാൻ വലിയ എണ്ണത്തിൽ തീരില്ല</td><td>5</td></tr>
+   <tr><td>സുരക്ഷ (App Check)</td><td><span class="st a">! ബാക്കി</span></td><td>ആപ്പിന് പുറത്തുനിന്നുള്ള റിക്വസ്റ്റുകൾ തടയുന്നില്ല</td><td>5</td></tr>
+   <tr><td>ലോഗിൻ, OTP</td><td><span class="st a">! ശ്രദ്ധ</span></td><td>Anonymous ശരി; OTP-ക്ക് ഓരോ SMS-നും ചെലവ്</td><td>5</td></tr>
+   <tr><td>Play Store</td><td><span class="st a">! പുരോഗമിക്കുന്നു</span></td><td>വെരിഫിക്കേഷൻ, ടെസ്റ്റ് / ഓർഗനൈസേഷൻ അക്കൗണ്ട് ബാക്കി</td><td>9</td></tr>
+   <tr><td>സ്വന്തം പരസ്യ സംവിധാനം</td><td><span class="st a">! rules ബാക്കി</span></td><td>നിർമ്മിച്ചു; Firestore rules പബ്ലിഷ് ചെയ്യണം</td><td>10</td></tr>
+   <tr><td>ബാക്കപ്പ് (ക്ലൗഡ് ഡാറ്റ)</td><td><span class="st x">? ഉറപ്പില്ല</span></td><td>Firestore export / PITR ഓണാണോ എന്ന് രേഖയില്ല</td><td>5</td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<!-- 2 -->
+<section id="map">
+ <h2><span class="no">2</span> ഇപ്പോഴത്തെ സിസ്റ്റം മാപ്പ്</h2>
+ <p>എല്ലാ ആപ്പുകളും ഒരു വെബ് കോഡ്ബേസിൽ (GitHub: <code>sharifmech-lo/listout</code>). Play Store-ൽ ഇവ TWA ആയി (Chrome വഴി തുറക്കുന്ന വെബ് ആപ്പ്) വരും. ക്ലൗഡ് ഒരു Firebase പ്രോജക്റ്റ് (<code>listout-c95a3</code>) മാത്രം – അതായത് ഒരു ഭാഗം നിന്നാൽ എല്ലാ ആപ്പുകളെയും ബാധിക്കും.</p>
+ <figure>
+  <div class="ttl">ആപ്പുകൾ → ഹോസ്റ്റിംഗ് → ക്ലൗഡ്</div>
+  <svg viewBox="0 0 900 430" role="img" aria-label="സിസ്റ്റം മാപ്പ്: ഫോണുകളും PC-യും GitHub Pages-ൽ നിന്ന് ആപ്പ് എടുക്കുന്നു, Firebase Auth, Firestore, Cloudflare Worker എന്നിവ ഉപയോഗിക്കുന്നു">
+   <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5d6880"/></marker></defs>
+   <!-- users column -->
+   <text x="20" y="22" font-size="13" font-weight="700" fill="#5d6880">ഉപയോക്താക്കൾ</text>
+   <g font-size="13.5">
+    <rect x="20" y="34" width="210" height="48" rx="10" fill="#eaf0ff" stroke="#1E44B0"/><text x="34" y="56" font-weight="700">📱 ListOut</text><text x="34" y="73" font-size="12" fill="#5d6880">ഇലക്ട്രീഷ്യൻ, പ്ലംബർ (ഏറ്റവും കൂടുതൽ)</text>
+    <rect x="20" y="92" width="210" height="48" rx="10" fill="#fff" stroke="#c9d1e3"/><text x="34" y="114" font-weight="700">🏪 LO Connect</text><text x="34" y="131" font-size="12" fill="#5d6880">ഷോപ്പുകൾ, സ്റ്റാഫ്</text>
+    <rect x="20" y="150" width="210" height="48" rx="10" fill="#fff" stroke="#c9d1e3"/><text x="34" y="172" font-weight="700">🏭 ListOut Vendors</text><text x="34" y="189" font-size="12" fill="#5d6880">ഡിസ്ട്രിബ്യൂട്ടർമാർ</text>
+    <rect x="20" y="208" width="210" height="48" rx="10" fill="#fff" stroke="#c9d1e3"/><text x="34" y="230" font-weight="700">💻 LO Connect ERP</text><text x="34" y="247" font-size="12" fill="#5d6880">ഷോപ്പിലെ PC, Tally agent</text>
+    <rect x="20" y="266" width="210" height="48" rx="10" fill="#fff" stroke="#c9d1e3"/><text x="34" y="288" font-weight="700">🧭 Field · 🛠 Admin</text><text x="34" y="305" font-size="12" fill="#5d6880">നമ്മുടെ ടീം</text>
+    <rect x="20" y="324" width="210" height="48" rx="10" fill="#fff" stroke="#c9d1e3"/><text x="34" y="346" font-weight="700">🏠 ProMan</text><text x="34" y="363" font-size="12" fill="#5d6880">പ്രോപ്പർട്ടി മാനേജ്മെന്റ്</text>
+   </g>
+   <!-- hosting -->
+   <text x="330" y="22" font-size="13" font-weight="700" fill="#5d6880">ആപ്പ് ഫയലുകൾ</text>
+   <rect x="330" y="34" width="220" height="110" rx="12" fill="#fff7f7" stroke="#c62828" stroke-width="1.5"/>
+   <text x="344" y="58" font-size="14" font-weight="700">GitHub Pages</text>
+   <text x="344" y="78" font-size="12.5" fill="#5d6880">sharifmech-lo.github.io</text>
+   <text x="344" y="97" font-size="12.5" fill="#5d6880">→ listout.co (മാറ്റം ബാക്കി)</text>
+   <text x="344" y="122" font-size="12.5" fill="#c62828" font-weight="700">⚠ 100 GB/മാസം · SaaS അനുവദിക്കില്ല</text>
+   <!-- firebase -->
+   <text x="330" y="182" font-size="13" font-weight="700" fill="#5d6880">ക്ലൗഡ് (Firebase · Spark സൗജന്യം)</text>
+   <rect x="330" y="194" width="220" height="64" rx="12" fill="#fff" stroke="#c9d1e3"/>
+   <text x="344" y="218" font-size="14" font-weight="700">Firebase Auth</text>
+   <text x="344" y="238" font-size="12.5" fill="#5d6880">anonymous + ഷോപ്പ് ലോഗിനുകൾ</text>
+   <rect x="330" y="268" width="220" height="104" rx="12" fill="#fff7f7" stroke="#c62828" stroke-width="1.5"/>
+   <text x="344" y="292" font-size="14" font-weight="700">Cloud Firestore</text>
+   <text x="344" y="311" font-size="12.5" fill="#5d6880">inbox · replies · shops · ads</text>
+   <text x="344" y="328" font-size="12.5" fill="#5d6880">adhit · appusers · prices · lxbak</text>
+   <text x="344" y="352" font-size="12.5" fill="#c62828" font-weight="700">⚠ 50K reads · 20K writes / ദിവസം</text>
+   <!-- workers -->
+   <text x="650" y="22" font-size="13" font-weight="700" fill="#5d6880">Cloudflare Workers</text>
+   <rect x="650" y="34" width="230" height="110" rx="12" fill="#fff7f7" stroke="#c62828" stroke-width="1.5"/>
+   <text x="664" y="58" font-size="14" font-weight="700">🎙 listout-voice</text>
+   <text x="664" y="78" font-size="12.5" fill="#5d6880">Sarvam (സംസാരം → ടെക്സ്റ്റ്)</text>
+   <text x="664" y="97" font-size="12.5" fill="#5d6880">Claude Haiku (ടെക്സ്റ്റ് → ലിസ്റ്റ്)</text>
+   <text x="664" y="122" font-size="12.5" fill="#c62828" font-weight="700">⚠ KV 1,000 writes/ദിവസം</text>
+   <rect x="650" y="194" width="230" height="64" rx="12" fill="#fffaf0" stroke="#d9a400" stroke-dasharray="5 4"/>
+   <text x="664" y="218" font-size="14" font-weight="700">📊 stats Worker (പ്ലാൻ)</text>
+   <text x="664" y="238" font-size="12.5" fill="#5d6880">രാത്രി കണക്ക് → LO Admin</text>
+   <rect x="650" y="268" width="230" height="104" rx="12" fill="#f5fcf7" stroke="#15803d"/>
+   <text x="664" y="292" font-size="14" font-weight="700">📲 ഫോണിൽ തന്നെ</text>
+   <text x="664" y="311" font-size="12.5" fill="#5d6880">കാറ്റലോഗ് (~32,600 ഐറ്റം)</text>
+   <text x="664" y="328" font-size="12.5" fill="#5d6880">ലിസ്റ്റുകൾ, തിരയൽ, PDF</text>
+   <text x="664" y="352" font-size="12.5" fill="#15803d" font-weight="700">✔ ലോഡ് കൂടിയാലും പ്രശ്നമില്ല</text>
+   <!-- arrows -->
+   <g stroke="#5d6880" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+    <path d="M232,90 C280,90 290,90 326,90"/>
+    <path d="M232,200 C285,200 290,225 326,225"/>
+    <path d="M232,240 C285,250 290,310 326,315"/>
+    <path d="M552,315 C600,315 610,226 646,226"/>
+    <path d="M232,58 C420,10 560,30 646,70"/>
+   </g>
+   <text x="252" y="82" font-size="11.5" fill="#5d6880">ആപ്പ് കോഡ്</text>
+   <text x="560" y="300" font-size="11.5" fill="#5d6880">ഇവന്റുകൾ</text>
+   <text x="470" y="26" font-size="11.5" fill="#5d6880">വോയ്സ്</text>
+   <text x="20" y="405" font-size="12" fill="#5d6880">ചുവന്ന ബോർഡർ = 25K-ൽ പരിധി കവിയുന്ന ഭാഗം · മഞ്ഞ ഡാഷ് = പ്ലാൻ ചെയ്തത് · പച്ച = പ്രശ്നമില്ല</text>
+  </svg>
+  <figcaption>പ്രോജക്റ്റ് ഡോക്കുകളിൽ നിന്നും റിപ്പോസിറ്ററിയിലെ കോഡിൽ നിന്നും (19 ഡിസം. 2026) തയ്യാറാക്കിയത്.</figcaption>
+ </figure>
+</section>
+
+<!-- 3 -->
+<section id="facts">
+ <h2><span class="no">3</span> കോഡിൽ നിന്ന് അളന്ന കണക്കുകൾ</h2>
+ <p>ഊഹങ്ങളല്ല – റിപ്പോസിറ്ററിയിലെ ഫയലുകൾ നേരിട്ട് അളന്നത് (19 ഡിസം. 2026, commit <code>04e5265</code>).</p>
+ <div class="kpi">
+  <div><span>ListOut ആപ്പ് ഫയൽ</span><b>1.9 MB</b><span>gzip-ൽ 635 KB</span></div>
+  <div><span>LO Connect ആപ്പ് ഫയൽ</span><b>1.1 MB</b><span>gzip-ൽ 341 KB</span></div>
+  <div><span>കാറ്റലോഗ് (lines.json)</span><b>0.9 MB</b><span>gzip-ൽ 66 KB</span></div>
+  <div><span>ട്യൂട്ടോറിയൽ വീഡിയോകൾ</span><b>42 MB</b><span>GitHub Pages-ൽ തന്നെ</span></div>
+ </div>
+ <h3>മൂന്ന് പ്രധാന കണ്ടെത്തലുകൾ</h3>
+ <ol>
+  <li><b>ഓരോ തുറക്കലിലും ആപ്പ് മുഴുവൻ വീണ്ടും ഡൗൺലോഡ്.</b> <code>sw.js</code> ഓൺലൈനിൽ ഉള്ളപ്പോൾ <code>index.html</code> എപ്പോഴും <code>no-store</code> ആയി എടുക്കുന്നു. അതായത് മാറ്റമില്ലെങ്കിലും ഓരോ തവണയും 635 KB. ഇതാണ് ഹോസ്റ്റിംഗ് ബാൻഡ്‌വിഡ്ത്തിന്റെ പ്രധാന കാരണം.</li>
+  <li><b>ഓരോ തുറക്കലിലും എല്ലാ ലൈവ് പരസ്യങ്ങളും വായിക്കുന്നു.</b> <code>ads</code> collection-ൽ <code>st == 'live'</code> ആയ എല്ലാ document-ഉം. 50 പരസ്യങ്ങൾ ലൈവ് ആണെങ്കിൽ ഒരു തുറക്കലിന് 50 reads. പരസ്യങ്ങളും ഉപയോക്താക്കളും ഒരുമിച്ച് കൂടുമ്പോൾ ഇത് ഗുണിതമായി കൂടും.</li>
+  <li><b>ഓരോ പരസ്യ കാഴ്ചയ്ക്കും ഒരു Firestore റൈറ്റ്</b> (<code>adhit</code>, ഒരു ഫോണിൽ ഒരു പരസ്യത്തിന് ദിവസം ഒന്ന്). ഒരാൾ ദിവസം 3 പരസ്യം കണ്ടാൽ 3 റൈറ്റുകൾ.</li>
+ </ol>
+ <h3>ഒരു ഉപയോക്താവിന്റെ ഒരു ദിവസം – reads, writes (കോഡിൽ നിന്ന്)</h3>
+ <div class="tw"><table><thead><tr><th>പ്രവൃത്തി</th><th class="n">Reads</th><th class="n">Writes</th><th>കോഡിൽ</th></tr></thead><tbody>
+  <tr><td>ആപ്പ് തുറക്കൽ × 3 (50 പരസ്യം ലൈവ്)</td><td class="n">150</td><td class="n">0</td><td><code>ads</code> where st == live – ഓരോ തുറക്കലിലും എല്ലാം</td></tr>
+  <tr><td>ഷോപ്പ് മറുപടി listener</td><td class="n">~2–5</td><td class="n">0</td><td><code>replies</code> where to == uid (സ്വന്തം മാത്രം)</td></tr>
+  <tr><td>ഒരു ഷോപ്പിലേക്ക് ലിസ്റ്റ് അയക്കൽ</td><td class="n">~1–2</td><td class="n">2</td><td><code>inbox</code> addDoc + <code>shops/{code}/pros/{uid}</code> setDoc</td></tr>
+  <tr><td>3 പരസ്യ കാഴ്ച</td><td class="n">0</td><td class="n">3</td><td><code>adhit</code> addDoc (ഒരു പരസ്യത്തിന് ദിവസം ഒന്ന്)</td></tr>
+  <tr><td>പ്രൊഫൈൽ / ഉപയോക്തൃ രേഖ</td><td class="n">0</td><td class="n">~1</td><td><code>appusers/{uid}</code> setDoc merge</td></tr>
+  <tr><td>Admin ഇവന്റുകൾ (പ്ലാൻ ചെയ്തത്)</td><td class="n">0</td><td class="n">2</td><td><code>ev</code> – list_made, list_sent</td></tr>
+  <tr><td><b>ആകെ</b></td><td class="n"><b>~155</b></td><td class="n"><b>~8</b></td><td>reads-ന്റെ 95% പരസ്യ ലിസ്റ്റ്</td></tr>
+ </tbody></table></div>
+ <p class="mu">ശ്രദ്ധിക്കുക: Firestore rules മറ്റ് document-കൾ നോക്കുമ്പോൾ (ഉദാ. ഷോപ്പ് അംഗത്വം) അതിനും reads ചാർജ് ആകും. യഥാർത്ഥ എണ്ണം Blaze-ലേക്ക് മാറിയ ശേഷം Firebase Usage-ൽ ഒരാഴ്ച നോക്കി ഈ പട്ടിക പുതുക്കണം (ഘട്ടം C).</p>
+ <p class="mu">മറ്റുള്ളവ ശരിയാണ്: ഷോപ്പ് മറുപടികൾക്ക് (<code>replies</code>) ഒരു ഉപയോക്താവിന് ഒരു listener മാത്രം, അതും സ്വന്തം മറുപടികൾ മാത്രം. ലിസ്റ്റ് അയക്കുമ്പോൾ ഒരു inbox റൈറ്റ്. ListOut കോഡിൽ ആകെ: addDoc 14, getDoc 16, getDocs 8, setDoc 6, onSnapshot 1 സ്ഥലങ്ങൾ.</p>
+</section>
+
+<!-- 4 -->
+<section id="l1">
+ <h2><span class="no">4</span> ലെവൽ 1: 1 ലക്ഷം ഡൗൺലോഡ്, 25,000 പേർ ഒരു ദിവസം</h2>
+ <h3>കണക്കിന്റെ അടിസ്ഥാനം (assumptions)</h3>
+ <ul>
+  <li>തിരക്കുള്ള ദിവസം 25,000 സജീവ ഉപയോക്താക്കൾ; ഓരോരുത്തരും ആപ്പ് 3 തവണ തുറക്കുന്നു → <b>75,000 തുറക്കലുകൾ</b>.</li>
+  <li>ഓരോരുത്തരും ഒരു ലിസ്റ്റ് ഒരു ഷോപ്പിലേക്ക് അയക്കുന്നു (2 writes); 3 പരസ്യങ്ങൾ കാണുന്നു; 50 പരസ്യങ്ങൾ ലൈവ്.</li>
+  <li>Admin കണക്കിനുള്ള ഇവന്റുകൾ (list_made, list_sent) – ഒരാൾക്ക് 2 (പ്ലാൻ ചെയ്തത്).</li>
+  <li>5% പേർ ദിവസം 2 തവണ വോയ്സ് ഉപയോഗിക്കുന്നു (30 സെക്കൻഡ് വീതം).</li>
+ </ul>
+ <figure>
+  <div class="ttl">ഇന്നത്തെ രീതിയിൽ ഓരോ സേവനവും സൗജന്യ പരിധിയുടെ എത്ര മടങ്ങ്</div>
+  <svg id="ch-x" viewBox="0 0 900 300" role="img" aria-label="പരിധി കവിയൽ: Firestore reads 80 മടങ്ങ്, ഹോസ്റ്റിംഗ് 14 മടങ്ങ്, Firestore writes 10 മടങ്ങ്, വോയ്സ് KV 5 മടങ്ങ്, Workers requests 0.05 മടങ്ങ്"></svg>
+  <figcaption>ലോഗ് സ്കെയിൽ. കടും വര = സൗജന്യ പരിധി (1×). അതിന് വലതുവശത്തുള്ളതെല്ലാം നിന്നുപോകും അല്ലെങ്കിൽ പണം വേണം.</figcaption>
+  <details><summary>പട്ടികയായി കാണുക</summary>
+   <div class="tw"><table><thead><tr><th>സേവനം</th><th class="n">ആവശ്യം</th><th class="n">സൗജന്യ പരിധി</th><th class="n">മടങ്ങ്</th><th>എങ്ങനെ കണക്കാക്കി</th></tr></thead><tbody>
+    <tr><td>Firestore reads</td><td class="n">40 ലക്ഷം/ദിവസം</td><td class="n">50,000/ദിവസം</td><td class="n">80×</td><td>75K തുറക്കൽ × 50 പരസ്യം = 37.5 ലക്ഷം + മറ്റുള്ളവ 2.5 ലക്ഷം</td></tr>
+    <tr><td>ഹോസ്റ്റിംഗ് ബാൻഡ്‌വിഡ്ത്ത്</td><td class="n">~1,430 GB/മാസം</td><td class="n">100 GB/മാസം</td><td class="n">14.3×</td><td>75K × 0.635 MB × 30 ദിവസം</td></tr>
+    <tr><td>Firestore writes</td><td class="n">2 ലക്ഷം/ദിവസം</td><td class="n">20,000/ദിവസം</td><td class="n">10×</td><td>inbox 25K + pros 25K + adhit 75K + ഇവന്റ് 50K + appusers 25K</td></tr>
+    <tr><td>വോയ്സ് KV writes</td><td class="n">5,000/ദിവസം</td><td class="n">1,000/ദിവസം</td><td class="n">5×</td><td>2,500 ഉപയോഗം × 2 കൗണ്ടർ</td></tr>
+    <tr><td>Workers requests</td><td class="n">~5,000/ദിവസം</td><td class="n">1,00,000/ദിവസം</td><td class="n">0.05×</td><td>വോയ്സ് + parse</td></tr>
+   </tbody></table></div>
+  </details>
+ </figure>
+ <div class="grid2">
+  <div class="box warn"><b>Firestore പരിധി കഴിഞ്ഞാൽ</b><br>ദിവസ ക്വോട്ട കഴിഞ്ഞാൽ ആ സേവനം ബാക്കി സമയം നിൽക്കും; പസഫിക് സമയം അർദ്ധരാത്രി (ഇന്ത്യൻ സമയം ഏകദേശം ഉച്ചയ്ക്ക് 1:30) ആണ് റീസെറ്റ്. ListOut, LO Connect, Vendors, ERP സിങ്ക് – എല്ലാം ഒരേ പ്രോജക്റ്റിലായതിനാൽ ഒരുമിച്ച് നിൽക്കും. രാവിലെ ഷോപ്പിലേക്ക് ലിസ്റ്റ് അയക്കുന്ന സമയത്ത് തന്നെ ആകും ഇത്.</div>
+  <div class="box warn"><b>പെട്ടെന്നുള്ള തിരക്ക്</b><br>പുതിയ collection-ലേക്ക് സെക്കൻഡിൽ 500 ഓപ്പറേഷൻ എന്നതിൽ തുടങ്ങി ഓരോ 5 മിനിറ്റിലും 50% വീതം കൂട്ടാനാണ് Google നിർദ്ദേശം (500/50/5). വൈറൽ വീഡിയോ / പരസ്യം കാരണം ഒറ്റയടിക്ക് തിരക്ക് വന്നാൽ ആദ്യ മിനിറ്റുകളിൽ വേഗം കുറയാം. ഒരു document-ൽ തുടർച്ചയായി സെക്കൻഡിൽ ഒന്നിലധികം റൈറ്റ് വരുന്ന ഡിസൈൻ ഒഴിവാക്കണം.</div>
+ </div>
+</section>
+
+<!-- 5 -->
+<section id="fix">
+ <h2><span class="no">5</span> ലെവൽ 1-ന് മുമ്പ് ചെയ്യേണ്ട തയ്യാറെടുപ്പ്</h2>
+ <figure>
+  <div class="ttl">മൂന്ന് കോഡ് മാറ്റങ്ങൾ കൊണ്ടുള്ള വ്യത്യാസം</div>
+  <div class="legend"><span><i style="background:var(--s2)"></i>ഇന്നത്തെ രീതി</span><span><i style="background:var(--s1)"></i>മാറ്റത്തിന് ശേഷം</span></div>
+  <svg id="ch-fix" viewBox="0 0 900 260" role="img" aria-label="മാറ്റത്തിന് മുമ്പും ശേഷവും: ഹോസ്റ്റിംഗ് 1430 GB നിന്ന് 260 GB, Firestore reads 40 ലക്ഷം നിന്ന് 3 ലക്ഷം, writes 2 ലക്ഷം നിന്ന് 1 ലക്ഷം"></svg>
+  <figcaption>ഓരോ ചാർട്ടിനും സ്വന്തം യൂണിറ്റ്. "ശേഷം" ഹോസ്റ്റിംഗ് = മാസം 4 അപ്ഡേറ്റ് × 1 ലക്ഷം ഇൻസ്റ്റാൾ × 0.635 MB.</figcaption>
+  <details><summary>പട്ടികയായി കാണുക</summary>
+   <div class="tw"><table><thead><tr><th>അളവ്</th><th class="n">ഇന്ന്</th><th class="n">ശേഷം</th><th>മാറ്റം</th></tr></thead><tbody>
+    <tr><td>ഹോസ്റ്റിംഗ് (GB/മാസം)</td><td class="n">1,430</td><td class="n">~260</td><td>പുതിയ പതിപ്പ് ഉള്ളപ്പോൾ മാത്രം ഡൗൺലോഡ്</td></tr>
+    <tr><td>Firestore reads (ലക്ഷം/ദിവസം)</td><td class="n">40</td><td class="n">3</td><td>എല്ലാ ലൈവ് പരസ്യങ്ങളും ഒരു bundle document-ൽ; 6 മണിക്കൂർ കാഷ്</td></tr>
+    <tr><td>Firestore writes (ലക്ഷം/ദിവസം)</td><td class="n">2</td><td class="n">1</td><td>പരസ്യ കാഴ്ചകളും ഇവന്റുകളും ഫോണിൽ കൂട്ടി ദിവസം ഒരു റൈറ്റ്</td></tr>
+   </tbody></table></div>
+  </details>
+ </figure>
+
+ <h3>ചെയ്യേണ്ട കാര്യങ്ങൾ – മുൻഗണനാ ക്രമത്തിൽ</h3>
+ <div class="tw"><table>
+  <thead><tr><th>#</th><th>ജോലി</th><th>എന്തുകൊണ്ട്</th><th>ആര്</th><th>ചെലവ്</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td><b>Firebase Blaze</b> പ്ലാൻ + ബജറ്റ് അലേർട്ടുകൾ (₹2,000 / ₹5,000 / ₹10,000)</td><td>ദിവസ പരിധിയിൽ ആപ്പുകൾ നിൽക്കാതിരിക്കാൻ; അപ്രതീക്ഷിത ബിൽ അറിയാൻ</td><td><span class="chip o">ഉടമ</span></td><td>ഉപയോഗത്തിനനുസരിച്ച്</td></tr>
+   <tr><td>2</td><td><b>ആപ്പ് അപ്ഡേറ്റ് രീതി</b> (sw.js): ചെറിയ <code>version.json</code> നോക്കി പുതിയ പതിപ്പ് ഉള്ളപ്പോൾ മാത്രം ഡൗൺലോഡ്</td><td>ബാൻഡ്‌വിഡ്ത്ത് ~80% കുറയും; ആപ്പ് വേഗത്തിൽ തുറക്കും</td><td><span class="chip">Claude</span></td><td>₹0</td></tr>
+   <tr><td>3</td><td><b>പരസ്യ bundle</b>: ലൈവ് പരസ്യങ്ങൾ ഒരു document-ൽ (Admin ലൈവാക്കുമ്പോൾ പുതുക്കും), ഫോണിൽ 6 മണിക്കൂർ കാഷ്</td><td>reads 40 ലക്ഷത്തിൽ നിന്ന് ~3 ലക്ഷം</td><td><span class="chip">Claude</span></td><td>₹0</td></tr>
+   <tr><td>4</td><td><b>പരസ്യ കാഴ്ച/ഇവന്റ് കണക്ക്</b> ഫോണിൽ കൂട്ടി ദിവസം ഒരിക്കൽ അയക്കുക</td><td>writes കുറയും; stats Worker-ന് വായിക്കാൻ കുറവ്</td><td><span class="chip">Claude</span></td><td>₹0</td></tr>
+   <tr><td>5</td><td><b>ഹോസ്റ്റിംഗ് മാറ്റം</b>: listout.co Cloudflare Pages-ലേക്കോ Firebase Hosting-ലേക്കോ (domain മാറ്റത്തോടൊപ്പം); വീഡിയോകൾ YouTube / R2-ലേക്ക്</td><td>GitHub Pages SaaS-ന് അനുവദിക്കില്ല; 100 GB പരിധി</td><td><span class="chip">Claude</span> + <span class="chip o">ഉടമ</span> (DNS)</td><td>₹0 മുതൽ</td></tr>
+   <tr><td>6</td><td><b>Cloudflare Workers Paid</b> ($5/മാസം); വോയ്സ് കൗണ്ടർ ഓരോ ഉപയോക്താവിനും വെവ്വേറെ; മാസ പരിധി പുതുക്കുക</td><td>KV 1,000/ദിവസം പരിധിയും ഒരു key-ലെ തിരക്കും ഒഴിവാക്കാൻ</td><td><span class="chip o">ഉടമ</span> + <span class="chip">Claude</span></td><td>~₹500/മാസം</td></tr>
+   <tr><td>7</td><td><b>വോയ്സ് നയം</b>: Pro-യിൽ മാത്രം / ദിവസ പരിധി കുറയ്ക്കുക</td><td>എല്ലാവർക്കും സൗജന്യമെങ്കിൽ മാസം ~₹34,000</td><td><span class="chip o">ഉടമ തീരുമാനം</span></td><td>–</td></tr>
+   <tr><td>8</td><td><b>Firebase App Check</b> ഓണാക്കുക</td><td>ബോട്ടുകൾ ക്വോട്ടയും പണവും തീർക്കുന്നത് തടയാൻ</td><td><span class="chip">Claude</span> + <span class="chip o">ഉടമ</span> (console)</td><td>₹0</td></tr>
+   <tr><td>9</td><td><b>Firestore rules പബ്ലിഷ്</b> (ads, adhit, staff rights, inbox 3 ദിവസം)</td><td>എഴുതിയ rules ഇപ്പോഴും console-ൽ ബാക്കി</td><td><span class="chip o">ഉടമ</span> (2 മിനിറ്റ്)</td><td>₹0</td></tr>
+   <tr><td>10</td><td><b>ബാക്കപ്പ്</b>: Firestore ദിവസ export / PITR</td><td>തെറ്റായ ഡിലീറ്റോ ബഗ്ഗോ വന്നാൽ തിരിച്ചെടുക്കാൻ</td><td><span class="chip">Claude</span> + <span class="chip o">ഉടമ</span></td><td>ചെറുത്</td></tr>
+   <tr><td>11</td><td><b>Staging പ്രോജക്റ്റ് + ലോഡ് ടെസ്റ്റ്</b> (k6 പോലുള്ള ടൂൾ; 5K → 10K → 25K)</td><td>യഥാർത്ഥ ഉപയോക്താക്കൾക്ക് മുമ്പ് പ്രശ്നം കണ്ടെത്താൻ</td><td><span class="chip">Claude</span></td><td>ചെറുത്</td></tr>
+   <tr><td>12</td><td><b>നിരീക്ഷണം</b>: ഈ Systems ടാബിൽ ദിവസ reads/writes, ബജറ്റ്, എറർ കണക്ക്; അപകട സൂചന WhatsApp-ൽ</td><td>പ്രശ്നം ഉപയോക്താക്കളേക്കാൾ മുമ്പ് നമ്മൾ അറിയാൻ</td><td><span class="chip">Claude</span></td><td>₹0</td></tr>
+   <tr><td>13</td><td><b>stats Worker പ്ലാൻ മാറ്റം</b>: രാത്രി എല്ലാം വായിക്കുന്നതിന് പകരം ദിവസ സംഗ്രഹങ്ങൾ</td><td>ലക്ഷക്കണക്കിന് ഇവന്റുകൾ Worker-ന്റെ സമയത്തിൽ തീരില്ല</td><td><span class="chip">Claude</span></td><td>₹0</td></tr>
+   <tr><td>14</td><td><b>OTP ചെലവ് നിയന്ത്രണം</b>: സൈൻ-അപ്പിനും വീണ്ടെടുക്കലിനും മാത്രം; ഒരു നമ്പറിന് ദിവസ പരിധി</td><td>ഓരോ SMS-നും പണം; ദുരുപയോഗം തടയാൻ</td><td><span class="chip">Claude</span></td><td>SMS നിരക്ക്</td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<!-- 6 -->
+<section id="cost">
+ <h2><span class="no">6</span> ക്ലൗഡ് ചെലവ് – ലെവൽ 1 (ഏകദേശം)</h2>
+ <p>Firestore list price (us-central1): 1 ലക്ഷം reads-ന് $0.03, 1 ലക്ഷം writes-ന് $0.09; Mumbai നിരക്ക് അല്പം വ്യത്യാസപ്പെടാം. $1 = ₹100. എല്ലാ ദിവസവും തിരക്കുള്ള ദിവസം പോലെ എന്ന് കണക്കാക്കിയത് – യഥാർത്ഥ ചെലവ് ഇതിലും കുറവാകും.</p>
+ <figure>
+  <div class="ttl">മാസ ചെലവ്, ₹ (തയ്യാറെടുപ്പിന് ശേഷം, ലെവൽ 1)</div>
+  <svg id="ch-cost" viewBox="0 0 900 250" role="img" aria-label="മാസ ചെലവ്: വോയ്സ് AI എല്ലാവർക്കും സൗജന്യമെങ്കിൽ 34000, Workers 500, Firestore 450, ഹോസ്റ്റിംഗ് 0"></svg>
+  <figcaption>വോയ്സ് AI ആണ് ഏറ്റവും വലിയ ചെലവ് – അത് ഉപയോക്താക്കളുടെ ഉപയോഗത്തിനനുസരിച്ച് നേരിട്ട് കൂടും. ബാക്കിയെല്ലാം കൂടി ₹1,000-ൽ താഴെ.</figcaption>
+  <details><summary>പട്ടികയായി കാണുക</summary>
+   <div class="tw"><table><thead><tr><th>ഇനം</th><th class="n">₹/മാസം</th><th>കണക്ക്</th></tr></thead><tbody>
+    <tr><td>വോയ്സ് AI (എല്ലാവർക്കും സൗജന്യമെങ്കിൽ)</td><td class="n">~34,000</td><td>2,500 ഉപയോഗം/ദിവസം: Sarvam 1,250 മിനിറ്റ് × ₹0.5 + Haiku 2,500 × ~₹0.2</td></tr>
+    <tr><td>Cloudflare Workers Paid</td><td class="n">~500</td><td>$5/മാസം</td></tr>
+    <tr><td>Firestore (മാറ്റത്തിന് ശേഷം)</td><td class="n">~450</td><td>reads 3 ലക്ഷം/ദിവസം, writes 1 ലക്ഷം/ദിവസം, സൗജന്യ ക്വോട്ട കഴിഞ്ഞ്</td></tr>
+    <tr><td>Firestore (ഇന്നത്തെ രീതിയിൽ)</td><td class="n">~4,000</td><td>താരതമ്യത്തിന്: reads 40 ലക്ഷം/ദിവസം</td></tr>
+    <tr><td>ഹോസ്റ്റിംഗ്</td><td class="n">0 മുതൽ</td><td>Cloudflare Pages / Firebase Hosting (Firebase-ൽ സൗജന്യ പരിധി കഴിഞ്ഞാൽ GB നിരക്ക്)</td></tr>
+    <tr><td>SMS OTP</td><td class="n">–</td><td>സൈൻ-അപ്പുകളുടെ എണ്ണം × SMS നിരക്ക് (പ്രൊവൈഡർ തീരുമാനിച്ച ശേഷം)</td></tr>
+   </tbody></table></div>
+  </details>
+ </figure>
+</section>
+
+<!-- 7 -->
+<section id="l2">
+ <h2><span class="no">7</span> ലെവൽ 2: അടുത്ത ഘട്ടം (10 ലക്ഷം ഡൗൺലോഡ്, 2.5 ലക്ഷം ദിവസ ഉപയോക്താക്കൾ, 3 സംസ്ഥാനങ്ങൾ)</h2>
+ <p>സ്കെയിൽ-അപ്പ് പ്ലാൻ പ്രകാരം 2028-ഓടെ 1,600 പണം നൽകുന്ന ഷോപ്പുകൾ, തമിഴ്നാട്, കർണാടക, ERP വിൽപ്പന, Open API. ഈ ഘട്ടത്തിൽ "പ്രവർത്തിക്കുന്നു" എന്നതിൽ നിന്ന് "വിശ്വസിക്കാവുന്ന സേവനം" എന്നതിലേക്ക് മാറണം.</p>
+ <div class="grid2">
+  <div class="box"><b>1. പണവും വിശ്വാസവും സെർവറിൽ</b><ul><li>പ്ലാൻ, ക്രെഡിറ്റ്, പേയ്മെന്റ് എന്നിവ Cloud Functions / Worker മാത്രം എഴുതുന്നു (ഫോൺ അല്ല)</li><li>Razorpay webhook → ഇൻവോയ്സ് ഓട്ടോമാറ്റിക്</li></ul></div>
+  <div class="box"><b>2. Push notifications</b><ul><li>ആപ്പ് അടച്ചിരിക്കുമ്പോഴും ക്വട്ടേഷൻ / ഓർഡർ അറിയിപ്പ് (FCM + Cloud Function, Blaze വേണം)</li></ul></div>
+  <div class="box"><b>3. പരിസ്ഥിതികൾ വേർതിരിക്കുക</b><ul><li>dev → staging → production Firebase പ്രോജക്റ്റുകൾ</li><li>ഓരോ റിലീസിനും മുമ്പ് ഓട്ടോമാറ്റിക് ടെസ്റ്റുകൾ; Remote Config ഫീച്ചർ സ്വിച്ചുകൾ</li></ul></div>
+  <div class="box"><b>4. ഡാറ്റയും കണക്കും</b><ul><li>Firestore → BigQuery export (വിശകലനം)</li><li>പഴയ inbox/replies-ന് TTL (സ്റ്റോറേജ് കുറയ്ക്കാൻ)</li><li>ദിവസ ബാക്കപ്പ്, മാസം ഒരിക്കൽ restore ടെസ്റ്റ്</li></ul></div>
+  <div class="box"><b>5. നിരീക്ഷണവും ഓൺ-കോൾ</b><ul><li>എറർ ട്രാക്കിംഗ് (ഉദാ. Sentry), uptime ചെക്ക്</li><li>പ്രശ്നം വന്നാൽ ചെയ്യേണ്ട runbook; ആര് ഫോൺ എടുക്കും</li></ul></div>
+  <div class="box"><b>6. സുരക്ഷയും നിയമവും</b><ul><li>App Check നിർബന്ധം, rules ടെസ്റ്റുകൾ, സുരക്ഷാ ഓഡിറ്റ്</li><li>DPDP Act: സമ്മത രേഖ, ഡാറ്റ ഡിലീറ്റ് അപേക്ഷ, ഡാറ്റ ലംഘന നടപടി</li></ul></div>
+  <div class="box"><b>7. ആപ്പ് വലിപ്പവും ഭാഷയും</b><ul><li>സംസ്ഥാനം തിരിച്ച് കാറ്റലോഗ് (TN/KA ബ്രാൻഡുകൾ), മാറ്റം മാത്രം ഡൗൺലോഡ്</li><li>തമിഴ്, കന്നഡ ഭാഷാ പാക്കുകൾ; ആപ്പ് ≤ 1 MB (gzip) ബജറ്റ്</li></ul></div>
+  <div class="box"><b>8. ERP, Open API</b><ul><li>API keys, rate limit, webhooks queue (Worker gateway)</li><li>ERP-ക്ക് സേവന ഉറപ്പ് (SLA), പിന്തുണാ സമയം</li></ul></div>
+  <div class="box"><b>9. കമ്പനിയും സ്റ്റോറുകളും</b><ul><li>LLP / Pvt Ltd പേരിൽ Play ഓർഗനൈസേഷൻ അക്കൗണ്ട്</li><li>iPhone-നായി App Store (അതേ D-U-N-S)</li></ul></div>
+  <div class="box"><b>10. ടീം</b><ul><li>ബാക്കെൻഡ്/DevOps എഞ്ചിനീയർ, QA, ഉപഭോക്തൃ പിന്തുണ (മലയാളം, തമിഴ്, കന്നഡ)</li><li>റിലീസ് പ്രക്രിയ: ആരാണ് അംഗീകരിക്കുന്നത്</li></ul></div>
+ </div>
+ <h3>ലെവൽ 3 – ഒരു നോട്ടം (ദേശീയം, 1 കോടി ഡൗൺലോഡ്)</h3>
+ <p>Firestore Enterprise edition അല്ലെങ്കിൽ ഭാഗികമായി SQL ഡാറ്റാബേസ്, പ്രത്യേക തിരയൽ സേവനം (ഷോപ്പ് വില ലിസ്റ്റുകൾക്ക്), CDN വഴി കാറ്റലോഗ്, സംസ്ഥാന ഓപ്പറേഷൻ ടീമുകൾ, 24×7 ഓൺ-കോൾ. ലെവൽ 2 ശരിയായി ചെയ്താൽ ഇത് ഘട്ടംഘട്ടമായി ചെയ്യാം – ഇപ്പോൾ ഇതിനായി ഒന്നും മാറ്റേണ്ടതില്ല.</p>
+</section>
+
+<!-- 8 -->
+<section id="road">
+ <h2><span class="no">8</span> റോഡ്മാപ്പ്</h2>
+ <figure>
+  <div class="ttl">ഡിസംബർ 2026 – ഡിസംബർ 2027</div>
+  <svg id="ch-road" viewBox="0 0 900 330" role="img" aria-label="റോഡ്മാപ്പ്: ഘട്ടം A ഡിസംബർ ജനുവരി, ഘട്ടം B ജനുവരി ഫെബ്രുവരി, ഘട്ടം C മാർച്ച്, പൈലറ്റ് ഏപ്രിൽ ജൂൺ, ലെവൽ 2 ജൂലൈ മുതൽ"></svg>
+  <figcaption>പൈലറ്റ് ജില്ലയും ഹബ്ബുകളും സ്കെയിൽ-അപ്പ് പ്ലാനിൽ നിന്ന് (16 ഡിസം. 2026). ലെവൽ 1 തയ്യാറെടുപ്പ് പൈലറ്റിന് മുമ്പ് (31 മാർച്ച് 2027) തീരണം.</figcaption>
+  <details><summary>പട്ടികയായി കാണുക</summary>
+   <div class="tw"><table><thead><tr><th>ഘട്ടം</th><th>സമയം</th><th>ഉള്ളടക്കം</th></tr></thead><tbody>
+    <tr><td>A – അടിയന്തരം</td><td>ഡിസം 2026 – ജനു 2027</td><td>Blaze + അലേർട്ട്, rules പബ്ലിഷ്, sw.js, പരസ്യ bundle, കാഴ്ച കണക്ക്, App Check, D-U-N-S അപേക്ഷ, ടെസ്റ്റർമാർ</td></tr>
+    <tr><td>B – അടിത്തറ</td><td>ജനു – ഫെബ് 2027</td><td>listout.co + പുതിയ ഹോസ്റ്റിംഗ്, Workers Paid, വോയ്സ് കൗണ്ടർ, Play Store റിലീസ്, staging, ലോഡ് ടെസ്റ്റ്</td></tr>
+    <tr><td>C – നിരീക്ഷണം</td><td>മാർ 2027</td><td>Systems ടാബിൽ ആരോഗ്യ കണക്ക്, ബാക്കപ്പ്, runbook, stats Worker, AdSense അപേക്ഷ</td></tr>
+    <tr><td>പൈലറ്റ് (ലെവൽ 1)</td><td>ഏപ്രി – ജൂൺ 2027</td><td>ഹോം ജില്ല; ദിവസവും എണ്ണം നോക്കി ക്രമീകരണം</td></tr>
+    <tr><td>ലെവൽ 2 നിർമ്മാണം</td><td>ജൂലൈ 2027 മുതൽ</td><td>സെർവർ ക്രെഡിറ്റ്, push, BigQuery, API gateway, ഭാഷാ പാക്കുകൾ, ടീം</td></tr>
+   </tbody></table></div>
+  </details>
+ </figure>
+</section>
+
+<!-- 9 -->
+<section id="play">
+ <h2><span class="no">9</span> Google Play Store</h2>
+ <h3>ഇപ്പോഴത്തെ നില (Play Store പ്ലാൻ ഡോക്ക്, 15 ഡിസം. 2026)</h3>
+ <div class="tw"><table><thead><tr><th>ഘട്ടം</th><th>നില</th></tr></thead><tbody>
+  <tr><td>listout.co ഡൊമെയ്ൻ, DNS, Search Console വെരിഫിക്കേഷൻ</td><td><span class="st g">✔ കഴിഞ്ഞു</span></td></tr>
+  <tr><td>Play Console പേഴ്സണൽ അക്കൗണ്ട്, $25 ഫീസ്</td><td><span class="st g">✔ കഴിഞ്ഞു</span></td></tr>
+  <tr><td>Identity verification</td><td><span class="st a">Google പരിശോധിക്കുന്നു</span></td></tr>
+  <tr><td>Android device verification (Android ഫോൺ വേണം)</td><td><span class="st r">നടപടി വേണം</span></td></tr>
+  <tr><td>Play Console-ൽ വെബ്സൈറ്റ് വെരിഫിക്കേഷൻ</td><td><span class="st a">ബാക്കി</span></td></tr>
+  <tr><td>listout.co-ലേക്ക് മാറ്റം, assetlinks.json, Android പാക്കേജുകൾ</td><td><span class="st a">ബാക്കി (Claude)</span></td></tr>
+  <tr><td>സ്റ്റോർ വിവരണം, സ്ക്രീൻഷോട്ടുകൾ (മലയാളം + ഇംഗ്ലീഷ്)</td><td><span class="st a">ബാക്കി (Claude)</span></td></tr>
+ </tbody></table></div>
+
+ <h3>ഫീസ്</h3>
+ <p><b>$25 ഒറ്റത്തവണ, ഒരു അക്കൗണ്ടിന്.</b> ആ അക്കൗണ്ടിൽ ListOut, LO Connect, ListOut Vendors, ProMan എന്നിവയെല്ലാം ഇടാം; വർഷഫീസോ ആപ്പിന് പ്രത്യേക ഫീസോ ഇല്ല. പേഴ്സണൽ അക്കൗണ്ട് കമ്പനി അക്കൗണ്ടാക്കി മാറ്റുമ്പോഴും പുതിയ ഫീസില്ല. മറ്റൊരു സ്ഥാപനത്തിന്റെ പേരിൽ രണ്ടാമതൊരു അക്കൗണ്ട് തുറന്നാൽ മാത്രം വീണ്ടും $25.</p>
+
+ <h3>ലൈവ് ആകാനുള്ള രണ്ട് വഴികൾ</h3>
+ <figure>
+  <svg viewBox="0 0 900 300" role="img" aria-label="Play Store രണ്ട് വഴികൾ: പേഴ്സണൽ അക്കൗണ്ട് വഴി ക്ലോസ്ഡ് ടെസ്റ്റ്, അല്ലെങ്കിൽ കമ്പനി അക്കൗണ്ട് വഴി D-U-N-S">
+   <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5d6880"/></marker></defs>
+   <g font-size="13">
+    <rect x="10" y="118" width="150" height="64" rx="12" fill="#13213f"/><text x="85" y="145" text-anchor="middle" fill="#fff" font-weight="700">ഇന്ന്</text><text x="85" y="165" text-anchor="middle" fill="#c7d2ee" font-size="12">പേഴ്സണൽ അക്കൗണ്ട്</text>
+    <text x="200" y="40" font-weight="700" fill="#1E44B0">വഴി 1 – ക്ലോസ്ഡ് ടെസ്റ്റ്</text>
+    <rect x="200" y="52" width="150" height="58" rx="10" fill="#eaf0ff"/><text x="275" y="76" text-anchor="middle" font-weight="700">വെരിഫിക്കേഷൻ</text><text x="275" y="95" text-anchor="middle" font-size="12" fill="#5d6880">identity + device</text>
+    <rect x="370" y="52" width="170" height="58" rx="10" fill="#eaf0ff"/><text x="455" y="76" text-anchor="middle" font-weight="700">12+ ടെസ്റ്റർമാർ</text><text x="455" y="95" text-anchor="middle" font-size="12" fill="#5d6880">14 ദിവസം തുടർച്ചയായി</text>
+    <rect x="560" y="52" width="150" height="58" rx="10" fill="#eaf0ff"/><text x="635" y="76" text-anchor="middle" font-weight="700">Production</text><text x="635" y="95" text-anchor="middle" font-size="12" fill="#5d6880">അപേക്ഷ + review</text>
+    <text x="200" y="208" font-weight="700" fill="#a8480f">വഴി 2 – കമ്പനി (ഓർഗനൈസേഷൻ) അക്കൗണ്ട്</text>
+    <rect x="200" y="220" width="150" height="58" rx="10" fill="#fff0e6"/><text x="275" y="244" text-anchor="middle" font-weight="700">D-U-N-S നമ്പർ</text><text x="275" y="263" text-anchor="middle" font-size="12" fill="#5d6880">സൗജന്യം, 30 ദിവസം വരെ</text>
+    <rect x="370" y="220" width="170" height="58" rx="10" fill="#fff0e6"/><text x="455" y="244" text-anchor="middle" font-weight="700">Change account type</text><text x="455" y="263" text-anchor="middle" font-size="12" fill="#5d6880">LLP / Pvt Ltd payments profile</text>
+    <rect x="560" y="220" width="150" height="58" rx="10" fill="#fff0e6"/><text x="635" y="244" text-anchor="middle" font-weight="700">72 മണിക്കൂർ</text><text x="635" y="263" text-anchor="middle" font-size="12" fill="#5d6880">പിന്നെ സബ്മിറ്റ്</text>
+    <rect x="740" y="118" width="150" height="64" rx="12" fill="#15803d"/><text x="815" y="145" text-anchor="middle" fill="#fff" font-weight="700">✔ Play Store</text><text x="815" y="165" text-anchor="middle" fill="#e3f6ea" font-size="12">ലൈവ്</text>
+   </g>
+   <g stroke="#5d6880" stroke-width="1.6" fill="none" marker-end="url(#ar2)">
+    <path d="M160,135 C180,110 180,85 197,82"/><path d="M350,81 L366,81"/><path d="M540,81 L556,81"/><path d="M710,81 C730,90 740,120 760,128"/>
+    <path d="M160,165 C180,190 180,245 197,248"/><path d="M350,249 L366,249"/><path d="M540,249 L556,249"/><path d="M710,249 C730,240 740,190 760,175"/>
+   </g>
+   <text x="200" y="140" font-size="12" fill="#5d6880">വഴി 1: ~3–4 ആഴ്ച · ഓരോ പുതിയ ആപ്പിനും വീണ്ടും ടെസ്റ്റ്</text>
+   <text x="200" y="160" font-size="12" fill="#5d6880">വഴി 2: ~2–5 ആഴ്ച · പിന്നീടുള്ള ആപ്പുകൾക്ക് ടെസ്റ്റ് വേണ്ടാതാകാം</text>
+  </svg>
+  <figcaption>ശുപാർശ: രണ്ടും ഒരുമിച്ച് തുടങ്ങുക – D-U-N-S-ന് ഉടൻ അപേക്ഷിക്കുക, ടെസ്റ്റർമാരെയും ശേഖരിക്കുക. ആദ്യം തീരുന്ന വഴി ഉപയോഗിക്കുക.</figcaption>
+ </figure>
+ <div class="grid2">
+  <div class="box"><b>ക്ലോസ്ഡ് ടെസ്റ്റ് – ചുരുക്കത്തിൽ</b><ul>
+   <li>2023 നവം. 13-ന് ശേഷമുള്ള പേഴ്സണൽ അക്കൗണ്ടുകൾക്ക് നിർബന്ധം; ഓരോ ആപ്പിനും വെവ്വേറെ.</li>
+   <li>കുറഞ്ഞത് 12 ടെസ്റ്റർമാർ, 14 ദിവസം തുടർച്ചയായി opt-in. എണ്ണം 12-ൽ താഴെ പോയാൽ എണ്ണൽ വീണ്ടും ആദ്യം മുതൽ – അതിനാൽ 15–20 പേർ.</li>
+   <li>ടെസ്റ്റർമാർക്ക് Android ഫോണും Gmail-ഉം; ആപ്പ് ശരിക്കും ഉപയോഗിക്കണം.</li>
+   <li>ഒരേ ടെസ്റ്റർമാരെ എല്ലാ ആപ്പുകളിലും ചേർത്ത് ഒരേ 14 ദിവസം കൊണ്ട് എല്ലാം.</li></ul></div>
+  <div class="box"><b>കമ്പനി അക്കൗണ്ട് – ആവശ്യമുള്ളത്</b><ul>
+   <li>ഏത് സ്ഥാപനം: <b>LLP</b> അല്ലെങ്കിൽ <b>Pvt Ltd</b> – ListOut-ന്റെ ഇൻവോയ്സും പണവും പോകുന്ന സ്ഥാപനം (ഉടമ തീരുമാനം; Pvt Ltd നിർദ്ദേശിക്കുന്നു).</li>
+   <li>D-U-N-S: dnb.co.in വഴി സൗജന്യം; പണം ചോദിക്കുന്ന ഏജന്റുമാരെ ഒഴിവാക്കുക.</li>
+   <li>MCA രേഖയിലെ അതേ പേരും വിലാസവും എല്ലായിടത്തും (പൊരുത്തമില്ലെങ്കിൽ "address mismatch").</li>
+   <li>Play Store-ൽ പേര്, D-U-N-S, വിലാസം, ഇമെയിൽ, ഫോൺ എല്ലാവർക്കും കാണും – ബിസിനസ് ഫോണും support@listout.co-ഉം ഉപയോഗിക്കുക.</li>
+   <li>കമ്പനി അക്കൗണ്ട് പിന്നീട് പേഴ്സണൽ ആക്കി തിരിച്ചു മാറ്റാൻ കഴിയില്ല.</li></ul></div>
+ </div>
+</section>
+
+<!-- 10 -->
+<section id="ads">
+ <h2><span class="no">10</span> പരസ്യ സംവിധാനം</h2>
+ <div class="grid2">
+  <div class="box ok"><b>A. സ്വന്തം പരസ്യങ്ങൾ (പ്രധാന വരുമാനം)</b><ul>
+   <li>ഷോപ്പ് (LO Connect), ഡിസ്ട്രിബ്യൂട്ടർ (Vendors) ഉണ്ടാക്കുന്നു; ബ്രാൻഡ് പരസ്യം Admin-ൽ നിന്ന്.</li>
+   <li>Admin "Paid &amp; live" അമർത്തുമ്പോൾ ലൈവ്.</li>
+   <li>ടാർഗറ്റ്: കി.മീ., സ്ഥലം, ട്രേഡ്, ഷോപ്പിന്റെ ഉപഭോക്താക്കൾ – ഫോണിൽ തന്നെ കണക്കാക്കുന്നു.</li>
+   <li>പരസ്യദാതാവിന് എണ്ണം മാത്രം; പേര്/നമ്പർ/ലിസ്റ്റ് ഇല്ല.</li>
+   <li>ബാക്കി: rules പബ്ലിഷ്, Razorpay, റേറ്റ് കാർഡ്, പരസ്യ bundle (വിഭാഗം 5).</li></ul></div>
+  <div class="box"><b>B. Google AdSense (ഒഴിഞ്ഞ സ്ഥലം നിറയ്ക്കാൻ)</b><ul>
+   <li>നമ്മുടെ Play ആപ്പുകൾ TWA ആയതിനാൽ AdSense (AdMob അല്ല).</li>
+   <li>കമ്പനി പേരിൽ അക്കൗണ്ട്; listout.co അംഗീകാരം – ഉള്ളടക്ക പേജുകൾ സഹായിക്കും.</li>
+   <li>ads.txt, പരസ്യ കോഡ്, ചേരാത്ത വിഭാഗങ്ങൾ ബ്ലോക്ക് (ചൂതാട്ടം, ലോൺ ആപ്പ് മുതലായവ).</li>
+   <li>⚠ സ്വന്തം പരസ്യത്തിൽ ക്ലിക്ക് ചെയ്യരുത്; ലോഗിൻ/ക്വട്ടേഷൻ/മെസ്സേജ് സ്ക്രീനിലും ബട്ടണുകൾക്കടുത്തും വെക്കരുത്.</li>
+   <li>വ്യക്തിഗത പരസ്യത്തിന് സമ്മതം (DPDP); Terms-ൽ ചേർക്കുക.</li></ul></div>
+ </div>
+ <figure>
+  <div class="ttl">ഓരോ പരസ്യ സ്ഥലവും: "സ്വന്തം ആദ്യം, Google പിന്നെ"</div>
+  <svg viewBox="0 0 900 200" role="img" aria-label="പരസ്യ തീരുമാന ക്രമം: Pro പ്ലാൻ ആണോ, സ്വന്തം പരസ്യം ഉണ്ടോ, Google അനുവദിച്ച സ്ക്രീൻ ആണോ">
+   <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5d6880"/></marker></defs>
+   <g font-size="13">
+    <rect x="10" y="40" width="140" height="56" rx="10" fill="#13213f"/><text x="80" y="64" text-anchor="middle" fill="#fff" font-weight="700">പരസ്യ സ്ഥലം</text><text x="80" y="83" text-anchor="middle" fill="#c7d2ee" font-size="12">ഹോം / ലിസ്റ്റ്</text>
+    <rect x="190" y="40" width="160" height="56" rx="10" fill="#eaf0ff"/><text x="270" y="64" text-anchor="middle" font-weight="700">Pro / Pro Max?</text><text x="270" y="83" text-anchor="middle" font-size="12" fill="#5d6880">പരസ്യം ഓഫ് ആണോ</text>
+    <rect x="390" y="40" width="170" height="56" rx="10" fill="#eaf0ff"/><text x="475" y="64" text-anchor="middle" font-weight="700">യോജിച്ച സ്വന്തം പരസ്യം?</text><text x="475" y="83" text-anchor="middle" font-size="12" fill="#5d6880">കി.മീ., ട്രേഡ്, ഐറ്റം</text>
+    <rect x="600" y="40" width="170" height="56" rx="10" fill="#eaf0ff"/><text x="685" y="64" text-anchor="middle" font-weight="700">AdSense അനുവദനീയം?</text><text x="685" y="83" text-anchor="middle" font-size="12" fill="#5d6880">ListOut Basic ഹോം മാത്രം</text>
+    <rect x="190" y="134" width="160" height="44" rx="10" fill="#eef0f4"/><text x="270" y="161" text-anchor="middle" font-weight="700">പരസ്യം ഇല്ല</text>
+    <rect x="390" y="134" width="170" height="44" rx="10" fill="#e3f6ea"/><text x="475" y="161" text-anchor="middle" font-weight="700" fill="#15803d">സ്വന്തം പരസ്യം ✔</text>
+    <rect x="600" y="134" width="170" height="44" rx="10" fill="#eef0f4"/><text x="685" y="161" text-anchor="middle" font-weight="700">ഒഴിച്ചിടുക</text>
+    <rect x="800" y="40" width="90" height="56" rx="10" fill="#fff0e6"/><text x="845" y="64" text-anchor="middle" font-weight="700" fill="#a8480f">AdSense</text><text x="845" y="83" text-anchor="middle" font-size="12" fill="#a8480f">✔</text>
+   </g>
+   <g stroke="#5d6880" stroke-width="1.6" fill="none" marker-end="url(#ar3)">
+    <path d="M150,68 L186,68"/><path d="M350,68 L386,68"/><path d="M560,68 L596,68"/><path d="M770,68 L796,68"/>
+    <path d="M270,96 L270,130"/><path d="M475,96 L475,130"/><path d="M685,96 L685,130"/>
+   </g>
+   <g font-size="11.5" fill="#5d6880"><text x="356" y="60">ഇല്ല</text><text x="566" y="60">ഇല്ല</text><text x="774" y="60">ഉവ്വ്</text><text x="276" y="118">ഉവ്വ്</text><text x="481" y="118">ഉവ്വ്</text><text x="691" y="118">ഇല്ല</text></g>
+  </svg>
+  <figcaption>LO Connect, ERP, ListOut Vendors-ൽ Google പരസ്യം ഒരിക്കലും ഇല്ല; ഒരു ഷോപ്പിന്റെ ആപ്പിൽ മറ്റൊരു ഷോപ്പിന്റെ പരസ്യവും ഇല്ല.</figcaption>
+ </figure>
+ <div class="tw"><table><thead><tr><th>ജോലി</th><th>ആര്</th></tr></thead><tbody>
+  <tr><td>ad rules Firebase-ൽ പബ്ലിഷ്</td><td><span class="chip o">ഉടമ</span></td></tr>
+  <tr><td>റേറ്റ് കാർഡ്, ആദ്യ ഷോപ്പുകൾക്കും ബ്രാൻഡുകൾക്കും വിൽപ്പന</td><td><span class="chip o">ഉടമ</span> + ജില്ലാ പാർട്ണർമാർ</td></tr>
+  <tr><td>Razorpay, റേറ്റ് കാർഡ് സ്ക്രീൻ, പരസ്യ bundle</td><td><span class="chip">Claude</span></td></tr>
+  <tr><td>AdSense അക്കൗണ്ട് (കമ്പനി പേരിൽ)</td><td><span class="chip o">ഉടമ</span></td></tr>
+  <tr><td>ഉള്ളടക്ക പേജുകൾ, ads.txt, fallback സ്ലോട്ട്, സമ്മതം, Terms</td><td><span class="chip">Claude</span></td></tr>
+ </tbody></table></div>
+</section>
+
+<!-- 11 -->
+<section id="dec">
+ <h2><span class="no">11</span> ഉടമ തീരുമാനിക്കേണ്ടവ</h2>
+ <ol>
+  <li><b>ListOut ഏത് സ്ഥാപനത്തിന്റേത്</b> – LLP അല്ലെങ്കിൽ Pvt Ltd (Play, AdSense, Razorpay, GST ഇൻവോയ്സ് – എല്ലാം അതേ പേരിൽ). CA-യുമായി സംസാരിക്കുക.</li>
+  <li><b>Firebase Blaze</b> – ബില്ലിംഗ് കാർഡും ബജറ്റ് അലേർട്ട് തുകകളും.</li>
+  <li><b>വോയ്സ് നയം</b> – എല്ലാവർക്കും സൗജന്യം (ദിവസ പരിധിയോടെ) / Pro-യിൽ മാത്രം.</li>
+  <li><b>ഹോസ്റ്റിംഗ്</b> – Cloudflare Pages അല്ലെങ്കിൽ Firebase Hosting (Claude-ന്റെ നിർദ്ദേശം: Cloudflare Pages; Workers-ഉം അവിടെ തന്നെ).</li>
+  <li><b>15–20 ടെസ്റ്റർമാരുടെ Gmail</b> (Android ഫോൺ ഉള്ളവർ).</li>
+  <li><b>പരസ്യ റേറ്റ് കാർഡ്</b>, AdSense തുടങ്ങേണ്ട സമയം.</li>
+  <li><b>ProMan</b> – ListOut-ന്റെ അതേ സ്ഥാപനം/അക്കൗണ്ടിൽ ആണോ.</li>
+ </ol>
+ <p class="foot">ഈ പേജ് പുതുക്കുന്നത്: Claude-നോട് "Systems Book പുതുക്കുക" എന്ന് പറയുക. ഓരോ പ്രധാന തീരുമാനവും ഇവിടെ പതിപ്പ് തീയതിയോടെ ചേർക്കും. ശ്രദ്ധിക്കുക: ഈ ഫയൽ GitHub Pages-ൽ ആയതിനാൽ വിലാസം അറിയുന്ന ആർക്കും വായിക്കാം (search engine-ൽ വരാതിരിക്കാൻ noindex ഉണ്ട്). പാസ്‌വേഡുകളോ keys-ഓ ഇവിടെ ഒരിക്കലും ചേർക്കരുത്.</p>
+</section>
+
+<!-- 12 -->
+<section id="src">
+ <h2><span class="no">12</span> സ്രോതസ്സുകൾ</h2>
+ <ul class="mu">
+  <li>Firebase pricing – Spark/Blaze ക്വോട്ട: <a href="https://firebase.google.com/pricing">firebase.google.com/pricing</a></li>
+  <li>Firestore pricing (reads/writes നിരക്ക്, ക്വോട്ട റീസെറ്റ്): <a href="https://cloud.google.com/firestore/pricing">cloud.google.com/firestore/pricing</a></li>
+  <li>Firestore best practices (500/50/5, ഒരു document-ലെ റൈറ്റ്): <a href="https://cloud.google.com/firestore/docs/best-practices">cloud.google.com/firestore/docs/best-practices</a></li>
+  <li>GitHub Pages limits (100 GB, SaaS നിയന്ത്രണം): <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits">docs.github.com … github-pages-limits</a></li>
+  <li>Cloudflare KV limits/pricing: <a href="https://developers.cloudflare.com/kv/platform/limits">developers.cloudflare.com/kv/platform/limits</a></li>
+  <li>Cloudflare Workers limits: <a href="https://developers.cloudflare.com/workers/platform/limits/">developers.cloudflare.com/workers/platform/limits</a></li>
+  <li>Play: പേഴ്സണൽ അക്കൗണ്ട് ടെസ്റ്റിംഗ് നിബന്ധന: <a href="https://support.google.com/googleplay/android-developer/answer/14151465">support.google.com … 14151465</a></li>
+  <li>Play: അക്കൗണ്ട് വിവരങ്ങൾ, D-U-N-S: <a href="https://support.google.com/googleplay/android-developer/answer/13628312">support.google.com … 13628312</a></li>
+  <li>Play: account type മാറ്റം: <a href="https://support.google.com/googleplay/android-developer/answer/16260648">support.google.com … 16260648</a></li>
+  <li>AdSense program policies: <a href="https://support.google.com/adsense/answer/48182">support.google.com/adsense/answer/48182</a></li>
+  <li>AdSense – TWA പിന്തുണ (web content viewing frames): <a href="https://support.google.com/admanager/answer/6310245">support.google.com/admanager/answer/6310245</a></li>
+  <li>D&amp;B India: <a href="https://www.dnb.co.in/">dnb.co.in</a></li>
+  <li>പ്രോജക്റ്റ് ഡോക്കുകൾ: ListOut_PlayStore_plan, ListOut_Ads, ListOut_Scaleup_plan_16Dec, LO_Admin_architecture, ListOut_Voice_AI; റിപ്പോസിറ്ററി commit 04e5265.</li>
+ </ul>
+</section>
+</main>
+
+<script>
+(function(){
+ const NS='http://www.w3.org/2000/svg';
+ const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;};
+ const tip=(e,s)=>{const t=el('title',{},e);t.textContent=s;};
+ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+ // Chart 1: times over the free limit (log scale)
+ (function(){
+  const s=document.getElementById('ch-x'); if(!s) return;
+  const D=[['Firestore reads',80,'40 ലക്ഷം / 50,000 ദിവസം'],['ഹോസ്റ്റിംഗ് (GitHub Pages)',14.3,'~1,430 GB / 100 GB മാസം'],['Firestore writes',10,'2 ലക്ഷം / 20,000 ദിവസം'],['വോയ്സ് KV writes',5,'5,000 / 1,000 ദിവസം'],['Workers requests',0.05,'~5,000 / 1,00,000 ദിവസം']];
+  const L=230,R=820,T=24,H=44,lo=Math.log10(0.03),hi=Math.log10(150),x=v=>L+(Math.log10(v)-lo)/(hi-lo)*(R-L);
+  [0.1,1,10,100].forEach(v=>{el('line',{x1:x(v),x2:x(v),y1:T-6,y2:T+D.length*H,stroke:v===1?'#131a2e':'#e6e9f0','stroke-width':v===1?2:1},s);const t=el('text',{x:x(v),y:T+D.length*H+18,'text-anchor':'middle','font-size':12,fill:'#5d6880'},s);t.textContent=(v===1?'പരിധി ':'')+v+'×';});
+  D.forEach((d,i)=>{const y=T+i*H, w=Math.max(4,x(d[1])-L);
+   const lab=el('text',{x:L-10,y:y+H/2+4,'text-anchor':'end','font-size':13.5,fill:'#131a2e'},s);lab.textContent=d[0];
+   const r=el('rect',{x:L,y:y+9,width:w,height:H-18,rx:4,fill:css('--s1')},s);tip(r,d[0]+': '+d[1]+'× ('+d[2]+')');
+   const hit=el('rect',{x:L,y:y,width:R-L,height:H,fill:'transparent'},s);tip(hit,d[0]+': '+d[1]+'× ('+d[2]+')');
+   const v=el('text',{x:L+w+8,y:y+H/2+5,'font-size':13.5,'font-weight':700,fill:d[1]>1?'#c62828':'#15803d'},s);v.textContent=(d[1]>1?'⚠ ':'✔ ')+d[1]+'×';});
+ })();
+
+ // Chart 2: before / after, three small panels (own units)
+ (function(){
+  const s=document.getElementById('ch-fix'); if(!s) return;
+  const P=[['ഹോസ്റ്റിംഗ് GB/മാസം',1430,260,v=>v.toLocaleString('en-IN')],['Firestore reads ലക്ഷം/ദിവസം',40,3,v=>v],['Firestore writes ലക്ഷം/ദിവസം',2,1,v=>v]];
+  const pw=280,gap=20,base=200,top=40;
+  P.forEach((p,i)=>{const x0=10+i*(pw+gap),max=p[1]*1.15,h=v=>v/max*(base-top);
+   const t=el('text',{x:x0+pw/2,y:20,'text-anchor':'middle','font-size':13.5,'font-weight':700,fill:'#131a2e'},s);t.textContent=p[0];
+   el('line',{x1:x0+30,x2:x0+pw-30,y1:base,y2:base,stroke:'#c9d1e3'},s);
+   [[p[1],'--s2','ഇന്ന്'],[p[2],'--s1','ശേഷം']].forEach((b,j)=>{const bw=70,bx=x0+pw/2-bw-6+j*(bw+12),bh=h(b[0]);
+    const r=el('path',{d:`M${bx},${base}V${base-bh+4}q0,-4 4,-4h${bw-8}q4,0 4,4V${base}z`,fill:css(b[1])},s);tip(r,b[2]+': '+p[3](b[0]));
+    const v=el('text',{x:bx+bw/2,y:base-bh-6,'text-anchor':'middle','font-size':13,'font-weight':700,fill:'#131a2e'},s);v.textContent=p[3](b[0]);
+    const l=el('text',{x:bx+bw/2,y:base+18,'text-anchor':'middle','font-size':12.5,fill:'#5d6880'},s);l.textContent=b[2];});
+  });
+ })();
+
+ // Chart 3: monthly cost
+ (function(){
+  const s=document.getElementById('ch-cost'); if(!s) return;
+  const D=[['വോയ്സ് AI (എല്ലാവർക്കും സൗജന്യം)',34000],['Firestore (ഇന്നത്തെ രീതി)',4000],['Cloudflare Workers Paid',500],['Firestore (മാറ്റത്തിന് ശേഷം)',450],['ഹോസ്റ്റിംഗ് (Cloudflare Pages)',0]];
+  const L=270,R=800,T=14,H=44,x=v=>L+v/36000*(R-L);
+  [0,10000,20000,30000].forEach(v=>{el('line',{x1:x(v),x2:x(v),y1:T,y2:T+D.length*H,stroke:v?'#e6e9f0':'#c9d1e3'},s);const t=el('text',{x:x(v),y:T+D.length*H+16,'text-anchor':'middle','font-size':12,fill:'#5d6880'},s);t.textContent='₹'+v.toLocaleString('en-IN');});
+  D.forEach((d,i)=>{const y=T+i*H,w=Math.max(d[1]?4:0,x(d[1])-L);
+   const lab=el('text',{x:L-10,y:y+H/2+4,'text-anchor':'end','font-size':13.5,fill:'#131a2e'},s);lab.textContent=d[0];
+   if(w){const r=el('rect',{x:L,y:y+9,width:w,height:H-18,rx:4,fill:i===1?'#c9d1e3':css('--s1')},s);tip(r,d[0]+': ₹'+d[1].toLocaleString('en-IN'));}
+   const hit=el('rect',{x:L,y:y,width:R-L,height:H,fill:'transparent'},s);tip(hit,d[0]+': ₹'+d[1].toLocaleString('en-IN'));
+   const v=el('text',{x:L+w+8,y:y+H/2+5,'font-size':13.5,'font-weight':700,fill:'#131a2e'},s);v.textContent='₹'+d[1].toLocaleString('en-IN');});
+ })();
+
+ // Chart 4: roadmap
+ (function(){
+  const s=document.getElementById('ch-road'); if(!s) return;
+  const M=['ഡിസം','ജനു','ഫെബ്','മാർ','ഏപ്രി','മേയ്','ജൂൺ','ജൂലൈ','ആഗ','സെപ്','ഒക്ടോ','നവം','ഡിസം'];
+  const L=190,R=890,T=34,H=46,mw=(R-L)/M.length,x=m=>L+m*mw;
+  M.forEach((m,i)=>{const t=el('text',{x:x(i)+mw/2,y:20,'text-anchor':'middle','font-size':11.5,fill:'#5d6880'},s);t.textContent=m;el('line',{x1:x(i),x2:x(i),y1:26,y2:T+5*H,stroke:'#eef0f4'},s);});
+  const yr=el('text',{x:x(1)+2,y:T+5*H+18,'font-size':11.5,fill:'#5d6880'},s);yr.textContent='2027 →';
+  const B=[['A – അടിയന്തരം',0,2,'--s2'],['B – അടിത്തറ',1,3,'--s2'],['C – നിരീക്ഷണം',3,4,'--s2'],['പൈലറ്റ് (ലെവൽ 1)',4,7,'--s1'],['ലെവൽ 2 നിർമ്മാണം',7,13,'--s1']];
+  B.forEach((b,i)=>{const y=T+i*H;const lab=el('text',{x:L-10,y:y+H/2+4,'text-anchor':'end','font-size':13.5,fill:'#131a2e'},s);lab.textContent=b[0];
+   const r=el('rect',{x:x(b[1])+2,y:y+10,width:(b[2]-b[1])*mw-4,height:H-20,rx:4,fill:css(b[3])},s);tip(r,b[0]+': '+M[b[1]]+' – '+M[Math.min(b[2],13)-1]);});
+  const mx=x(4);el('line',{x1:mx,x2:mx,y1:26,y2:T+5*H,stroke:'#131a2e','stroke-width':2,'stroke-dasharray':'4 3'},s);
+  const ml=el('text',{x:mx+4,y:T+5*H-4,'font-size':12,'font-weight':700,fill:'#131a2e'},s);ml.textContent='31 മാർ: ലെവൽ 1 തയ്യാർ';
+ })();
+})();
+</script>
+</body>
+</html>

@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button><button data-t="sys">🛠 Systems</button>
  </div>
  <div id="view"></div>
 </main>
@@ -345,6 +345,10 @@ function draw() {
        ${L.filter(x => x.sec === sc).map(x => `<tr class="click" data-a="keyEdit" data-i="${esc(x.id)}"><td data-l="Name"><b>${esc(x.name || '')}</b></td><td data-l="Code / key" style="font-family:monospace">${x.secret ? '••••' + esc(x.last4 || '') : esc(x.code || '')}</td>
          <td data-l="Used in">${esc(x.where || '')}</td><td data-l="Given to">${esc([x.to, x.phone].filter(Boolean).join(' · '))}</td><td data-l="Expires">${esc(x.expires || '')}</td><td data-l="Status">${esc(x.status || '')}</td></tr>`).join('')}</tbody></table></div>`).join('')
        : '<div class="card mu">Nothing yet. Add each key or code here when it is made.</div>'}`;
+    return;
+  }
+  if (TAB === 'sys') {   // 🛠 LO Systems Book (19 Dec 2026): scale readiness, Play Store, ads – the report lives in systems.html
+    v.innerHTML = `<div class="row" style="margin-bottom:8px;justify-content:space-between"><div class="mu">LO Systems Book – system map, readiness for 25,000 users, next level, Play Store, ads. Malayalam.</div><a class="btn bo" href="systems.html" target="_blank" rel="noopener">Open full page ↗</a></div><iframe src="systems.html" title="LO Systems Book" style="width:100%;height:calc(100vh - 190px);min-height:520px;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>`;
     return;
   }
   if (TAB === 'users' || TAB === 'all') {
