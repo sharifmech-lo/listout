@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0910">
+<meta name="lo-build" content="20261219-1000">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3831,6 +3831,7 @@ nav button#nv-contacts,nav button#nv-prices{display:none!important}
     sec.innerHTML = `<div class="card" style="padding:4px 12px">
       ${row('cGo', 'su', T('Suppliers', 'സപ്ലയർമാർ'), (S.v || []).length + T(' · order days, brands, price lists', ' · ഓർഡർ ദിവസം, ബ്രാൻഡ്, വിലവിവരം'))}
       ${row('cGo', 'el', T('Customers and electricians', 'കസ്റ്റമർമാരും ഇലക്ട്രീഷ്യൻമാരും'), String((S.c || []).length))}
+      ${window.LC_ERP_LINKED ? row('punch', '', T('📍 Attendance – punch in / out', '📍 ഹാജർ – പഞ്ച് ഇൻ / ഔട്ട്'), T('At the shop, with this phone\'s GPS', 'ഷോപ്പിൽ വെച്ച്, ഫോണിന്റെ GPS വഴി')) : ''}
       ${row('tab', 'prices', T('Price list', 'വിലവിവരം'), nPl)}
       ${row('moreShop', 'shop', T('My shop', 'എന്റെ ഷോപ്പ്'), T('Name, address, GST, logo, brands, colours', 'പേര്, വിലാസം, GST, ലോഗോ, ബ്രാൻഡ്, നിറം'))}
       ${row('moreShop', 'settings', T('Logins, settings and reports', 'ലോഗിൻ, സെറ്റിങ്സ്, റിപ്പോർട്ട്'), T('Staff and their rights, ads, reports', 'സ്റ്റാഫ്, റൈറ്റ്സ്, പരസ്യം, റിപ്പോർട്ട്'))}
@@ -4147,7 +4148,46 @@ A.erpOpen = async () => {
   try { await erpState(); const files = await erpFiles(); erpShow(files, erpCall); if (!ERP.online) toast('The shop PC looks offline – screens may not load'); }
   catch (e) { toast('Could not open the ERP: ' + (e.code || e.message)); }
 };
-window.loErp = { show: erpShow, unzip: erpUnzip };   // used by the screen tests
+window.loErp = { show: erpShow, unzip: erpUnzip };
+/* ---------- Attendance punch with the phone's GPS (owner, 19 Dec 2026) ----------
+   The ERP opened on a phone as http://<PC>:8080 gets no location: browsers give GPS only to https pages. LO Connect is https, so the
+   punch is made here and sent to the ERP through the cloud link (the ERP checks the 20 m circle and marks the day). Best of 3 readings. */
+(function () {
+  const T = (en, m) => (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en;
+  const read = () => new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error(T('This phone gives no location', 'ഈ ഫോൺ ലൊക്കേഷൻ തരുന്നില്ല')));
+    navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }),
+      e => no(new Error(e.code === 1 ? T('Location is blocked – allow location for LO Connect (iPhone: Settings › Privacy › Location Services › Safari Websites › While Using)', 'ലൊക്കേഷൻ അനുവദിച്ചിട്ടില്ല – LO Connect-ന് ലൊക്കേഷൻ അനുവദിക്കുക (iPhone: Settings › Privacy › Location Services › Safari Websites › While Using)') : T('No GPS – turn on Location and try again', 'GPS കിട്ടിയില്ല – Location ഓൺ ചെയ്ത് വീണ്ടും നോക്കൂ'))),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); });
+  async function best(say) { let b = null; for (let i = 0; i < 3; i++) { say(T('Getting the location… ', 'ലൊക്കേഷൻ എടുക്കുന്നു… ') + (i + 1) + '/3' + (b ? ' (±' + Math.round(b.accuracy) + ' m)' : ''));
+      try { const r = await read(); if (!b || r.accuracy < b.accuracy) b = r; if (b.accuracy <= 15) break; } catch (e) { if (!b) throw e; } }
+    return b; }
+  const isOwner = () => ACC && (ACC.main || ACC.role === 'owner');
+  A.punch = async () => {
+    let o = document.getElementById('punch-ov'); if (!o) { o = document.createElement('div'); o.id = 'punch-ov'; o.className = 'modal open'; document.body.appendChild(o); }
+    o.className = 'modal open';
+    o.innerHTML = `<div class="sheet" style="max-width:460px"><div class="row" style="align-items:center"><div class="h" style="flex:1;margin:0">📍 ${T('Attendance', 'ഹാജർ')}</div><button class="btn bo bs" style="flex:0 0 auto" id="pu-x">✕</button></div>
+      <div id="pu-day" class="mu" style="margin:8px 0">${T('Loading…', 'ലോഡ് ചെയ്യുന്നു…')}</div>
+      <button class="btn bp bb" id="pu-go" style="font-size:18px;min-height:56px">📍 ${T('Punch now', 'ഇപ്പോൾ പഞ്ച് ചെയ്യുക')}</button>
+      <div id="pu-out" style="margin-top:8px;font-weight:600"></div>
+      <div class="mu" style="font-size:12px;margin-top:6px">${T('Punch at the shop: in the morning, out and in for lunch, out in the evening. Stand inside the shop, near the door if GPS is weak.', 'ഷോപ്പിൽ വെച്ച് പഞ്ച് ചെയ്യുക: രാവിലെ, ഉച്ചഭക്ഷണത്തിന് പോകുമ്പോഴും വരുമ്പോഴും, വൈകുന്നേരം. GPS കുറവാണെങ്കിൽ വാതിലിനടുത്ത് നിൽക്കുക.')}</div>
+      ${isOwner() ? `<button class="btn bo bb" id="pu-set" style="margin-top:10px">📌 ${T("Set the shop's location here (stand inside the shop)", 'ഷോപ്പിന്റെ ലൊക്കേഷൻ ഇവിടെ സെറ്റ് ചെയ്യുക (ഷോപ്പിനകത്ത് നിന്ന്)')}</button>` : ''}</div>`;
+    const out = o.querySelector('#pu-out'), day = o.querySelector('#pu-day'), say = t => { out.textContent = t; };
+    o.querySelector('#pu-x').onclick = () => o.classList.remove('open');
+    const show = d => { if (!d) return; if (!d.staff) { day.innerHTML = '<span style="color:#dc2626">' + T('Your login is not on the ERP staff list – the owner adds you in ERP › Staff (Bring staff from logins).', 'നിങ്ങളുടെ ലോഗിൻ ERP സ്റ്റാഫ് ലിസ്റ്റിൽ ഇല്ല – ഓണർ ERP › Staff-ൽ ചേർക്കണം (Bring staff from logins).') + '</span>'; return; }
+      day.innerHTML = `<b>${esc(d.staff.name)}</b> · ${esc(d.date)}${d.shop_set ? '' : ' · <span style="color:#dc2626">' + T('shop location not set yet', 'ഷോപ്പ് ലൊക്കേഷൻ സെറ്റ് ചെയ്തിട്ടില്ല') + '</span>'}<br>GPS: ${(d.gps || []).length ? d.gps.map(g => g.ok ? '<b style="color:#15803d">' + g.t + '</b>' : '<span style="color:#dc2626" title="' + esc(g.note || '') + '">' + g.t + ' ✗</span>').join(', ') : T('no punch yet', 'പഞ്ച് ഇല്ല')}${(d.machine || []).length ? ' · ' + T('Machine', 'മെഷീൻ') + ': ' + d.machine.join(', ') : ''}${d.mark ? '<br>' + esc(d.mark.status) + (d.mark.time_in ? ' · ' + d.mark.time_in : '') + (d.mark.time_out ? ' – ' + d.mark.time_out : '') : ''}`; };
+    erpCall('GET', '/api/me/day').then(r => r.status < 300 ? show(r.json) : (day.textContent = (r.json && r.json.error) || T('The ERP did not answer', 'ERP മറുപടി തന്നില്ല'))).catch(() => { day.textContent = T('The ERP did not answer', 'ERP മറുപടി തന്നില്ല'); });
+    o.querySelector('#pu-go').onclick = async () => { const b = o.querySelector('#pu-go'); b.disabled = true;
+      try { const loc = await best(say); say(T('Sending to the ERP…', 'ERP-ലേക്ക് അയക്കുന്നു…'));
+        const r = await erpCall('POST', '/api/me/punch', loc); if (r.status >= 300) throw new Error((r.json && r.json.error) || 'ERP ' + r.status);
+        const x = r.json; out.innerHTML = x.ok ? `<span style="color:#15803d">✓ ${T('Punched', 'പഞ്ച് ചെയ്തു')} ${esc(String(x.at).slice(11, 16))} · ${x.dist} m ${T('from the shop', 'ഷോപ്പിൽ നിന്ന്')}</span>` : `<span style="color:#dc2626">✗ ${T('Not counted', 'കണക്കാക്കിയില്ല')} – ${esc(x.note || '')}</span>`; show(x);
+      } catch (e) { out.innerHTML = '<span style="color:#dc2626">' + esc(e.message) + '</span>'; } finally { b.disabled = false; } };
+    const set = o.querySelector('#pu-set'); if (set) set.onclick = async () => {
+      if (!confirm(T("Set the shop's location to where this phone is now? Do this standing inside the shop.", 'ഈ ഫോൺ ഇപ്പോൾ ഉള്ള സ്ഥലം ഷോപ്പിന്റെ ലൊക്കേഷൻ ആക്കട്ടെ? ഷോപ്പിനകത്ത് നിന്ന് ചെയ്യുക.'))) return;
+      try { const loc = await best(say); const r = await erpCall('POST', '/api/attendance/shop-point', loc); if (r.status >= 300) throw new Error((r.json && r.json.error) || 'ERP ' + r.status);
+        out.innerHTML = '<span style="color:#15803d">✓ ' + T('Shop location set', 'ഷോപ്പ് ലൊക്കേഷൻ സെറ്റ് ചെയ്തു') + ' (±' + r.json.shop_point_accuracy + ' m)</span>'; erpCall('GET', '/api/me/day').then(x => x.status < 300 && show(x.json)); } catch (e) { out.innerHTML = '<span style="color:#dc2626">' + esc(e.message) + '</span>'; } };
+  };
+})();
+   // used by the screen tests
 
 /* ---------- quick jump on a long list (owner, 15 Dec 2026): ⬆ top, ⬇ bottom, at the middle of the right edge (no Rate & discount button – it covered the inputs) ---------- */
 (function () {
