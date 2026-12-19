@@ -243,7 +243,7 @@ nav .dot{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:
 .rg td:first-child,.rg th:first-child{position:sticky;left:0;background:var(--bg);z-index:1;min-width:130px;max-width:150px}
 .stm{width:100%;border-collapse:collapse;font-size:13.5px}.stm td,.stm th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.stm .n{text-align:right;white-space:nowrap}
 #print{display:none}
-@media print{body.printing>*{display:none!important}body.printing>#print{display:block!important;color:#000;background:#fff;font:12px/1.4 Inter,Arial,sans-serif;padding:10mm}#print .ph{display:flex;justify-content:space-between;border-bottom:3px solid #1E44B0;padding-bottom:8px}#print h1{font-size:20px}#print h2{font-size:16px}#print table{width:100%;border-collapse:collapse;margin-top:8px}#print th,#print td{border-bottom:1px solid #ccc;padding:5px 4px;text-align:left}#print .n{text-align:right}#print .tt{width:50%;margin-left:50%}#print .tm{white-space:pre-wrap;color:#444}}
+@media print{body.printing>*{display:none!important}body.printing>#print{display:block!important;color:#000;background:#fff;font:12px/1.4 Inter,Arial,sans-serif;padding:10mm}#print .ph{display:flex;justify-content:space-between;border-bottom:1.5px solid #1E44B0;padding-bottom:8px}#print h1,#print h2{color:#1E44B0}#print th{border-bottom:1px solid #1E44B0;border-top:1px solid #1E44B0}#print h1{font-size:20px}#print h2{font-size:16px}#print table{width:100%;border-collapse:collapse;margin-top:8px}#print th,#print td{border-bottom:1px solid #ccc;padding:5px 4px;text-align:left}#print .n{text-align:right}#print .tt{width:50%;margin-left:50%}#print .tm{white-space:pre-wrap;color:#444}}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--k);color:var(--y);padding:10px 16px;border-radius:12px;font-weight:600;z-index:60;max-width:90vw;display:none}
 </style>
 <div id="toast" role="status"></div>
@@ -1288,7 +1288,7 @@ function orderTeamSheet(d) {
       if (R) { L.push(''); L.push('*Total: ' + rs(totals(d).tot) + '*'); } if (d.note) { L.push(''); L.push('Note: ' + d.note); } if (q('#ot-m') && val('ot-m')) { L.push(''); L.push('👉 ' + val('ot-m')); } return L.join('\n'); },
     pdf: async () => { const J = await pdfLib(), p = new J({ unit: 'mm', format: 'a4' }), R = OT.rates(); pdfHead(p, 'ORDER', d.no + '  ·  ' + fmtD(d.date)); let y = 38;
       p.setFont('helvetica', 'bold'); p.setFontSize(10); p.text('Shop: ' + (sh.name || ''), 12, y); p.setFont('helvetica', 'normal'); p.setFontSize(9); y += 5; p.text([sh.place, sh.phone, d.poNo ? 'Their order ' + d.poNo : ''].filter(Boolean).join('  ·  '), 12, y); y += 9;
-      const hd = () => { p.setFillColor(234, 240, 255); p.rect(10, y - 4.5, 190, 7, 'F'); p.setFont('helvetica', 'bold'); p.text('#', 12, y); p.text('Item', 20, y); p.text('Qty', 118, y); if (R) { p.text('Rate', 158, y, { align: 'right' }); p.text('Amount', 182, y, { align: 'right' }); } p.text('Packed', 200, y, { align: 'right' }); p.setFont('helvetica', 'normal'); y += 7; }; hd();
+      const hd = () => { p.setDrawColor(30, 68, 176); p.setLineWidth(0.3); p.line(10, y - 4.5, 200, y - 4.5); p.line(10, y + 2.5, 200, y + 2.5); p.setLineWidth(0.2); p.setDrawColor(0, 0, 0); p.setFont('helvetica', 'bold'); p.text('#', 12, y); p.text('Item', 20, y); p.text('Qty', 118, y); if (R) { p.text('Rate', 158, y, { align: 'right' }); p.text('Amount', 182, y, { align: 'right' }); } p.text('Packed', 200, y, { align: 'right' }); p.setFont('helvetica', 'normal'); y += 7; }; hd();
       d.items.forEach((it, i) => { const nm = p.splitTextToSize([it.name, it.size, it.brand].filter(Boolean).join(' ') + (num(it.free) ? '  (incl. ' + num(it.free) + ' free)' : ''), 94); if (y + nm.length * 4.2 > 275) { p.addPage(); y = 20; hd(); }
         p.text(String(i + 1), 12, y); p.text(nm, 20, y); p.setFont('helvetica', 'bold'); p.text((num(it.qty) + num(it.free)) + ' ' + (it.unit || ''), 118, y); p.setFont('helvetica', 'normal'); if (R) { p.text(money(it.rate), 158, y, { align: 'right' }); p.text(money(lineAmt(it)), 182, y, { align: 'right' }); } p.rect(193, y - 3.2, 4, 4); y += nm.length * 4.2 + 2.5; });
       y += 2; if (R) { p.setFont('helvetica', 'bold'); p.text('Total Rs. ' + money(totals(d).tot), 198, y, { align: 'right' }); p.setFont('helvetica', 'normal'); y += 7; }
@@ -1313,10 +1313,12 @@ let jsp = null;
 async function pdfLib() { if (jsp) return jsp; await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); jsp = window.jspdf.jsPDF; return jsp; }
 const money = n => (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function pdfHead(d, title, right, plain) {
-  const W = 210; if (plain) { d.setFillColor(90, 98, 120); d.rect(0, 0, W, 28, 'F'); } else { d.setFillColor(30, 68, 176); d.rect(0, 0, W, 28, 'F'); d.setFillColor(223, 100, 56); d.rect(0, 28, W, 1.6, 'F'); }
-  d.setTextColor(255, 255, 255); d.setFont('helvetica', 'bold'); d.setFontSize(16); if (!plain) d.text(biz.name || '', 12, 12);
-  d.setFont('helvetica', 'normal'); d.setFontSize(9); if (!plain) d.text([biz.address || biz.place, [biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join('  ·  ')].filter(Boolean), 12, 18);
-  d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(title, W - 12, 12, { align: 'right' }); d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text(right, W - 12, 18, { align: 'right' });
+  // owner, 19 Dec 2026: light, print-friendly – no filled bands; theme colour only in the text and one thin line
+  const W = 210, th = plain ? [90, 98, 120] : [30, 68, 176];
+  d.setTextColor(...th); d.setFont('helvetica', 'bold'); d.setFontSize(15); if (!plain) d.text(biz.name || '', 12, 12);
+  d.setTextColor(71, 85, 105); d.setFont('helvetica', 'normal'); d.setFontSize(8.5); if (!plain) d.text([biz.address || biz.place, [biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join('  ·  ')].filter(Boolean), 12, 17.5);
+  d.setTextColor(...th); d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(title, W - 12, 12, { align: 'right' }); d.setTextColor(71, 85, 105); d.setFont('helvetica', 'normal'); d.setFontSize(9); d.text(right, W - 12, 17.5, { align: 'right' });
+  d.setDrawColor(...th); d.setLineWidth(0.5); d.line(10, 27, 200, 27); d.setLineWidth(0.2); d.setDrawColor(0, 0, 0);
   d.setTextColor(20, 26, 46);
 }
 function pdfFoot(d) { const n = d.getNumberOfPages(); for (let i = 1; i <= n; i++) { d.setPage(i); d.setFont('helvetica', 'normal'); d.setFontSize(7.5); d.setTextColor(120, 128, 150); d.text(PBY + (n > 1 ? '   ·   page ' + i + ' of ' + n : ''), 105, 292, { align: 'center' }); } d.setTextColor(20, 26, 46); }
@@ -1330,8 +1332,7 @@ async function picRows(d, x, y, G, hdr) {
   x.items.forEach((it, i) => {
     d.setFontSize(9.5); d.setFont('helvetica', 'bold'); const nm = d.splitTextToSize(pDesc(it), 47); d.setFont('helvetica', 'normal'); const sub = [it.brand, num(it.free) ? '+' + num(it.free) + ' free' : ''].filter(Boolean).join('  ·  ');
     const h = Math.max(23, nm.length * 4.4 + (sub ? 5 : 0) + 6); if (y + h > 272) { d.addPage(); y = 20; y = hdr(y); }
-    if (i % 2) { d.setFillColor(248, 250, 252); d.rect(10, y - 4, 190, h, 'F'); }
-    d.setTextColor(20, 26, 46); d.text(String(i + 1), 12, y + 1); d.setFont('helvetica', 'bold'); d.text(d.splitTextToSize(pCode(it), 18), 18, y + 1); d.setFont('helvetica', 'normal');
+        d.setTextColor(20, 26, 46); d.text(String(i + 1), 12, y + 1); d.setFont('helvetica', 'bold'); d.text(d.splitTextToSize(pCode(it), 18), 18, y + 1); d.setFont('helvetica', 'normal');
     if (P[i]) d.addImage(P[i], 'JPEG', 38, y - 3.5, 20, 20); else { d.setDrawColor(203, 213, 225); d.rect(38, y - 3.5, 20, 20); d.setFontSize(7); d.setTextColor(148, 163, 184); d.text('no picture', 49, y + 9, { align: 'center' }); d.setTextColor(20, 26, 46); d.setFontSize(9.5); }
     d.setFont('helvetica', 'bold'); d.text(nm, 62, y + 1); d.setFont('helvetica', 'normal'); d.setFontSize(8.5); d.text(String(it.hsn || ''), 114, y + 1); d.setFontSize(9.5); if (sub) { d.setFontSize(8); d.setTextColor(100, 116, 139); d.text(sub, 62, y + 1 + nm.length * 4.4 + 0.5); d.setTextColor(20, 26, 46); d.setFontSize(9.5); }
     d.text(num(it.qty) + ' ' + (it.unit || ''), 134, y + 1); d.text(money(it.rate), 170, y + 1, { align: 'right' }); if (G || num(it.disc)) { d.setFontSize(7.5); d.setTextColor(100, 116, 139); d.text(G ? 'GST ' + num(it.gst) + '%' : num(it.disc) + '% off', 170, y + 5, { align: 'right' }); d.setTextColor(20, 26, 46); d.setFontSize(9.5); }
@@ -1347,8 +1348,8 @@ async function docPdf(x) {
   y += 5; d.text([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join('  ·  '), 12, y); } else y -= 5;
   if (x.kind === 'invoice' && docGt(x) === 'comp') { y += 5; d.setFont('helvetica', 'bold'); d.text(COMP_NOTE, 12, y); d.setFont('helvetica', 'normal'); }
   y += 8; const cols = [[12, '#'], [20, 'Item'], [108, 'HSN'], [126, 'Qty'], [146, 'Rate'], [166, G ? 'GST' : 'Disc'], [198, 'Amount']];
-  const hdr = () => { d.setFillColor(234, 240, 255); d.rect(10, y - 4.5, 190, 7, 'F'); d.setFont('helvetica', 'bold'); cols.forEach((c, i) => d.text(c[1], c[0], y, i >= 3 ? { align: i === 6 ? 'right' : 'left' } : undefined)); d.setFont('helvetica', 'normal'); y += 7; };
-  if (x.pics && x.kind !== 'dn') { const ph = yy => { d.setFillColor(234, 240, 255); d.rect(10, yy - 4.5, 190, 7, 'F'); d.setFont('helvetica', 'bold'); d.setFontSize(9); [[12, '#'], [18, 'Code'], [38, 'Picture'], [62, 'Description'], [114, 'HSN'], [134, 'Qty']].forEach(c => d.text(c[1], c[0], yy)); d.text('Rate', 170, yy, { align: 'right' }); d.text('Amount', 198, yy, { align: 'right' }); d.setFont('helvetica', 'normal'); return yy + 7; }; y = await picRows(d, x, ph(y), G, ph); }
+  const hdr = () => { d.setDrawColor(30, 68, 176); d.setLineWidth(0.3); d.line(10, y - 4.5, 200, y - 4.5); d.line(10, y + 2.5, 200, y + 2.5); d.setLineWidth(0.2); d.setDrawColor(0, 0, 0); d.setFont('helvetica', 'bold'); cols.forEach((c, i) => d.text(c[1], c[0], y, i >= 3 ? { align: i === 6 ? 'right' : 'left' } : undefined)); d.setFont('helvetica', 'normal'); y += 7; };
+  if (x.pics && x.kind !== 'dn') { const ph = yy => { d.setDrawColor(30, 68, 176); d.setLineWidth(0.3); d.line(10, yy - 4.5, 200, yy - 4.5); d.line(10, yy + 2.5, 200, yy + 2.5); d.setLineWidth(0.2); d.setDrawColor(0, 0, 0); d.setFont('helvetica', 'bold'); d.setFontSize(9); [[12, '#'], [18, 'Code'], [38, 'Picture'], [62, 'Description'], [114, 'HSN'], [134, 'Qty']].forEach(c => d.text(c[1], c[0], yy)); d.text('Rate', 170, yy, { align: 'right' }); d.text('Amount', 198, yy, { align: 'right' }); d.setFont('helvetica', 'normal'); return yy + 7; }; y = await picRows(d, x, ph(y), G, ph); }
   else { hdr();
   x.items.forEach((it, i) => { const nm = d.splitTextToSize([it.name, it.size, it.brand].filter(Boolean).join(' ') + (num(it.free) ? '  (+' + num(it.free) + ' free)' : ''), 84); if (y + nm.length * 4.2 > 270) { d.addPage(); y = 20; hdr(); } d.text(String(i + 1), 12, y); d.text(nm, 20, y); d.text(String(it.hsn || ''), 108, y); d.text(num(it.qty) + ' ' + (it.unit || ''), 126, y); d.text(money(it.rate), 146, y); d.text(G ? num(it.gst) + '%' : (num(it.disc) ? num(it.disc) + '%' : ''), 166, y); d.text(money(lineAmt(it)), 198, y, { align: 'right' }); y += nm.length * 4.2 + 2; }); }
   if (y > 250) { d.addPage(); y = 20; } y += 2; d.line(120, y, 200, y); y += 5;
@@ -2588,7 +2589,7 @@ Object.assign(A, {
 function wcDraw(d, w) { pdfHead(d, 'WARRANTY CARD', w.no + '  ·  ' + fmtD(today()));
    let y = 40; d.setFontSize(10); d.setFont('helvetica', 'bold'); d.text('Issued to: ' + w.name, 12, y); d.setFont('helvetica', 'normal'); y += 5; d.setFontSize(9);
    d.text([w.addr, w.phone].filter(Boolean).join('  ·  ') || ' ', 12, y); y += 5; d.text(`Invoice ${w.x.no} dated ${fmtD(w.x.date)}${biz.name ? '  ·  Sold by ' + biz.name : ''}${biz.gstin ? '  ·  GSTIN ' + biz.gstin : ''}`, 12, y); y += 9;
-   d.setFillColor(234, 240, 255); d.rect(10, y - 4.5, 190, 7, 'F'); d.setFont('helvetica', 'bold'); d.text('Product', 12, y); d.text('Qty', 100, y); d.text('Warranty', 114, y); d.text('Valid till', 198, y, { align: 'right' }); d.setFont('helvetica', 'normal'); y += 7;
+   d.setDrawColor(30, 68, 176); d.setLineWidth(0.3); d.line(10, y - 4.5, 200, y - 4.5); d.line(10, y + 2.5, 200, y + 2.5); d.setLineWidth(0.2); d.setDrawColor(0, 0, 0); d.setFont('helvetica', 'bold'); d.text('Product', 12, y); d.text('Qty', 100, y); d.text('Warranty', 114, y); d.text('Valid till', 198, y, { align: 'right' }); d.setFont('helvetica', 'normal'); y += 7;
    w.L.forEach(l => { const nm = d.splitTextToSize(l.name, 84); l.rows.forEach((r, k) => { const wt = d.splitTextToSize((r.t && r.t !== 'All items' ? r.t + ': ' : '') + wFull(r), 62); const h = Math.max(k ? 0 : nm.length, wt.length) * 4.2 + 2;
      if (y + h > 250) { d.addPage(); y = 20; } if (!k) { d.text(nm, 12, y); d.text(String(l.qty) + ' ' + l.unit, 100, y); } d.text(wt, 114, y); d.text(fmtD(wTill(w.x.date, r)), 198, y, { align: 'right' }); y += h; }); d.setDrawColor(226, 232, 240); d.line(10, y - 2.5, 200, y - 2.5); });
    y += 4; if (y > 235) { d.addPage(); y = 20; } d.setFont('helvetica', 'bold'); d.setFontSize(10); d.text('For a warranty claim, contact', 12, y); y += 5; d.setFont('helvetica', 'normal'); d.setFontSize(9);
@@ -2726,7 +2727,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v51';
+const APPV = 'v52';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
