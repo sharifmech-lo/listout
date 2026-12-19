@@ -526,7 +526,7 @@ function docText(d) {
   d.items.forEach((it, i) => L.push((i + 1) + '. ' + [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' – ' + num(it.qty) + ' ' + (it.unit || '') + ' × ' + rs(it.rate) + (num(it.disc) ? ' less ' + num(it.disc) + '%' : '') + ' = ' + rs(lineAmt(it)) + (num(it.free) ? ' (+' + num(it.free) + ' free)' : '')));
   L.push(''); if (t.tax) { L.push('Amount: ' + rs(t.sub)); L.push('GST: ' + rs(t.tax)); }
   L.push('*Total: ' + rs(t.tot) + '*');
-  try { const wc = d.kind === 'invoice' && !isEst(d) ? wcAuto(d) : null; if (wc) { L.push(''); L.push(wcText(wc)); } else { const W = warrDocLines(d); if (W.length) { L.push(''); L.push('*Warranty*'); W.forEach(l => L.push('• ' + l)); L.push('_' + W_NOTE + '_'); } } } catch (e) { }
+  try { const wc = d.kind === 'invoice' && !isEst(d) ? wcAuto(d) : null; if (wc) { L.push(''); L.push(wcText(wc)); } else { const W = warrDocLines(d); if (W.length) { L.push(''); L.push('*Warranty*'); W.forEach(l => L.push('• ' + l)); L.push('_' + wNote() + '_'); } } } catch (e) { }
   if (showBal(d)) { L.push(''); balRows(d).forEach(([a, v], i) => L.push((i === 2 ? '*' : '') + a + ': ' + rs(v) + (i === 2 ? '*' : ''))); }
   if (biz.upi && d.kind === 'invoice' && !isEst(d)) L.push('UPI: ' + biz.upi);
   if (d.note) { L.push(''); L.push('Note: ' + d.note); }
@@ -1244,7 +1244,7 @@ function printDoc(x) {
    ${x.kind === 'invoice' && docGt(x) === 'comp' ? `<p style="font-weight:600">${esc(COMP_NOTE)}</p>` : ''}${showSd(x) ? `<p><b>To: ${esc(s.name || '')}</b><br>${esc([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join(' · '))}</p>` : ''}
    <table><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th>${dn ? '' : `<th class="n">Rate</th><th class="n">${G ? 'GST' : 'Disc'}</th><th class="n">Amount</th>`}</tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}${num(it.free) ? ` (+${num(it.free)} free)` : ''}</td><td>${esc(it.hsn || '')}</td><td class="n">${dn ? num(it.qty) + num(it.free) : num(it.qty)} ${esc(it.unit || '')}</td>${dn ? '' : `<td class="n">${money(it.rate)}</td><td class="n">${G ? num(it.gst) + '%' : num(it.disc) ? num(it.disc) + '%' : ''}</td><td class="n">${money(lineAmt(it))}</td>`}</tr>`).join('')}</table>
    ${dn ? '<p style="margin-top:30px">Received the above goods in good condition.<br><br>Signature: ____________________</p>' : `<table class="tt">${G ? `<tr><td>Amount</td><td class="n">${money(t.sub)}</td></tr>${t.inter ? `<tr><td>IGST</td><td class="n">${money(t.tax)}</td></tr>` : `<tr><td>CGST</td><td class="n">${money(t.tax / 2)}</td></tr><tr><td>SGST</td><td class="n">${money(t.tax / 2)}</td></tr>`}` : ''}${t.round ? `<tr><td>Round off</td><td class="n">${money(t.round)}</td></tr>` : ''}<tr><th>Total ₹</th><th class="n">${money(t.tot)}</th></tr>${showBal(x) ? balRows(x).map(([a, v], i) => `<tr>${i === 2 ? `<th>${a} ₹</th><th class="n">${money(v)}</th>` : `<td>${a}</td><td class="n">${money(v)}</td>`}</tr>`).join('') : ''}</table>`}
-   ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${(() => { const W = warrDocLines(x); return W.length ? `<p style="margin-top:8px"><b>Warranty</b></p><ul style="margin:2px 0 6px 18px;padding:0;font-size:12px">${W.map(l => `<li>${esc(l)}</li>`).join('')}</ul><p style="font-size:11px;color:#555">${esc(W_NOTE)}</p>` : ''; })()}${E ? '<p>This is an estimate, not a tax invoice.</p>' : `${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`}`;
+   ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${(() => { const W = warrDocLines(x); return W.length ? `<p style="margin-top:8px"><b>Warranty</b></p><ul style="margin:2px 0 6px 18px;padding:0;font-size:12px">${W.map(l => `<li>${esc(l)}</li>`).join('')}</ul><p style="font-size:11px;color:#555">${esc(wNote())}</p>` : ''; })()}${E ? '<p>This is an estimate, not a tax invoice.</p>' : `${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`}`;
   el.insertAdjacentHTML('beforeend', `<p style="text-align:center;font-size:10px;color:#777;margin-top:24px">${esc(PBY)}</p>`);
   document.body.classList.add('printing');
   DESK.window.print().catch(() => toast('Printing is busy – click in the window and try again')).finally(() => document.body.classList.remove('printing'));
@@ -1313,7 +1313,7 @@ async function docPdf(x) {
   if (t.round) tl('Round off', money(t.round)); d.setFontSize(11); tl('Total Rs.', money(t.tot), 1); d.setFontSize(9); d.setFont('helvetica', 'normal');
   if (showBal(x)) { y += 1; d.line(120, y - 3.5, 200, y - 3.5); balRows(x).forEach(([a, v], i) => tl(a + (i === 2 ? ' Rs.' : ''), money(v), i === 2)); d.setFont('helvetica', 'normal'); }
   y += 4; if (x.note) { d.text('Note: ' + x.note, 12, y); y += 6; }
-  { const W = warrDocLines(x); if (W.length) { if (y > 240) { d.addPage(); y = 20; } d.setFont('helvetica', 'bold'); d.text('Warranty', 12, y); y += 5; d.setFont('helvetica', 'normal'); d.setFontSize(8.5); W.forEach(l => { const t = d.splitTextToSize('- ' + l, 186); if (y + t.length * 4 > 270) { d.addPage(); y = 20; } d.text(t, 12, y); y += t.length * 4 + 1; }); d.text(W_NOTE, 12, y); y += 5; d.setFontSize(9); y += 3; } }
+  { const W = warrDocLines(x); if (W.length) { if (y > 240) { d.addPage(); y = 20; } d.setFont('helvetica', 'bold'); d.text('Warranty', 12, y); y += 5; d.setFont('helvetica', 'normal'); d.setFontSize(8.5); W.forEach(l => { const t = d.splitTextToSize('- ' + l, 186); if (y + t.length * 4 > 270) { d.addPage(); y = 20; } d.text(t, 12, y); y += t.length * 4 + 1; }); d.text(wNote(), 12, y); y += 5; d.setFontSize(9); y += 3; } }
   if (biz.upi && x.kind === 'invoice' && !isEst(x)) { d.text('UPI: ' + biz.upi, 12, y); y += 6; }
   if (isEst(x)) d.text('This is an estimate, not a tax invoice.', 12, y);
   else { if (biz.terms) d.text(d.splitTextToSize(biz.terms, 120), 12, y); d.text('For ' + biz.name, 198, 282, { align: 'right' }); }
@@ -2098,7 +2098,7 @@ const A = {
     const old = get('products', P.id), stockNow = num(val('pe-stock'));
     Object.assign(P, { name, size: val('pe-size'), brand: val('pe-brand'), cat: val('pe-cat'), unit: val('pe-unit'), rate: num(val('pe-rate')), mrp: num(val('pe-mrp')) || '', gst: num(val('pe-gst')), hsn: val('pe-hsn'), code: val('pe-code'), min: num(val('pe-min')) || '', active: q('#pe-act').checked });
     if (can('cost')) { P.cost = num(val('pe-cost')) || ''; P.sup = val('pe-sup'); P.spr = num(val('pe-spr')) || ''; } else if (old) { P.cost = old.cost; P.sup = old.sup; P.spr = old.spr; }
-    pwRead(); P.warr = (P.warr || []).filter(r => String(r.t || '').trim() || num(r.n) > 0).map(r => ({ t: String(r.t || '').trim(), n: num(r.n) || '', u: r.u === 'm' ? 'm' : 'y' })); if (!P.wtype) delete P.wtype;
+    pwRead(); { const ow = (old && old.warr) || [], who = (ME && ME.name) || 'Owner'; P.warr = (P.warr || []).filter(r => String(r.t || '').trim() || num(r.n) > 0).map(r => { const n = { t: String(r.t || '').trim(), n: num(r.n) || '', u: r.u === 'm' ? 'm' : 'y' }, o = ow.find(x => x.t === n.t && String(x.n) === String(n.n) && x.u === n.u); return Object.assign(n, { by: o && o.by ? o.by : who, at: o && o.at ? o.at : Date.now() }); }); } if (!P.wtype) delete P.wtype;
     P.model = val('pe-model'); P.lp = num(val('pe-lp')) || ''; { const sx = CAT.flatMap(c => c.subs).find(x => x.n === P.cat); if (sx) P.grp = sx.grp; }
     P.lv = {}; top().querySelectorAll('[data-lvr]').forEach(e => { if (num(e.value) > 0) P.lv[e.dataset.lvr] = num(e.value); });
     P.slabs = P.slabs.filter(s => num(s.min) > 0 && num(s.rate) > 0).map(s => ({ min: num(s.min), rate: num(s.rate) }));
@@ -2396,7 +2396,11 @@ const W_DEF = {
  'Grohe': { src: 'GROHE India warranty policy', series: [{ name: WALL, gen: null, rows: [{ t: 'Tap – body', n: 10, u: 'y', ty: '', note: 'CP fittings, diverters, concealed bodies, thermostats' }, { t: 'Sensor faucet', n: 5, u: 'y', ty: '', note: 'commercial / sensor products' }, { t: 'Concealed cistern', n: 10, u: 'y', ty: '', note: 'in-wall tank and plate' }] }] }
 };
 const wDefOf = n => { const k = Object.keys(W_DEF).find(x => x.toLowerCase() === String(n || '').toLowerCase()); return k ? W_DEF[k] : null; };
-const W_NOTE = "Product warranty is as per each manufacturer's terms and policy.";
+const wNote = () => `Warranty as confirmed by ${biz.name || 'the supplier'}. Product warranty is as per each manufacturer's terms and policy.`;
+// owner, 19 Dec 2026: the supplier's own lines are the rule; the makers' published lines are only a start and never go on a document until the supplier ticks them
+const wOk = r => r && r.ok !== false;
+const wDay = t => t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const wStamp = r => !r ? '' : r.ok === false ? `<div style="color:#b45309;font-size:13px;margin-top:4px">ⓘ From the maker's site – not confirmed. Tick ✓ to confirm.</div>` : r.by ? `<div style="color:#15803d;font-size:13px;margin-top:4px">✓ Confirmed by ${esc(biz.name || 'us')} · updated by ${esc(r.by)}${r.at ? ' · ' + wDay(r.at) : ''}</div>` : '';
 const brandDoc = n => S.brands.find(x => x.name.toLowerCase() === String(n || '').toLowerCase());
 // kind of item from the product's name (switch, socket, MCB…) – the most specific first
 const W_GUESS = [[/\brcbo\b/, 'RCBO'], [/\brccb\b|\belcb\b/, 'RCCB'], [/\bmccb\b/, 'MCCB'], [/\bmcb\b/, 'MCB'], [/isolat/, 'Isolator'], [/change\s*-?over/, 'Changeover switch'], [/\bspd\b|surge/, 'SPD (surge protector)'],
@@ -2409,21 +2413,22 @@ function wSeriesOf(bd, p) { const S2 = (bd && bd.warr && bd.warr.series) || []; 
  return S2.find(s => s.name !== WALL && m && s.name.toLowerCase() === m) || S2.find(s => s.name !== WALL && new RegExp('(^|[^a-z0-9])' + s.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(nm)) || S2.find(s => s.name === WALL) || null; }
 // the warranty lines for one product: its own lines, else the book's line for its kind (or all lines of its range when the kind is not known)
 function warrOf(p) {
- if ((p.warr || []).some(r => num(r.n) > 0)) return { own: true, rows: p.warr.filter(r => num(r.n) > 0) };
+ if ((p.warr || []).some(r => num(r.n) > 0)) return { own: true, ok: true, rows: p.warr.filter(r => num(r.n) > 0) };
  const bd0 = brandDoc(p.brand), df = wDefOf(p.brand), bd = bd0 && bd0.warr && bd0.warr.series ? bd0 : (df ? { name: p.brand, warr: df, def: true } : bd0), s = wSeriesOf(bd, p); if (!s) return { rows: [] };
  const k = p.wtype || wGuess(p), all = (bd.warr.series || []).find(x => x.name === WALL);
  const pick = sr => { if (!sr) return null; const hit = k ? (sr.rows || []).filter(r => num(r.n) > 0 && r.t === k) : []; if (hit.length) return { rows: hit, ex: true };
   if (sr.gen && num(sr.gen.n) > 0) return { rows: [Object.assign({ t: 'All items' }, sr.gen)], gen: true }; return null; };
  const w = pick(s) || (s !== all ? pick(all) : null);
- return { series: w && w.gen && !pick(s) && all ? WALL : s.name, kind: k, rows: w ? w.rows : [], gen: !!(w && w.gen), guessed: !p.wtype && !!k, def: !!bd.def, src: bd.def ? bd.warr.src : '' };
+ return { series: w && w.gen && !pick(s) && all ? WALL : s.name, kind: k, rows: w ? w.rows : [], gen: !!(w && w.gen), guessed: !p.wtype && !!k, def: !!bd.def, src: bd.def ? bd.warr.src : '', ok: !bd.def && !!w && w.rows.every(wOk) };
 }
-function warrShort(p) { const w = warrOf(p); return w.rows.length === 1 ? wShort(w.rows[0]) : w.rows.length ? w.rows.map(wShort).filter(Boolean).join(' / ') : ''; }
+function warrShort(p) { const w = warrOf(p), t = w.rows.length === 1 ? wShort(w.rows[0]) : w.rows.length ? w.rows.map(wShort).filter(Boolean).join(' / ') : ''; return t ? t + (w.ok ? ' ✓' : ' (maker site, not confirmed)') : ''; }
 
 let WB = null;   // warranty book being edited: { id, name, series }
 function warrBook(name, ser) {
  const bd = brandDoc(name) || (() => { const n = { id: uid(), name }; put('brands', n); return n; })();
  const df = !(bd.warr && bd.warr.series) ? wDefOf(bd.name) : null;
  WB = { id: bd.id, name: bd.name, series: JSON.parse(JSON.stringify((bd.warr && bd.warr.series) || (df && df.series) || [{ name: WALL, rows: [] }])), contact: Object.assign({}, (bd.warr && bd.warr.contact) || (df && df.contact) || {}), src: df ? df.src : '' };
+ if (df) WB.series.forEach(x => { if (x.gen) x.gen.ok = false; (x.rows || []).forEach(r => { r.ok = false; }); });
  if (!WB.series.some(s => s.name === WALL)) WB.series.unshift({ name: WALL, rows: [] });
  WB.cur = ser && WB.series.some(s => s.name === ser) ? ser : WB.series[0].name;
  WB.body = sheet('🛡️ Warranty – ' + bd.name); wbDraw();
@@ -2432,7 +2437,7 @@ function wbDraw() {
  const b = WB && WB.body; if (!b || !b.isConnected) return; const ro = !can('products'), s = WB.series.find(x => x.name === WB.cur);
  const prods = S.products.filter(p => (p.brand || '').toLowerCase() === WB.name.toLowerCase());
  const models = [...new Set(prods.map(p => p.model).filter(Boolean))].filter(m => !WB.series.some(s2 => s2.name.toLowerCase() === m.toLowerCase()));
- b.innerHTML = `${WB.src ? `<div class="card" style="background:#fff7ed;border-color:#fed7aa;margin-bottom:8px">Filled from the maker's published warranty: <b>${esc(WB.src)}</b>. Check it with the warranty card you have and <b>Save</b>.</div>` : ''}<div class="mu">Write the warranty of each kind of item for each range (series) of ${esc(WB.name)} – for example MCB 2 years, RCCB 1 year; switch, inner switch, socket, TP switch… "${WALL}" is used when a product's range has no lines of its own.</div>
+ b.innerHTML = `${WB.src ? `<div class="card" style="background:#fff7ed;border-color:#fed7aa;margin-bottom:8px">Filled from the maker's published warranty: <b>${esc(WB.src)}</b>. These lines are <b>not the rule</b> until you check each one with the maker's warranty card, tick <b>✓ Confirmed</b> and <b>Save</b>. Only ticked lines go on quotations, invoices and warranty cards.</div>` : ''}<div class="mu">Write the warranty of each kind of item for each range (series) of ${esc(WB.name)} – for example MCB 2 years, RCCB 1 year; switch, inner switch, socket, TP switch… "${WALL}" is used when a product's range has no lines of its own.</div>
   <div class="chips" style="margin-top:10px">${WB.series.map(x => `<button class="${x.name === WB.cur ? 'on' : ''}" data-a="wbSer" data-i="${esc(x.name)}">${esc(x.name)}${x.rows.filter(r => num(r.n) > 0).length ? ' · ' + x.rows.filter(r => num(r.n) > 0).length : ''}</button>`).join('')}</div>
   ${ro ? '' : `<div class="row" style="margin-top:6px"><input id="wb-ns" list="wb-ml" placeholder="Add a range / series, e.g. DX3, RX3, Myrius" style="flex:1"><datalist id="wb-ml">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button class="btn bo" style="flex:none" data-a="wbSerAdd">Add</button></div>`}
   <div class="card" style="margin-top:10px"><h3 style="font-size:17px">${esc(WB.name)} · ${esc(s.name)}</h3>
@@ -2440,11 +2445,12 @@ function wbDraw() {
     <div class="row" style="margin-top:6px"><input data-wg="n" inputmode="decimal" value="${esc((s.gen || {}).n || '')}" placeholder="e.g. 2" style="width:72px;flex:none" aria-label="Period"><select data-wg="u" style="width:110px;flex:none" aria-label="Years or months"><option value="y"${(s.gen || {}).u !== 'm' ? ' selected' : ''}>years</option><option value="m"${(s.gen || {}).u === 'm' ? ' selected' : ''}>months</option></select>
      <select data-wg="ty" style="flex:1" aria-label="How">${wTyOpts((s.gen || {}).ty)}</select></div>
     <div class="row" style="margin-top:6px"><input data-wg="d" inputmode="numeric" value="${esc((s.gen || {}).d || '')}" placeholder="Max days" style="width:96px;flex:none" aria-label="Most days to replace or repair"><input data-wg="note" value="${esc((s.gen || {}).note || '')}" placeholder="Note, e.g. manufacturing defects only" style="flex:1" aria-label="Note"></div>
+    <label class="tick" style="margin-top:6px"><input type="checkbox" data-wg="ok" ${(s.gen || {}).ok === false ? '' : 'checked'}> ✓ Confirmed by us</label>${num((s.gen || {}).n) > 0 ? wStamp(s.gen) : ''}
     <div class="mu" style="margin-top:4px">Fill only this when one warranty covers everything. Add lines below only for the exceptions.</div></div>
    <div style="font-weight:800;margin-top:12px">Exceptions – items with their own warranty</div>
    ${s.rows.length ? s.rows.map((r, i) => `<div style="border-top:1px dashed #e2e8f0;padding:8px 0"><div class="row"><input data-wr="${i}" data-f="t" value="${esc(r.t)}" placeholder="Item / part" style="flex:1;font-weight:700" aria-label="Item or part">${ro ? '' : `<button class="btn bx" style="flex:none;min-height:36px;padding:0 10px" data-a="wbRowDel" data-i="${i}" aria-label="Remove">✕</button>`}</div>
     <div class="row" style="margin-top:6px"><input data-wr="${i}" data-f="n" inputmode="decimal" value="${esc(r.n)}" placeholder="e.g. 2" style="width:72px;flex:none" aria-label="Period"><select data-wr="${i}" data-f="u" style="width:110px;flex:none" aria-label="Years or months"><option value="y"${r.u !== 'm' ? ' selected' : ''}>years</option><option value="m"${r.u === 'm' ? ' selected' : ''}>months</option></select><select data-wr="${i}" data-f="ty" style="flex:1" aria-label="How">${wTyOpts(r.ty)}</select></div>
-    <div class="row" style="margin-top:6px"><input data-wr="${i}" data-f="d" inputmode="numeric" value="${esc(r.d || '')}" placeholder="Max days" style="width:96px;flex:none" aria-label="Most days"><input data-wr="${i}" data-f="note" value="${esc(r.note || '')}" placeholder="Note" style="flex:1" aria-label="Note"></div></div>`).join('')
+    <div class="row" style="margin-top:6px"><input data-wr="${i}" data-f="d" inputmode="numeric" value="${esc(r.d || '')}" placeholder="Max days" style="width:96px;flex:none" aria-label="Most days"><input data-wr="${i}" data-f="note" value="${esc(r.note || '')}" placeholder="Note" style="flex:1" aria-label="Note"></div><label class="tick" style="margin-top:6px"><input type="checkbox" data-wr="${i}" data-f="ok" ${r.ok === false ? '' : 'checked'}> ✓ Confirmed by us</label>${wStamp(r)}</div>`).join('')
     : '<div class="mu">None – the warranty above covers all.</div>'}
    ${ro ? '' : `<div class="mu" style="margin-top:10px">Add exceptions (only the ones that differ):</div><div class="chips">${Object.keys(WT).map(g => `<button data-a="wbTpl" data-i="${esc(g)}">＋ ${esc(g)}</button>`).join('')}<button data-a="wbRowAdd">＋ One line</button></div>
    ${WB.series.length > 1 && s.name !== WALL ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="wbCopy">Copy lines from ${WALL}</button>` : ''}`}
@@ -2458,7 +2464,7 @@ function wbDraw() {
  if (ro) b.querySelectorAll('input,select').forEach(e => { e.disabled = true; });
 }
 const wTyOpts = v => `<option value="">How – not set</option>${Object.keys(WTY).map(k => `<option value="${k}"${v === k ? ' selected' : ''}>${WTY[k]}</option>`).join('')}`;
-function wbRead() { const b = WB && WB.body, s = WB && WB.series.find(x => x.name === WB.cur); if (!b || !s) return; b.querySelectorAll('[data-wr]').forEach(e => { const r = s.rows[+e.dataset.wr]; if (r) r[e.dataset.f] = e.value; }); s.gen = s.gen || {}; b.querySelectorAll('[data-wg]').forEach(e => { s.gen[e.dataset.wg] = e.value; }); const g = id => { const e = b.querySelector('#' + id); return e ? e.value.trim() : undefined; }; if (g('wb-cn') !== undefined) WB.contact = { name: g('wb-cn'), phone: g('wb-cp'), tech: g('wb-tn'), tphone: g('wb-tp'), terms: g('wb-tm') }; }
+function wbRead() { const b = WB && WB.body, s = WB && WB.series.find(x => x.name === WB.cur); if (!b || !s) return; const v = e => e.type === 'checkbox' ? e.checked : e.value; b.querySelectorAll('[data-wr]').forEach(e => { const r = s.rows[+e.dataset.wr]; if (r) r[e.dataset.f] = v(e); }); s.gen = s.gen || {}; b.querySelectorAll('[data-wg]').forEach(e => { s.gen[e.dataset.wg] = v(e); }); const g = id => { const e = b.querySelector('#' + id); return e ? e.value.trim() : undefined; }; if (g('wb-cn') !== undefined) WB.contact = { name: g('wb-cn'), phone: g('wb-cp'), tech: g('wb-tn'), tphone: g('wb-tp'), terms: g('wb-tm') }; }
 Object.assign(A, {
  warrBook(n) { warrBook(n); },
  wbSer(n) { wbRead(); WB.cur = n; wbDraw(); },
@@ -2469,7 +2475,9 @@ Object.assign(A, {
  wbRowDel(i) { wbRead(); WB.series.find(x => x.name === WB.cur).rows.splice(+i, 1); wbDraw(); },
  wbCopy() { wbRead(); const a = WB.series.find(x => x.name === WALL), s = WB.series.find(x => x.name === WB.cur); a.rows.forEach(r => { if (!s.rows.some(x => x.t === r.t)) s.rows.push(Object.assign({}, r)); }); wbDraw(); },
  wbSave() { wbRead(); const bd = S.brands.find(x => x.id === WB.id) || brandDoc(WB.name); if (!bd) { toast('Brand not found'); return; }
-  bd.warr = { series: WB.series.map(s => ({ name: s.name, gen: s.gen && num(s.gen.n) > 0 ? { n: num(s.gen.n), u: s.gen.u === 'm' ? 'm' : 'y', ty: s.gen.ty || '', d: num(s.gen.d) || '', note: String(s.gen.note || '').trim() } : null, rows: s.rows.filter(r => String(r.t).trim()).map(r => ({ t: String(r.t).trim(), n: num(r.n) || '', u: r.u === 'm' ? 'm' : 'y', ty: r.ty || '', d: num(r.d) || '', note: String(r.note || '').trim() })) })).filter(s => s.name === WALL || s.rows.length || true), contact: WB.contact, at: Date.now() };
+  const old = (bd.warr && bd.warr.series) || [], now = Date.now(), who = (ME && ME.name) || 'Owner';
+  const st = (nr, or) => { nr.ok = nr.ok !== false; const same = or && ['n', 'u', 'ty', 'd', 'note'].every(k => String(or[k] || '') === String(nr[k] || '')) && wOk(or) === nr.ok; nr.by = same && or.by ? or.by : who; nr.at = same && or.at ? or.at : now; return nr; };
+  bd.warr = { series: WB.series.map(s => { const os = old.find(o => o.name === s.name) || {}; return { name: s.name, gen: s.gen && num(s.gen.n) > 0 ? st({ n: num(s.gen.n), u: s.gen.u === 'm' ? 'm' : 'y', ty: s.gen.ty || '', d: num(s.gen.d) || '', note: String(s.gen.note || '').trim(), ok: s.gen.ok }, os.gen) : null, rows: s.rows.filter(r => String(r.t).trim()).map(r => st({ t: String(r.t).trim(), n: num(r.n) || '', u: r.u === 'm' ? 'm' : 'y', ty: r.ty || '', d: num(r.d) || '', note: String(r.note || '').trim(), ok: r.ok }, (os.rows || []).find(o => o.t === String(r.t).trim()))) }; }), contact: WB.contact, at: now, by: who };
   put('brands', bd); toast('Warranty saved for ' + bd.name); closeSheet(); if (typeof rProd === 'function') try { rProd(); } catch (e) { } },
  pwRowAdd() { pwRead(); P.warr = P.warr || []; P.warr.push({ t: '', n: '', u: 'y', note: '' }); pwDraw(); },
  pwRowDel(i) { pwRead(); P.warr.splice(+i, 1); pwDraw(); },
@@ -2481,14 +2489,14 @@ window._lvWarr = { S: () => S, A, warrOf, wPer, warrBook };   // for checks from
    date, the seller's details, each product's warranty (period, how – replacement / on-site / repair, most days, valid till) and who to
    contact for a claim and the service technician (from the brand's warranty book, or typed). Saved on the invoice (d.wcards). */
 const wTill = (date, r) => { const d0 = new Date(date || today()); if (isNaN(d0)) return ''; const d = new Date(d0); if (r.u === 'm') d.setMonth(d.getMonth() + num(r.n)); else d.setMonth(d.getMonth() + Math.round(num(r.n) * 12)); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); };
-function wcLines(x) { const out = []; (x.items || []).forEach((it, i) => { const p = get('products', it.pid); if (!p) return; const w = warrOf(p); if (!w.rows.length) return; const bd = brandDoc(p.brand);
+function wcLines(x) { const out = []; (x.items || []).forEach((it, i) => { const p = get('products', it.pid); if (!p) return; const w = warrOf(p); if (!w.rows.length || !w.ok) return; const bd = brandDoc(p.brand);
  out.push({ i, name: [it.name, it.size, it.brand].filter(Boolean).join(' '), qty: num(it.qty) + num(it.free), unit: it.unit || '', rows: w.rows, brand: p.brand || '', series: w.series || '', c: (bd && bd.warr && bd.warr.contact) || {} }); }); return out; }
 let WC = null;
 function wcAuto(x) { if (x.noW) return null; const s = get('shops', x.shopId) || {}, L = wcLines(x); if (!L.length) return null; const c = Object.assign({}, (L.find(l => l.c && (l.c.name || l.tech)) || {}).c || {});
  return { x, L, no: 'WC-' + x.no, name: s.name || '', phone: s.phone || '', addr: s.place || s.address || '', cn: c.name || biz.name, cp: c.phone || biz.phone, tn: c.tech || '', tp: c.tphone || '', terms: c.terms || 'Warranty covers manufacturing defects only. Show this card and the invoice for any claim.' }; }
 function wcText(w) { return [`🛡️ *WARRANTY CARD ${w.no}*`, `Customer: ${w.name}`, ...w.L.map(l => `• ${l.name} × ${l.qty}
   ` + l.rows.map(r => (r.t && r.t !== 'All items' ? r.t + ': ' : '') + wFull(r) + ' · valid till ' + fmtD(wTill(w.x.date, r))).join('\n  ')),
- `For a claim contact: ${[w.cn, w.cp].filter(Boolean).join(' · ')}`, w.tn ? `Service technician: ${[w.tn, w.tp].filter(Boolean).join(' · ')}` : '', w.terms, '_' + W_NOTE + '_'].filter(Boolean).join('\n'); }
+ `For a claim contact: ${[w.cn, w.cp].filter(Boolean).join(' · ')}`, w.tn ? `Service technician: ${[w.tn, w.tp].filter(Boolean).join(' · ')}` : '', w.terms, '_' + wNote() + '_'].filter(Boolean).join('\n'); }
 function wcardSheet(id) {
  const x = get('docs', id); if (!x) return; const s = get('shops', x.shopId) || {}, L = wcLines(x);
  if (!L.length) { toast('No product on this invoice has a warranty in the warranty book yet'); return; }
@@ -2531,14 +2539,14 @@ function wcDraw(d, w) { pdfHead(d, 'WARRANTY CARD', w.no + '  ·  ' + fmtD(today
      if (y + h > 250) { d.addPage(); y = 20; } if (!k) { d.text(nm, 12, y); d.text(String(l.qty) + ' ' + l.unit, 100, y); } d.text(wt, 114, y); d.text(fmtD(wTill(w.x.date, r)), 198, y, { align: 'right' }); y += h; }); d.setDrawColor(226, 232, 240); d.line(10, y - 2.5, 200, y - 2.5); });
    y += 4; if (y > 235) { d.addPage(); y = 20; } d.setFont('helvetica', 'bold'); d.setFontSize(10); d.text('For a warranty claim, contact', 12, y); y += 5; d.setFont('helvetica', 'normal'); d.setFontSize(9);
    d.text([w.cn, w.cp].filter(Boolean).join('  ·  ') || '-', 12, y); y += 5; if (w.tn || w.tp) { d.text('Service technician: ' + [w.tn, w.tp].filter(Boolean).join('  ·  '), 12, y); y += 5; }
-   y += 3; { const t = d.splitTextToSize((w.terms ? w.terms + ' ' : '') + W_NOTE, 186); d.setFontSize(8.5); d.text(t, 12, y); y += t.length * 4; d.setFontSize(9); }
+   y += 3; { const t = d.splitTextToSize((w.terms ? w.terms + ' ' : '') + wNote(), 186); d.setFontSize(8.5); d.text(t, 12, y); y += t.length * 4; d.setFontSize(9); }
    d.text('For ' + biz.name, 198, 282, { align: 'right' }); d.text('Authorised signatory', 198, 286, { align: 'right' });
 }
 // warranty lines for a quotation / invoice: one line per different warranty, with the items it covers
 function warrDocLines(x) {
  if (!x || !['quote', 'invoice', 'order'].includes(x.kind) || x.noW) return [];
  const m = new Map();
- (x.items || []).forEach(it => { const p = get('products', it.pid); if (!p) return; const w = warrOf(p); if (!w.rows.length) return;
+ (x.items || []).forEach(it => { const p = get('products', it.pid); if (!p) return; const w = warrOf(p); if (!w.rows.length || !w.ok) return;
   const head = [p.brand, w.series && w.series !== WALL ? w.series : ''].filter(Boolean).join(' ');
   w.rows.forEach(r => { const txt = wFull(r); if (!txt) return; const key = head + '|' + (w.gen ? '' : r.t) + '|' + txt;
    const o = m.get(key) || { head, part: w.gen ? '' : r.t, txt, items: [] }; const nm = [it.name, it.size].filter(Boolean).join(' '); if (!o.items.includes(nm)) o.items.push(nm); m.set(key, o); }); });
@@ -2553,12 +2561,12 @@ function pwDraw() {
  const bd = brandDoc(tmp.brand), s = wSeriesOf(bd, tmp), kinds = [...new Set(((s && s.rows) || []).map(r => r.t).concat(Object.values(WT).flat()))];
  const w = warrOf(Object.assign({}, tmp, { warr: [] })), g = wGuess(tmp);
  c.innerHTML = `<h3 style="font-size:18px">🛡️ Warranty</h3>
-  ${tmp.brand ? (w.rows.length && w.def ? `<div class="mu">From ${esc(tmp.brand)}'s published warranty (${esc(w.src)}) · <b>${esc(w.series)}</b>${w.kind ? ' · ' + esc(w.kind) : ''}:</div>${w.rows.map(r => `<div style="font-weight:800;margin-top:2px">${esc(r.t)}: ${esc(wFull(r))}</div>`).join('')}` : s ? `<div class="mu">From the ${esc(tmp.brand)} warranty book · <b>${esc(s.name)}</b>${w.kind ? ' · ' + esc(w.kind) : ''}${w.guessed ? ' (from the name)' : ''}:</div>${w.rows.length ? w.rows.map(r => `<div style="font-weight:800;margin-top:2px">${esc(r.t)}: ${esc(wFull(r))}</div>`).join('') : '<div class="mu">No period written for this kind yet.</div>'}`
+  ${tmp.brand ? (w.rows.length && w.def ? `<div class="mu">From ${esc(tmp.brand)}'s published warranty (${esc(w.src)}) · <b>${esc(w.series)}</b>${w.kind ? ' · ' + esc(w.kind) : ''}:</div>${w.rows.map(r => `<div style="font-weight:800;margin-top:2px">${esc(r.t)}: ${esc(wFull(r))}</div>`).join('')}<div style="color:#b45309;font-size:13px;margin-top:4px">ⓘ Not confirmed by us – not printed on documents. Open the warranty book, check, tick ✓ and save.</div>` : s ? `<div class="mu">From the ${esc(tmp.brand)} warranty book · <b>${esc(s.name)}</b>${w.kind ? ' · ' + esc(w.kind) : ''}${w.guessed ? ' (from the name)' : ''}:</div>${w.rows.length ? w.rows.map(r => `<div style="font-weight:800;margin-top:2px">${esc(r.t)}: ${esc(wFull(r))}</div>${wStamp(r)}`).join('') : '<div class="mu">No period written for this kind yet.</div>'}`
     : `<div class="mu">${esc(tmp.brand)} has no warranty book yet.</div>`) : '<div class="mu">Type the brand to see its warranty.</div>'}
   <label for="pw-k">Kind of item</label><select id="pw-k" ${ro ? 'disabled' : ''}><option value="">${g ? 'From the name: ' + esc(g) : 'Not set'}</option>${kinds.map(k => `<option${P.wtype === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>
   ${tmp.brand && !ro ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="pwBook">${s ? 'Open' : 'Make'} the ${esc(tmp.brand)} warranty book</button>` : ''}
   <div class="mu" style="margin-top:10px">Own warranty for this product (parts), used instead of the book:</div>
-  ${(P.warr || []).map((r, i) => `<div class="row" style="margin-top:6px"><input data-pw="${i}" data-f="t" value="${esc(r.t)}" placeholder="Part, e.g. Motor" style="flex:1" aria-label="Part"><input data-pw="${i}" data-f="n" inputmode="decimal" value="${esc(r.n)}" placeholder="e.g. 2" style="width:56px;flex:none" aria-label="Period"><select data-pw="${i}" data-f="u" style="width:92px;flex:none" aria-label="Years or months"><option value="y"${r.u !== 'm' ? ' selected' : ''}>years</option><option value="m"${r.u === 'm' ? ' selected' : ''}>months</option></select>${ro ? '' : `<button class="btn bx" style="flex:none;min-height:36px;padding:0 10px" data-a="pwRowDel" data-i="${i}" aria-label="Remove">✕</button>`}</div>`).join('')}
+  ${(P.warr || []).map((r, i) => `<div class="row" style="margin-top:6px"><input data-pw="${i}" data-f="t" value="${esc(r.t)}" placeholder="Part, e.g. Motor" style="flex:1" aria-label="Part"><input data-pw="${i}" data-f="n" inputmode="decimal" value="${esc(r.n)}" placeholder="e.g. 2" style="width:56px;flex:none" aria-label="Period"><select data-pw="${i}" data-f="u" style="width:92px;flex:none" aria-label="Years or months"><option value="y"${r.u !== 'm' ? ' selected' : ''}>years</option><option value="m"${r.u === 'm' ? ' selected' : ''}>months</option></select>${ro ? '' : `<button class="btn bx" style="flex:none;min-height:36px;padding:0 10px" data-a="pwRowDel" data-i="${i}" aria-label="Remove">✕</button>`}</div>${num(r.n) > 0 ? wStamp(r) : ''}`).join('')}
   ${ro ? '' : '<button class="btn bo" style="width:100%;margin-top:6px" data-a="pwRowAdd">＋ Add a part / own period</button>'}`;
  if (ro) c.querySelectorAll('input,select').forEach(e => { e.disabled = true; });
 }
@@ -2664,7 +2672,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v48';
+const APPV = 'v49';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);

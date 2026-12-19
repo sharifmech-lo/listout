@@ -865,6 +865,7 @@ function renderEnqs() {
 const EHD_OPEN = new Set();
 document.addEventListener('toggle', ev => { const d = ev.target; if (d && d.id === 'ehd-box') { if (d.open) EHD_OPEN.add(openId); else EHD_OPEN.delete(openId); } }, true);
 function openEnq(id, again) {
+  try { const oe = getEnq(id); if (oe && !oe.lcOpened) { oe.lcOpened = Date.now(); save('e', oe); } const w = document.getElementById('lc-opop-' + id); if (w) w.remove(); } catch (er) { }
   // 17 Dec 2026: never an empty "Enquiry" page – a list not on this phone (yet) waits for the sync once, a deleted one can be brought back
   if (!getEnq(id)) {
     const d = (typeof EDEL !== 'undefined' ? EDEL : []).find(x => String(x.id) === String(id));
@@ -5733,8 +5734,12 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   }, true);
 
   // 🛒 a sales order from a ListOut user pops up in a window so it is not missed
+  // owner, 19 Dec 2026: the same order popped up again and again (each time the inbox was read again). Shown once per order, and never for one already opened.
+  const popKey = e => e.id + '|' + (e.convAt || e.orderAt || '');
+  const popSeen = () => { try { return JSON.parse(localStorage.getItem('lc_opop_seen') || '[]'); } catch (er) { return []; } };
+  const popMark = e => { try { const L = popSeen().filter(k => k !== popKey(e)); L.push(popKey(e)); localStorage.setItem('lc_opop_seen', JSON.stringify(L.slice(-500))); } catch (er) { } };
   function orderPop(e) {
-    if (!e || $('lc-opop-' + e.id)) return; const c = calc(e), n = unpricedN(e);
+    if (!e || $('lc-opop-' + e.id) || (e.lcOpened && e.lcOpened >= (e.orderAt || 0)) || popSeen().includes(popKey(e))) return; popMark(e); const c = calc(e), n = unpricedN(e);
     const w = document.createElement('div'); w.id = 'lc-opop-' + e.id; w.className = 'lc-opop';
     w.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9998;width:min(360px,calc(100vw - 32px));background:#fff;border:2px solid #16a34a;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.25);padding:14px';
     w.innerHTML = `<div style="font-weight:900;font-size:16px;color:#15803d">🛒 New sales order${e.convAt ? ' (from quotation ' + esc(e.quoteNo || '') + ')' : ''}</div>
