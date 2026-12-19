@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0645">
+<meta name="lo-build" content="20261219-0705">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -835,6 +835,10 @@ function renderToday() {
    ${sups.length ? `<div class="mu" style="margin-top:4px">Order day for:</div><div>${sups.map(v => `<button class="chipb" data-a="poFor" data-i="${esc(v.id)}">${esc(v.name)} +</button>`).join('')}</div>` : ''}
    ${due.length ? `<div class="mu" style="margin-top:6px">Deliveries due:</div><div>${due.map(o => `<button class="chipb ${o.expDate < t ? 'late' : 'dl'}" data-a="openPo" data-i="${esc(o.id)}">${esc(o.no)} · ${esc((getSup(o.sid) || {}).name || '')}${o.expDate < t ? ' · late' : ''}</button>`).join('')}</div>` : ''}</div>`;
 }
+// order tracking (owner, 19 Dec 2026): how it comes, transport name, LR / vehicle no., expected and actual arrival
+const nowLocal = () => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+const fmtTrk = x => { if (!x) return ''; const d = new Date(x); return isNaN(d) ? x : d.toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
+const trkGap = (a, b) => { const m = Math.round((new Date(b) - new Date(a)) / 60000); return m >= 1440 ? Math.round(m / 1440) + ' day(s)' : m >= 60 ? Math.round(m / 60) + ' h' : m + ' min'; };
 function renderStats() {
   const nNew = S.e.filter(e => e.status === 'new' && enqKind(e) !== 'order').length, nQ = S.e.filter(e => e.status === 'quoted').length;
   const ord = S.e.filter(e => e.status === 'confirmed').reduce((s, e) => s + calc(e).total, 0);
@@ -1015,14 +1019,14 @@ function slDraw() {
   const box = $('sl-list'); if (!box) return;
   const q = String(($('sl-q') || {}).value || '').trim(), L = S.v.filter(v => !q || lcFz([v.name, v.place, v.phone, v.brands, v.cats].join(' '), q)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   $('sl-n').textContent = '(' + S.v.length + ')';
-  box.innerHTML = L.length ? L.map(v => `<button class="sug" data-a="openSup" data-i="${esc(v.id)}"><b>${esc(v.name)}</b>${v.lv ? ' <span class="badge b-c" style="font-size:10px">LV</span>' : ''}<br><span class="mu">${esc([v.place, ph10(v.phone), v.brands].filter(Boolean).join(' · ').slice(0, 120))}</span></button>`).join('') : '<div class="mu" style="padding:8px 0">' + (S.v.length ? 'No supplier matches.' : 'No suppliers yet.') + '</div>';
+  box.innerHTML = L.length ? L.map(v => `<button class="sug" data-a="openSup" data-i="${esc(v.id)}"><b>${esc(v.name)}</b>${v.lv ? ' <span class="badge b-c" style="font-size:10px">LV</span>' : ''}${v.unread ? ' <span class="badge b-new" style="font-size:10px">💬 ' + v.unread + '</span>' : ''}<br><span class="mu">${esc([v.place, ph10(v.phone), v.brands].filter(Boolean).join(' · ').slice(0, 120))}</span></button>`).join('') : '<div class="mu" style="padding:8px 0">' + (S.v.length ? 'No supplier matches.' : 'No suppliers yet.') + '</div>';
 }
 document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'sl-q') slDraw(); });
 function poCard(o) {
   const s = PST[o.status] || PST.draft, v = getSup(o.sid) || {}, tot = poTotal(o);
   return `<div class="card eq" data-a="openPo" data-i="${esc(o.id)}"><div class="row" style="align-items:flex-start">
    <div style="flex:1"><div class="h">${esc(v.name || 'Supplier')}</div><div class="mu">${esc(o.no)} · ${o.items.length} items · ordered ${esc(fmtD(o.orderDate))}</div>
-    <div class="mu">${o.status === 'delivered' ? 'Received ' + esc(fmtD(o.deliv.date)) : 'Delivery ' + esc(fmtD(o.expDate) || '—')}</div></div>
+    <div class="mu">${o.status === 'delivered' ? 'Received ' + esc(fmtD(o.deliv.date)) : o.trkArr ? '🚚 Arrived ' + esc(fmtTrk(o.trkArr)) : o.trkEta ? '🚚 ' + esc([o.trkBy, o.trkName].filter(Boolean).join(' · ')) + (o.trkBy || o.trkName ? ' · ' : '') + 'ETA ' + esc(fmtTrk(o.trkEta)) + (o.trkEta < nowLocal() ? ' · late' : '') : 'Delivery ' + esc(fmtD(o.expDate) || '—')}</div></div>
    <div style="flex:0 0 auto;text-align:right"><span class="badge ${s[1]}">${s[0]}</span><div class="amt" style="margin-top:6px">${tot ? esc(rs(tot)) : ''}</div></div></div></div>`;
 }
 function openPoV(id) { openPo = id; $('po-view').classList.add('open'); renderPo(); $('po-view').scrollTop = 0; }
@@ -1038,6 +1042,16 @@ function renderPo() {
    <label for="o-status">Status</label><select id="o-status" data-c="o" data-f="status">${Object.keys(PST).map(k => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${PST[k][2]}</option>`).join('')}</select>
    <label for="o-note">Note to supplier</label><input id="o-note" data-c="o" data-f="note" value="${esc(o.note)}" placeholder="e.g. Send before 11 am">
    ${v.deliv ? `<div class="mu" style="margin-top:8px">Supplier delivery: ${esc(v.deliv)}</div>` : ''}
+  </div>
+  <div class="card"><div class="h">🚚 Tracking</div>
+   <div class="g2"><div><label style="margin-top:0" for="o-trkBy">Coming by</label><select id="o-trkBy" data-c="o" data-f="trkBy">${['', 'Transport / lorry', 'Parcel service', 'Courier', 'Supplier\'s own vehicle', 'Bus', 'We pick up'].map(x => `<option value="${esc(x)}" ${(o.trkBy || '') === x ? 'selected' : ''}>${x || '— choose —'}</option>`).join('')}</select></div>
+    <div><label style="margin-top:0" for="o-trkName">Transport / driver name</label><input id="o-trkName" data-c="o" data-f="trkName" value="${esc(o.trkName || '')}" placeholder="e.g. VRL Logistics · Ramesh"></div></div>
+   <div class="g2"><div><label for="o-trkRef">LR / docket / vehicle no.</label><input id="o-trkRef" data-c="o" data-f="trkRef" value="${esc(o.trkRef || '')}" placeholder="e.g. LR 45812 · KL 57 A 1234"></div>
+    <div><label for="o-trkPh">Driver / transport phone</label><input id="o-trkPh" data-c="o" data-f="trkPh" inputmode="tel" value="${esc(o.trkPh || '')}" placeholder="optional"></div></div>
+   <div class="g2"><div><label for="o-trkEta">Expected arrival (day and time)</label><input id="o-trkEta" type="datetime-local" data-c="o" data-f="trkEta" value="${esc(o.trkEta || '')}"></div>
+    <div><label for="o-trkArr">Arrived (day and time)</label><input id="o-trkArr" type="datetime-local" data-c="o" data-f="trkArr" value="${esc(o.trkArr || '')}"></div></div>
+   ${o.trkArr ? `<div class="mu" style="margin-top:6px">Arrived ${esc(fmtTrk(o.trkArr))}${o.trkEta ? (o.trkArr > o.trkEta ? ' · late by ' + esc(trkGap(o.trkEta, o.trkArr)) : ' · on time') : ''}</div>` : o.trkEta ? `<div class="mu" style="margin-top:6px">Expected ${esc(fmtTrk(o.trkEta))}${o.trkEta < nowLocal() ? ' · <b style="color:var(--rd)">late</b>' : ''}</div>` : ''}
+   <div class="g2" style="margin-top:8px">${o.trkPh ? `<a class="btn bo bs" href="tel:${esc(ph10(o.trkPh))}">📞 Call driver</a>` : '<span></span>'}<button class="btn bo bs" data-a="trkNow">✓ Arrived now</button></div>
   </div>
   <div class="card"><div class="g2"><button class="btn bo bs" data-a="itemNewPo">Add item</button><button class="btn bo bs" data-a="openSup" data-i="${esc(o.sid)}">Supplier details</button></div></div>` +
   (o.items.length ? o.items.map((it, i) => `
@@ -1528,6 +1542,7 @@ const A = {
     const [n] = addPriceRows(s.map(r => ({ name: r[0], size: r[1], brand: r[2], unit: r[3], price: r[4], gst: 18 }))); renderPrices(); $('imp-modal').classList.remove('open'); toast(n + ' sample items added (made-up rates)');
   },
   closeModal(id) { $(id).classList.remove('open'); if (id === 'pick-modal') pickCb = null; },
+  trkNow() { const o = getPo(openPo); if (!o) return; o.trkArr = nowLocal(); save('o', o); renderPo(); toast('Arrival time saved – tick what came in below'); },
   saveShop() {
     const ph = ph10($('s-phone').value); if ($('s-phone').value.trim() && ph.length !== 10) { toast('Enter a 10-digit WhatsApp number'); return; }
     SF.forEach(k => { shop[k] = $('s-' + k).value.trim(); }); shop.phone = ph; shop.gst = num(shop.gst); shop.prefix = shop.prefix || 'Q'; shop.poPrefix = shop.poPrefix || 'PO';
@@ -4260,6 +4275,10 @@ A.skExport = async () => {
       if (/^LV1:/.test(t)) {
         const r = readLV(t); if (!r) return; renderAll(); if (openPo === r.o.id) renderPo();
         vNotify(who + ': ' + (r.k === 'invoice' ? 'invoice ' + (r.o.pinv && r.o.pinv.no || '') + ' for ' + r.o.no : r.k === 'delivery' ? 'goods on the way for ' + r.o.no + ' – tick them when they arrive' : 'confirmed ' + r.o.no + ' with rates'));
+      } else if (/^LT1:/.test(t)) {   // 19 Dec 2026: a message from a vendor (reply to a rate request or a question)
+        const d = unb64(t.slice(4)); const v = d && supFromCode(d.s || {}); if (!v) return;
+        v.msgs = (Array.isArray(v.msgs) ? v.msgs : []).concat([{ at: Date.now(), me: false, k: d.k || 'msg', t: String(d.t || '').slice(0, 2000), who: (d.s && d.s.n) || who }]).slice(-200); v.unread = (v.unread || 0) + 1; save('v', v); renderAll();
+        if ($('sup-view').classList.contains('open') && editSup === v.id) openSupV(v.id); vNotify(who + ': ' + String(d.t || '').slice(0, 80));
       } else if (/^LM1:/.test(t)) { const r = readLM(t); if (!r) return; renderAll(); if ($('sup-view').classList.contains('open') && editSup === r.v.id) openSupV(r.v.id); vNotify(who + ': ' + r.msg.replace(' from ' + r.v.name, '')); }
       else { const r = lrApply(t, true); if (r && r.v) vNotify(who + ': ' + r.msg + ' – open Suppliers to order'); }
     } catch (e) { }
@@ -4270,6 +4289,7 @@ A.skExport = async () => {
     await F.setDoc(F.doc(db, 'inbox', shortId(20)), { to, by, p, at: F.serverTimestamp(), fn: shop.name || '' });
   }
   const canApp = v => !!(v && v.lc && shop.code && !inClaude);
+  window.lcInboxSend = (to, p) => inboxSend(to, p); window.lcCanApp = v => canApp(v);
   // a rate request goes by itself into ListOut Vendors when the supplier is on it (18 Dec 2026); others get WhatsApp
   window.lcRfqApp = o => { const v = o && getSup(o.sid); if (!canApp(v)) return false; const sig = JSON.stringify(o.items.map(x => [x.name, x.size, x.qty]));
     if (o.appSig === sig) return true; o.appSig = sig; inboxSend(v.lc, lp1(o)).then(() => { o.appAt = Date.now(); if (o.status === 'draft') o.status = 'sent'; save('o', o); try { if (openId) renderEnq(); } catch (e) { } }).catch(() => { o.appSig = ''; }); return true; };
@@ -4461,6 +4481,15 @@ A.skExport = async () => {
       ${BR.length ? BR.slice(0, 40).map(b => { const x = D[b] || {}; return `<div class="row" style="gap:6px;align-items:center;border-top:1px solid var(--line);padding:6px 0"><b style="flex:1;min-width:0">${esc(b)}</b>
         <input inputmode="decimal" placeholder="Now %" value="${esc(x.g ?? '')}" data-dsc="${esc(b)}" data-k="g" style="width:74px;flex:0 0 auto"><input inputmode="decimal" placeholder="Could get %" value="${esc(x.e ?? '')}" data-dsc="${esc(b)}" data-k="e" style="width:96px;flex:0 0 auto"></div>`; }).join('') : '<div class="mu">Add their brands above (Brands) to note discounts.</div>'}
       <input id="dsc-note" placeholder="Note (scheme, target, credit days …)" value="${esc((D._note) || '')}" style="margin-top:6px"></div>`;
+    // 19 Dec 2026 (owner): talk to the vendor – ask for updated rates, ask for details that are missing, or any message.
+    // To the vendor's ListOut Vendors app when they are on it, else on WhatsApp; every message is kept here.
+    { const M = Array.isArray(v.msgs) ? v.msgs : [], app = typeof window.lcCanApp === 'function' && window.lcCanApp(v), miss = supMissing(v);
+      h += `<div class="card" id="sv-msg"><div class="h">💬 Messages with ${esc(v.name)}</div><div class="mu">${app ? 'Goes to their ListOut Vendors app.' : 'Goes on WhatsApp' + (ph10(v.phone) ? '' : ' – add their WhatsApp number first') + '.'}</div>
+        <div style="max-height:260px;overflow:auto;margin:8px 0">${M.slice(-30).map(m => `<div style="display:flex;justify-content:${m.me ? 'flex-end' : 'flex-start'};margin:4px 0"><div style="max-width:85%;padding:7px 10px;border-radius:12px;background:${m.me ? 'var(--orl)' : 'var(--bg)'};border:1px solid var(--line)"><div style="white-space:pre-wrap;font-size:14px">${esc(m.t)}</div><div class="mu" style="font-size:11px">${esc(m.me ? (m.who || 'You') : (m.who || v.name))} · ${esc(new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}${m.via === 'wa' ? ' · WhatsApp' : ''}</div></div></div>`).join('') || '<div class="mu">No messages yet.</div>'}</div>
+        <div class="g2"><button class="btn bo bs" data-a="vMsgRate" data-i="${esc(v.id)}">💲 Ask for updated rates</button><button class="btn bo bs" data-a="vMsgInfo" data-i="${esc(v.id)}">❓ Ask for missing details${miss.length ? ' (' + miss.length + ')' : ''}</button></div>
+        <textarea id="vmsg-t" rows="2" placeholder="Write a message…" style="margin-top:8px;min-height:60px"></textarea>
+        <button class="btn bp bb" style="margin-top:6px" data-a="vMsgSend" data-i="${esc(v.id)}">Send</button></div>`;
+      if (v.unread) { v.unread = 0; save('v', v); } }
     const f = v.vf; if (f) {
       const b = f.biz || {}, r = f.route || {}, sy = f.sys || {}, rel = sy.rel || {}, gd = b.godown || {};
       const G = f.groups || {};
@@ -4476,6 +4505,34 @@ A.skExport = async () => {
     }
     return h;
   }
+  function supMissing(v) {
+    const f = v.vf || {}, b = f.biz || {}, out = [];
+    if (!v.gstin && !b.gstin) out.push('GSTIN'); if (!(b.addr || v.note && /·/.test(v.note))) out.push('Full address');
+    if (!v.person && !(f.people || []).length) out.push('Contact person and number'); if (!(v.pl && v.pl.i && v.pl.i.length)) out.push('Price list');
+    if (!String(v.brands || '').trim()) out.push('Brands you supply'); if (!(v.days || []).length && !(f.route && (f.route.order || []).length)) out.push('Order and delivery days');
+    if (!(b.bank || b.ifsc)) out.push('Bank details for payment');
+    return out;
+  }
+  async function vMsg(v, k, text) {
+    text = String(text || '').trim(); if (!text) { toast('Write a message'); return; }
+    const who = (typeof ACC !== 'undefined' && ACC && ACC.name) || shop.name || '', app = typeof window.lcCanApp === 'function' && window.lcCanApp(v);
+    const m = { at: Date.now(), me: true, k, t: text, who, via: app ? 'app' : 'wa' };
+    if (app) {
+      try { await window.lcInboxSend(v.lc, 'LT1:' + b64({ v: 1, k, t: text, s: { c: shop.code, n: shop.name, p: ph10(shop.phone) }, at: m.at })); toast('Sent to ' + v.name + ' in ListOut Vendors'); }
+      catch (e) { toast('Could not send – check the internet'); return; }
+    } else {
+      const ph = ph10(v.phone); if (!ph) { toast('Add their WhatsApp number first'); return; }
+      window.open('https://wa.me/91' + ph + '?text=' + encodeURIComponent(text + '\n\n– ' + (shop.name || '')), '_blank');
+    }
+    v.msgs = (Array.isArray(v.msgs) ? v.msgs : []).concat([m]).slice(-200); save('v', v); openSupV(v.id);
+    setTimeout(() => { const c = $('sv-msg'); if (c) c.scrollIntoView({ block: 'start' }); }, 50);
+  }
+  A.vMsgSend = id => { const v = getSup(id); if (v) vMsg(v, 'msg', ($('vmsg-t') || {}).value); };
+  A.vMsgRate = id => { const v = getSup(id); if (!v) return;
+    const br = String(v.brands || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 8).join(', ');
+    vMsg(v, 'rate', 'Please send your latest rates' + (br ? ' for ' + br : '') + (v.pl && v.pl.d ? ' – the price list we have is from ' + fmtD(v.pl.d) : '') + '. If there are new schemes or discounts, please tell us too.'); };
+  A.vMsgInfo = id => { const v = getSup(id); if (!v) return; const miss = supMissing(v);
+    vMsg(v, 'info', miss.length ? 'Please send these details so we can order from you easily:\n' + miss.map(x => '• ' + x).join('\n') : 'Please check and confirm your details with us (address, GSTIN, contact, delivery days).'); };
   document.addEventListener('change', ev => {
     const t = ev.target; if (!t || !editSup) return; const v = getSup(editSup); if (!v) return;
     if (t.dataset && t.dataset.dsc) { v.disc = v.disc || {}; const x = v.disc[t.dataset.dsc] = v.disc[t.dataset.dsc] || {}; const n = String(t.value).replace(/[^\d.]/g, ''); if (n === '') delete x[t.dataset.k]; else x[t.dataset.k] = +n; save('v', v); toast('Discount saved'); }
