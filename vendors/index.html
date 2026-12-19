@@ -831,7 +831,7 @@ function rSales() {
 /* ---------- PRODUCTS ---------- */
 function prodRow(p) {
   const sc = schemeText(p), r = priceFor(p, 1);
-  return `<div class="card li" data-a="prodOpen" data-i="${p.id}">${thumb(p.id, p.name)}<div class="m"><b>${esc(pName(p))}</b><span class="mu">${esc([p.brand, p.unit].filter(Boolean).join(' · '))}</span><div>${isNew(p) ? '<span class="tag">New</span>' : ''}${sc.length ? '<span class="tag b">Scheme</span>' : ''}${p.active === false ? '<span class="tag r">Hidden</span>' : ''}</div></div><div class="r">${r ? `<b class="amt">${rs(r)}</b>` : '<b class="mu">No rate</b>'}${levels().filter(l => p.lv && num(p.lv[l.id])).map(l => `<span class="mu" style="display:block">${esc(l.name)} ${rs(p.lv[l.id])}</span>`).join('')}<span class="mu ${low(p) ? 'red' : ''}">Stock ${num(p.stock)}</span></div></div>`;
+  return `<div class="card li" data-a="prodOpen" data-i="${p.id}">${thumb(p.id, p.name)}<div class="m"><b>${esc(pName(p))}</b><span class="mu">${esc([p.brand, p.unit].filter(Boolean).join(' · '))}</span><div>${isNew(p) ? '<span class="tag">New</span>' : ''}${sc.length ? '<span class="tag b">Scheme</span>' : ''}${(() => { try { const w = warrShort(p); return w ? `<span class="tag">🛡 ${esc(w)}</span>` : ''; } catch (e) { return ''; } })()}${p.active === false ? '<span class="tag r">Hidden</span>' : ''}</div></div><div class="r">${r ? `<b class="amt">${rs(r)}</b>` : '<b class="mu">No rate</b>'}${levels().filter(l => p.lv && num(p.lv[l.id])).map(l => `<span class="mu" style="display:block">${esc(l.name)} ${rs(p.lv[l.id])}</span>`).join('')}<span class="mu ${low(p) ? 'red' : ''}">Stock ${num(p.stock)}</span></div></div>`;
 }
 function brandList() { const m = new Map(); S.brands.forEach(b => m.set(b.name.toLowerCase(), b.name)); S.products.forEach(p => { if (p.brand && !m.has(p.brand.toLowerCase())) m.set(p.brand.toLowerCase(), p.brand); }); return [...m.values()].sort(); }
 function rProd() {
@@ -925,11 +925,13 @@ function prodSheet(p) {
     <label for="pe-ol">Offer rate for a period</label><div class="g2"><input id="pe-ol" placeholder="Name, e.g. Onam offer" value="${esc(P.offer.label)}"><input id="pe-or" inputmode="decimal" placeholder="Offer rate ₹" value="${esc(P.offer.rate)}"></div>
     <div class="g2" style="margin-top:6px"><div><label for="pe-of">From</label><input id="pe-of" type="date" value="${esc(P.offer.from)}"></div><div><label for="pe-ot">Till</label><input id="pe-ot" type="date" value="${esc(P.offer.to)}"></div></div>
    </div>
+   <div class="card" style="margin-top:14px" id="pe-warr"></div>
    <label class="tick"><input type="checkbox" id="pe-act" ${P.active !== false ? 'checked' : ''}> Show to shops and in bills</label>
    ${ro ? '' : `<div class="g2" style="margin-top:12px">${p.name ? '<button class="btn bx" data-a="prodDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="prodSave">Save</button></div>`}
    ${p.name ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="stockLog" data-i="${P.id}">Stock history</button>` : ''}`;
   if (ro) b.querySelectorAll('input,select').forEach(e => { e.disabled = true; });
-  slabsR(); mg();
+  slabsR(); mg(); P.warr = P.warr || []; pwDraw();
+  b.addEventListener('change', ev => { if (['pe-brand', 'pe-model', 'pe-name', 'pe-size'].includes(ev.target.id)) { pwRead(); pwDraw(); } });
   const f = b.querySelector('#pe-file'); if (f) f.addEventListener('change', async () => { if (!f.files[0]) return; try { P._img = await shrink(f.files[0], 640); b.querySelector('#pe-pic').innerHTML = `<img src="${esc(P._img)}" alt="">`; } catch (e) { toast('Could not read this picture'); } });
   b.addEventListener('input', ev => { const t = ev.target; if (t.dataset.sl) { P.slabs[+t.dataset.sl][t.dataset.f] = t.value; } mg(); });
 }
@@ -1400,7 +1402,7 @@ function restore(t) {
 function confirmBox(msg, yes, label) { const b = sheet('Please confirm'); b.innerHTML = `<p>${esc(msg)}</p><div class="g2"><button class="btn bo" data-a="close">No</button><button class="btn bp" id="cf-y">${esc(label || 'Yes')}</button></div>`; b.querySelector('#cf-y').addEventListener('click', () => { closeSheet(); yes(); }); }
 function brandsSheet() {
   const b = sheet('Brands'), bl = brandList();
-  b.innerHTML = bl.map(n => { const c = S.products.filter(p => (p.brand || '').toLowerCase() === n.toLowerCase()).length; const bo = S.brands.find(x => x.name.toLowerCase() === n.toLowerCase()); return `<div class="card li" data-a="brandPick" data-i="${esc(n)}">${thumb('brand_' + (bo ? bo.id : n), n)}<div class="m"><b>${esc(n)}</b><span class="mu">${c} products</span></div>${can('products') && bo ? `<label class="btn bo" style="flex:none;min-height:36px" for="bf-${bo.id}" data-stop="1">Logo</label><input type="file" accept="image/*" id="bf-${bo.id}" data-bimg="${bo.id}" hidden>` : ''}</div>`; }).join('') + (can('products') ? '<div class="row" style="margin-top:8px"><input id="br-new" placeholder="New brand name" style="flex:1"><button class="btn bp" style="flex:none" data-a="brandAdd">Add</button></div>' : '');
+  b.innerHTML = bl.map(n => { const c = S.products.filter(p => (p.brand || '').toLowerCase() === n.toLowerCase()).length; const bo = S.brands.find(x => x.name.toLowerCase() === n.toLowerCase()); return `<div class="card li" data-a="brandPick" data-i="${esc(n)}">${thumb('brand_' + (bo ? bo.id : n), n)}<div class="m"><b>${esc(n)}</b><span class="mu">${c} products</span></div><button class="btn bo" style="flex:none;min-height:36px;margin-right:6px" data-a="warrBook" data-i="${esc(n)}">🛡 ${bo && bo.warr && bo.warr.series ? bo.warr.series.filter(x => x.rows.some(r => num(r.n) > 0)).length || '' : ''}</button>${can('products') && bo ? `<label class="btn bo" style="flex:none;min-height:36px" for="bf-${bo.id}" data-stop="1">Logo</label><input type="file" accept="image/*" id="bf-${bo.id}" data-bimg="${bo.id}" hidden>` : ''}</div>`; }).join('') + (can('products') ? '<div class="row" style="margin-top:8px"><input id="br-new" placeholder="New brand name" style="flex:1"><button class="btn bp" style="flex:none" data-a="brandAdd">Add</button></div>' : '');
   b.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset.bimg || !t.files[0]) return; try { setImg('brand_' + t.dataset.bimg, await shrink(t.files[0], 300)); closeSheet(); brandsSheet(); } catch (e) { toast('Could not read this picture'); } });
 }
 function pwSheet() { const b = sheet('Change my password'); b.innerHTML = '<label for="pw-o">Current password</label><input id="pw-o" type="password" autocomplete="current-password"><label for="pw-n">New password</label><input id="pw-n" type="password" autocomplete="new-password"><button class="btn bp" style="width:100%;margin-top:12px" data-a="pwSave">Save</button>'; }
@@ -2090,6 +2092,7 @@ const A = {
     const old = get('products', P.id), stockNow = num(val('pe-stock'));
     Object.assign(P, { name, size: val('pe-size'), brand: val('pe-brand'), cat: val('pe-cat'), unit: val('pe-unit'), rate: num(val('pe-rate')), mrp: num(val('pe-mrp')) || '', gst: num(val('pe-gst')), hsn: val('pe-hsn'), code: val('pe-code'), min: num(val('pe-min')) || '', active: q('#pe-act').checked });
     if (can('cost')) { P.cost = num(val('pe-cost')) || ''; P.sup = val('pe-sup'); P.spr = num(val('pe-spr')) || ''; } else if (old) { P.cost = old.cost; P.sup = old.sup; P.spr = old.spr; }
+    pwRead(); P.warr = (P.warr || []).filter(r => String(r.t || '').trim() || num(r.n) > 0).map(r => ({ t: String(r.t || '').trim(), n: num(r.n) || '', u: r.u === 'm' ? 'm' : 'y' })); if (!P.wtype) delete P.wtype;
     P.model = val('pe-model'); P.lp = num(val('pe-lp')) || ''; { const sx = CAT.flatMap(c => c.subs).find(x => x.n === P.cat); if (sx) P.grp = sx.grp; }
     P.lv = {}; top().querySelectorAll('[data-lvr]').forEach(e => { if (num(e.value) > 0) P.lv[e.dataset.lvr] = num(e.value); });
     P.slabs = P.slabs.filter(s => num(s.min) > 0 && num(s.rate) > 0).map(s => ({ min: num(s.min), rate: num(s.rate) }));
@@ -2343,6 +2346,104 @@ Object.assign(A, {
   dutyEnd() { getPos().then(p => trkWrite('out', p)).catch(() => trkWrite('out', null)); sv(PFX + 'duty', null); trkStop(); render(); toast('Duty ended – location sharing stopped'); },
   checkIn(id) { const sh = get('shops', id); if (!sh) return; if (!duty()) { toast('Start duty on the home screen first'); return; } toast('Finding your location…'); getPos().then(p => { const dist = sh.lat ? Math.round(kmBetween({ lat: sh.lat, lng: sh.lng }, { lat: p.coords.latitude, lng: p.coords.longitude })) : -1; trkWrite('visit', p, { shop: sh.id, sn: sh.name, w: 'checkin', dist }); toast(dist < 0 ? 'Checked in at ' + sh.name : dist <= TRK_NEAR ? 'Checked in at ' + sh.name + ' ✓' : 'Checked in – you are ' + distTxt(dist) + ' from the saved shop location'); }).catch(() => toast('Allow location for ListOut Vendors, then try again')); },
 });
+/* ================= WARRANTY BOOK (owner, 19 Dec 2026) =================
+   Each brand keeps its warranty by range / series (e.g. Legrand DX3 and RX3, Myrius, Arteor) and by kind of item or part
+   (switch, inner switch / mechanism, socket, DP / TP switch, plate, MCB, RCCB, RCBO, isolator…), so nobody has to remember it.
+   Stored on the brand (brands collection): b.warr = { series: [{ name, rows: [{ t, n, u: 'y' | 'm', note }] }] }.
+   A product finds its line from its brand, its "Model / range" and its kind (picked, or guessed from the name); a product may also
+   carry its own lines (P.warr), which come first. */
+const WT = {
+ 'Switches & sockets': ['Switch 1-way / 2-way', 'Inner switch / mechanism', 'Socket 6A', 'Socket 16A / power socket', 'DP switch', 'TP switch', 'Regulator / dimmer', 'Bell push / buzzer', 'USB charger', 'Plate / cover frame', 'Modular box'],
+ 'Switchgear': ['MCB', 'RCCB', 'RCBO', 'Isolator', 'MCCB', 'Changeover switch', 'SPD (surge protector)', 'Distribution board (enclosure)'],
+ 'Fans': ['Fan – motor', 'Fan – other parts', 'Fan regulator'],
+ 'Lights': ['LED light / panel', 'LED driver'],
+ 'Wires & cables': ['House wire', 'Cable'],
+ 'Taps & sanitary': ['Tap – body', 'Tap – cartridge / spindle', 'Fittings / shower', 'Sanitary ware']
+};
+const WALL = 'All ranges';
+const wPer = r => r && num(r.n) > 0 ? `${r.n} ${r.u === 'm' ? (num(r.n) === 1 ? 'month' : 'months') : (num(r.n) === 1 ? 'year' : 'years')}` : '';
+const wShort = r => r && num(r.n) > 0 ? `${r.n} ${r.u === 'm' ? 'mo' : 'yr'}` : '';
+const brandDoc = n => S.brands.find(x => x.name.toLowerCase() === String(n || '').toLowerCase());
+// kind of item from the product's name (switch, socket, MCB…) – the most specific first
+const W_GUESS = [[/\brcbo\b/, 'RCBO'], [/\brccb\b|\belcb\b/, 'RCCB'], [/\bmccb\b/, 'MCCB'], [/\bmcb\b/, 'MCB'], [/isolat/, 'Isolator'], [/change\s*-?over/, 'Changeover switch'], [/\bspd\b|surge/, 'SPD (surge protector)'],
+ [/\bdb\b|distribution\s*board|\bspn\b|\btpn\b/, 'Distribution board (enclosure)'], [/mechanism|inner/, 'Inner switch / mechanism'], [/usb/, 'USB charger'], [/regulator|dimmer/, 'Regulator / dimmer'], [/bell|buzzer/, 'Bell push / buzzer'],
+ [/\btp\b|triple\s*pole/, 'TP switch'], [/\bdp\b|double\s*pole/, 'DP switch'], [/socket/, null], [/plate|frame|cover/, 'Plate / cover frame'], [/\bbox\b/, 'Modular box'], [/switch/, 'Switch 1-way / 2-way'],
+ [/motor/, 'Fan – motor'], [/\bfan\b/, 'Fan – motor'], [/driver/, 'LED driver'], [/\bled\b|panel|light|lamp/, 'LED light / panel'], [/cartridge|spindle/, 'Tap – cartridge / spindle'], [/\btap\b|cock|mixer/, 'Tap – body'], [/cable/, 'Cable'], [/wire/, 'House wire']];
+function wGuess(p) { const t = String([p.name, p.size].join(' ')).toLowerCase();
+ for (const [re, k] of W_GUESS) if (re.test(t)) return k || (/16|20|25|power/.test(t) ? 'Socket 16A / power socket' : 'Socket 6A'); return ''; }
+function wSeriesOf(bd, p) { const S2 = (bd && bd.warr && bd.warr.series) || []; const m = String(p.model || '').toLowerCase().trim(), nm = String([p.name, p.size].join(' ')).toLowerCase();
+ return S2.find(s => s.name !== WALL && m && s.name.toLowerCase() === m) || S2.find(s => s.name !== WALL && new RegExp('(^|[^a-z0-9])' + s.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(nm)) || S2.find(s => s.name === WALL) || null; }
+// the warranty lines for one product: its own lines, else the book's line for its kind (or all lines of its range when the kind is not known)
+function warrOf(p) {
+ if ((p.warr || []).some(r => num(r.n) > 0)) return { own: true, rows: p.warr.filter(r => num(r.n) > 0) };
+ const bd = brandDoc(p.brand), s = wSeriesOf(bd, p); if (!s) return { rows: [] };
+ const k = p.wtype || wGuess(p), rows = (s.rows || []).filter(r => num(r.n) > 0);
+ const hit = k ? rows.filter(r => r.t === k) : [];
+ return { series: s.name, kind: k, rows: hit.length ? hit : (k ? [] : rows), guessed: !p.wtype && !!k };
+}
+function warrShort(p) { const w = warrOf(p); return w.rows.length === 1 ? wShort(w.rows[0]) : w.rows.length ? w.rows.map(wShort).filter(Boolean).join(' / ') : ''; }
+
+let WB = null;   // warranty book being edited: { id, name, series }
+function warrBook(name, ser) {
+ const bd = brandDoc(name) || (() => { const n = { id: uid(), name }; put('brands', n); return n; })();
+ WB = { id: bd.id, name: bd.name, series: JSON.parse(JSON.stringify((bd.warr && bd.warr.series) || [{ name: WALL, rows: [] }])) };
+ if (!WB.series.some(s => s.name === WALL)) WB.series.unshift({ name: WALL, rows: [] });
+ WB.cur = ser && WB.series.some(s => s.name === ser) ? ser : WB.series[0].name;
+ WB.body = sheet('🛡️ Warranty – ' + bd.name); wbDraw();
+}
+function wbDraw() {
+ const b = WB && WB.body; if (!b || !b.isConnected) return; const ro = !can('products'), s = WB.series.find(x => x.name === WB.cur);
+ const prods = S.products.filter(p => (p.brand || '').toLowerCase() === WB.name.toLowerCase());
+ const models = [...new Set(prods.map(p => p.model).filter(Boolean))].filter(m => !WB.series.some(s2 => s2.name.toLowerCase() === m.toLowerCase()));
+ b.innerHTML = `<div class="mu">Write the warranty of each kind of item for each range (series) of ${esc(WB.name)} – for example MCB 2 years, RCCB 1 year; switch, inner switch, socket, TP switch… "${WALL}" is used when a product's range has no lines of its own.</div>
+  <div class="chips" style="margin-top:10px">${WB.series.map(x => `<button class="${x.name === WB.cur ? 'on' : ''}" data-a="wbSer" data-i="${esc(x.name)}">${esc(x.name)}${x.rows.filter(r => num(r.n) > 0).length ? ' · ' + x.rows.filter(r => num(r.n) > 0).length : ''}</button>`).join('')}</div>
+  ${ro ? '' : `<div class="row" style="margin-top:6px"><input id="wb-ns" list="wb-ml" placeholder="Add a range / series, e.g. DX3, RX3, Myrius" style="flex:1"><datalist id="wb-ml">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button class="btn bo" style="flex:none" data-a="wbSerAdd">Add</button></div>`}
+  <div class="card" style="margin-top:10px"><h3 style="font-size:17px">${esc(WB.name)} · ${esc(s.name)}</h3>
+   ${s.rows.length ? s.rows.map((r, i) => `<div style="border-top:1px dashed #e2e8f0;padding:8px 0"><div class="row"><input data-wr="${i}" data-f="t" value="${esc(r.t)}" placeholder="Item / part" style="flex:1;font-weight:700" aria-label="Item or part">${ro ? '' : `<button class="btn bx" style="flex:none;min-height:36px;padding:0 10px" data-a="wbRowDel" data-i="${i}" aria-label="Remove">✕</button>`}</div>
+    <div class="row" style="margin-top:6px"><input data-wr="${i}" data-f="n" inputmode="decimal" value="${esc(r.n)}" placeholder="e.g. 2" style="width:72px;flex:none" aria-label="Period"><select data-wr="${i}" data-f="u" style="width:110px;flex:none" aria-label="Years or months"><option value="y"${r.u !== 'm' ? ' selected' : ''}>years</option><option value="m"${r.u === 'm' ? ' selected' : ''}>months</option></select><input data-wr="${i}" data-f="note" value="${esc(r.note || '')}" placeholder="Note, e.g. replacement, mfg. defects only" style="flex:1" aria-label="Note"></div></div>`).join('')
+    : '<div class="mu">No lines yet. Add the kinds of items below.</div>'}
+   ${ro ? '' : `<div class="mu" style="margin-top:10px">Add kinds of items:</div><div class="chips">${Object.keys(WT).map(g => `<button data-a="wbTpl" data-i="${esc(g)}">＋ ${esc(g)}</button>`).join('')}<button data-a="wbRowAdd">＋ One line</button></div>
+   ${WB.series.length > 1 && s.name !== WALL ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="wbCopy">Copy lines from ${WALL}</button>` : ''}`}
+  </div>
+  <div class="mu" style="margin-top:6px">${prods.length ? `${prods.length} ${esc(WB.name)} products. A product takes the range from its "Model / range" (or its name) and the kind from its name – you can set both on the product.` : ''}</div>
+  ${ro ? '' : `<div class="g2" style="margin-top:12px">${s.name !== WALL ? '<button class="btn bx" data-a="wbSerDel">Remove this range</button>' : '<span></span>'}<button class="btn bp" data-a="wbSave">Save</button></div>`}`;
+ if (ro) b.querySelectorAll('input,select').forEach(e => { e.disabled = true; });
+}
+function wbRead() { const b = WB && WB.body, s = WB && WB.series.find(x => x.name === WB.cur); if (!b || !s) return; b.querySelectorAll('[data-wr]').forEach(e => { const r = s.rows[+e.dataset.wr]; if (r) r[e.dataset.f] = e.value; }); }
+Object.assign(A, {
+ warrBook(n) { warrBook(n); },
+ wbSer(n) { wbRead(); WB.cur = n; wbDraw(); },
+ wbSerAdd() { wbRead(); const n = val('wb-ns').trim(); if (!n) { toast('Type the range, e.g. DX3'); return; } if (!WB.series.some(s => s.name.toLowerCase() === n.toLowerCase())) WB.series.push({ name: n, rows: [] }); WB.cur = (WB.series.find(s => s.name.toLowerCase() === n.toLowerCase())).name; wbDraw(); },
+ wbSerDel() { const n = WB.cur; confirmBox(`Remove the range ${n} and its lines?`, () => { WB.series = WB.series.filter(s => s.name !== n); WB.cur = WALL; wbDraw(); }); },
+ wbTpl(g) { wbRead(); const s = WB.series.find(x => x.name === WB.cur); (WT[g] || []).forEach(t => { if (!s.rows.some(r => r.t === t)) s.rows.push({ t, n: '', u: 'y', note: '' }); }); wbDraw(); },
+ wbRowAdd() { wbRead(); WB.series.find(x => x.name === WB.cur).rows.push({ t: '', n: '', u: 'y', note: '' }); wbDraw(); },
+ wbRowDel(i) { wbRead(); WB.series.find(x => x.name === WB.cur).rows.splice(+i, 1); wbDraw(); },
+ wbCopy() { wbRead(); const a = WB.series.find(x => x.name === WALL), s = WB.series.find(x => x.name === WB.cur); a.rows.forEach(r => { if (!s.rows.some(x => x.t === r.t)) s.rows.push(Object.assign({}, r)); }); wbDraw(); },
+ wbSave() { wbRead(); const bd = S.brands.find(x => x.id === WB.id) || brandDoc(WB.name); if (!bd) { toast('Brand not found'); return; }
+  bd.warr = { series: WB.series.map(s => ({ name: s.name, rows: s.rows.filter(r => String(r.t).trim()).map(r => ({ t: String(r.t).trim(), n: num(r.n) || '', u: r.u === 'm' ? 'm' : 'y', note: String(r.note || '').trim() })) })).filter(s => s.name === WALL || s.rows.length || true), at: Date.now() };
+  put('brands', bd); toast('Warranty saved for ' + bd.name); closeSheet(); if (typeof rProd === 'function') try { rProd(); } catch (e) { } },
+ pwRowAdd() { pwRead(); P.warr = P.warr || []; P.warr.push({ t: '', n: '', u: 'y', note: '' }); pwDraw(); },
+ pwRowDel(i) { pwRead(); P.warr.splice(+i, 1); pwDraw(); },
+ pwBook() { pwRead(); const n = val('pe-brand') || (P && P.brand); if (!n) { toast('Type the brand first'); return; } warrBook(n, val('pe-model') || ''); }
+});
+window._lvWarr = { S: () => S, A, warrOf, wPer, warrBook };   // for checks from the console
+// the warranty card inside the product sheet
+function pwRead() { const c = q('#pe-warr'); if (!c || !P) return; P.wtype = (c.querySelector('#pw-k') || {}).value || ''; c.querySelectorAll('[data-pw]').forEach(e => { const r = (P.warr || [])[+e.dataset.pw]; if (r) r[e.dataset.f] = e.value; }); }
+function pwDraw() {
+ const c = q('#pe-warr'); if (!c || !P) return; const ro = !can('products');
+ const tmp = Object.assign({}, P, { name: val('pe-name') || P.name, size: val('pe-size') || P.size, brand: val('pe-brand') || P.brand, model: val('pe-model') || P.model });
+ const bd = brandDoc(tmp.brand), s = wSeriesOf(bd, tmp), kinds = [...new Set(((s && s.rows) || []).map(r => r.t).concat(Object.values(WT).flat()))];
+ const w = warrOf(Object.assign({}, tmp, { warr: [] })), g = wGuess(tmp);
+ c.innerHTML = `<h3 style="font-size:18px">🛡️ Warranty</h3>
+  ${tmp.brand ? (s ? `<div class="mu">From the ${esc(tmp.brand)} warranty book · <b>${esc(s.name)}</b>${w.kind ? ' · ' + esc(w.kind) : ''}${w.guessed ? ' (from the name)' : ''}:</div>${w.rows.length ? w.rows.map(r => `<div style="font-weight:800;margin-top:2px">${esc(r.t)}: ${esc(wPer(r))}${r.note ? ` <span class="mu" style="font-weight:400">· ${esc(r.note)}</span>` : ''}</div>`).join('') : '<div class="mu">No period written for this kind yet.</div>'}`
+    : `<div class="mu">${esc(tmp.brand)} has no warranty book yet.</div>`) : '<div class="mu">Type the brand to see its warranty.</div>'}
+  <label for="pw-k">Kind of item</label><select id="pw-k" ${ro ? 'disabled' : ''}><option value="">${g ? 'From the name: ' + esc(g) : 'Not set'}</option>${kinds.map(k => `<option${P.wtype === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>
+  ${tmp.brand && !ro ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="pwBook">${s ? 'Open' : 'Make'} the ${esc(tmp.brand)} warranty book</button>` : ''}
+  <div class="mu" style="margin-top:10px">Own warranty for this product (parts), used instead of the book:</div>
+  ${(P.warr || []).map((r, i) => `<div class="row" style="margin-top:6px"><input data-pw="${i}" data-f="t" value="${esc(r.t)}" placeholder="Part, e.g. Motor" style="flex:1" aria-label="Part"><input data-pw="${i}" data-f="n" inputmode="decimal" value="${esc(r.n)}" placeholder="e.g. 2" style="width:56px;flex:none" aria-label="Period"><select data-pw="${i}" data-f="u" style="width:92px;flex:none" aria-label="Years or months"><option value="y"${r.u !== 'm' ? ' selected' : ''}>years</option><option value="m"${r.u === 'm' ? ' selected' : ''}>months</option></select>${ro ? '' : `<button class="btn bx" style="flex:none;min-height:36px;padding:0 10px" data-a="pwRowDel" data-i="${i}" aria-label="Remove">✕</button>`}</div>`).join('')}
+  ${ro ? '' : '<button class="btn bo" style="width:100%;margin-top:6px" data-a="pwRowAdd">＋ Add a part / own period</button>'}`;
+ if (ro) c.querySelectorAll('input,select').forEach(e => { e.disabled = true; });
+}
 setTimeout(() => { try { trkWatch(); } catch (e) { } }, 3000);
 document.addEventListener('click', ev => {
   const st = ev.target.closest('[data-stop]'); if (st) { ev.stopPropagation(); return; }
@@ -2445,7 +2546,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v42';
+const APPV = 'v46';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
