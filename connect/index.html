@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0630">
+<meta name="lo-build" content="20261219-0645">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -125,10 +125,10 @@ main{padding:12px;max-width:680px;margin:0 auto}
 </style>
 <section class="tab on" id="tab-inbox">
  <div id="today-card"></div>
- <div class="card" id="lcode-card" style="padding:10px 12px"><div class="row" style="gap:8px;align-items:center"><input id="lcode-in" placeholder="List code, e.g. ABCD-2345" autocomplete="off" autocapitalize="characters" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:1px" aria-label="List code"><button class="btn bp bs" style="flex:0 0 auto" id="lcode-go">Open</button><button class="btn bo bs" style="flex:0 0 auto" id="lcode-scan" title="Scan the QR on a ListOut list">📷 Scan</button></div><div class="mu" style="margin-top:4px;font-size:12.5px">A ListOut list (PDF, image or print): type its list code or scan its QR – the list opens with every item.</div><a href="#" onclick="event.preventDefault();lcDelListSheet()" style="font-size:12.5px;color:var(--mu,#64748b)">🗑 Deleted lists</a></div>
+ <div class="card" id="lcode-card" style="padding:10px 12px;display:none"><div class="row" style="gap:8px;align-items:center"><input id="lcode-in" placeholder="List code, e.g. ABCD-2345" autocomplete="off" autocapitalize="characters" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:1px" aria-label="List code"><button class="btn bp bs" style="flex:0 0 auto" id="lcode-go">Open</button><button class="btn bo bs" style="flex:0 0 auto" id="lcode-scan" title="Scan the QR on a ListOut list">📷 Scan</button></div><div class="mu" style="margin-top:4px;font-size:12.5px">A ListOut list (PDF, image or print): type its list code or scan its QR – the list opens with every item.</div><a href="#" onclick="event.preventDefault();lcDelListSheet()" style="font-size:12.5px;color:var(--mu,#64748b)">🗑 Deleted lists</a></div>
  <div class="stats" id="stats"></div>
  <div class="card">
-  <input type="search" id="e-search" name="q-e-search" readonly autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search customer, electrician, site" aria-label="Search enquiries">
+  <div class="row" style="gap:6px"><input type="search" id="e-search" name="q-e-search" readonly autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Search customer, electrician, site" aria-label="Search enquiries"><button type="button" class="btn bo bs" id="lcode-ico" style="flex:0 0 auto;font-size:18px;padding:6px 10px" title="List code / scan a ListOut list's QR" aria-label="Open a list by its code or QR">📷</button></div>
   <div class="filters" style="margin-top:8px" id="filters"></div>
  </div>
  <div id="enq-list"></div>
@@ -839,7 +839,8 @@ function renderStats() {
   const nNew = S.e.filter(e => e.status === 'new' && enqKind(e) !== 'order').length, nQ = S.e.filter(e => e.status === 'quoted').length;
   const ord = S.e.filter(e => e.status === 'confirmed').reduce((s, e) => s + calc(e).total, 0);
   $('stats').innerHTML = `<div class="stat"><b>${nNew}</b><span>To quote</span></div><div class="stat"><b>${nQ}</b><span>Quoted</span></div><div class="stat"><b style="font-size:16px;padding-top:5px">${esc(rs(ord).replace('.00', ''))}</b><span>Orders won</span></div>`;
-  $('nv-dot').innerHTML = nNew ? `<span class="dot">${nNew}</span>` : '';
+  const nUnseen = S.e.filter(e => e.status === 'new' && !e.seenAt && enqKind(e) !== 'order').length;   // the red count: lists nobody has opened yet
+  $('nv-dot').innerHTML = nUnseen ? `<span class="dot">${nUnseen}</span>` : '';
   const F = [['all', 'All'], ['new', 'To quote'], ['quoted', 'Quoted'], ['confirmed', 'Orders'], ['lost', 'Closed']];
   $('filters').innerHTML = F.map(f => `<button class="${fStatus === f[0] ? 'on' : ''}" data-a="filter" data-i="${f[0]}">${f[1]}</button>`).join('');
 }
@@ -847,7 +848,8 @@ function renderStats() {
 const CARD_E = new Map();
 function enqCard(e) {
   CARD_E.set(String(e.id), e);
-  const priced = e.items.filter(i => i.price !== '').length, s = ST[e.status] || ST.new;
+  // 19 Dec 2026 (owner): a list already opened on another phone is not NEW any more – it shows as PENDING (still to quote)
+  const priced = e.items.filter(i => i.price !== '').length, s = (e.status === 'new' && e.seenAt) ? ['PENDING', 'b-l'] : (ST[e.status] || ST.new);
   return `<div class="card eq" data-a="openEnq" data-i="${esc(e.id)}"><div class="row" style="align-items:flex-start">
    <div style="flex:1"><div class="h">${esc(e.customer || e.from || 'Enquiry')}</div>
     <div class="mu">${esc([e.from && e.customer ? 'via ' + e.from : '', e.site, e.quoteNo].filter(Boolean).join(' · '))}</div>
@@ -1529,7 +1531,7 @@ const A = {
   saveShop() {
     const ph = ph10($('s-phone').value); if ($('s-phone').value.trim() && ph.length !== 10) { toast('Enter a 10-digit WhatsApp number'); return; }
     SF.forEach(k => { shop[k] = $('s-' + k).value.trim(); }); shop.phone = ph; shop.gst = num(shop.gst); shop.prefix = shop.prefix || 'Q'; shop.poPrefix = shop.poPrefix || 'PO';
-    putShop(); renderShop(); toast('Shop details saved');
+    putShop(); renderShop(); toast('Shop details saved'); window._lcShopSaved = Date.now();
   },
   backup() { saveFile('LO Connect backup ' + todayISO() + '.json', new Blob([JSON.stringify({ app: 'LO Connect', v: 4, map: MAP, shop, prices: S.p, enqs: S.e, contacts: S.c, customers: S.u, suppliers: S.v, orders: S.o })], { type: 'application/json' })); },
   askYes() { $('ask-modal').classList.remove('open'); const f = askFn; askFn = null; if (f) f(); },
@@ -3672,6 +3674,22 @@ nav button#nv-contacts,nav button#nv-prices{display:none!important}
     if (n === 'more') { drawMore(); window.scrollTo(0, 0); }
   };
   const _ra = renderAll; renderAll = function () { _ra.apply(this, arguments); if (sec.classList.contains('on')) drawMore(); };
+  // the list code / QR card opens from the small 📷 beside the search (owner, 19 Dec 2026: the home page is not filled by it)
+  document.getElementById('lcode-ico').addEventListener('click', () => { const c = document.getElementById('lcode-card'); const on = c.style.display === 'none'; c.style.display = on ? '' : 'none'; if (on) { c.scrollIntoView({ block: 'nearest' }); const i = document.getElementById('lcode-in'); if (i) i.focus(); } });
+  // a list opened on any phone is marked seen (who and when), for every phone of the shop
+  const _oe9 = openEnq; openEnq = function (id) { const r = _oe9.apply(this, arguments);
+    try { const e = getEnq(id); if (e && !e.seenAt && openId != null && String(openId) === String(id)) { e.seenAt = Date.now(); e.seenBy = (typeof ACC !== 'undefined' && ACC && ACC.name) || ''; save('e', e); renderStats(); } } catch (er) { }
+    return r; };
+  // after a save, never stay on the page (owner, 19 Dec 2026): go to the next step if there is one, else home (Lists)
+  const _ss = A.saveShop; A.saveShop = function () {
+    const t0 = Date.now(); const r = _ss.apply(this, arguments);
+    if ((window._lcShopSaved || 0) >= t0) setTimeout(() => {
+      const next = (typeof SC !== 'undefined' && !SC.length && (typeof accCan !== 'function' || accCan('prices'))) ? 'prices' : 'inbox';
+      A.tab(next); window.scrollTo(0, 0);
+      if (next === 'prices') toast(T('Saved. Next: load your price list', 'സേവ് ചെയ്തു. അടുത്തത്: വിലവിവരം ചേർക്കുക'));
+    }, 350);
+    return r;
+  };
 })();
 
 // ---------------- Shop network (15 Dec 2026): LO Connect shops ask each other for material ----------------
