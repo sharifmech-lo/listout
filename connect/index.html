@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-1030">
+<meta name="lo-build" content="20261219-1050">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8693,6 +8693,8 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
 })();
 </script>
 
+
+<script>/* 👁 show / hide on every password and PIN box (owner, 19 Dec 2026) */(function(){function add(i){if(!i||i.dataset.eye||i.type!=='password'||!i.parentNode)return;i.dataset.eye='1';var cs=getComputedStyle(i),w=document.createElement('span');w.className='pw-eye';w.style.cssText='position:relative;display:block;flex:'+cs.flex+';width:'+(cs.display==='inline-block'?'auto':'')+';margin:0';i.parentNode.insertBefore(w,i);w.appendChild(i);i.style.paddingRight='44px';var b=document.createElement('button');b.type='button';b.textContent='👁';b.title='Show password';b.setAttribute('aria-label','Show password');b.style.cssText='position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;box-shadow:none;font-size:18px;cursor:pointer;padding:6px;min-height:0;min-width:0;width:auto;height:auto;line-height:1;opacity:.75;color:inherit';b.onclick=function(e){e.preventDefault();var s=i.type==='password';i.type=s?'text':'password';b.textContent=s?'🙈':'👁';b.title=s?'Hide password':'Show password';i.focus();};w.appendChild(b);}function scan(r){(r&&r.querySelectorAll?r:document).querySelectorAll('input[type=password]').forEach(add);}new MutationObserver(function(m){m.forEach(function(x){x.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches('input[type=password]'))add(n);scan(n);}});});}).observe(document.documentElement,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){scan(document);});else scan(document);})();</script>
 
 </body>
 </html>
