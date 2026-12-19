@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0630">
+<meta name="lo-build" content="20261219-0635">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1528,7 +1528,7 @@ const A = {
   saveShop() {
     const ph = ph10($('s-phone').value); if ($('s-phone').value.trim() && ph.length !== 10) { toast('Enter a 10-digit WhatsApp number'); return; }
     SF.forEach(k => { shop[k] = $('s-' + k).value.trim(); }); shop.phone = ph; shop.gst = num(shop.gst); shop.prefix = shop.prefix || 'Q'; shop.poPrefix = shop.poPrefix || 'PO';
-    putShop(); renderShop(); toast('Shop details saved');
+    putShop(); renderShop(); toast('Shop details saved'); window._lcShopSaved = Date.now();
   },
   backup() { saveFile('LO Connect backup ' + todayISO() + '.json', new Blob([JSON.stringify({ app: 'LO Connect', v: 4, map: MAP, shop, prices: S.p, enqs: S.e, contacts: S.c, customers: S.u, suppliers: S.v, orders: S.o })], { type: 'application/json' })); },
   askYes() { $('ask-modal').classList.remove('open'); const f = askFn; askFn = null; if (f) f(); },
@@ -3671,6 +3671,16 @@ nav button#nv-contacts,nav button#nv-prices{display:none!important}
     if (n === 'more') { drawMore(); window.scrollTo(0, 0); }
   };
   const _ra = renderAll; renderAll = function () { _ra.apply(this, arguments); if (sec.classList.contains('on')) drawMore(); };
+  // after a save, never stay on the page (owner, 19 Dec 2026): go to the next step if there is one, else home (Lists)
+  const _ss = A.saveShop; A.saveShop = function () {
+    const t0 = Date.now(); const r = _ss.apply(this, arguments);
+    if ((window._lcShopSaved || 0) >= t0) setTimeout(() => {
+      const next = (typeof SC !== 'undefined' && !SC.length && (typeof accCan !== 'function' || accCan('prices'))) ? 'prices' : 'inbox';
+      A.tab(next); window.scrollTo(0, 0);
+      if (next === 'prices') toast(T('Saved. Next: load your price list', 'സേവ് ചെയ്തു. അടുത്തത്: വിലവിവരം ചേർക്കുക'));
+    }, 350);
+    return r;
+  };
 })();
 
 // ---------------- Shop network (15 Dec 2026): LO Connect shops ask each other for material ----------------
