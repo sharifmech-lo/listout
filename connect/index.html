@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0745">
+<meta name="lo-build" content="20261219-0800">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3657,9 +3657,9 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
   const BAB = { supreme: 'SUP', finolex: 'FNX', polycab: 'PCAB', havells: 'HAV', anchor: 'ANC', legrand: 'LEG', 'v-guard': 'VG', vguard: 'VG', ashirvad: 'ASH', astral: 'AST', prince: 'PRI', jaquar: 'JAQ', schneider: 'SCH', crompton: 'CROM', bajaj: 'BAJ', philips: 'PHI', wipro: 'WIP', kei: 'KEI', rr: 'RR', gm: 'GM', addison: 'ADD', bosch: 'BOS', espee: 'ESP' };
   const brOf = it => { try { return String(bOf(it) || '').trim(); } catch (er) { return String(it.brand || '').trim(); } };
   const brAb = b => { const k = b.toLowerCase(); return BAB[k] || BAB[k.replace(/[^a-z]/g, '')] || b.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase(); };
-  const shortN = it => { const b = brOf(it); let n = String(it.name || '').replace(/\s*[–—]\s.*$/, '').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s*[•·]\s*/g, ' ');
+  const shortN = it => { const b = brOf(it); let n = String(it.name || '').replace(/\s*[–—]\s(.*)$/, (m, t) => /\b(\d+(\.\d+)?\s*kg|kg\/?cm|class|sch(edule)?|swg|gauge|mm|sdr|pn\s*\d)/i.test(t) ? ' ' + t : '').replace(/\(([^)]*)\)|\[[^\]]*\]/g, (m, t) => t && /^\s*\d+(\.\d+)?\s*(m|kg|mtr|ft)\s*$/i.test(t) ? ' ' + t.trim() : ' ').replace(/\s*[•·]\s*/g, ' ');
     if (b) n = n.replace(new RegExp('\\b' + b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'ig'), ' ');
-    n = n.replace(/\b(make|brand|quality|type|isi|pvc\s+pipe\s+fittings?|fittings?)\b/ig, ' ').replace(/\s{2,}/g, ' ').trim();
+    n = n.replace(/\(\s*(\d+(\.\d+)?\s*m)\s*\)/ig, ' $1').replace(/\b(make|brand|quality|type|isi|pvc\s+pipe\s+fittings?|fittings?)\b/ig, ' ').replace(/\s{2,}/g, ' ').trim();
     const z = it.size && it.size !== '-' && !n.toLowerCase().includes(String(it.size).toLowerCase()) ? ' ' + it.size : '';
     return (n + z).trim() || liName(it); };
   const groups = L => { const m = new Map(); L.forEach(x => { const b = brOf(x.it), k = b ? brAb(b) : 'OTHER'; if (!m.has(k)) m.set(k, { k, full: b, rows: [] }); m.get(k).rows.push(x); }); return [...m.values()]; };
@@ -3668,6 +3668,8 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
     '58': '@page{size:58mm auto;margin:2mm}body{width:54mm;margin:0!important;font-size:11px!important}.bx{border-width:1px!important;padding:3px!important}h1,h2{font-size:14px!important}td,th{padding:2px!important}th:nth-child(4),td:nth-child(4){display:none}.sig{display:block!important}.sig div{margin-top:12px}',
     a5: '@page{size:A5;margin:8mm}' }[paper()] || '@page{size:A4;margin:10mm}');
   document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'pk-paper') { try { localStorage.setItem('lc_pk_paper', ev.target.value); } catch (er) { } toast('Print size: ' + ev.target.selectedOptions[0].text); } });
+  const LONG = it => /\b(pipes?|conduits?|rods?|channels?|trays?|trunking|casing|pole|ladder|angles?)\b/i.test(String(it.name || '')) || /^lengths?$/i.test(String(it.unit || ''));
+  const bxOf = (P, x) => { const v = (P.bx || {})[x.i]; return v != null ? String(v) : LONG(x.it) ? 'L' : '1'; };
   const locOf = it => { try { return typeof skLoc === 'function' ? skLoc(skKey(it)) : ''; } catch (er) { return ''; } };
   function pickHtml(e) {
     const P = e.pick; if (!P) return `<div class="card" id="pk-card"><div class="h">📦 Pick list</div><div class="mu">Make a pick list so the items are taken from the shelves and checked by a second person.</div><button class="btn bp bb" style="margin-top:8px" data-a="pkMake">Make pick list</button></div>`;
@@ -3681,7 +3683,7 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
       ${groups(L).map(g => `<div style="margin-top:8px;font-weight:800;font-size:13px;background:var(--bg2,#f3f4f6);padding:3px 8px;border-radius:6px">${esc(g.k)}${g.full && g.full.toUpperCase() !== g.k ? ' <span class="mu" style="font-weight:400">' + esc(g.full) + '</span>' : ''}</div>` + g.rows.map(({ it, i }) => { const loc = locOf(it); return `<div class="row" style="border-top:1px solid var(--line);padding:6px 0;gap:8px;align-items:center">
         <label style="flex:0 0 auto;margin:0" title="Picked"><input type="checkbox" data-pkp="${i}" ${(P.p || {})[i] ? 'checked' : ''} ${canPick ? '' : 'disabled'} style="width:22px;height:22px"></label>
         <div style="flex:1;min-width:0"><b style="font-size:15px">${esc(shortN(it))}</b> <b style="font-size:15px;color:var(--or)">× ${esc(it.qty)}</b> <span class="mu">${esc(it.unit || '')}${cqTxt(it) ? ' · ' + esc(cqTxt(it)) : ''}${loc ? ' · 📍 ' + esc(loc) : ''}</span></div>
-        ${P.pickedAt ? `<select data-pkb="${i}" style="flex:0 0 64px;padding:4px" title="Box" ${P.checkedAt ? 'disabled' : ''}>${Array.from({ length: P.nb || 1 }, (_, n) => `<option value="${n + 1}" ${String((P.bx || {})[i] || 1) === String(n + 1) ? 'selected' : ''}>B${n + 1}</option>`).join('')}</select>
+        ${P.pickedAt ? `<select data-pkb="${i}" style="flex:0 0 78px;padding:4px" title="Box / bundle" ${P.checkedAt ? 'disabled' : ''}>${Array.from({ length: P.nb || 1 }, (_, n) => [String(n + 1), 'B' + (n + 1)]).concat([['L', 'Bundle']]).map(([v, t]) => `<option value="${v}" ${bxOf(P, { it, i }) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <label style="flex:0 0 auto;margin:0" title="Checked"><input type="checkbox" data-pkc="${i}" ${(P.c || {})[i] ? 'checked' : ''} ${canCheck ? '' : 'disabled'} style="width:22px;height:22px;accent-color:#16a34a"></label>` : ''}</div>`; }).join('')).join('')}
       ${P.pickedAt ? '<button class="btn bo bb" style="margin-top:8px" data-a="pkPack">🖨 Packing list (box-wise, to keep with the goods)</button>' : ''}
       ${canPick && !P.pickedAt ? `<button class="btn bp bb" style="margin-top:8px" data-a="pkDone" ${nP === L.length ? '' : 'disabled'}>✓ All picked – send for checking</button>` : ''}
@@ -3703,8 +3705,8 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
     if (t.id === 'pk-picker') { P.picker = t.value; if (P.checker === P.picker) P.checker = ''; putE(e); }
     else if (t.id === 'pk-checker') { if (t.value && t.value === P.picker) { toast('The checker must be another person'); t.value = ''; return; } P.checker = t.value; putE(e); }
     else if (t.dataset && t.dataset.pkp != null) { P.p = P.p || {}; if (t.checked) P.p[t.dataset.pkp] = me() || 1; else delete P.p[t.dataset.pkp]; putE(e); }
-    else if (t.id === 'pk-nbox') { P.nb = num(t.value) || 1; Object.keys(P.bx || {}).forEach(k => { if (P.bx[k] > P.nb) P.bx[k] = P.nb; }); putE(e); }
-    else if (t.dataset && t.dataset.pkb != null) { P.bx = P.bx || {}; P.bx[t.dataset.pkb] = num(t.value) || 1; save('e', e); }
+    else if (t.id === 'pk-nbox') { P.nb = num(t.value) || 1; Object.keys(P.bx || {}).forEach(k => { if (P.bx[k] !== 'L' && P.bx[k] > P.nb) P.bx[k] = P.nb; }); putE(e); }
+    else if (t.dataset && t.dataset.pkb != null) { P.bx = P.bx || {}; P.bx[t.dataset.pkb] = t.value === 'L' ? 'L' : (num(t.value) || 1); save('e', e); }
     else if (t.dataset && t.dataset.pkc != null) { P.c = P.c || {}; if (t.checked) P.c[t.dataset.pkc] = me() || 1; else delete P.c[t.dataset.pkc]; putE(e); }
   });
   A.pkDone = () => { const e = getEnq(openId); if (!e || !e.pick) return; const P = e.pick; if (!P.picker) { toast('Choose who picks it first'); return; } if (!P.checker) { toast('Choose who checks it first'); return; }
@@ -3724,9 +3726,11 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
   A.pkPack = () => { const e = getEnq(openId); if (!e || !e.pick) return; const P = e.pick, L = lines(e), nb = P.nb || 1;
     const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print'); return; }
     const head = [e.quoteNo, (e.bills || []).map(b => b.no).join(', '), e.customer || e.from, e.site].filter(Boolean).join(' · ');
-    const boxes = Array.from({ length: nb }, (_, b) => L.filter(x => String((P.bx || {})[x.i] || 1) === String(b + 1)));
+    const loose = L.filter(x => bxOf(P, x) === 'L');
+    const boxes = Array.from({ length: nb }, (_, b) => L.filter(x => bxOf(P, x) === String(b + 1))).filter((B, b) => B.length || !loose.length || b === 0);
+    const tags = boxes.map((B, b) => 'BOX ' + (b + 1) + ' of ' + boxes.length).concat(loose.length ? ['BUNDLE / LOOSE (not in a box)'] : []), sets = boxes.concat(loose.length ? [loose] : []);
     w.document.write(`<!doctype html><title>Packing list ${esc(e.quoteNo || '')}</title><style>body{font:13px system-ui,sans-serif;margin:12px}.bx{border:2px solid #000;padding:8px;margin-bottom:12px;page-break-inside:avoid}h2{font-size:18px;margin:0 0 2px}.g{font-weight:800;background:#e5e5e5;padding:2px 6px;margin-top:6px}.r{display:flex;justify-content:space-between;border-bottom:1px dotted #999;padding:3px 6px}.r b{white-space:nowrap}.ft{font-size:11px;margin-top:6px;color:#333}@media print{.bx{page-break-after:always}.bx:last-child{page-break-after:auto}}${paperCss()}</style>
-      ${boxes.map((B, b) => `<div class="bx"><h2>BOX ${b + 1} of ${nb}</h2><div>${esc(shop.name || '')}${head ? ' · ' + esc(head) : ''}</div>
+      ${sets.map((B, b) => `<div class="bx"><h2>${esc(tags[b])}</h2><div>${esc(shop.name || '')}${head ? ' · ' + esc(head) : ''}</div>
         ${B.length ? groups(B).map(g => `<div class="g">${esc(g.k)}${g.full && g.full.toUpperCase() !== g.k ? ' – ' + esc(g.full) : ''}</div>` + g.rows.map(({ it }) => `<div class="r"><span>${esc(shortN(it))}${cqTxt(it) ? ' <small>(' + esc(cqTxt(it)) + ')</small>' : ''}</span><b>${esc(it.qty)} ${esc(it.unit || '')}</b></div>`).join('')).join('') : '<div class="r">(empty)</div>'}
         <div class="ft">${B.length} items · Picked by ${esc(P.pickedBy || P.picker || '')} · Checked by ${esc(P.checkedBy || P.checker || '________')} · ${esc(new Date().toLocaleDateString('en-IN'))}</div></div>`).join('')}
       <script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
