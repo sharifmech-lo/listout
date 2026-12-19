@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0910">
+<meta name="lo-build" content="20261219-0945">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3685,6 +3685,54 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
   const _ap = accPerms; accPerms = function () { _ap.apply(this, arguments); const b = $('nv-stock'); if (b) b.style.display = accCan('stock') ? '' : 'none'; };
 })();
 
+// ---------------- Business watch (owner, 19 Dec 2026) ----------------
+// Each electrician / customer and each supplier: the last 30 days against their own usual (the 3 months before, per 30 days).
+// 🔴 Stopped – a regular (3+ in those 3 months) with nothing for twice their usual gap (at least 14 days); 🟠 Going down – 25 % or more
+// fewer lists / orders or 25 % less amount; 🟢 Growing – 25 % or more up. Fewer than 3 before = new, not judged. Worked out on the phone.
+(function () {
+  const DAY = 864e5, CUT = 0.25, T = (en, m) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en; } catch (er) { return en; } };
+  const eAmt = e => { const b = (e.bills || []).reduce((a, x) => a + num(x.total), 0); if (b) return b; try { return e.items.reduce((a, it) => a + (it.price === '' ? 0 : num(it.price) * num(it.qty)), 0); } catch (er) { return 0; } };
+  function judge(ev, now) {
+    const rec = ev.filter(x => x.t > now - 30 * DAY), old = ev.filter(x => x.t <= now - 30 * DAY && x.t > now - 120 * DAY);
+    const last = ev.reduce((a, x) => Math.max(a, x.t), 0), r = { n: rec.length, a: rec.reduce((s, x) => s + x.a, 0), un: old.length / 3, ua: old.reduce((s, x) => s + x.a, 0) / 3, last };
+    if (old.length < 3) return Object.assign(r, { st: 'new' });
+    const gap = 90 / old.length, idle = (now - last) / DAY;
+    if (!rec.length && idle >= Math.max(14, 2 * gap)) return Object.assign(r, { st: 'stop', idle: Math.round(idle) });
+    const dn = 1 - r.n / r.un, da = r.ua ? 1 - r.a / r.ua : 0;
+    if (dn >= CUT || da >= CUT) return Object.assign(r, { st: 'down', pc: Math.round(Math.max(dn, da) * 100) });
+    if (r.n >= r.un * (1 + CUT) || (r.ua && r.a >= r.ua * (1 + CUT))) return Object.assign(r, { st: 'up', pc: Math.round(Math.max(r.n / r.un - 1, r.ua ? r.a / r.ua - 1 : 0) * 100) });
+    return Object.assign(r, { st: 'ok' });
+  }
+  function pairs() {
+    const now = Date.now(), el = new Map(), su = new Map();
+    (S.e || []).forEach(e => { const ph = ph10(e.fromPhone || e.phone), name = e.from || e.customer || ''; const k = ph || name.toLowerCase().trim(); if (!k) return;
+      if (!el.has(k)) el.set(k, { k, name: name || ph, ph, ev: [] }); const x = el.get(k); if (!x.name && name) x.name = name; x.ev.push({ t: e.received || 0, a: eAmt(e) }); });
+    (S.o || []).forEach(o => { const v = getSup(o.sid); if (!v) return; if (!su.has(v.id)) su.set(v.id, { k: v.id, name: v.name || 'Supplier', ph: ph10(v.phone), ev: [] });
+      su.get(v.id).ev.push({ t: o.created || (o.orderDate ? new Date(o.orderDate).getTime() : 0), a: poTotal(o) }); });
+    const out = m => [...m.values()].map(x => Object.assign(x, judge(x.ev, now))).filter(x => x.st !== 'new');
+    return { el: out(el), su: out(su) };
+  }
+  const ORD = { stop: 0, down: 1, up: 2, ok: 3 }, ICON = { stop: '🔴', down: '🟠', up: '🟢', ok: '⚪' };
+  const word = x => x.st === 'stop' ? T('Stopped – nothing for ' + x.idle + ' days', 'നിർത്തി – ' + x.idle + ' ദിവസമായി ഒന്നുമില്ല') : x.st === 'down' ? T('Down ' + x.pc + '%', x.pc + '% കുറഞ്ഞു') : x.st === 'up' ? T('Up ' + x.pc + '%', x.pc + '% കൂടി') : T('As usual', 'സാധാരണ പോലെ');
+  const line = (x, kind) => `<div class="row" style="border-top:1px solid var(--line);padding:8px 0;gap:8px;align-items:center"><div style="flex:1;min-width:0"><b>${ICON[x.st]} ${esc(x.name)}</b>
+      <div class="mu">${esc(word(x))} · ${T('usual', 'സാധാരണ')} ${x.un.toFixed(1)}${kind === 'su' ? T(' orders', ' ഓർഡർ') : T(' lists', ' ലിസ്റ്റ്')}/${T('month', 'മാസം')}${x.ua ? ' (' + rs(Math.round(x.ua)) + ')' : ''} → ${T('now', 'ഇപ്പോൾ')} ${x.n}${x.a ? ' (' + rs(Math.round(x.a)) + ')' : ''}</div></div>
+      ${x.ph ? `<a class="btn bo bs" style="flex:0 0 auto" href="tel:${esc(x.ph)}">📞</a><a class="btn bo bs" style="flex:0 0 auto" target="_blank" rel="noopener" href="https://wa.me/91${esc(x.ph)}">💬</a>` : ''}</div>`;
+  A.watch = () => { const P = pairs(), sec = (t, L, k) => `<div class="card"><div class="h">${t}</div>${L.length ? L.sort((a, b) => ORD[a.st] - ORD[b.st] || b.ua - a.ua).map(x => line(x, k)).join('') : '<div class="mu">' + T('Not enough history yet (3 months).', 'ആവശ്യത്തിന് പഴയ വിവരം ഇല്ല (3 മാസം).') + '</div>'}</div>`;
+    let o = document.getElementById('watch-ov'); if (!o) { o = document.createElement('div'); o.id = 'watch-ov'; o.style.cssText = 'position:fixed;inset:0;z-index:60;background:var(--bg,#fff);overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 12px 90px'; document.body.appendChild(o); }
+    o.innerHTML = `<div class="row" style="align-items:center;gap:8px"><button class="btn bo bs" style="flex:0 0 auto" id="watch-x">‹ ${T('Back', 'തിരികെ')}</button><div class="h" style="margin:0;flex:1">📊 ${T('Business watch', 'ബിസിനസ് നിരീക്ഷണം')}</div></div>
+      <div class="mu" style="margin:6px 0">${T('Last 30 days against each one\'s usual (the 3 months before). Alert at 25 % down.', 'കഴിഞ്ഞ 30 ദിവസം, ഓരോരുത്തരുടെയും സാധാരണ (മുമ്പത്തെ 3 മാസം) വെച്ച് നോക്കുന്നു. 25% കുറഞ്ഞാൽ അറിയിക്കും.')}</div>
+      ${sec(T('Electricians, plumbers and customers', 'ഇലക്ട്രീഷ്യൻമാർ, പ്ലംബർമാർ, കസ്റ്റമർമാർ'), P.el, 'el')}${sec(T('Suppliers – our orders to them', 'സപ്ലയർമാർ – നമ്മുടെ ഓർഡറുകൾ'), P.su, 'su')}`;
+    o.style.display = ''; document.getElementById('watch-x').onclick = () => { o.style.display = 'none'; }; };
+  // home: a small card when someone stopped or went down
+  const _rs = renderStats; renderStats = function () {
+    _rs.apply(this, arguments);
+    let box = document.getElementById('watch-home'); if (!box) { const st = $('stats'); if (!st) return; st.insertAdjacentHTML('afterend', '<div id="watch-home"></div>'); box = document.getElementById('watch-home'); }
+    try { const P = pairs(), bad = P.el.concat(P.su).filter(x => x.st === 'stop' || x.st === 'down');
+      box.innerHTML = bad.length ? `<button class="card" data-a="watch" style="display:block;width:100%;text-align:left;border-left:5px solid #dc2626;cursor:pointer"><b>📉 ${bad.length} ${T('buying less or stopped', 'പേർ കുറഞ്ഞു / നിർത്തി')}</b><div class="mu">${bad.slice(0, 3).map(x => esc(x.name)).join(', ')}${bad.length > 3 ? ' …' : ''} · ${T('tap to see', 'കാണാൻ തൊടുക')}</div></button>` : ''; } catch (er) { box.innerHTML = ''; }
+  };
+  window.__lcWatch = { pairs, judge };
+})();
+
 // ---------------- Pick list (owner, 19 Dec 2026) ----------------
 // From a sales order or a bill: the items to take from the shelves, with where each is kept (📍 from Stock count). One person is
 // assigned to pick, ANOTHER to check – never the same. Each ticks in the app (or on the printed sheet); "Picked by" and "Checked by",
@@ -3831,6 +3879,7 @@ nav button#nv-contacts,nav button#nv-prices{display:none!important}
     sec.innerHTML = `<div class="card" style="padding:4px 12px">
       ${row('cGo', 'su', T('Suppliers', 'സപ്ലയർമാർ'), (S.v || []).length + T(' · order days, brands, price lists', ' · ഓർഡർ ദിവസം, ബ്രാൻഡ്, വിലവിവരം'))}
       ${row('cGo', 'el', T('Customers and electricians', 'കസ്റ്റമർമാരും ഇലക്ട്രീഷ്യൻമാരും'), String((S.c || []).length))}
+      ${row('watch', '', T('📊 Business watch', '📊 ബിസിനസ് നിരീക്ഷണം'), T('Who is buying less or stopped – electricians and suppliers', 'ആരാണ് കുറഞ്ഞത് / നിർത്തിയത് – ഇലക്ട്രീഷ്യൻമാർ, സപ്ലയർമാർ'))}
       ${row('tab', 'prices', T('Price list', 'വിലവിവരം'), nPl)}
       ${row('moreShop', 'shop', T('My shop', 'എന്റെ ഷോപ്പ്'), T('Name, address, GST, logo, brands, colours', 'പേര്, വിലാസം, GST, ലോഗോ, ബ്രാൻഡ്, നിറം'))}
       ${row('moreShop', 'settings', T('Logins, settings and reports', 'ലോഗിൻ, സെറ്റിങ്സ്, റിപ്പോർട്ട്'), T('Staff and their rights, ads, reports', 'സ്റ്റാഫ്, റൈറ്റ്സ്, പരസ്യം, റിപ്പോർട്ട്'))}
