@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0800">
+<meta name="lo-build" content="20261219-0830">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3502,6 +3502,7 @@ const amtWords = n => {
   parts.forEach(([v, w]) => { if (n >= v) { out.push(three(Math.floor(n / v)) + ' ' + w); n %= v; } });
   if (n) out.push(three(n)); return out.join(' ');
 };
+function custAddrOf(name) { const n = String(name || '').trim().toLowerCase(); if (!n) return ''; const x = S.e.filter(y => y.custAddr && String(y.customer || '').trim().toLowerCase() === n).sort((a, b) => (b.received || 0) - (a.received || 0))[0]; return x ? x.custAddr : ''; }
 async function billPdf(e, k, opt) {
   const no = billNo(e, k), G = k === 'inv', items = e.items.filter(it => it.avail && it.price !== '');
   if (!items.length) { toast('Add rates first: no item has a rate'); return; }
@@ -3525,9 +3526,11 @@ async function billPdf(e, k, opt) {
   if (G && !shop.gstin) toast('Tip: add your GSTIN in Shop settings – it prints on the invoice');
   const note = [G ? 'Amount in words: Rupees ' + amtWords(grand) + ' Only' : '', k === 'est' ? 'This is an estimate, not a bill.' : '', opt.paid ? 'Paid: ' + opt.paid : '', shop.note].filter(Boolean).join('\n');
   await docPdf({ title: BILLS[k].t, no, date: opt.date || today(), gst: G, file: (k === 'inv' ? 'Invoice ' : k === 'cash' ? 'Cash bill ' : 'Estimate ') + no + ' ' + (e.customer || ''), note,
-    to: [e.customer && 'Bill to: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), G && opt.gstin && 'Customer GSTIN: ' + opt.gstin, e.site && 'Site: ' + e.site, G && opt.pos && 'Place of supply: ' + opt.pos].filter(Boolean),
+    to: [e.customer && 'Bill to: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), G && opt.addr && 'Address: ' + opt.addr, G && opt.gstin && 'Customer GSTIN: ' + opt.gstin, G && opt.dlv && opt.dlv.addr ? 'Deliver at: ' + opt.dlv.addr : e.site && 'Site: ' + e.site, G && opt.pos && 'Place of supply: ' + opt.pos,
+      G && opt.dlv && opt.dlv.veh && 'Vehicle: ' + opt.dlv.veh + (opt.dlv.drv ? ' · Driver: ' + opt.dlv.drv : '') + (opt.dlv.dph ? ' (' + opt.dlv.dph + ')' : ''), G && opt.dlv && opt.dlv.ewb && 'E-way bill: ' + opt.dlv.ewb].filter(Boolean),
     rows, totals: tot });
   if (G && opt.gstin) e.custGstin = opt.gstin;
+  if (G && grand > 50000 && !(opt.dlv && opt.dlv.ewb)) setTimeout(() => toast('Above ₹50,000: make the e-way bill before the vehicle leaves, then add its number to the invoice'), 1800);
   if (k !== 'est') e.status = 'confirmed';
   e.bills = (e.bills || []).filter(b => b.no !== no).concat([{ k, no, total: grand, at: Date.now() }]);
   save('e', e); renderEnq(); toast(BILLS[k].t.charAt(0) + BILLS[k].t.slice(1).toLowerCase() + ' ' + no + ' made');
@@ -3537,11 +3540,24 @@ A.bill = k => {
   const G = k === 'inv';
   accForm(G ? 'GST tax invoice' : k === 'cash' ? 'Cash bill' : 'Estimate', `<div class="mu">For <b>${esc(e.customer || 'customer')}</b>${e[BILLS[k].f] ? ' · ' + esc(e[BILLS[k].f]) : ''}. Rates and discount come from this list.</div>
     ${G ? `<label for="bl-g">Customer GSTIN (optional)</label><input id="bl-g" class="gst" maxlength="15" autocapitalize="characters" value="${esc(e.custGstin || '')}">
+    <label for="bl-ad">Customer full address <b style="color:#dc2626">*</b></label><textarea id="bl-ad" rows="3" placeholder="House / building, street, place, PIN">${esc(e.custAddr || custAddrOf(e.customer) || '')}</textarea>
+    <label for="bl-dl">Delivery location (if different)</label><input id="bl-dl" value="${esc((e.dlv || {}).addr || e.site || '')}" placeholder="Site name, place">
+    <div class="row" style="gap:6px;margin-top:6px"><input id="bl-map" style="flex:1" value="${esc((e.dlv || {}).map || '')}" placeholder="Google Maps link of the site (optional)"><a class="btn bo bs" style="flex:0 0 auto" target="_blank" rel="noopener" href="https://wa.me/${esc(e.phone ? '91' + ph10(e.phone) : '')}?text=${encodeURIComponent('Please send the site location on WhatsApp (📎 → Location) for the delivery. – ' + (shop.name || ''))}">Ask</a></div>
+    <label for="bl-veh">Vehicle number</label><input id="bl-veh" list="bl-vehs" autocapitalize="characters" value="${esc((e.dlv || {}).veh || (shop.vehs || [])[0] && shop.vehs[0].no || '')}" placeholder="KL 57 A 1234"><datalist id="bl-vehs">${(shop.vehs || []).map(v => `<option value="${esc(v.no)}">${esc([v.drv, v.ph].filter(Boolean).join(' '))}</option>`).join('')}</datalist>
+    <div class="g2"><div><label for="bl-drv">Driver</label><input id="bl-drv" value="${esc((e.dlv || {}).drv || (shop.vehs || [])[0] && shop.vehs[0].drv || '')}"></div><div><label for="bl-dph">Driver phone</label><input id="bl-dph" inputmode="tel" value="${esc((e.dlv || {}).dph || (shop.vehs || [])[0] && shop.vehs[0].ph || '')}"></div></div>
+    <label class="tick" style="margin-top:6px"><input type="checkbox" id="bl-vsave" checked> Keep this vehicle and driver as the default</label>
+    <label for="bl-ewb">E-way bill no. (needed when the goods in one vehicle to this customer are above ₹50,000)</label><input id="bl-ewb" inputmode="numeric" value="${esc((e.dlv || {}).ewb || '')}" placeholder="12 digits">
     <label for="bl-pos">Place of supply</label><input id="bl-pos" value="${esc(e.pos || 'Kerala')}">
     <label class="tick" style="margin-top:8px"><input type="checkbox" id="bl-ig"> Customer is in another state (IGST)</label>` : ''}
     ${k === 'cash' ? '<label for="bl-pd">Paid (optional)</label><input id="bl-pd" placeholder="e.g. Cash / UPI / ₹5,000 advance">' : ''}`, async () => {
     const opt = { gstin: G ? $('bl-g').value.trim().toUpperCase() : '', pos: G ? $('bl-pos').value.trim() : '', igst: G && $('bl-ig').checked, paid: k === 'cash' ? $('bl-pd').value.trim() : '' };
-    if (G) e.pos = opt.pos;
+    if (G) {
+      const ad = $('bl-ad').value.trim(); if (ad.length < 12 || !/\b\d{6}\b/.test(ad)) { toast('Add the customer\'s full address with the 6-digit PIN'); $('bl-ad').focus(); return false; }
+      e.custAddr = ad; e.pos = opt.pos;
+      e.dlv = Object.assign({}, e.dlv, { addr: $('bl-dl').value.trim(), map: $('bl-map').value.trim(), veh: $('bl-veh').value.trim().toUpperCase().replace(/\s+/g, ' '), drv: $('bl-drv').value.trim(), dph: ph10($('bl-dph').value) || $('bl-dph').value.trim(), ewb: $('bl-ewb').value.trim() });
+      if ($('bl-vsave').checked && e.dlv.veh) { shop.vehs = [{ no: e.dlv.veh, drv: e.dlv.drv, ph: e.dlv.dph }].concat((shop.vehs || []).filter(v => v.no !== e.dlv.veh)).slice(0, 8); putShop(); }
+      opt.addr = ad; opt.dlv = e.dlv;
+    }
     try { await billPdf(e, k, opt); } catch (er) { toast('Could not make the PDF'); }
     return true;
   }, 'Make PDF');
@@ -3669,7 +3685,15 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
     a5: '@page{size:A5;margin:8mm}' }[paper()] || '@page{size:A4;margin:10mm}');
   document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'pk-paper') { try { localStorage.setItem('lc_pk_paper', ev.target.value); } catch (er) { } toast('Print size: ' + ev.target.selectedOptions[0].text); } });
   const LONG = it => /\b(pipes?|conduits?|rods?|channels?|trays?|trunking|casing|pole|ladder|angles?)\b/i.test(String(it.name || '')) || /^lengths?$/i.test(String(it.unit || ''));
-  const bxOf = (P, x) => { const v = (P.bx || {})[x.i]; return v != null ? String(v) : LONG(x.it) ? 'L' : '1'; };
+  // a big piece that goes on its own (manhole cover, tank, drum, motor …) – counted as one piece each, never put in a box
+  const BIG = it => /\b(tanks?|manhole|covers?\s*frame|drums?|motors?|pumps?|geysers?|heaters?|inverters?|batter(y|ies)|panels?|db\s*box|distribution\s*board|ladders?|sinks?|commodes?|basins?|closets?|wash\s*basins?)\b/i.test(String(it.name || ''));
+  // pack kinds: B = box, G = bag (sack / ചാക്ക്), N = bundle, L = loose piece on its own
+  const PK = { B: ['Box', 'Boxes', 'nb'], G: ['Bag', 'Bags', 'ng'], N: ['Bundle', 'Bundles', 'nn'] };
+  const bxOf = (P, x) => { let v = (P.bx || {})[x.i]; if (v != null) { v = String(v); return /^\d+$/.test(v) ? 'B' + v : v; } return BIG(x.it) ? 'L' : LONG(x.it) ? 'N1' : 'B1'; };
+  const cnt = (P, L, k) => { const n = P[PK[k][2]]; if (n != null) return n; return L.some(x => bxOf(P, x)[0] === k) ? 1 : 0; };
+  const packSum = (P, L) => { const out = Object.keys(PK).map(k => { const n = cnt(P, L, k); return n ? n + ' ' + (n === 1 ? PK[k][0] : PK[k][1]) : ''; }).filter(Boolean);
+    const lp = L.filter(x => bxOf(P, x) === 'L').reduce((a, x) => a + (num(x.it.qty) || 1), 0); if (lp) out.push(lp + ' loose piece' + (lp === 1 ? '' : 's'));
+    const tot = Object.keys(PK).reduce((a, k) => a + cnt(P, L, k), 0) + lp; return { txt: out.join(' · '), tot }; };
   const locOf = it => { try { return typeof skLoc === 'function' ? skLoc(skKey(it)) : ''; } catch (er) { return ''; } };
   function pickHtml(e) {
     const P = e.pick; if (!P) return `<div class="card" id="pk-card"><div class="h">📦 Pick list</div><div class="mu">Make a pick list so the items are taken from the shelves and checked by a second person.</div><button class="btn bp bb" style="margin-top:8px" data-a="pkMake">Make pick list</button></div>`;
@@ -3679,11 +3703,12 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
       <div class="g2" style="margin-top:6px"><div><label style="margin-top:0" for="pk-picker">Pick by</label><select id="pk-picker" ${P.pickedAt ? 'disabled' : ''}><option value="">— choose —</option>${(TEAM || []).concat(P.picker && !(TEAM || []).includes(P.picker) ? [P.picker] : []).map(n => `<option ${n === P.picker ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
         <div><label style="margin-top:0" for="pk-checker">Check by (another person)</label><select id="pk-checker" ${P.checkedAt ? 'disabled' : ''}><option value="">— choose —</option>${(TEAM || []).concat(P.checker && !(TEAM || []).includes(P.checker) ? [P.checker] : []).filter(n => n !== P.picker).map(n => `<option ${n === P.checker ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div>
       <div class="mu" style="margin-top:6px">${P.pickedAt ? '✅ Picked by <b>' + esc(P.pickedBy || '') + '</b> · ' + esc(fmtTrk(P.pickedAt)) : 'Picked: ' + nP + ' of ' + L.length}${P.checkedAt ? ' · ✅ Checked by <b>' + esc(P.checkedBy || '') + '</b> · ' + esc(fmtTrk(P.checkedAt)) : P.pickedAt ? ' · Checked: ' + nC + ' of ' + L.length : ''}</div>
-      ${P.pickedAt ? `<div class="row" style="margin-top:8px;gap:8px"><label style="margin:0;flex:1">Boxes / packs</label><select id="pk-nbox" style="flex:0 0 90px" ${P.checkedAt ? 'disabled' : ''}>${[1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map(n => `<option ${n === (P.nb || 1) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : ''}
+      ${P.pickedAt ? `<div class="g3" style="margin-top:8px">${Object.keys(PK).map(k => `<div><label style="margin-top:0" for="pk-n${k}">${PK[k][1]}</label><select id="pk-n${k}" data-pkn="${k}" ${P.checkedAt ? 'disabled' : ''}>${[0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map(n => `<option ${n === cnt(P, L, k) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`).join('')}</div>
+      <div style="margin-top:8px;padding:8px;border-radius:8px;background:#fff7e6;font-weight:700">📦 ${esc(packSum(P, L).txt || 'Nothing packed yet')} <span class="mu" style="font-weight:400">= ${packSum(P, L).tot} pieces to load</span></div>` : ''}
       ${groups(L).map(g => `<div style="margin-top:8px;font-weight:800;font-size:13px;background:var(--bg2,#f3f4f6);padding:3px 8px;border-radius:6px">${esc(g.k)}${g.full && g.full.toUpperCase() !== g.k ? ' <span class="mu" style="font-weight:400">' + esc(g.full) + '</span>' : ''}</div>` + g.rows.map(({ it, i }) => { const loc = locOf(it); return `<div class="row" style="border-top:1px solid var(--line);padding:6px 0;gap:8px;align-items:center">
         <label style="flex:0 0 auto;margin:0" title="Picked"><input type="checkbox" data-pkp="${i}" ${(P.p || {})[i] ? 'checked' : ''} ${canPick ? '' : 'disabled'} style="width:22px;height:22px"></label>
         <div style="flex:1;min-width:0"><b style="font-size:15px">${esc(shortN(it))}</b> <b style="font-size:15px;color:var(--or)">× ${esc(it.qty)}</b> <span class="mu">${esc(it.unit || '')}${cqTxt(it) ? ' · ' + esc(cqTxt(it)) : ''}${loc ? ' · 📍 ' + esc(loc) : ''}</span></div>
-        ${P.pickedAt ? `<select data-pkb="${i}" style="flex:0 0 78px;padding:4px" title="Box / bundle" ${P.checkedAt ? 'disabled' : ''}>${Array.from({ length: P.nb || 1 }, (_, n) => [String(n + 1), 'B' + (n + 1)]).concat([['L', 'Bundle']]).map(([v, t]) => `<option value="${v}" ${bxOf(P, { it, i }) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${P.pickedAt ? `<select data-pkb="${i}" style="flex:0 0 96px;padding:4px" title="Box / bag / bundle" ${P.checkedAt ? 'disabled' : ''}>${Object.keys(PK).flatMap(k => Array.from({ length: Math.max(cnt(P, L, k), bxOf(P, { it, i })[0] === k ? 1 : 0) }, (_, n) => [k + (n + 1), PK[k][0] + ' ' + (n + 1)])).concat([['L', 'Loose / own']]).map(([v, t]) => `<option value="${v}" ${bxOf(P, { it, i }) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <label style="flex:0 0 auto;margin:0" title="Checked"><input type="checkbox" data-pkc="${i}" ${(P.c || {})[i] ? 'checked' : ''} ${canCheck ? '' : 'disabled'} style="width:22px;height:22px;accent-color:#16a34a"></label>` : ''}</div>`; }).join('')).join('')}
       ${P.pickedAt ? '<button class="btn bo bb" style="margin-top:8px" data-a="pkPack">🖨 Packing list (box-wise, to keep with the goods)</button>' : ''}
       ${canPick && !P.pickedAt ? `<button class="btn bp bb" style="margin-top:8px" data-a="pkDone" ${nP === L.length ? '' : 'disabled'}>✓ All picked – send for checking</button>` : ''}
@@ -3705,8 +3730,9 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
     if (t.id === 'pk-picker') { P.picker = t.value; if (P.checker === P.picker) P.checker = ''; putE(e); }
     else if (t.id === 'pk-checker') { if (t.value && t.value === P.picker) { toast('The checker must be another person'); t.value = ''; return; } P.checker = t.value; putE(e); }
     else if (t.dataset && t.dataset.pkp != null) { P.p = P.p || {}; if (t.checked) P.p[t.dataset.pkp] = me() || 1; else delete P.p[t.dataset.pkp]; putE(e); }
-    else if (t.id === 'pk-nbox') { P.nb = num(t.value) || 1; Object.keys(P.bx || {}).forEach(k => { if (P.bx[k] !== 'L' && P.bx[k] > P.nb) P.bx[k] = P.nb; }); putE(e); }
-    else if (t.dataset && t.dataset.pkb != null) { P.bx = P.bx || {}; P.bx[t.dataset.pkb] = t.value === 'L' ? 'L' : (num(t.value) || 1); save('e', e); }
+    else if (t.dataset && t.dataset.pkn) { const k = t.dataset.pkn, n = num(t.value); P[PK[k][2]] = n; const L = lines(e);
+      L.forEach(x => { const v = bxOf(P, x); if (v[0] === k && num(v.slice(1)) > n) { P.bx = P.bx || {}; P.bx[x.i] = n ? k + n : (k === 'B' ? 'L' : 'B1'); } }); putE(e); }
+    else if (t.dataset && t.dataset.pkb != null) { P.bx = P.bx || {}; P.bx[t.dataset.pkb] = t.value; putE(e); }
     else if (t.dataset && t.dataset.pkc != null) { P.c = P.c || {}; if (t.checked) P.c[t.dataset.pkc] = me() || 1; else delete P.c[t.dataset.pkc]; putE(e); }
   });
   A.pkDone = () => { const e = getEnq(openId); if (!e || !e.pick) return; const P = e.pick; if (!P.picker) { toast('Choose who picks it first'); return; } if (!P.checker) { toast('Choose who checks it first'); return; }
@@ -3723,16 +3749,21 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
       <div class="sig"><div>Picked by ${esc(P.pickedBy || '')} ${P.pickedAt ? esc(fmtTrk(P.pickedAt)) : ''}</div><div>Checked by ${esc(P.checkedBy || '')} ${P.checkedAt ? esc(fmtTrk(P.checkedAt)) : ''}</div></div>
       <script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
   // packing list: box by box, short names under the brand, to print and keep inside / on each box
-  A.pkPack = () => { const e = getEnq(openId); if (!e || !e.pick) return; const P = e.pick, L = lines(e), nb = P.nb || 1;
+  A.pkPack = () => { const e = getEnq(openId); if (!e || !e.pick) return; const P = e.pick, L = lines(e);
     const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print'); return; }
     const head = [e.quoteNo, (e.bills || []).map(b => b.no).join(', '), e.customer || e.from, e.site].filter(Boolean).join(' · ');
-    const loose = L.filter(x => bxOf(P, x) === 'L');
-    const boxes = Array.from({ length: nb }, (_, b) => L.filter(x => bxOf(P, x) === String(b + 1))).filter((B, b) => B.length || !loose.length || b === 0);
-    const tags = boxes.map((B, b) => 'BOX ' + (b + 1) + ' of ' + boxes.length).concat(loose.length ? ['BUNDLE / LOOSE (not in a box)'] : []), sets = boxes.concat(loose.length ? [loose] : []);
+    const tags = [], sets = [];
+    Object.keys(PK).forEach(k => { const n = cnt(P, L, k); for (let b = 1; b <= n; b++) { tags.push(PK[k][0].toUpperCase() + ' ' + b + ' of ' + n); sets.push(L.filter(x => bxOf(P, x) === k + b)); } });
+    const loose = L.filter(x => bxOf(P, x) === 'L'); if (loose.length) { tags.push('LOOSE – each piece goes on its own'); sets.push(loose); }
+    const ps = packSum(P, L), dl = e.dlv || {};
+    const summary = `<div class="bx"><h2>PACKING SUMMARY</h2><div>${esc(shop.name || '')}${head ? ' · ' + esc(head) : ''}</div>
+      <div style="font-size:16px;font-weight:800;margin:6px 0">${esc(ps.txt)} = ${ps.tot} pieces</div>
+      ${tags.map((t, b) => `<div class="r"><span>${esc(t)}</span><b>${sets[b].length} item${sets[b].length === 1 ? '' : 's'}</b></div>`).join('')}
+      ${[e.custAddr && 'Deliver to: ' + (e.customer || '') + ', ' + e.custAddr, (dl.addr || e.site) && 'Delivery location: ' + (dl.addr || e.site), dl.map && 'Map: ' + dl.map, dl.veh && 'Vehicle: ' + dl.veh + (dl.drv ? ' · Driver ' + dl.drv : '') + (dl.dph ? ' ' + dl.dph : '')].filter(Boolean).map(x => '<div class="ft" style="font-size:12px">' + esc(x) + '</div>').join('')}</div>`;
     w.document.write(`<!doctype html><title>Packing list ${esc(e.quoteNo || '')}</title><style>body{font:13px system-ui,sans-serif;margin:12px}.bx{border:2px solid #000;padding:8px;margin-bottom:12px;page-break-inside:avoid}h2{font-size:18px;margin:0 0 2px}.g{font-weight:800;background:#e5e5e5;padding:2px 6px;margin-top:6px}.r{display:flex;justify-content:space-between;border-bottom:1px dotted #999;padding:3px 6px}.r b{white-space:nowrap}.ft{font-size:11px;margin-top:6px;color:#333}@media print{.bx{page-break-after:always}.bx:last-child{page-break-after:auto}}${paperCss()}</style>
-      ${sets.map((B, b) => `<div class="bx"><h2>${esc(tags[b])}</h2><div>${esc(shop.name || '')}${head ? ' · ' + esc(head) : ''}</div>
+      ${summary}${sets.map((B, b) => `<div class="bx"><h2>${esc(tags[b])}</h2><div>${esc(shop.name || '')}${head ? ' · ' + esc(head) : ''}</div>
         ${B.length ? groups(B).map(g => `<div class="g">${esc(g.k)}${g.full && g.full.toUpperCase() !== g.k ? ' – ' + esc(g.full) : ''}</div>` + g.rows.map(({ it }) => `<div class="r"><span>${esc(shortN(it))}${cqTxt(it) ? ' <small>(' + esc(cqTxt(it)) + ')</small>' : ''}</span><b>${esc(it.qty)} ${esc(it.unit || '')}</b></div>`).join('')).join('') : '<div class="r">(empty)</div>'}
-        <div class="ft">${B.length} items · Picked by ${esc(P.pickedBy || P.picker || '')} · Checked by ${esc(P.checkedBy || P.checker || '________')} · ${esc(new Date().toLocaleDateString('en-IN'))}</div></div>`).join('')}
+        <div class="ft">${B.length} item${B.length === 1 ? '' : 's'} · Picked by ${esc(P.pickedBy || P.picker || '')} · Checked by ${esc(P.checkedBy || P.checker || '________')} · ${esc(new Date().toLocaleDateString('en-IN'))}</div></div>`).join('')}
       <script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
   // my pick lists on the home page: what is waiting for me to pick or check
   const _rs = renderStats; renderStats = function () {
