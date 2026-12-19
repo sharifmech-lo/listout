@@ -4838,13 +4838,40 @@ async function lcCheckLink() {
 }
 
 /* ---- connected status: ListOut users (sent lists here) and LO Vendors suppliers (sent LV1 quotes / invoices) in green ---- */
+const lvMl = () => (localStorage.getItem('lo_lang') || 'ml') === 'ml';
+// connected = the supplier's business is on ListOut Vendors (its code came from the app), or it already sent us documents app to app
+const lvConnected = v => !!(v && ((v.lv && String(v.lv)[0] !== 'F') || v.lc));
+// every shop: suppliers who joined ListOut Vendors are found by phone (at most every 6 hours) – the status changes by itself
+let lvStBusy = false;
+async function lvStatus(force) {
+  if (lvStBusy || !shop || !shop.code) return; const KEY = 'lc_lv_status_at'; if (!force && Date.now() - (+localStorage.getItem(KEY) || 0) < 6 * 3600000) return;
+  lvStBusy = true; localStorage.setItem(KEY, String(Date.now()));
+  try { const { F, db } = await lcFb(), byPh = new Map(); const take = d => { const x = d.data() || {}, ph = ph10(x.phone); if (ph && !byPh.has(ph)) byPh.set(ph, d.id); };
+    try { (await F.getDocs(F.query(F.collection(db, 'vdir'), F.limit(1000)))).docs.forEach(take); } catch (e) { }
+    try { (await F.getDocs(F.query(F.collection(db, 'shops'), F.where('kind', '==', 'vendor'), F.limit(1000)))).docs.forEach(take); } catch (e) { }
+    let n = 0; S.v.forEach(v => { const code = byPh.get(ph10(v.phone)); if (code && v.lv !== code && !(v.lv && String(v.lv)[0] !== 'F')) { v.lv = code; save('v', v); n++; } });
+    if (n) { toast(n + (lvMl() ? ' സപ്ലയർ ListOut Vendors-ൽ ചേർന്നു' : ' supplier' + (n > 1 ? 's' : '') + ' joined ListOut Vendors')); if (cSeg === 'su') renderContacts(); }
+  } catch (e) { } finally { lvStBusy = false; }
+}
 const lcGreen = t => `<span style="display:inline-block;background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:999px;font-size:11px;font-weight:800;padding:1px 8px;margin-left:6px;vertical-align:middle">● ${t}</span>`;
 const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:#64748b;border-radius:999px;font-size:11px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:middle">○ ${t}</span>`;
 { const _rl = readLV; readLV = function () { const r = _rl.apply(this, arguments); try { const v = r && r.o && getSup(r.o.sid); if (v) { v.lv = Date.now(); save('v', v); } } catch (e) { } return r; }; }
 { const _rc2 = renderContacts; renderContacts = function () {
   _rc2.apply(this, arguments);
   try {
-    if (cSeg === 'su') document.querySelectorAll('#c-list .card.eq[data-a="openSup"]').forEach(c => { const v = getSup(c.dataset.i), h = c.querySelector('.h'); if (v && h && !h.querySelector('.lc-st')) h.insertAdjacentHTML('beforeend', `<span class="lc-st">${v.lv ? lcGreen('Connected · LO Vendors') : lcGrey('Not connected')}</span>`); });
+    if (cSeg === 'su') {
+      // 19 Dec 2026 (owner): two groups – on ListOut Vendors (connected) and not yet; a supplier moves up by itself when they join the app
+      const cards = [...document.querySelectorAll('#c-list .card.eq[data-a="openSup"]')], on = [], off = [];
+      cards.forEach(c => { const v = getSup(c.dataset.i), h = c.querySelector('.h'); if (!v) return; const con = lvConnected(v);
+        if (h && !h.querySelector('.lc-st')) h.insertAdjacentHTML('beforeend', `<span class="lc-st">${con ? lcGreen('Connected · ListOut Vendors') : v.lv && String(v.lv)[0] === 'F' ? lcGrey('Form filled · not on the app yet') : lcGrey('Not connected')}</span>`);
+        (con ? on : off).push(c); });
+      const L = document.getElementById('c-list');
+      if (L && cards.length) { const hd = (t, n, col) => `<div class="mu" style="margin:10px 2px 4px;font-weight:800;color:${col}">${t} (${n})</div>`;
+        L.innerHTML = ''; L.insertAdjacentHTML('beforeend', hd('● ' + (lvMl() ? 'ListOut Vendors-ൽ ഉള്ളവർ' : 'On ListOut Vendors – connected'), on.length, '#166534')); on.forEach(c => L.appendChild(c));
+        if (!on.length) L.insertAdjacentHTML('beforeend', '<div class="mu" style="margin:0 2px 6px">' + (lvMl() ? 'ആരും ഇതുവരെ ഇല്ല.' : 'None yet.') + '</div>');
+        L.insertAdjacentHTML('beforeend', hd('○ ' + (lvMl() ? 'ഇതുവരെ ചേരാത്തവർ' : 'Not on ListOut Vendors yet'), off.length, '#64748b')); off.forEach(c => L.appendChild(c)); }
+      lvStatus();
+    }
     else document.querySelectorAll('#c-list .card.pros .biz-row .t b').forEach(b => { if (!b.querySelector('.lc-st')) b.insertAdjacentHTML('beforeend', `<span class="lc-st">${lcGreen('Connected')}</span>`); });
   } catch (e) { }
 }; }
