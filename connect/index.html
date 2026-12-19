@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0715">
+<meta name="lo-build" content="20261219-0730">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3635,6 +3635,78 @@ let skF = 'all', skQ = '', skOpen = null, skLines = [];
   const _tab = A.tab; A.tab = function (n) { _tab.apply(this, arguments); $('tab-stock').classList.toggle('on', n === 'stock'); $('nv-stock').classList.toggle('on', n === 'stock'); if (n === 'stock') renderStock(); };
   const _ra = renderAll; renderAll = function () { _ra.apply(this, arguments); if ($('tab-stock').classList.contains('on')) renderStock(); };
   const _ap = accPerms; accPerms = function () { _ap.apply(this, arguments); const b = $('nv-stock'); if (b) b.style.display = accCan('stock') ? '' : 'none'; };
+})();
+
+// ---------------- Pick list (owner, 19 Dec 2026) ----------------
+// From a sales order or a bill: the items to take from the shelves, with where each is kept (📍 from Stock count). One person is
+// assigned to pick, ANOTHER to check – never the same. Each ticks in the app (or on the printed sheet); "Picked by" and "Checked by",
+// with the time, are always kept on the list for every phone.
+(function () {
+  let TEAM = null;
+  async function team() {
+    if (TEAM) return TEAM;
+    try { if (typeof ACC === 'undefined' || !ACC || !ACC.code) return (TEAM = []); const { F, db } = await authMods();
+      const q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members')); TEAM = q.docs.map(d => d.data()).filter(m => m.active !== false).map(m => m.name).filter(Boolean).sort(); }
+    catch (e) { TEAM = []; }
+    return TEAM;
+  }
+  const me = () => (typeof ACC !== 'undefined' && ACC && ACC.name) || '';
+  const pickable = e => e && (enqKind(e) === 'order' || e.status === 'confirmed' || (e.bills || []).length);
+  const lines = e => e.items.map((it, i) => ({ it, i })).filter(x => x.it.avail && num(x.it.qty) > 0);
+  const locOf = it => { try { return typeof skLoc === 'function' ? skLoc(skKey(it)) : ''; } catch (er) { return ''; } };
+  function pickHtml(e) {
+    const P = e.pick; if (!P) return `<div class="card" id="pk-card"><div class="h">📦 Pick list</div><div class="mu">Make a pick list so the items are taken from the shelves and checked by a second person.</div><button class="btn bp bb" style="margin-top:8px" data-a="pkMake">Make pick list</button></div>`;
+    const L = lines(e), nP = L.filter(x => (P.p || {})[x.i]).length, nC = L.filter(x => (P.c || {})[x.i]).length, mine = me();
+    const canPick = !P.pickedAt && (!P.picker || P.picker === mine || !mine), canCheck = P.pickedAt && !P.checkedAt && (!P.checker || P.checker === mine || !mine) && mine !== P.pickedBy;
+    return `<div class="card" id="pk-card"><div class="row"><div class="h" style="flex:1;margin:0">📦 Pick list</div><button class="btn bo bs" style="flex:0 0 auto" data-a="pkPrint">🖨 Print</button></div>
+      <div class="g2" style="margin-top:6px"><div><label style="margin-top:0" for="pk-picker">Pick by</label><select id="pk-picker" ${P.pickedAt ? 'disabled' : ''}><option value="">— choose —</option>${(TEAM || []).concat(P.picker && !(TEAM || []).includes(P.picker) ? [P.picker] : []).map(n => `<option ${n === P.picker ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+        <div><label style="margin-top:0" for="pk-checker">Check by (another person)</label><select id="pk-checker" ${P.checkedAt ? 'disabled' : ''}><option value="">— choose —</option>${(TEAM || []).concat(P.checker && !(TEAM || []).includes(P.checker) ? [P.checker] : []).filter(n => n !== P.picker).map(n => `<option ${n === P.checker ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div>
+      <div class="mu" style="margin-top:6px">${P.pickedAt ? '✅ Picked by <b>' + esc(P.pickedBy || '') + '</b> · ' + esc(fmtTrk(P.pickedAt)) : 'Picked: ' + nP + ' of ' + L.length}${P.checkedAt ? ' · ✅ Checked by <b>' + esc(P.checkedBy || '') + '</b> · ' + esc(fmtTrk(P.checkedAt)) : P.pickedAt ? ' · Checked: ' + nC + ' of ' + L.length : ''}</div>
+      ${L.map(({ it, i }) => { const loc = locOf(it); return `<div class="row" style="border-top:1px solid var(--line);padding:7px 0;gap:8px">
+        <label style="flex:0 0 auto;margin:0" title="Picked"><input type="checkbox" data-pkp="${i}" ${(P.p || {})[i] ? 'checked' : ''} ${canPick ? '' : 'disabled'} style="width:22px;height:22px"></label>
+        <div style="flex:1;min-width:0"><b style="font-size:14px">${esc(liName(it))}</b><div class="mu">${esc(it.qty)} ${esc(it.unit || '')}${it.colour ? ' · ' + esc(it.colour) : ''}${loc ? ' · 📍 ' + esc(loc) : ''}</div></div>
+        ${P.pickedAt ? `<label style="flex:0 0 auto;margin:0" title="Checked"><input type="checkbox" data-pkc="${i}" ${(P.c || {})[i] ? 'checked' : ''} ${canCheck ? '' : 'disabled'} style="width:22px;height:22px;accent-color:#16a34a"></label>` : ''}</div>`; }).join('')}
+      ${canPick && !P.pickedAt ? `<button class="btn bp bb" style="margin-top:8px" data-a="pkDone" ${nP === L.length ? '' : 'disabled'}>✓ All picked – send for checking</button>` : ''}
+      ${canCheck ? `<button class="btn bg bb" style="margin-top:8px" data-a="pkChecked" ${nC === L.length ? '' : 'disabled'}>✓ All checked</button>` : ''}
+      ${P.pickedAt && !P.checkedAt && mine && mine === P.pickedBy ? '<div class="mu" style="margin-top:6px">The person who picked cannot check. ' + esc(P.checker || 'Another person') + ' checks it.</div>' : ''}</div>`;
+  }
+  const _re = renderEnq; renderEnq = function () {
+    _re.apply(this, arguments);
+    const e = getEnq(openId); if (!pickable(e)) return;
+    const body = $('ev-body'); if (!body) return;
+    const old = document.getElementById('pk-card'); if (old) old.remove();
+    const box = body.querySelector('#ehd-box'); (box || body.firstElementChild || body).insertAdjacentHTML('afterend', pickHtml(e));
+    if (!TEAM) team().then(() => { if (getEnq(openId) === e && e.pick) { const c = document.getElementById('pk-card'); if (c) c.outerHTML = pickHtml(e); } });
+  };
+  const putE = e => { save('e', e); renderEnq(); };
+  A.pkMake = () => { const e = getEnq(openId); if (!e) return; e.pick = { at: Date.now(), by: me(), picker: '', checker: '', p: {}, c: {} }; putE(e); };
+  document.addEventListener('change', ev => {
+    const t = ev.target, e = getEnq(openId); if (!e || !e.pick || !t) return; const P = e.pick;
+    if (t.id === 'pk-picker') { P.picker = t.value; if (P.checker === P.picker) P.checker = ''; putE(e); }
+    else if (t.id === 'pk-checker') { if (t.value && t.value === P.picker) { toast('The checker must be another person'); t.value = ''; return; } P.checker = t.value; putE(e); }
+    else if (t.dataset && t.dataset.pkp != null) { P.p = P.p || {}; if (t.checked) P.p[t.dataset.pkp] = me() || 1; else delete P.p[t.dataset.pkp]; putE(e); }
+    else if (t.dataset && t.dataset.pkc != null) { P.c = P.c || {}; if (t.checked) P.c[t.dataset.pkc] = me() || 1; else delete P.c[t.dataset.pkc]; putE(e); }
+  });
+  A.pkDone = () => { const e = getEnq(openId); if (!e || !e.pick) return; const P = e.pick; if (!P.picker) { toast('Choose who picks it first'); return; } if (!P.checker) { toast('Choose who checks it first'); return; }
+    P.pickedAt = nowLocal(); P.pickedBy = me() || P.picker || ''; putE(e); toast('Picked – ' + P.checker + ' checks it now'); };
+  A.pkChecked = () => { const e = getEnq(openId); if (!e || !e.pick) return; const P = e.pick; if (me() && me() === P.pickedBy) { toast('The person who picked cannot check'); return; }
+    P.checkedAt = nowLocal(); P.checkedBy = me() || P.checker || ''; putE(e); toast('Checked – ready to pack and send'); };
+  A.pkPrint = () => { const e = getEnq(openId); if (!e || !e.pick) return; const P = e.pick, L = lines(e);
+    const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print'); return; }
+    w.document.write(`<!doctype html><title>Pick list ${esc(e.quoteNo || '')}</title><style>body{font:14px system-ui,sans-serif;margin:18px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #999;padding:7px;text-align:left}th{background:#eee}.b{width:28px;text-align:center}.sig{display:flex;gap:30px;margin-top:28px}.sig div{flex:1;border-top:1px solid #000;padding-top:4px}</style>
+      <h1>${esc(shop.name || '')} – Pick list</h1><div>${esc([e.quoteNo, e.customer || e.from, e.site, new Date().toLocaleDateString('en-IN')].filter(Boolean).join(' · '))}</div>
+      <div>Pick by: <b>${esc(P.picker || '__________')}</b> &nbsp; Check by: <b>${esc(P.checker || '__________')}</b></div>
+      <table><tr><th>#</th><th>Item</th><th>Qty</th><th>Where</th><th class="b">Picked</th><th class="b">Checked</th></tr>
+      ${L.map(({ it, i }, n) => `<tr><td>${n + 1}</td><td>${esc(liName(it))}${it.colour ? ' · ' + esc(it.colour) : ''}</td><td>${esc(it.qty)} ${esc(it.unit || '')}</td><td>${esc(locOf(it))}</td><td class="b">${(P.p || {})[i] ? '✓' : '☐'}</td><td class="b">${(P.c || {})[i] ? '✓' : '☐'}</td></tr>`).join('')}</table>
+      <div class="sig"><div>Picked by ${esc(P.pickedBy || '')} ${P.pickedAt ? esc(fmtTrk(P.pickedAt)) : ''}</div><div>Checked by ${esc(P.checkedBy || '')} ${P.checkedAt ? esc(fmtTrk(P.checkedAt)) : ''}</div></div>
+      <script>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
+  // my pick lists on the home page: what is waiting for me to pick or check
+  const _rs = renderStats; renderStats = function () {
+    _rs.apply(this, arguments);
+    const mine = me(); let box = document.getElementById('pk-mine'); if (!box) { const st = $('stats'); if (!st) return; st.insertAdjacentHTML('afterend', '<div id="pk-mine"></div>'); box = document.getElementById('pk-mine'); }
+    const W = S.e.filter(e => e.pick && !e.pick.checkedAt && (!mine || (!e.pick.pickedAt ? e.pick.picker === mine : e.pick.checker === mine)));
+    box.innerHTML = W.length ? `<div class="card" style="border-left:5px solid var(--y)"><div class="h">📦 Pick lists for ${mine ? 'you' : 'the shop'} (${W.length})</div>${W.slice(0, 6).map(e => `<button class="sug" data-a="openEnq" data-i="${esc(e.id)}"><b>${esc(e.customer || e.from || 'List')}</b> · ${e.pick.pickedAt ? 'to check' : 'to pick'}${e.pick.picker ? ' · pick: ' + esc(e.pick.picker) : ''}${e.pick.checker ? ' · check: ' + esc(e.pick.checker) : ''}</button>`).join('')}</div>` : '';
+  };
 })();
 
 // ---------------- New phone layout (owner, 19 Dec 2026 – the "LO Connect mobile – new layout" design) ----------------
