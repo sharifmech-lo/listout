@@ -3879,11 +3879,8 @@ nav button#nv-contacts,nav button#nv-prices{display:none!important}
     sec.innerHTML = `<div class="card" style="padding:4px 12px">
       ${row('cGo', 'su', T('Suppliers', 'സപ്ലയർമാർ'), (S.v || []).length + T(' · order days, brands, price lists', ' · ഓർഡർ ദിവസം, ബ്രാൻഡ്, വിലവിവരം'))}
       ${row('cGo', 'el', T('Customers and electricians', 'കസ്റ്റമർമാരും ഇലക്ട്രീഷ്യൻമാരും'), String((S.c || []).length))}
-<<<<<<< HEAD
       ${window.LC_ERP_LINKED ? row('punch', '', T('📍 Attendance – punch in / out', '📍 ഹാജർ – പഞ്ച് ഇൻ / ഔട്ട്'), T('At the shop, with this phone\'s GPS', 'ഷോപ്പിൽ വെച്ച്, ഫോണിന്റെ GPS വഴി')) : ''}
-=======
       ${row('watch', '', T('📊 Business watch', '📊 ബിസിനസ് നിരീക്ഷണം'), T('Who is buying less or stopped – electricians and suppliers', 'ആരാണ് കുറഞ്ഞത് / നിർത്തിയത് – ഇലക്ട്രീഷ്യൻമാർ, സപ്ലയർമാർ'))}
->>>>>>> lc-watch
       ${row('tab', 'prices', T('Price list', 'വിലവിവരം'), nPl)}
       ${row('moreShop', 'shop', T('My shop', 'എന്റെ ഷോപ്പ്'), T('Name, address, GST, logo, brands, colours', 'പേര്, വിലാസം, GST, ലോഗോ, ബ്രാൻഡ്, നിറം'))}
       ${row('moreShop', 'settings', T('Logins, settings and reports', 'ലോഗിൻ, സെറ്റിങ്സ്, റിപ്പോർട്ട്'), T('Staff and their rights, ads, reports', 'സ്റ്റാഫ്, റൈറ്റ്സ്, പരസ്യം, റിപ്പോർട്ട്'))}
