@@ -7,10 +7,10 @@
 <title>ListOut Admin</title>
 <meta name="color-scheme" content="only light">
 <!-- always light, also when the phone is in dark mode (owner, 16 Dec 2026) -->
-<meta name="theme-color" content="#13213f">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="../icons/favicon-32.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/admin-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -26,12 +26,13 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
 .bp{background:var(--o);color:#fff}.bn{background:var(--n);color:#fff}.bg{background:#1f9d55;color:#fff}.bo{background:#fff;border-color:#c9d1e3;color:var(--ink)}.bx{background:#fff;border-color:#c9d1e3;color:var(--rd)}
 .btn:disabled{opacity:.5}
 .mu{color:var(--mu);font-size:13.5px}.red{color:var(--rd)}.grn{color:var(--gr)}
-header{background:var(--n);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:12px;box-shadow:inset 0 -4px 0 var(--o);position:sticky;top:0;z-index:5}
-header h1{font-size:20px;flex:1}header .s{font-size:12.5px;color:#c7d2ee}
+header{background:#fff;color:var(--ink);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);box-shadow:0 2px 10px rgba(19,33,63,.06);position:sticky;top:0;z-index:5}
+header .lg{width:46px;height:46px;border-radius:11px;flex:none;transform:scale(1.15)}header .tag{display:inline-block;vertical-align:middle;margin-left:6px;font:700 11px Inter,sans-serif;letter-spacing:.06em;background:#fff1e8;color:var(--o);padding:3px 8px;border-radius:99px}
+header h1{font-size:19px;flex:1;color:var(--n)}header .s{font-size:12.5px;color:var(--mu)}
 main{max-width:1180px;margin:0 auto;padding:12px 14px 40px}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}
 .tabs button{flex:none;min-height:40px;padding:6px 14px;border-radius:99px;border:1.5px solid #c9d1e3;background:#fff;font-weight:600;cursor:pointer}
-.tabs button.on{background:var(--n);border-color:var(--n);color:#fff}
+.tabs button.on{background:#fff1e8;border-color:var(--o);color:#c2410c}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:6px 0 12px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.stat span{display:block;font-size:12.5px;color:var(--mu)}.stat b{font-family:Outfit;font-size:26px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
@@ -47,13 +48,13 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 @media(min-width:760px){.modal{align-items:center}.sheet{border-radius:20px}}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #gate{max-width:420px;margin:40px auto;padding:0 16px}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--n);color:var(--y);padding:10px 16px;border-radius:12px;font-weight:600;z-index:40;display:none;max-width:90vw}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2937;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px 16px;border-radius:12px;font-weight:600;z-index:40;display:none;max-width:90vw}
 .err{color:var(--rd);font-size:13.5px;min-height:18px;margin-top:6px}
 @media(max-width:700px){table.stack thead{display:none}table.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.stack td{border:0;padding:2px 10px}table.stack td[data-l]::before{content:attr(data-l) ": ";color:var(--mu);font-size:12px}}
 </style>
 </head>
 <body>
-<header><div style="flex:1"><h1>ListOut Admin</h1><div class="s" id="h-sub">Access codes, vendors, shops and app users</div></div><button class="btn bo" id="b-out" hidden style="background:transparent;color:#fff;border-color:#ffffff55">Sign out</button></header>
+<header><img class="lg" src="../icons/icon-192.png" alt=""><div style="flex:1"><h1>ListOut<span class="tag">ADMIN</span></h1><div class="s" id="h-sub">Access codes, vendors, shops and app users</div></div><button class="btn bo" id="b-out" hidden>Sign out</button></header>
 
 <div id="gate" hidden>
  <div class="card">
