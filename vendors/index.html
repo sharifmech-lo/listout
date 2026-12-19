@@ -1038,6 +1038,15 @@ function shopSheet(s) {
   SH = x;
 }
 let SH = null;
+// messages with a shop (19 Dec 2026): rate requests and questions from its LO Connect, and our replies
+function shopMsgs(s) {
+  const M = Array.isArray(s.msgs) ? s.msgs : [];
+  if (!M.length && !s.lc) return '';
+  return `<div class="card"><h2 style="font-size:18px;margin:0 0 6px">💬 Messages</h2>
+    <div style="max-height:240px;overflow:auto">${M.slice(-30).map(m => `<div style="display:flex;justify-content:${m.me ? 'flex-end' : 'flex-start'};margin:4px 0"><div style="max-width:85%;padding:7px 10px;border-radius:12px;background:${m.me ? 'var(--line)' : 'var(--bg)'};border:1px solid var(--line)">${m.k === 'rate' ? '<b>💲 Rate request</b><br>' : m.k === 'info' ? '<b>❓ Details asked</b><br>' : ''}<span style="white-space:pre-wrap">${esc(m.t)}</span><div class="mu" style="font-size:11px">${esc(new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</div></div></div>`).join('') || '<div class="mu">No messages yet.</div>'}</div>
+    ${M.some(m => !m.me && m.k === 'rate') ? '<div class="mu" style="margin-top:6px">They asked for rates: send your price list from this shop (Send price list).</div>' : ''}
+    <textarea id="sm-t" rows="2" placeholder="Reply…" style="width:100%;margin-top:8px"></textarea><button class="btn bp" id="sm-send" style="width:100%;margin-top:6px">Send</button></div>`;
+}
 function shopView(s) {
   const r = get('routes', s.routeId), bal = shopBal(s.id), L = S.docs.filter(d => d.shopId === s.id).sort((a, b) => (b.date + b.no).localeCompare(a.date + a.no)).slice(0, 8);
   const b = sheet(s.name);
@@ -1047,7 +1056,19 @@ function shopView(s) {
    <div class="g3"><a class="btn bo" href="${esc(wa(s.phone, ''))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn bo" href="tel:${esc(ph10(s.phone))}">Call</a><a class="btn bo" href="${esc(mapUrl(s))}" target="_blank" rel="noopener">Map</a></div>
    <div class="g2" style="margin-top:8px">${can('invoices') ? `<button class="btn bp" data-a="newDoc" data-i="invoice" data-s="${s.id}">New invoice</button>` : ''}${can('quotes') ? `<button class="btn bo" data-a="newDoc" data-i="quote" data-s="${s.id}">Quotation</button>` : ''}${can('collect') ? `<button class="btn bo" data-a="newMoney" data-i="in" data-s="${s.id}">Collect</button>` : ''}${can('accounts') ? `<button class="btn bo" data-a="stmt" data-i="${s.id}">Statement</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="order:" data-s="${s.id}">Ask for order</button>` : ''}${can('products') ? `<button class="btn bo" data-a="shopRates" data-i="${s.id}">Special rates${s.rates && Object.keys(s.rates).length ? ' (' + Object.keys(s.rates).length + ')' : ''}</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="prices:" data-s="${s.id}">Send price list</button>` : ''}${can('shops') ? `<button class="btn bo" data-a="shopEdit" data-i="${s.id}">Edit shop</button>` : ''}</div>
    ${trkMe() ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="checkIn" data-i="${s.id}">📍 Check in – I am at this shop</button>` : ''}
+   ${shopMsgs(s)}
    <div class="sh"><h2 style="font-size:18px">Recent</h2></div>${L.length ? L.map(docRow).join('') : '<div class="mu">No orders or bills yet.</div>'}`;
+  if (s.unread) { s.unread = 0; put('shops', s); }
+  const mb = b.querySelector('#sm-send'); if (mb) mb.onclick = async () => {
+    const t = (b.querySelector('#sm-t').value || '').trim(); if (!t) return;
+    const m = { at: Date.now(), me: true, k: 'msg', t };
+    try {
+      const to = s.lc || (CLOUD ? await shopLc(s, true) : '');
+      if (to && CLOUD && FB) { await inboxSend(to, 'LT1:' + b64({ v: 1, k: 'msg', t, s: { c: CLOUD.code, n: biz.name || CLOUD.name || '', p: ph10(biz.phone || '') }, at: m.at })); m.via = 'app'; toast('Sent to their LO Connect'); }
+      else { window.open(wa(s.phone, t), '_blank'); m.via = 'wa'; }
+    } catch (e) { toast('Could not send – check the internet'); return; }
+    s.msgs = (Array.isArray(s.msgs) ? s.msgs : []).concat([m]).slice(-200); put('shops', s); shopView(s);
+  };
   // find the shop's LO Connect by its WhatsApp number, so the line above says the truth
   if (CLOUD && !s.lc) shopLc(s, true).then(lc => { const e = b.querySelector('#sv-lc'); if (e) e.textContent = lc ? 'On LO Connect online – orders, price lists and bills go straight to their app, and on WhatsApp' : 'Not on LO Connect online yet – everything goes on WhatsApp'; });
 }
@@ -2041,6 +2062,16 @@ function listenInbox() {
 function inboxIn(v) {
   const t = String(v.p || ''), who = v.fn || 'A shop';
   try {
+    if (/^LT1:/.test(t)) {   // 19 Dec 2026: a message from a shop (rate request, details asked, or any message)
+      const d = unb64(t.slice(4)), sd = d.s || {};
+      let sh = (sd.c && S.shops.find(x => x.lc === String(sd.c))) || (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+      if (!sh) sh = { id: uid(), name: sd.n || 'New shop', phone: ph10(sd.p), place: '', days: 30, added: today() };
+      if (sd.c) sh.lc = String(sd.c);
+      sh.msgs = (Array.isArray(sh.msgs) ? sh.msgs : []).concat([{ at: Date.now(), me: false, k: d.k || 'msg', t: String(d.t || '').slice(0, 2000) }]).slice(-200); sh.unread = (sh.unread || 0) + 1;
+      put('shops', sh); render();
+      vNotify(sh.name + (d.k === 'rate' ? ' asks for your latest rates – open the shop and send your price list' : d.k === 'info' ? ' asks for some details – open the shop to reply' : ': ' + String(d.t || '').slice(0, 80)));
+      return;
+    }
     if (/^LQ1:/.test(t)) { const sh = readLQ(t); render(); if (sh) vNotify(sh.name + ' asks for your price list – open the shop and tap Send price list'); return; }
     if (/^LP1:/.test(t)) { const r = readLP(t); if (!r) return; render(); if (!r.dup) vNotify(r.rfq ? 'Request for quotation ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – check your rates and stock, then send the quotation' : 'New order ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – open it and Accept & confirm'); }
     else if (/^LG1:/.test(t)) { const dn = readLG(t); render(); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; vNotify(who + ' received ' + dn.no + (sh ? ' – ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : ' in full') + '. Make the invoice.'); }
