@@ -944,6 +944,7 @@ function mg() { const e = q('#pe-mg'); if (!e) return; const c = num(val('pe-cos
 let D = null;
 function docSheet(d) {
   D = JSON.parse(JSON.stringify(d));
+  try { if (!D.no && D.pics === undefined && ld(PFX + 'pics_' + D.kind, false)) D.pics = true; } catch (e) { }
   const b = sheet((D.no || 'New ' + KN[D.kind].toLowerCase()));
   const shops = S.shops.slice().sort((a, b) => a.name.localeCompare(b.name));
   const locked = D.status === 'cancelled';
@@ -955,6 +956,7 @@ function docSheet(d) {
    <div id="de-lines"></div>
    ${locked ? '' : `<label for="de-q">Add item</label><input type="search" id="de-q" placeholder="Type name, size or brand" autocomplete="off"><div id="de-res"></div>`}
    <label for="de-note">Note</label><input id="de-note" value="${esc(D.note)}">
+   ${['quote', 'invoice', 'order'].includes(D.kind) ? `<label class="tick"><input type="checkbox" id="de-pic" ${D.pics ? 'checked' : ''}> 🖼 With pictures – code · picture · description · qty · rate · amount</label>` : ''}
    ${['quote', 'invoice'].includes(D.kind) ? `<label class="tick"><input type="checkbox" id="de-w" ${D.noW ? '' : 'checked'}> 🛡️ Show warranty on this ${D.kind === 'quote' ? 'quotation' : 'invoice (and the warranty card)'}</label>` : ''}
    <div id="de-tot"></div><div id="de-act"></div>`;
   linesR(); totR(); actR(); infoR(); optR();
@@ -963,6 +965,7 @@ function docSheet(d) {
     if (t.dataset.l != null) { const it = D.items[+t.dataset.l], f = t.dataset.f; it[f] = t.value; if (f === 'rate') it.auto = 0; if (f === 'qty') { const p = get('products', it.pid); if (p) { if (it.auto) { it.rate = priceFor(p, num(it.qty), D.date, D.shopId); const r = q(`[data-l="${t.dataset.l}"][data-f="rate"]`); if (r) r.value = it.rate; } it.free = freeFor(p, num(it.qty)); const fr = q(`[data-l="${t.dataset.l}"][data-f="free"]`); if (fr) fr.value = it.free || ''; } } const a = q('#la-' + t.dataset.l); if (a) a.textContent = rs(lineAmt(it)); totR(); return; }
     if (t.id === 'de-q') resR(t.value);
     if (t.id === 'de-note') D.note = t.value;
+    if (t.id === 'de-pic') { if (t.checked) D.pics = true; else delete D.pics; try { sv(PFX + 'pics_' + D.kind, !!t.checked); } catch (e) { } }
     if (t.id === 'de-w') { if (t.checked) delete D.noW; else D.noW = true; }
   });
   b.addEventListener('change', ev => { const t = ev.target; if (t.id === 'de-shop') { D.shopId = t.value; D.items.forEach(it => { const p = get('products', it.pid); if (p && it.auto) it.rate = priceFor(p, num(it.qty), D.date, D.shopId); }); linesR(); infoR(); totR(); } if (t.id === 'de-date') D.date = t.value; if (t.id === 'de-bt') { D.bt = t.value; linesR(); totR(); optR(); } if (t.id === 'de-sd') D.sd = t.checked; if (t.id === 'de-sb') D.sb = t.checked; });
@@ -1264,7 +1267,7 @@ function printDoc(x) {
   const E = isEst(x);
   el.innerHTML = `<div class="ph"><div>${E ? '' : `<h1>${esc(biz.name)}</h1><div>${esc([biz.address || biz.place, biz.phone, biz.gstin ? 'GSTIN ' + biz.gstin : ''].filter(Boolean).join(' · '))}</div>`}</div><div style="text-align:right"><h2>${esc(docTitle(x).toUpperCase())}</h2><div>${esc(x.no)} · ${esc(fmtD(x.date))}</div>${x.poNo ? `<div>Your order ${esc(x.poNo)}</div>` : ''}</div></div>
    ${x.kind === 'invoice' && docGt(x) === 'comp' ? `<p style="font-weight:600">${esc(COMP_NOTE)}</p>` : ''}${showSd(x) ? `<p><b>To: ${esc(s.name || '')}</b><br>${esc([s.address || s.place, s.phone, s.gstin ? 'GSTIN ' + s.gstin : ''].filter(Boolean).join(' · '))}</p>` : ''}
-   <table><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th>${dn ? '' : `<th class="n">Rate</th><th class="n">${G ? 'GST' : 'Disc'}</th><th class="n">Amount</th>`}</tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}${num(it.free) ? ` (+${num(it.free)} free)` : ''}</td><td>${esc(it.hsn || '')}</td><td class="n">${dn ? num(it.qty) + num(it.free) : num(it.qty)} ${esc(it.unit || '')}</td>${dn ? '' : `<td class="n">${money(it.rate)}</td><td class="n">${G ? num(it.gst) + '%' : num(it.disc) ? num(it.disc) + '%' : ''}</td><td class="n">${money(lineAmt(it))}</td>`}</tr>`).join('')}</table>
+   ${x.pics && !dn ? `<table><tr><th>#</th><th>Code</th><th>Picture</th><th>Description</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td><b>${esc(pCode(it))}</b></td><td>${IMG[it.pid] ? `<img src="${esc(IMG[it.pid])}" alt="" style="width:80px;height:80px;object-fit:contain">` : ''}</td><td><b>${esc(pDesc(it))}</b><div style="font-size:11px;color:#64748b">${esc([it.brand, it.hsn ? 'HSN ' + it.hsn : '', num(it.free) ? '+' + num(it.free) + ' free' : ''].filter(Boolean).join(' · '))}</div></td><td class="n">${num(it.qty)} ${esc(it.unit || '')}</td><td class="n">${money(it.rate)}${G ? `<div style="font-size:11px;color:#64748b">GST ${num(it.gst)}%</div>` : num(it.disc) ? `<div style="font-size:11px;color:#64748b">${num(it.disc)}% off</div>` : ''}</td><td class="n"><b>${money(lineAmt(it))}</b></td></tr>`).join('')}</table>` : `<table><tr><th>#</th><th>Item</th><th>HSN</th><th class="n">Qty</th>${dn ? '' : `<th class="n">Rate</th><th class="n">${G ? 'GST' : 'Disc'}</th><th class="n">Amount</th>`}</tr>${x.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}${num(it.free) ? ` (+${num(it.free)} free)` : ''}</td><td>${esc(it.hsn || '')}</td><td class="n">${dn ? num(it.qty) + num(it.free) : num(it.qty)} ${esc(it.unit || '')}</td>${dn ? '' : `<td class="n">${money(it.rate)}</td><td class="n">${G ? num(it.gst) + '%' : num(it.disc) ? num(it.disc) + '%' : ''}</td><td class="n">${money(lineAmt(it))}</td>`}</tr>`).join('')}</table>`}
    ${dn ? '<p style="margin-top:30px">Received the above goods in good condition.<br><br>Signature: ____________________</p>' : `<table class="tt">${G ? `<tr><td>Amount</td><td class="n">${money(t.sub)}</td></tr>${t.inter ? `<tr><td>IGST</td><td class="n">${money(t.tax)}</td></tr>` : `<tr><td>CGST</td><td class="n">${money(t.tax / 2)}</td></tr><tr><td>SGST</td><td class="n">${money(t.tax / 2)}</td></tr>`}` : ''}${t.round ? `<tr><td>Round off</td><td class="n">${money(t.round)}</td></tr>` : ''}<tr><th>Total ₹</th><th class="n">${money(t.tot)}</th></tr>${showBal(x) ? balRows(x).map(([a, v], i) => `<tr>${i === 2 ? `<th>${a} ₹</th><th class="n">${money(v)}</th>` : `<td>${a}</td><td class="n">${money(v)}</td>`}</tr>`).join('') : ''}</table>`}
    ${x.note ? `<p>Note: ${esc(x.note)}</p>` : ''}${(() => { const W = warrDocLines(x); return W.length ? `<p style="margin-top:8px"><b>Warranty</b></p><ul style="margin:2px 0 6px 18px;padding:0;font-size:12px">${W.map(l => `<li>${esc(l)}</li>`).join('')}</ul><p style="font-size:11px;color:#555">${esc(wNote())}</p>` : ''; })()}${E ? '<p>This is an estimate, not a tax invoice.</p>' : `${biz.upi && x.kind === 'invoice' ? `<p>UPI: ${esc(biz.upi)}</p>` : ''}<p class="tm">${esc(biz.terms || '')}</p><p style="text-align:right;margin-top:40px">For ${esc(biz.name)}</p>`}`;
   el.insertAdjacentHTML('beforeend', `<p style="text-align:center;font-size:10px;color:#777;margin-top:24px">${esc(PBY)}</p>`);
@@ -1318,6 +1321,24 @@ function pdfHead(d, title, right, plain) {
 }
 function pdfFoot(d) { const n = d.getNumberOfPages(); for (let i = 1; i <= n; i++) { d.setPage(i); d.setFont('helvetica', 'normal'); d.setFontSize(7.5); d.setTextColor(120, 128, 150); d.text(PBY + (n > 1 ? '   ·   page ' + i + ' of ' + n : ''), 105, 292, { align: 'center' }); } d.setTextColor(20, 26, 46); }
 async function savePdf(d, name) { try { pdfFoot(d); await saveBlob(name, d.output('blob')); } catch (e) { toast('The PDF was not saved'); } }
+// owner, 19 Dec 2026: quotations with pictures (sanitary fittings, bath accessories…): Code · Picture · Description · Qty · Rate · Amount
+const pCode = it => { const p = get('products', it.pid) || {}; return String(p.code || it.code || ''); };
+const pDesc = it => [it.name, it.size].filter(Boolean).join(' ');
+function picJpeg(src) { return new Promise(res => { if (!src) return res(null); const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'), z = 320; c.width = z; c.height = z; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, z, z); const k = Math.min(z / im.width, z / im.height), w = im.width * k, h = im.height * k; g.drawImage(im, (z - w) / 2, (z - h) / 2, w, h); res(c.toDataURL('image/jpeg', .85)); } catch (e) { res(null); } }; im.onerror = () => res(null); im.src = src; }); }
+async function picRows(d, x, y, G, hdr) {
+  const P = await Promise.all(x.items.map(it => picJpeg(IMG[it.pid])));
+  x.items.forEach((it, i) => {
+    d.setFontSize(9.5); const nm = d.splitTextToSize(pDesc(it), 62); const sub = [it.brand, it.hsn ? 'HSN ' + it.hsn : '', num(it.free) ? '+' + num(it.free) + ' free' : ''].filter(Boolean).join('  ·  ');
+    const h = Math.max(23, nm.length * 4.4 + (sub ? 5 : 0) + 6); if (y + h > 272) { d.addPage(); y = 20; y = hdr(y); }
+    if (i % 2) { d.setFillColor(248, 250, 252); d.rect(10, y - 4, 190, h, 'F'); }
+    d.setTextColor(20, 26, 46); d.text(String(i + 1), 12, y + 1); d.setFont('helvetica', 'bold'); d.text(d.splitTextToSize(pCode(it), 18), 18, y + 1); d.setFont('helvetica', 'normal');
+    if (P[i]) d.addImage(P[i], 'JPEG', 38, y - 3.5, 20, 20); else { d.setDrawColor(203, 213, 225); d.rect(38, y - 3.5, 20, 20); d.setFontSize(7); d.setTextColor(148, 163, 184); d.text('no picture', 49, y + 9, { align: 'center' }); d.setTextColor(20, 26, 46); d.setFontSize(9.5); }
+    d.setFont('helvetica', 'bold'); d.text(nm, 64, y + 1); d.setFont('helvetica', 'normal'); if (sub) { d.setFontSize(8); d.setTextColor(100, 116, 139); d.text(sub, 64, y + 1 + nm.length * 4.4 + 0.5); d.setTextColor(20, 26, 46); d.setFontSize(9.5); }
+    d.text(num(it.qty) + ' ' + (it.unit || ''), 132, y + 1); d.text(money(it.rate), 166, y + 1, { align: 'right' }); if (G || num(it.disc)) { d.setFontSize(7.5); d.setTextColor(100, 116, 139); d.text(G ? 'GST ' + num(it.gst) + '%' : num(it.disc) + '% off', 166, y + 5, { align: 'right' }); d.setTextColor(20, 26, 46); d.setFontSize(9.5); }
+    d.setFont('helvetica', 'bold'); d.text(money(lineAmt(it)), 198, y + 1, { align: 'right' }); d.setFont('helvetica', 'normal');
+    d.setDrawColor(226, 232, 240); d.line(10, y - 4 + h, 200, y - 4 + h); y += h; });
+  d.setFontSize(9); return y;
+}
 async function docPdf(x) {
   const J = await pdfLib(), d = new J({ unit: 'mm', format: 'a4' }), s = get('shops', x.shopId) || {}, t = totals(x), G = !!t.tax;
   pdfHead(d, docTitle(x).toUpperCase(), x.no + '  ·  ' + fmtD(x.date), isEst(x));
@@ -1327,9 +1348,10 @@ async function docPdf(x) {
   if (x.kind === 'invoice' && docGt(x) === 'comp') { y += 5; d.setFont('helvetica', 'bold'); d.text(COMP_NOTE, 12, y); d.setFont('helvetica', 'normal'); }
   y += 8; const cols = [[12, '#'], [20, 'Item'], [108, 'HSN'], [126, 'Qty'], [146, 'Rate'], [166, G ? 'GST' : 'Disc'], [198, 'Amount']];
   const hdr = () => { d.setFillColor(234, 240, 255); d.rect(10, y - 4.5, 190, 7, 'F'); d.setFont('helvetica', 'bold'); cols.forEach((c, i) => d.text(c[1], c[0], y, i >= 3 ? { align: i === 6 ? 'right' : 'left' } : undefined)); d.setFont('helvetica', 'normal'); y += 7; };
-  hdr();
-  x.items.forEach((it, i) => { const nm = d.splitTextToSize([it.name, it.size, it.brand].filter(Boolean).join(' ') + (num(it.free) ? '  (+' + num(it.free) + ' free)' : ''), 84); if (y + nm.length * 4.2 > 270) { d.addPage(); y = 20; hdr(); } d.text(String(i + 1), 12, y); d.text(nm, 20, y); d.text(String(it.hsn || ''), 108, y); d.text(num(it.qty) + ' ' + (it.unit || ''), 126, y); d.text(money(it.rate), 146, y); d.text(G ? num(it.gst) + '%' : (num(it.disc) ? num(it.disc) + '%' : ''), 166, y); d.text(money(lineAmt(it)), 198, y, { align: 'right' }); y += nm.length * 4.2 + 2; });
-  y += 2; d.line(120, y, 200, y); y += 5;
+  if (x.pics && x.kind !== 'dn') { const ph = yy => { d.setFillColor(234, 240, 255); d.rect(10, yy - 4.5, 190, 7, 'F'); d.setFont('helvetica', 'bold'); d.setFontSize(9); [[12, '#'], [18, 'Code'], [38, 'Picture'], [64, 'Description'], [132, 'Qty']].forEach(c => d.text(c[1], c[0], yy)); d.text('Rate', 166, yy, { align: 'right' }); d.text('Amount', 198, yy, { align: 'right' }); d.setFont('helvetica', 'normal'); return yy + 7; }; y = await picRows(d, x, ph(y), G, ph); }
+  else { hdr();
+  x.items.forEach((it, i) => { const nm = d.splitTextToSize([it.name, it.size, it.brand].filter(Boolean).join(' ') + (num(it.free) ? '  (+' + num(it.free) + ' free)' : ''), 84); if (y + nm.length * 4.2 > 270) { d.addPage(); y = 20; hdr(); } d.text(String(i + 1), 12, y); d.text(nm, 20, y); d.text(String(it.hsn || ''), 108, y); d.text(num(it.qty) + ' ' + (it.unit || ''), 126, y); d.text(money(it.rate), 146, y); d.text(G ? num(it.gst) + '%' : (num(it.disc) ? num(it.disc) + '%' : ''), 166, y); d.text(money(lineAmt(it)), 198, y, { align: 'right' }); y += nm.length * 4.2 + 2; }); }
+  if (y > 250) { d.addPage(); y = 20; } y += 2; d.line(120, y, 200, y); y += 5;
   const tl = (a, b, bold) => { d.setFont('helvetica', bold ? 'bold' : 'normal'); d.text(a, 140, y); d.text(b, 198, y, { align: 'right' }); y += 5.5; };
   if (G) { tl('Amount', money(t.sub)); if (t.inter) tl('IGST', money(t.tax)); else { tl('CGST', money(t.tax / 2)); tl('SGST', money(t.tax / 2)); } }
   if (t.round) tl('Round off', money(t.round)); d.setFontSize(11); tl('Total Rs.', money(t.tot), 1); d.setFontSize(9); d.setFont('helvetica', 'normal');
@@ -2515,7 +2537,7 @@ Object.assign(A, {
  pwRowDel(i) { pwRead(); P.warr.splice(+i, 1); pwDraw(); },
  pwBook() { pwRead(); const n = val('pe-brand') || (P && P.brand); if (!n) { toast('Type the brand first'); return; } warrBook(n, val('pe-model') || ''); }
 });
-window._lvWarr = { S: () => S, A, warrOf, wPer, warrBook };   // for checks from the console
+window._lvWarr = { IMG, bz: o => Object.assign(biz, o), docPdf: x => docPdf(x), printDoc: x => printDoc(x), S: () => S, A, warrOf, wPer, warrBook };   // for checks from the console
 /* ---------- warranty card / certificate (owner, 19 Dec 2026) ----------
    From a saved invoice: a warranty certificate in the customer's name (the shop, or the shop's own customer), with the invoice number and
    date, the seller's details, each product's warranty (period, how – replacement / on-site / repair, most days, valid till) and who to
@@ -2704,7 +2726,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v49';
+const APPV = 'v50';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
