@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-0830">
+<meta name="lo-build" content="20261219-0900">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3503,8 +3503,11 @@ const amtWords = n => {
   if (n) out.push(three(n)); return out.join(' ');
 };
 function custAddrOf(name) { const n = String(name || '').trim().toLowerCase(); if (!n) return ''; const x = S.e.filter(y => y.custAddr && String(y.customer || '').trim().toLowerCase() === n).sort((a, b) => (b.received || 0) - (a.received || 0))[0]; return x ? x.custAddr : ''; }
+document.addEventListener('change', ev => { const t = ev.target; if (!t || !t.dataset || t.dataset.sp2 == null) return; const all = [...document.querySelectorAll('[data-sp2]')];
+  const two = all.filter(x => x.checked).reduce((a, x) => a + num(x.dataset.amt), 0), one = all.filter(x => !x.checked).reduce((a, x) => a + num(x.dataset.amt), 0);
+  const o = document.getElementById('bl-spt'); if (o) o.textContent = 'Bill 1: ' + rs(one) + '  ·  Bill 2: ' + rs(two) + ' (before discount)'; });
 async function billPdf(e, k, opt) {
-  const no = billNo(e, k), G = k === 'inv', items = e.items.filter(it => it.avail && it.price !== '');
+  const no = opt.no || billNo(e, k), G = k === 'inv', items = e.items.filter((it, ix) => it.avail && it.price !== '' && (!opt.only || opt.only.includes(ix)));
   if (!items.length) { toast('Add rates first: no item has a rate'); return; }
   let sub = 0; items.forEach(it => { sub += num(it.price) * num(it.qty); });
   const df = discFrac(e, sub), incl = shop.gstMode !== 'add', tot = [];   // rates are final prices incl. GST (SincA selling price + GST), so the invoice takes GST out of them, never adds it on top
@@ -3532,7 +3535,8 @@ async function billPdf(e, k, opt) {
   if (G && opt.gstin) e.custGstin = opt.gstin;
   if (G && grand > 50000 && !(opt.dlv && opt.dlv.ewb)) setTimeout(() => toast('Above ₹50,000: make the e-way bill before the vehicle leaves, then add its number to the invoice'), 1800);
   if (k !== 'est') e.status = 'confirmed';
-  e.bills = (e.bills || []).filter(b => b.no !== no).concat([{ k, no, total: grand, at: Date.now() }]);
+  e.bills = (e.bills || []).filter(b => b.no !== no).concat([{ k, no, total: grand, at: Date.now(), ...(opt.only ? { part: opt.part, dl: opt.dlv && opt.dlv.addr || '' } : {}) }]);
+  if (opt.only) { save('e', e); return { no, grand }; }
   save('e', e); renderEnq(); toast(BILLS[k].t.charAt(0) + BILLS[k].t.slice(1).toLowerCase() + ' ' + no + ' made');
 }
 A.bill = k => {
@@ -3547,6 +3551,16 @@ A.bill = k => {
     <div class="g2"><div><label for="bl-drv">Driver</label><input id="bl-drv" value="${esc((e.dlv || {}).drv || (shop.vehs || [])[0] && shop.vehs[0].drv || '')}"></div><div><label for="bl-dph">Driver phone</label><input id="bl-dph" inputmode="tel" value="${esc((e.dlv || {}).dph || (shop.vehs || [])[0] && shop.vehs[0].ph || '')}"></div></div>
     <label class="tick" style="margin-top:6px"><input type="checkbox" id="bl-vsave" checked> Keep this vehicle and driver as the default</label>
     <label for="bl-ewb">E-way bill no. (needed when the goods in one vehicle to this customer are above ₹50,000)</label><input id="bl-ewb" inputmode="numeric" value="${esc((e.dlv || {}).ewb || '')}" placeholder="12 digits">
+    <label class="tick" style="margin-top:10px"><input type="checkbox" id="bl-sp" onchange="document.getElementById('bl-spb').style.display=this.checked?'':'none'"> Two delivery locations – make 2 bills</label>
+    <div id="bl-spb" style="display:none;border:1px dashed var(--line);border-radius:10px;padding:8px;margin-top:6px">
+      <div class="mu">Tick the items that go to the 2nd location. The rest stay on bill 1.</div>
+      ${e.items.map((it, ix) => it.avail && it.price !== '' ? `<label class="tick" style="margin:4px 0"><input type="checkbox" data-sp2="${ix}" data-amt="${num(it.price) * num(it.qty)}"> ${esc(liName(it))} × ${esc(it.qty)} <span class="mu">${esc(rs(num(it.price) * num(it.qty)))}</span></label>` : '').join('')}
+      <div id="bl-spt" class="mu" style="font-weight:700;margin-top:6px"></div>
+      <label for="bl-dl2">2nd delivery location <b style="color:#dc2626">*</b></label><input id="bl-dl2" value="${esc((e.dlv2 || {}).addr || '')}" placeholder="Site name, place, PIN">
+      <input id="bl-map2" style="margin-top:6px" value="${esc((e.dlv2 || {}).map || '')}" placeholder="Google Maps link (optional)">
+      <label for="bl-veh2">Vehicle for the 2nd location</label><input id="bl-veh2" list="bl-vehs" autocapitalize="characters" value="${esc((e.dlv2 || {}).veh || '')}" placeholder="same as above if empty">
+      <label for="bl-ewb2">E-way bill no. for bill 2 (if needed)</label><input id="bl-ewb2" inputmode="numeric" value="${esc((e.dlv2 || {}).ewb || '')}">
+    </div>
     <label for="bl-pos">Place of supply</label><input id="bl-pos" value="${esc(e.pos || 'Kerala')}">
     <label class="tick" style="margin-top:8px"><input type="checkbox" id="bl-ig"> Customer is in another state (IGST)</label>` : ''}
     ${k === 'cash' ? '<label for="bl-pd">Paid (optional)</label><input id="bl-pd" placeholder="e.g. Cash / UPI / ₹5,000 advance">' : ''}`, async () => {
@@ -3557,6 +3571,23 @@ A.bill = k => {
       e.dlv = Object.assign({}, e.dlv, { addr: $('bl-dl').value.trim(), map: $('bl-map').value.trim(), veh: $('bl-veh').value.trim().toUpperCase().replace(/\s+/g, ' '), drv: $('bl-drv').value.trim(), dph: ph10($('bl-dph').value) || $('bl-dph').value.trim(), ewb: $('bl-ewb').value.trim() });
       if ($('bl-vsave').checked && e.dlv.veh) { shop.vehs = [{ no: e.dlv.veh, drv: e.dlv.drv, ph: e.dlv.dph }].concat((shop.vehs || []).filter(v => v.no !== e.dlv.veh)).slice(0, 8); putShop(); }
       opt.addr = ad; opt.dlv = e.dlv;
+      if ($('bl-sp').checked) {
+        const two = [...document.querySelectorAll('[data-sp2]:checked')].map(x => +x.dataset.sp2), all = e.items.map((it, ix) => ix).filter(ix => e.items[ix].avail && e.items[ix].price !== ''), one = all.filter(ix => !two.includes(ix));
+        const d2 = $('bl-dl2').value.trim();
+        if (!two.length || !one.length) { toast('Tick some items (not all) for the 2nd location'); return false; }
+        if (!d2 || d2.toLowerCase() === (e.dlv.addr || '').toLowerCase()) { toast('Add the 2nd delivery location – it must be another place'); $('bl-dl2').focus(); return false; }
+        if (!e.dlv.addr) { toast('Add the 1st delivery location too'); $('bl-dl').focus(); return false; }
+        e.dlv2 = { addr: d2, map: $('bl-map2').value.trim(), veh: $('bl-veh2').value.trim().toUpperCase().replace(/\s+/g, ' ') || e.dlv.veh, drv: $('bl-veh2').value.trim() ? '' : e.dlv.drv, dph: $('bl-veh2').value.trim() ? '' : e.dlv.dph, ewb: $('bl-ewb2').value.trim() };
+        const b = BILLS[k]; billNo(e, k); if (!e[b.f + '2']) { e[b.f + '2'] = (shop[b.p] || b.d) + '-' + pad4(shop[b.n] || 1); shop[b.n] = (shop[b.n] || 1) + 1; putShop(); }
+        try {
+          const r1 = await billPdf(e, k, Object.assign({}, opt, { only: one, part: 1 }));
+          const r2 = await billPdf(e, k, Object.assign({}, opt, { only: two, part: 2, no: e[b.f + '2'], dlv: e.dlv2 }));
+          renderEnq(); toast('2 invoices made: ' + [r1, r2].filter(Boolean).map(r => r.no + ' ' + rs(r.grand)).join(' · '));
+          const big = [[r1, e.dlv], [r2, e.dlv2]].filter(([r, d]) => r && r.grand > 50000 && !d.ewb);
+          if (big.length || (r1 && r2 && e.dlv2.veh && e.dlv2.veh === e.dlv.veh && r1.grand + r2.grand > 50000 && !(e.dlv.ewb && e.dlv2.ewb))) setTimeout(() => toast('E-way bill: needed for a bill above ₹50,000, and when both bills go to this customer in the same vehicle above ₹50,000 together'), 2200);
+        } catch (er) { toast('Could not make the PDF'); }
+        return true;
+      }
     }
     try { await billPdf(e, k, opt); } catch (er) { toast('Could not make the PDF'); }
     return true;
