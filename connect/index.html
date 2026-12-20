@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261220-2140">
+<meta name="lo-build" content="20261221-0215">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1202,18 +1202,22 @@ async function quotePdf(e) {
   if (c.disc) { tot.push(['Subtotal', c.sub]); tot.push(['Discount ' + e.disc + '%', -c.disc]); }
   if (G) tot.push(['GST', c.tax]);
   tot.push(['Total (Rs.)' + (shop.gstMode === 'incl' ? ' incl. GST' : ''), c.total, 1]);
-  await docPdf({ title: 'QUOTATION', no: e.quoteNo, date: today(), gst: G, file: 'Quotation ' + e.quoteNo + ' ' + (e.customer || ''), note: noteFor(e, G),
+  await docPdf({ title: 'QUOTATION', no: e.quoteNo, date: today(), gst: G, file: lxName('Quotation', e.quoteNo, e.project, e.site, e.customer, e.from), note: noteFor(e, G),
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
     rows: e.items.map(it => ({ d: liNameC(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: gstOf(it), amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
 }
 async function poPdf(o) {
   const v = getSup(o.sid) || {}, tot = poTotal(o);
-  await docPdf({ title: 'PURCHASE ORDER', no: o.no, date: fmtD(o.orderDate), gst: false, file: 'Order ' + o.no + ' ' + (v.name || ''), note: [o.note && 'Note: ' + o.note, 'Deliver to: ' + [shop.name, shop.address || shop.place, shop.phone].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
+  await docPdf({ title: 'PURCHASE ORDER', no: o.no, date: fmtD(o.orderDate), gst: false, file: lxName('Purchase order', o.no, v.name), note: [o.note && 'Note: ' + o.note, 'Deliver to: ' + [shop.name, shop.address || shop.place, shop.phone].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
     to: [v.name && 'To: ' + v.name + (v.person ? ' (' + v.person + ')' : ''), v.phone && 'Ph: ' + v.phone, o.expDate && 'Delivery needed by: ' + fmtD(o.expDate)].filter(Boolean),
     rows: o.items.map(it => ({ d: liNameC(it), qty: qtyTxt(it), rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot ? [['Approx. total (Rs.)', tot, 1]] : [] });
   if (o.status === 'draft') { o.status = 'sent'; save('o', o); } renderPo();
 }
+// 21 Dec 2026 (owner): every document starts with "ListOut", then what it is (RFQ, Quotation, Order …) and its number,
+// then the project / site or the customer – e.g. "ListOut - Quotation Q-0042 - Karassery house"
+function lxName(type, no, ...who) { const w = who.map(x => String(x || '').trim()).find(Boolean) || ''; return ['ListOut', [type, no].filter(Boolean).join(' '), w].filter(Boolean).join(' - ').replace(/[^\w .-]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+window.lxName = lxName;
 async function saveFile(name, blob) {
   if (DL) { try { await DL.save({ filename: name, data: blob }); toast('Saved ' + name); return; } catch (err) { if (err && /declin|cancel/i.test(err.code || err.message || '')) { toast('Not saved'); return; } } }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Downloading ' + name); } catch (err) { toast('Could not save the file here'); }
@@ -1839,7 +1843,7 @@ quotePdf = async function (e) {
   ensureQNo(e); const c = calc(e), ord = enqKind(e) === 'order', tot = [];
   if (c.disc) { tot.push(['Total', c.sub]); tot.push([discLabel(e), -c.disc]); }
   tot.push(['Net Total (Rs.)', c.total, 1]);
-  await docPdf({ title: ord ? 'ORDER CONFIRMATION' : 'QUOTATION', no: e.quoteNo, date: today(), gst: false, file: (ord ? 'Order ' : 'Quotation ') + e.quoteNo + ' ' + (e.customer || ''), note: noteFor(e, false),
+  await docPdf({ title: ord ? 'ORDER CONFIRMATION' : 'QUOTATION', no: e.quoteNo, date: today(), gst: false, file: lxName(ord ? 'Order' : 'Quotation', e.quoteNo, e.project, e.site, e.customer, e.from), note: noteFor(e, false),
     to: [e.customer && 'To: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), e.site && 'Site: ' + e.site, e.from && 'Through: ' + e.from + (e.fromPhone || e.fromCall ? ' (' + phTxt(e.fromPhone, e.fromCall) + ')' : '')].filter(Boolean),
     rows: e.items.map(it => ({ d: liNameC(it), qty: qtyTxt(it), mute: !it.avail, label: !it.avail ? 'Not in stock' : it.price === '' ? 'To confirm' : '', rate: it.price, gst: '', amt: it.price === '' ? '' : num(it.price) * num(it.qty) })), totals: tot });
   if (e.status === 'new') e.status = 'quoted'; save('e', e); renderEnq();
@@ -3543,7 +3547,7 @@ async function billPdf(e, k, opt) {
   tot.push(['Grand Total (Rs.)', grand, 1]);
   if (G && !shop.gstin) toast('Tip: add your GSTIN in Shop settings – it prints on the invoice');
   const note = [G ? 'Amount in words: Rupees ' + amtWords(grand) + ' Only' : '', k === 'est' ? 'This is an estimate, not a bill.' : '', opt.paid ? 'Paid: ' + opt.paid : '', shop.note].filter(Boolean).join('\n');
-  await docPdf({ title: BILLS[k].t, no, date: opt.date || today(), gst: G, file: (k === 'inv' ? 'Invoice ' : k === 'cash' ? 'Cash bill ' : 'Estimate ') + no + ' ' + (e.customer || ''), note,
+  await docPdf({ title: BILLS[k].t, no, date: opt.date || today(), gst: G, file: lxName(k === 'inv' ? 'Invoice' : k === 'cash' ? 'Cash bill' : 'Estimate', no, e.project, e.site, e.customer, e.from), note,
     to: [e.customer && 'Bill to: ' + e.customer + (e.phone || e.custCall ? ' (' + phTxt(e.phone, e.custCall) + ')' : ''), G && opt.addr && 'Address: ' + opt.addr, G && opt.gstin && 'Customer GSTIN: ' + opt.gstin, G && opt.dlv && opt.dlv.addr ? 'Deliver at: ' + opt.dlv.addr : e.site && 'Site: ' + e.site, G && opt.pos && 'Place of supply: ' + opt.pos,
       G && opt.dlv && opt.dlv.veh && 'Vehicle: ' + opt.dlv.veh + (opt.dlv.drv ? ' · Driver: ' + opt.dlv.drv : '') + (opt.dlv.dph ? ' (' + opt.dlv.dph + ')' : ''), G && opt.dlv && opt.dlv.ewb && 'E-way bill: ' + opt.dlv.ewb].filter(Boolean),
     rows, totals: tot });
@@ -5995,7 +5999,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   let grabPdf = null;
   { const _sf0 = saveFile; saveFile = async function (name, blob) { if (grabPdf) { grabPdf.name = name; grabPdf.blob = blob; return; } return _sf0.apply(this, arguments); }; }
   async function quoteFile(e) {   // the quotation as the shop's chosen file: image (default) or PDF
-    const pages = await quotePages(e), base = ((enqKind(e) === 'order' ? 'Sales order ' : 'Quotation ') + (e.quoteNo || '') + ' ' + (e.customer || e.from || '')).replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim();
+    const pages = await quotePages(e), base = lxName(enqKind(e) === 'order' ? 'Sales order' : 'Quotation', e.quoteNo, e.project, e.site, e.customer, e.from);
     if (waFmt() === 'pdf') { const blob = await pagesPdf(pages); return { blob, name: base + '.pdf', type: 'application/pdf', files: [new File([blob], base + '.pdf', { type: 'application/pdf' })] }; }
     const blobs = await Promise.all(pages.map(pg => new Promise(r => pg.toBlob(r, 'image/png'))));
     const files = blobs.map((b, i) => new File([b], base + (blobs.length > 1 ? ' page ' + (i + 1) : '') + '.png', { type: 'image/png' }));
@@ -6012,7 +6016,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         const url = wa(ph, ''); if (tab) tab.location = url; else window.open(url, '_blank', 'noopener');
         toast(copied ? 'Quotation image copied – paste it in the WhatsApp chat (Ctrl+V)' : 'Quotation ' + (qf.type === 'image/png' ? 'image' : 'PDF') + ' saved – attach it in the WhatsApp chat (📎)');
       }
-      try { writeQuoteLink(e); markQuoted(e); renderEnq(); } catch (er) { }
+      try { if (e.lxBy && e.rq !== e.qid) { e.qw = false; e._appSend = 1; try { writeQuoteLink(e); } finally { delete e._appSend; } e.lxSent = Date.now(); } else writeQuoteLink(e); markQuoted(e); renderEnq(); } catch (er) { }   // 21 Dec 2026: WhatsApp and the ListOut app together
       return true;
     } catch (er) { if (tab) tab.close(); toast('Could not make the quotation image'); return false; }
   }
