@@ -299,7 +299,7 @@ function draw() {
       <div class="stat"><span>Asking to be contacted</span><b>${(D.pmLeads || []).filter(l => !l.till || l.till >= new Date().toISOString().slice(0, 10)).length}</b></div></div>
      <div class="card"><b>By type</b><div class="mu">${Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, n]) => esc(TN[k] || k) + ' ' + n).join(' · ') || '–'}</div>
       <b style="display:block;margin-top:8px">By place</b><div class="mu">${Object.entries(places).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, n]) => esc(k) + ' ' + n).join(' · ') || '–'}</div></div>
-     <div class="card"><div class="row" style="gap:8px;align-items:center"><b style="flex:1">⭐ PRO · Lifetime Free Members</b><button class="btn bp" data-a="pmGrant">＋ Add a number</button></div>
+     <div class="card"><div class="row" style="gap:8px;align-items:center"><b style="flex:1">⭐ PRO · Lifetime Free Members</b><button class="btn bo" data-a="pmReset">🔑 Reset a password</button><button class="btn bp" data-a="pmGrant">＋ Add a number</button></div>
       <div class="mu" style="margin:4px 0 8px">These logins never pay for ProMan. If the person changes their number, use “Move to new number”.</div>
       ${(D.pmGr || []).filter(g => !g.off).map(g => `<div class="row" style="gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0"><span style="flex:1"><span style="background:linear-gradient(90deg,#f7c948,#f59e0b);color:#3b2a00;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700">⭐ PRO · Lifetime Free Member</span><br><b>${esc(g.name || '')}</b> · ${esc(String(g.id).slice(2))}<br><span class="mu">${esc(g.note || '')}${g.since ? ' · since ' + esc(when(g.since)) : ''}${g.from ? ' · moved from ' + esc(String(g.from).slice(2)) : ''}</span></span><button class="btn bo" data-a="pmGrantMove" data-i="${esc(g.id)}">Move to new number</button><button class="btn bo" data-a="pmGrantOff" data-i="${esc(g.id)}">Remove</button></div>`).join('') || '<div class="mu">None yet.</div>'}</div>
      ${search}
@@ -704,6 +704,20 @@ function rtPick() {
     .sort((a, b) => String(a.next || '9').localeCompare(String(b.next || '9'))).slice(0, 60);
 }
 Object.assign(A, {
+  // ProMan password reset (20 Dec 2026): only after the person asked from the WhatsApp of that same number. The reset Worker sets a temporary password.
+  async pmReset() {
+    let url = (D.support && D.support.resetUrl) || '';
+    if (!url) { url = (prompt('Address of the reset Worker (https://proman-reset.<account>.workers.dev) – asked once') || '').trim(); if (!/^https:\/\//.test(url)) return;
+      try { await F.setDoc(F.doc(db, 'cfg', 'support'), { resetUrl: url }, { merge: true }); D.support = { ...(D.support || {}), resetUrl: url }; } catch (e) { toast('Not saved: ' + (e.code || e.message)); return; } }
+    const ph = (prompt('ProMan mobile number to reset (10 digits)') || '').replace(/\D/g, '').slice(-10); if (ph.length !== 10) return;
+    if (!confirm('Did the WhatsApp request come FROM ' + ph + ' itself?\nReset only then – otherwise someone else could take the account.')) return;
+    try { const tok = await auth.currentUser.getIdToken();
+      const r = await fetch(url.replace(/\/+$/, '') + '/reset', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: ph, domain: 'phone.proman.app' }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.password) { toast('Not reset: ' + (j.msg || r.status)); return; }
+      const msg = 'ProMan: your temporary password is ' + j.password + '\nLog in with your number ' + ph + ' and this password, then set your own: My properties → 🔑 Change my password.\nhttps://sharifmech-lo.github.io/proman/\n\nProMan: നിങ്ങളുടെ താൽക്കാലിക പാസ്‌വേഡ് ' + j.password + '. ലോഗിൻ ചെയ്ത ശേഷം "പാസ്‌വേഡ് മാറ്റുക" വഴി പുതിയത് ഇടുക.';
+      if (confirm('New temporary password for ' + ph + ': ' + j.password + '\n\nOpen WhatsApp to send it to ' + ph + '?')) window.open('https://wa.me/91' + ph + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    } catch (e) { toast('Not reset: ' + (e.message || e)); }
+  },
   async pmGrant() { const ph = (prompt('Mobile number of the ProMan login (10 digits)') || '').replace(/\D/g, '').slice(-10); if (ph.length !== 10) return;
     const name = prompt('Name (for you)') || ''; const note = prompt('Note (why free)', 'Pro Lifetime Free Member – owner’s decision') || '';
     try { await F.setDoc(F.doc(db, 'promanGrants', '91' + ph), { plan: 'life', name, note, since: Date.now(), by: 'admin' }); toast('Saved – ' + ph + ' is a Pro Lifetime Free Member'); await load(); draw(); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
