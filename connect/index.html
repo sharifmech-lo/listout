@@ -1118,8 +1118,9 @@ function readLV(t) {
   (d.i || []).forEach(r => {
     const row = { name: r[0], size: r[1] || '', brand: r[2] || '', qty: num(r[3]), unit: normUnit(r[4]) };
     let it = (r[6] && o.items.find(x => x.vid === r[6])) || o.items.find(x => x.name.toLowerCase() === String(row.name).toLowerCase() && nsz(x.size) === nsz(row.size));
-    if (!it) { it = Object.assign(row, { price: '', recv: '' }); o.items.push(it); }
+    if (!it) { it = Object.assign(row, { price: '', recv: '' }); if (d.k === 'quote' && o.rate) it.qx = 1; o.items.push(it); }
     if (r[6]) it.vid = r[6];
+    if (d.k === 'quote') { it.qb = r[2] || ''; it.qq = num(r[3]); it.ns = r[5] === null ? 1 : 0; }   // for ⚖️ Compare supplier rates
     if (r[5] != null && r[5] !== '') it.price = num(r[5]);
     if (r[7] != null && r[7] !== '') it.gst = num(r[7]);
     if (r[8]) it.hsn = String(r[8]);
@@ -8199,6 +8200,98 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
   box.insertAdjacentHTML('afterbegin', `<div class="card"><div class="h">🔎 Rate check with ${esc(v.name)}</div><div class="mu">${n ? n + ' items of ' + esc(v.brands) + ' – names and our cost (not selling price), so they can tell us a rate that changed.' : 'Add their brands above to see their items here.'}${v.ckSent ? ' Last sent ' + esc(new Date(v.ckSent).toLocaleDateString('en-IN')) + '.' : ''}</div>
   ${n ? `<div class="g2" style="margin-top:8px"><button class="btn bp" data-a="lcVendCheck" data-i="${esc(v.id)}">Send on WhatsApp</button><button class="btn bo" data-a="lcVendCsv" data-i="${esc(v.id)}">Excel / CSV file</button></div>` : ''}</div>`); } } catch (er) { } return r; }; }
 
+/* ===== ⚖️ Compare supplier rates (owner, 20 Dec 2026): the same rate request to several suppliers, and their rates
+   line by line – one column per supplier, lowest in green, what differs from what we asked, 100 % match. ===== */
+(function () {
+ const K = it => [it.name, it.size].map(x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
+ const NB = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+ const grp = o => o.cmp || o.rfqOf || null;
+ const groups = () => { const G = new Map(); S.o.filter(o => o.rate && grp(o)).forEach(o => { const k = grp(o); G.set(k, (G.get(k) || []).concat(o)); }); return [...G.entries()].filter(([, L]) => L.length >= 2); };
+ function cell(a, it, o) {
+  if (!it) return { st: 'none' };
+  if (it.ns) return { st: 'nostock' };
+  if (it.price === '' || it.price == null) return { st: o.quoted ? 'norate' : 'wait' };
+  const d = [];
+  if (it.qb && a.brand && NB(it.qb) !== NB(a.brand)) d.push('Brand: ' + it.qb);
+  if (it.qq && num(it.qq) !== num(a.qty)) d.push('Qty: ' + it.qq + ' ' + (it.unit || ''));
+  return { st: d.length ? 'diff' : 'ok', rate: num(it.price), amt: num(it.price) * num(a.qty), d };
+ }
+ function show(L) {
+  // what we asked: every line in these requests (supplier's extra lines apart)
+  const ASK = [], seen = new Set(); L.forEach(o => o.items.filter(it => !it.qx).forEach(it => { const k = K(it); if (!seen.has(k)) { seen.add(k); ASK.push({ k, name: it.name, size: it.size || '', brand: bOf(it) || it.brand || '', qty: num(it.qty), unit: it.unit || 'Nos' }); } }));
+  const cols = L.map(o => { const v = getSup(o.sid) || {}, C = ASK.map(a => cell(a, o.items.find(it => !it.qx && K(it) === a.k), o));
+   const n = { ok: 0, diff: 0, nostock: 0, norate: 0, wait: 0, none: 0 }; C.forEach(x => n[x.st]++);
+   return { o, v, C, n, tot: C.reduce((s1, x) => s1 + (x.amt || 0), 0), full: n.ok === ASK.length && ASK.length > 0, extra: o.items.filter(it => it.qx) }; });
+  const low = ASK.map((a, k) => Math.min(...cols.map(c => c.C[k].st === 'ok' ? c.C[k].rate : Infinity)));
+  const mix = ASK.reduce((s1, a, k) => s1 + (isFinite(low[k]) ? low[k] * a.qty : 0), 0);
+  const order = cols.map((c, i) => i).sort((x, y) => (cols[y].full - cols[x].full) || (cols[y].n.ok - cols[x].n.ok) || (cols[x].tot - cols[y].tot));
+  const best = cols.filter(c => c.full).sort((x, y) => x.tot - y.tot)[0];
+  let only = false;
+  const w = document.createElement('div'); w.className = 'modal open'; w.id = 'lc-cmp';
+  const td = (x, k) => x.st === 'none' ? '<td class="c" style="background:#f1f5f9;color:#64748b">not asked</td>' : x.st === 'nostock' ? '<td class="c" style="background:#f1f5f9;color:#64748b">Not in stock</td>'
+   : x.st === 'wait' ? '<td class="c" style="background:#fefce8;color:#854d0e">Waiting for rate</td>' : x.st === 'norate' ? '<td class="c" style="background:#fef2f2;color:#b91c1c">No rate given</td>'
+   : `<td class="c" style="background:${x.st === 'diff' ? '#fff7ed' : x.rate === low[k] ? '#dcfce7' : '#fff'}"><b style="${x.st === 'ok' && x.rate === low[k] ? 'color:#15803d' : ''}">${esc(rs(x.amt))}</b><div class="mu" style="font-size:11px">${esc(rs(x.rate))} × ${esc(ASK[k].qty)}</div>${x.st === 'diff' ? `<div style="font-size:11px;color:#c2410c;font-weight:700">≠ ${x.d.map(esc).join('<br>≠ ')}</div>` : '<div style="font-size:11px;color:#15803d">✓ as asked</div>'}</td>`;
+  function draw() {
+   const rows = ASK.map((a, k) => k).filter(k => !only || cols.some(c => c.C[k].st !== 'ok'));
+   w.querySelector('.sheet').innerHTML = `<div class="row" style="align-items:center"><div class="ttl" style="flex:1;margin:0">⚖️ Compare supplier rates</div><button class="btn bo bs" style="flex:0 0 auto" data-x="0">Close</button></div>
+    <div class="mu" style="margin:4px 0 8px">${ASK.length} items · ${L.length} suppliers</div>
+    <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px">${order.map(i => { const c = cols[i]; return `<div style="min-width:150px;flex:1;border:2px solid ${c.full ? '#16a34a' : '#e2e8f0'};background:${c.full ? '#f0fdf4' : '#fff'};border-radius:14px;padding:10px"><b>${esc(c.v.name || 'Supplier')}</b><div class="mu">${esc(c.o.no)}</div><div style="font-size:18px;font-weight:900;margin-top:4px">${esc(rs(c.tot))}</div><div style="font-size:12px">${c.full ? '<b style="color:#15803d">✅ 100% match</b>' : `<b>${c.n.ok}/${ASK.length}</b> as asked`}</div><div class="mu" style="font-size:11.5px">${[c.n.diff && c.n.diff + ' different', c.n.nostock && c.n.nostock + ' not in stock', c.n.wait && c.n.wait + ' waiting', c.n.norate && c.n.norate + ' no rate', c.n.none && c.n.none + ' not asked', c.extra.length && c.extra.length + ' extra'].filter(Boolean).join(' · ') || 'Every line as asked'}</div>${c.o.quoted ? `<button class="btn bp bs" style="margin-top:8px;width:100%" data-ord="${esc(c.o.id)}">Order from ${esc((c.v.name || '').split(' ')[0] || 'this one')}</button>` : ''}</div>`; }).join('')}</div>
+    <div class="mu" style="background:#f8fafc;border-radius:12px;padding:8px 10px;margin:8px 0;line-height:1.5">${best ? `✅ Lowest with every line as asked: <b>${esc(best.v.name)} – ${esc(rs(best.tot))}</b><br>` : '⚠️ No supplier matches every line yet.<br>'}🟢 Lowest rate for the line, as asked · 🟠 not what we asked. Each line at its lowest: <b>${esc(rs(mix))}</b></div>
+    <button class="btn bo bs" data-only style="margin-bottom:8px">${only ? '☑' : '☐'} Show only lines with a difference</button>
+    <div style="overflow:auto;max-height:48vh;border:1px solid #e2e8f0;border-radius:12px"><table style="border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:${160 + L.length * 130}px;width:100%">
+     <thead><tr><th class="h s">Asked</th>${order.map(i => `<th class="h">${esc(cols[i].v.name || 'Supplier')}${cols[i].full ? '<div style="color:#86efac;font-size:11px">✅ 100% match</div>' : ''}</th>`).join('')}</tr></thead>
+     <tbody>${rows.map(k => `<tr><td class="c s"><b>${k + 1}. ${esc(ASK[k].name)}</b><div class="mu" style="font-size:11px">${esc([ASK[k].brand, ASK[k].size, ASK[k].qty + ' ' + ASK[k].unit].filter(Boolean).join(' · '))}</div></td>${order.map(i => td(cols[i].C[k], k)).join('')}</tr>`).join('')}
+      <tr><td class="c s"><b>Total</b></td>${order.map(i => `<td class="c"><b>${esc(rs(cols[i].tot))}</b></td>`).join('')}</tr>
+      ${cols.some(c => c.extra.length) ? `<tr><td class="c s">Extra lines from the supplier</td>${order.map(i => `<td class="c" style="font-size:11px">${cols[i].extra.map(it => esc(it.name) + (it.price !== '' ? ' ' + esc(rs(it.price)) : '')).join('<br>') || '–'}</td>`).join('')}</tr>` : ''}</tbody></table></div>`;
+  }
+  w.innerHTML = '<style>#lc-cmp .h{position:sticky;top:0;background:#13204a;color:#fff;padding:8px;text-align:left;z-index:2}#lc-cmp .h.s{left:0;z-index:3}#lc-cmp .c{padding:7px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top}#lc-cmp .c.s{position:sticky;left:0;background:#fff;z-index:1;min-width:150px;max-width:170px;border-right:1px solid #e2e8f0}</style><div class="sheet" style="max-height:92vh;overflow:auto;max-width:980px;width:100%"></div>';
+  w.addEventListener('click', e => {
+   if (e.target === w || (e.target.closest && e.target.closest('[data-x="0"]'))) return w.remove();
+   if (e.target.closest && e.target.closest('[data-only]')) { only = !only; return draw(); }
+   const b = e.target.closest && e.target.closest('[data-ord]'); if (b) { w.remove(); A.lcRfqOrder(b.dataset.ord); }
+  });
+  document.body.appendChild(w); draw();
+ }
+ // ask the same rates from more suppliers
+ function askMore(o) {
+  const w = document.createElement('div'); w.className = 'modal open';
+  const others = S.v.filter(v => v.id !== o.sid && !S.o.some(x => x.rate && grp(x) === (grp(o) || o.id) && x.sid === v.id)).sort((a, b) => String(a.name).localeCompare(b.name));
+  w.innerHTML = `<div class="sheet" style="max-height:88vh;overflow:auto"><div class="ttl">📨 Ask the same rates from other suppliers</div><div class="mu">${o.items.filter(it => !it.qx).length} items of ${esc(o.no)} go to each supplier you tick as a rate request.</div>
+   <input type="search" data-q placeholder="Search supplier" style="margin:8px 0" autocomplete="off"><div data-l>${others.map(v => `<label style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed #e2e8f0" data-n="${esc(String(v.name + ' ' + (v.place || '') + ' ' + (v.brands || '')).toLowerCase())}"><input type="checkbox" value="${esc(v.id)}" style="width:auto"><span style="flex:1"><b>${esc(v.name)}</b> <span class="mu">${esc(v.place || '')}${v.lc ? ' · on ListOut Vendors' : ''}</span></span></label>`).join('') || '<div class="empty">No other suppliers – add them in Contacts.</div>'}</div>
+   <div class="g2" style="margin-top:10px"><button class="btn bo" data-x="0">Cancel</button><button class="btn bp" data-x="go">Send rate requests</button></div></div>`;
+  w.querySelector('[data-q]').oninput = e => { const q = e.target.value.toLowerCase(); w.querySelectorAll('[data-n]').forEach(l => { l.style.display = l.dataset.n.includes(q) ? '' : 'none'; }); };
+  w.addEventListener('click', e => {
+   if (e.target === w || (e.target.closest && e.target.closest('[data-x="0"]'))) return w.remove();
+   if (!(e.target.closest && e.target.closest('[data-x="go"]'))) return;
+   const ids = [...w.querySelectorAll('input[type=checkbox]:checked')].map(c => c.value); if (!ids.length) { toast('Tick at least one supplier'); return; }
+   if (!o.cmp) { o.cmp = o.rfqOf || o.id; save('o', o); }
+   const waL = [];
+   ids.forEach(sid => { const n = newPo(sid, o.items.filter(it => !it.qx).map(it => ({ name: it.name, size: it.size || '', brand: bOf(it) || it.brand || '', qty: num(it.qty), unit: it.unit || 'Nos', price: '', recv: '', ...(it.cq ? { cq: it.cq } : {}) })));
+    n.rate = 1; n.cmp = o.cmp; if (o.rfqOf) n.rfqOf = o.rfqOf; n.note = o.note || 'Rate request – please send your best rate and delivery date.'; save('o', n);
+    if (!(window.lcRfqApp && window.lcRfqApp(n))) waL.push(n); });
+   w.remove(); renderOrders();
+   toast(ids.length - waL.length ? (ids.length - waL.length) + ' sent in ListOut Vendors' + (waL.length ? ', ' + waL.length + ' to send on WhatsApp' : '') : 'Made – send each on WhatsApp');
+   if (waL.length) { const v = getSup(waL[0].sid) || {}; window.open(wa(v.phone, poText(waL[0])), '_blank'); }
+  });
+  document.body.appendChild(w);
+ }
+ // buttons on a rate request, and in the purchase list
+ const _rp = renderPo;
+ renderPo = function () {
+  const r = _rp.apply(this, arguments);
+  try { const o = getPo(openPo); if (o && o.rate) { const L = grp(o) ? S.o.filter(x => x.rate && grp(x) === grp(o)) : [o];
+   $('pv-body').insertAdjacentHTML('afterbegin', `<div class="card" style="border:1.5px solid #c4b5fd;background:#f5f3ff"><div class="g2">${L.length >= 2 ? `<button class="btn bs" style="background:#7c3aed;color:#fff" data-a="lcCmpOpen" data-i="${esc(o.id)}">⚖️ Compare ${L.length} suppliers</button>` : '<span></span>'}<button class="btn bo bs" data-a="lcCmpAsk" data-i="${esc(o.id)}">📨 Ask other suppliers too</button></div></div>`); } } catch (e) { }
+  return r;
+ };
+ const _ro = renderOrders;
+ renderOrders = function () {
+  const r = _ro.apply(this, arguments);
+  try { const G = groups(); if (G.length) $('po-list').insertAdjacentHTML('afterbegin', `<div class="card" style="border:1.5px solid #c4b5fd;background:#f5f3ff"><div class="h">⚖️ Compare supplier rates</div>${G.map(([k, L]) => `<button class="btn bo bs" style="width:100%;margin-top:6px;text-align:left" data-a="lcCmpOpen" data-i="${esc(L[0].id)}">${esc(L.map(o => (getSup(o.sid) || {}).name || 'Supplier').join(' · '))} <span class="mu">· ${L.filter(o => o.quoted).length}/${L.length} replied</span></button>`).join('')}</div>`); } catch (e) { }
+  return r;
+ };
+ A.lcCmpOpen = id => { const o = getPo(id); if (!o) return; const L = grp(o) ? S.o.filter(x => x.rate && grp(x) === grp(o)) : [o]; if (L.length < 2) { toast('Ask at least one more supplier first'); return; } show(L); };
+ A.lcCmpAsk = id => { const o = getPo(id); if (o) askMore(o); };
+})();
 }
 
 </script>
