@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261220-2140">
+<meta name="lo-build" content="20261221-0140">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,7 +17,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LO Connect">
 
-<title>LO Connect</title>
+<title>LO Connect Lite</title>
 <meta property="og:title" content="ListOut – material list">
 <meta property="og:description" content="Material list sent from ListOut">
 <meta property="og:site_name" content="ListOut">
@@ -2693,7 +2693,7 @@ const permsR2 = p => { p = p || []; if (p.includes('r2')) return p; let q = p.sl
   return [...new Set(q)]; };
 const myPerms = () => { const p = permsR2((ACC && ACC.perms) || []); return ACC && ACC.role === 'owner' && OLD_MODS.every(x => p.includes(x)) && !p.includes('costs') && !p.includes('logins') ? ALL_MODS.slice() : p; };   // partners made before v13 keep everything
 const accCan = mod => !ACC || ACC.main || myPerms().includes(mod);
-window.LC_ACC = () => ACC; window.LC_CAN = m => accCan(m);   // for the add-on scripts after the main block (17 Dec 2026)
+window.LC_ACC = () => ACC; window.LC_CAN = m => accCan(m); window.LC_AUTHMODS = () => authMods();   // for the add-on scripts after the main block (17 Dec 2026; authMods 21 Dec for Lite / Pro)
 /* 📱 Mobile number as the owner's login (17 Dec 2026): an owner can sign up and sign in with a 10-digit mobile number
    instead of an email (kept as 91XXXXXXXXXX@phone.lo-connect.app). Staff keep their usernames; the owner resets theirs.
    Forgot password with a mobile login: WhatsApp ListOut, ListOut clears the old password, the owner sets a new one here
@@ -8801,6 +8801,108 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
 
 
 <script>
+/* ===== LO Connect Lite / LO Connect Pro (owner, 21 Dec 2026) =====
+   Every shop starts as LO Connect Lite (shown "LT"): receive lists, answer them (quotation / estimate, send), and load the
+   price list from Excel. Everything else – Buy (orders to suppliers), Stock, bills, returns, suppliers, customers, staff
+   logins, reports, ERP work – is LO Connect Pro. Pro is turned on by the ListOut admin for a shop that has paid
+   (LO Admin → LO Connect shops → Make Pro), stored in lcPro/{shop code}; the shop's phones change on their next check. */
+(function () {
+  const ml = () => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml'; } catch (e) { return true; } };
+  const T = (en, m) => ml() ? m : en;
+  const $ = id => document.getElementById(id);
+  const code = () => { try { const a = window.LC_ACC && window.LC_ACC(); return (a && a.code) || ''; } catch (e) { return ''; } };
+  const memo = c => 'lc_pro_' + c;
+  let PRO = false;
+  try { PRO = !!code() && localStorage.getItem(memo(code())) === '1'; } catch (e) { }
+  window.LC_PRO = PRO;
+  window.lcIsPro = () => PRO;
+
+  // what Lite does not have (tapping one shows the Pro sheet)
+  const PRO_TABS = ['orders', 'stock', 'contacts'];
+  const PRO_ACTS = new Set(['bill', 'openPo', 'poFor', 'poNew', 'poDup', 'plOrder', 'tlOrder', 'orderMissing', 'lcRfqOrder', 'pkMake', 'pkPack', 'pkPrint',
+    'cGo', 'watch', 'punch', 'erpOpen', 'erpLinkSave', 'skIn', 'skAdj', 'skCount', 'skExport', 'poReceived', 'grnAll', 'grnSent', 'openSup', 'pickSup', 'pickNewSup',
+    'itemNewPo', 'itemEditPo', 'lcVendCheck', 'lcVendCsv', 'expCSV', 'tlSync', 'lvSync', 'flSync', 'peOpen', 'peLed', 'accAddUser', 'accCreate']);
+
+  document.head.insertAdjacentHTML('beforeend', `<style id="lc-lite-css">
+body.lc-lite [data-a="bill"],body.lc-lite #tab-more [data-a="cGo"],body.lc-lite #tab-more [data-a="punch"],body.lc-lite #tab-more [data-a="watch"],
+body.lc-lite #tab-more [data-a="moreShop"][data-i="settings"],body.lc-lite #erpw-card{display:none!important}
+body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
+#lc-ed{display:inline-flex;align-items:center;flex:none;border:0;border-radius:99px;font:900 11px system-ui,sans-serif;padding:3px 8px;margin:2px 0 0 6px;cursor:pointer;letter-spacing:.3px}
+#lc-ed.lt{background:#1c1917;color:#F7CD47}#lc-ed.pro{background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff}
+</style>`);
+
+  function sheet() {
+    const w = document.createElement('div');
+    w.className = 'notranslate';
+    w.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;font:15px system-ui,-apple-system,sans-serif';
+    const pro = [T('Buy: orders and RFQs to suppliers', 'Buy: സപ്ലയർമാർക്ക് ഓർഡറും RFQ-യും'), T('Stock, counts and godowns', 'സ്റ്റോക്ക്, കൗണ്ട്, ഗോഡൗൺ'),
+      T('Cash bill, GST invoice, returns', 'ക്യാഷ് ബിൽ, GST ഇൻവോയ്സ്, റിട്ടേൺ'), T('Suppliers, customers and electricians', 'സപ്ലയർമാർ, കസ്റ്റമർമാർ, ഇലക്ട്രീഷ്യൻമാർ'),
+      T('Staff logins, attendance, reports', 'സ്റ്റാഫ് ലോഗിൻ, ഹാജർ, റിപ്പോർട്ട്'), T('LO Connect ERP work on the phone', 'ഫോണിൽ LO Connect ERP ജോലികൾ')];
+    w.innerHTML = `<div style="background:#fff;color:#0f172a;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 16px)">
+      ${PRO ? `<b style="font-size:18px">⭐ LO Connect Pro</b><div style="margin-top:8px;color:#334155">${T('This shop has LO Connect Pro – every feature is on.', 'ഈ ഷോപ്പിന് LO Connect Pro ഉണ്ട് – എല്ലാ ഫീച്ചറുകളും ഓൺ ആണ്.')}</div>` :
+      `<b style="font-size:18px">LO Connect Lite (LT)</b>
+      <div style="margin-top:8px;line-height:1.5;color:#334155">${T('Lite: receive lists, answer them with a quotation, and load your price list from Excel.', 'Lite: ലിസ്റ്റ് സ്വീകരിക്കാം, ക്വട്ടേഷനായി മറുപടി അയക്കാം, Excel-ൽ നിന്ന് വിലവിവരം ചേർക്കാം.')}</div>
+      <div style="margin-top:12px;font-weight:800">⭐ ${T('With LO Connect Pro you also get:', 'LO Connect Pro-ൽ ഇവയും കിട്ടും:')}</div>
+      <ul style="margin:6px 0 0;padding-left:20px;line-height:1.6;color:#334155">${pro.map(x => '<li>' + x + '</li>').join('')}</ul>
+      <a href="https://wa.me/917012282360?text=${encodeURIComponent('I want LO Connect Pro for my shop' + (code() ? ' (code ' + code() + ')' : ''))}" target="_blank" rel="noopener"
+        style="display:block;text-align:center;margin-top:14px;border-radius:12px;background:#16a34a;color:#fff;font:800 15px system-ui,sans-serif;padding:13px;text-decoration:none">🟢 ${T('Ask for Pro on WhatsApp', 'Pro-ന് WhatsApp-ൽ ചോദിക്കുക')}</a>`}
+      <button type="button" style="width:100%;margin-top:10px;border:1.5px solid #e2e8f0;border-radius:12px;background:#fff;color:#0f172a;font:700 15px system-ui,sans-serif;padding:12px">${T('Close', 'അടയ്ക്കുക')}</button></div>`;
+    w.onclick = e => { if (e.target === w || e.target.tagName === 'BUTTON') w.remove(); };
+    document.body.appendChild(w);
+  }
+  window.lcProSheet = sheet;
+
+  // a tap on something that is Pro only, in Lite: stop it before the app's own handler and show what Pro is
+  document.addEventListener('click', ev => {
+    if (PRO) return;
+    const el = ev.target.closest && ev.target.closest('[data-a]'); if (!el) return;
+    const a = el.dataset.a, i = el.dataset.i;
+    const block = (a === 'tab' && PRO_TABS.includes(i)) || PRO_ACTS.has(a) || (a === 'moreShop' && i === 'settings');
+    if (!block) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); sheet();
+  }, true);
+
+  function pill() {
+    let b = $('lc-ed');
+    if (!b) {
+      const at = document.querySelector('#h-shop') || document.querySelector('header h1'); if (!at) return;
+      b = document.createElement('button'); b.type = 'button'; b.id = 'lc-ed'; b.className = 'notranslate';
+      b.onclick = e => { e.stopPropagation(); sheet(); };
+      at.insertAdjacentElement('afterend', b);
+    }
+    b.className = 'notranslate ' + (PRO ? 'pro' : 'lt'); b.textContent = PRO ? '⭐ PRO' : 'LT';
+    b.title = PRO ? 'LO Connect Pro' : 'LO Connect Lite';
+  }
+  function apply() {
+    window.LC_PRO = PRO;
+    document.body.classList.toggle('lc-lite', !PRO);
+    document.body.classList.toggle('lc-pro', PRO);
+    document.title = PRO ? 'LO Connect Pro' : 'LO Connect Lite';
+    const sub = $('h-sub'); if (sub && /^LO Connect( Lite| Pro)?$/.test(sub.textContent.trim())) sub.textContent = document.title;
+    pill();
+    try { window.lcErpWork && window.lcErpWork.refresh(); } catch (e) { }
+  }
+  async function check() {
+    const c = code();
+    if (!c) { if (PRO) { PRO = false; } apply(); return; }
+    try {
+      const { F, db } = await window.LC_AUTHMODS();
+      const d = await F.getDoc(F.doc(db, 'lcPro', c));
+      const on = d.exists() && d.data().on !== false;
+      try { localStorage.setItem(memo(c), on ? '1' : '0'); } catch (e) { }
+      if (on !== PRO) { const was = PRO; PRO = on; apply(); if (on && !was) try { toast(T('⭐ Your shop is now LO Connect Pro', '⭐ നിങ്ങളുടെ ഷോപ്പ് ഇപ്പോൾ LO Connect Pro ആണ്')); } catch (e) { } }
+      else apply();
+    } catch (e) { apply(); }
+  }
+  window.lcProCheck = check;
+  apply();
+  setTimeout(check, 2500); setInterval(check, 15 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  // the header is redrawn when the shop name changes: put the pill back
+  setTimeout(pill, 1500); setTimeout(pill, 4000);
+})();
+</script>
+<script>
 /* ===== LO Connect with ERP: billing work on the phone (owner, 20 Dec 2026) =====
    The app keeps its name, LO Connect. A shop whose LO Connect ERP is linked does its ERP work here, on phone screens:
    sale bill, quotation, quotation / ListOut list → bill, purchase entry, sales return (staff → admin approves), approvals,
@@ -9085,15 +9187,15 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
   function card() {
     const host = $('tab-inbox'); if (!host) return;
     let el = $('erpw-card');
-    if (!linked()) { if (el) el.remove(); return; }
+    if (!linked() || !window.LC_PRO) { if (el) el.remove(); return; }
     if (!el) { host.insertAdjacentHTML('afterbegin', '<div class="card" id="erpw-card" style="padding:10px 12px"></div>'); el = $('erpw-card'); }
     el.innerHTML = `<div class="row" style="align-items:center;margin-bottom:8px"><div class="h" style="flex:1">🧾 ${T('ERP work', 'ERP ജോലികൾ')}</div><button class="btn bo" data-ek="home" style="flex:0 0 auto;padding:6px 10px">${T('All', 'എല്ലാം')} ›</button></div>
       <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px">${TILES.slice(0, 7).map(([k, i, n]) => `<button data-ek="${k}" style="flex:0 0 auto;border:1.5px solid var(--line,#F0E4C2);background:var(--card,#fff);color:var(--ink);border-radius:12px;padding:8px 10px;font:700 13px system-ui,sans-serif;white-space:nowrap">${i} ${T(...n)}</button>`).join('')}</div>`;
     el.querySelectorAll('[data-ek]').forEach(b => b.onclick = () => b.dataset.ek === 'home' ? home() : GO[b.dataset.ek]());
   }
-  // Basic (no ERP linked): view and send only – no Cash bill / GST invoice on a list
+  // Lite (not Pro): view and send only – no Cash bill / GST invoice on a list
   function basic() {
-    document.body.classList.toggle('lc-basic', !linked());
+    document.body.classList.toggle('lc-basic', !window.LC_PRO);   // 21 Dec 2026: Lite = no bills (lc-lite hides them too)
     if (!$('lc-basic-css')) document.head.insertAdjacentHTML('beforeend', '<style id="lc-basic-css">body.lc-basic [data-a="bill"][data-i="cash"],body.lc-basic [data-a="bill"][data-i="inv"]{display:none!important}</style>');
   }
   async function tick() { try { if (E() && E().state) await E().state(); } catch (e) { } basic(); card(); }
