@@ -10734,7 +10734,7 @@ function pcBodyHtml(k) {
   ${k['Concealed Tank'] ? `<div class="v42-extra"><span class="v42-xl">Concealed Tank (${k['Concealed Tank']}):</span>${sel('tankB', PC_TANK_BRANDS)}</div><div class="v42-extra"><span class="v42-xl">Type:</span>${chips('tankT', ['Half Frame', 'Full Frame', 'Without Frame'])}</div>` : ''}
   ${!k['Diverter'] && !k['Stop Cock'] && !k['Concealed Tank'] ? '<div class="v42-unote">No diverter, stop cock or concealed tank – set them in Bathroom Settings.</div>' : ''}</div>`;
 }
-function pcBath(i, key, v) { _pc.cfg[i][key] = v; if (key === 'shower') _pc.cfg[i].heater = v !== 'Stop Cock'; if ((key === 'shower' || key === 'divW') && _pc.cfg[i].ov) delete _pc.cfg[i].ov.mta; if (key === 'divB' || key === 'stopB') _pc.cfg[i].bodyB = ''; if (key === 'pipe') { if (v === '1"' && !(+_pc.cfg[i].len1)) { _pc.cfg[i].len1 = _pc.cfg[i].len34 || 6; _pc.cfg[i].len34 = 0; } if (v === '3/4"' && !(+_pc.cfg[i].len34)) { _pc.cfg[i].len34 = _pc.cfg[i].len1 || 6; _pc.cfg[i].len1 = 0; } } pcRender(); }
+function pcBath(i, key, v) { _pc.cfg[i][key] = v; if (['heater', 'basin', 'closet', 'shower'].includes(key) && _pc.cfg[i].ov) ['pe', 'ps', 'el', 'tee'].forEach(k => delete _pc.cfg[i].ov[k]); if (key === 'shower') _pc.cfg[i].heater = v !== 'Stop Cock'; if ((key === 'shower' || key === 'divW') && _pc.cfg[i].ov) delete _pc.cfg[i].ov.mta; if (key === 'divB' || key === 'stopB') _pc.cfg[i].bodyB = ''; if (key === 'pipe') { if (v === '1"' && !(+_pc.cfg[i].len1)) { _pc.cfg[i].len1 = _pc.cfg[i].len34 || 6; _pc.cfg[i].len34 = 0; } if (v === '3/4"' && !(+_pc.cfg[i].len34)) { _pc.cfg[i].len34 = _pc.cfg[i].len1 || 6; _pc.cfg[i].len1 = 0; } } pcRender(); }
 function pcToggle() { _pc.open = !_pc.open; pcRender(); }
 function pcSave() {
  try { localStorage.setItem('lo_bath_cfg', JSON.stringify({ mat: _pc.mat, main: _pc.main, branch: _pc.branch, tpl: _pc.cfg[0] ? { basin: _pc.cfg[0].basin, pipe: _pc.cfg[0].pipe, len34: _pc.cfg[0].len34, len1: _pc.cfg[0].len1 } : null, baths: _pc.cfg.map(b => ({ bodyB: b.bodyB || '', tankB: b.tankB || '', divB: b.divB || '', divW: b.divW || '', divF: b.divF || '', stopB: b.stopB || '', stopS: b.stopS || '', tankT: b.tankT || '', basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, heater: b.heater !== false })) })); } catch (e) {}
@@ -13738,7 +13738,7 @@ function v48FsPrefill(force) {
   const set = (id, v) => { const el = v48Q(id); if (el) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
   set('fs-ewc-qty', B.filter(b => b.closet !== 'Orissa Pan').length);
   set('fs-basin-qty', B.filter(b => b.basin).length + (_pc.halls || 0));
-  set('fs-hf-qty', B.length); set('fs-heater-qty', B.filter(b => b.heater !== false).length); set('fs-div-qty', k['Diverter'] || 0);
+  set('fs-hf-qty', B.length); set('fs-heater-qty', B.filter(b => b.heater !== false).length + (_pc.kcfg || []).filter(k => k && k.heater).length); set('fs-div-qty', k['Diverter'] || 0);
   set('fs-tap-qty', B.length); set('fs-soap-qty', B.length); set('fs-towel-qty', B.length);
   toast('Filled from this project\'s bathroom settings – change if needed');
  } catch (e) {}
@@ -14188,9 +14188,9 @@ function v50OdRender() {
 const _v50fs = { init: false, baths: [], halls: 1, kits: 1, mat: 'SS' };
 function v50FsInit() {
  if (!_pc.init) pcInitFromProject();
- _v50fs.baths = (_pc.cfg || []).map(b => ({ wc: b.closet === 'Concealed Tank' ? 'Wall Hanging' : b.closet === 'Orissa Pan' ? 'Orissa Pan' : 'EWC Floor', sh: b.shower || 'Diverter', basin: b.basin !== false, heat: true }));
+ _v50fs.baths = (_pc.cfg || []).map(b => ({ wc: b.closet === 'Concealed Tank' ? 'Wall Hanging' : b.closet === 'Orissa Pan' ? 'Orissa Pan' : 'EWC Floor', sh: b.shower || 'Diverter', basin: b.basin !== false, heat: b.heater !== false }));   // heater as set in the indoor calculator (21 Dec 2026)
  if (!_v50fs.baths.length) _v50fs.baths = [{ wc: 'EWC Floor', sh: 'Diverter', basin: true, heat: true }];
- _v50fs.halls = _pc.halls || 0; _v50fs.kits = _pc.kits || 1; _v50fs.init = true;
+ _v50fs.halls = _pc.halls || 0; _v50fs.kits = _pc.kits || 1; _v50fs.kheat = (_pc.kcfg || []).filter(k => k && k.heater).length; _v50fs.init = true;
 }
 function v50FsN(d) { const n = Math.max(1, _v50fs.baths.length + d); while (_v50fs.baths.length < n) _v50fs.baths.push({ ...(_v50fs.baths[_v50fs.baths.length - 1] || { wc: 'EWC Floor', sh: 'Diverter', basin: true, heat: true }) }); _v50fs.baths.length = n; v50FsRender(); }
 function v50FsB(i, k, v) { _v50fs.baths[i][k] = v; v50FsRender(); }
@@ -14200,8 +14200,8 @@ function v50FsRender() {
  if (!_v50fs.init) v50FsInit();
  const F = _v50fs, cnt = (k, v) => F.baths.filter(b => b[k] === v).length;
  host.innerHTML = `<div class="v50-box"><h4>🧮 Bathrooms ${_pc.init ? '(from this project)' : ''}</h4>
-  <div class="v42-extra"><span class="v42-xl">Bathrooms</span>${pcBtn('−', false, 'v50FsN(-1)')}<b style="min-width:24px;text-align:center;">${F.baths.length}</b>${pcBtn('+', false, 'v50FsN(1)')}<span class="v42-xl" style="margin-left:8px;">Hall basins</span><input type="number" min="0" value="${F.halls}" style="width:56px;" onchange="_v50fs.halls=parseInt(this.value)||0"><span class="v42-xl">Kitchens</span><input type="number" min="0" value="${F.kits}" style="width:56px;" onchange="_v50fs.kits=parseInt(this.value)||0"></div>
-  <div class="v42-sel" style="margin:6px 0;">EWC ${cnt('wc', 'EWC Floor')} • Wall Hanging ${cnt('wc', 'Wall Hanging')} • Orissa ${cnt('wc', 'Orissa Pan')} • Diverter ${cnt('sh', 'Diverter')} • Stop Cock ${cnt('sh', 'Stop Cock')} • Basins ${F.baths.filter(b => b.basin).length + F.halls} • Heaters ${F.baths.filter(b => b.heat).length}</div>
+  <div class="v42-extra"><span class="v42-xl">Bathrooms</span>${pcBtn('−', false, 'v50FsN(-1)')}<b style="min-width:24px;text-align:center;">${F.baths.length}</b>${pcBtn('+', false, 'v50FsN(1)')}<span class="v42-xl" style="margin-left:8px;">Hall basins</span><input type="number" min="0" value="${F.halls}" style="width:56px;" onchange="_v50fs.halls=parseInt(this.value)||0"><span class="v42-xl">Kitchens</span><input type="number" min="0" value="${F.kits}" style="width:56px;" onchange="_v50fs.kits=parseInt(this.value)||0"><span class="v42-xl">Kitchen heaters</span><input type="number" min="0" value="${F.kheat || 0}" style="width:56px;" onchange="_v50fs.kheat=parseInt(this.value)||0; v50FsRender()"></div>
+  <div class="v42-sel" style="margin:6px 0;">EWC ${cnt('wc', 'EWC Floor')} • Wall Hanging ${cnt('wc', 'Wall Hanging')} • Orissa ${cnt('wc', 'Orissa Pan')} • Diverter ${cnt('sh', 'Diverter')} • Stop Cock ${cnt('sh', 'Stop Cock')} • Basins ${F.baths.filter(b => b.basin).length + F.halls} • Heaters ${F.baths.filter(b => b.heat).length + (F.kheat || 0)}</div>
   ${F.baths.map((b, i) => `<div class="pc-bath"><div class="pc-bath-h"><span>🚿 Bathroom ${i + 1}</span></div>
    <div class="v42-extra"><span class="v42-xl">Water Closet:</span>${['EWC Floor', 'Wall Hanging', 'Orissa Pan'].map(x => pcBtn(x, b.wc === x, `v50FsB(${i},'wc','${x}')`)).join('')}</div>
    <div class="v42-extra"><span class="v42-xl">Shower:</span>${['Diverter', 'Stop Cock'].map(x => pcBtn(x, b.sh === x, `v50FsB(${i},'sh','${x}')`)).join('')}<span class="v42-xl" style="margin-left:6px;">Basin ✓</span><span class="v42-xl">Heater</span>${pcBtn(b.heat ? 'Yes' : 'No', b.heat, `v50FsB(${i},'heat',${!b.heat})`)}</div></div>`).join('')}
@@ -14235,6 +14235,7 @@ function v50FsGen() {
  });
  if (F.halls) { add('Wash Basin Wall Mounted', '-', F.halls); add('Pillar Cock', 'Standard', F.halls); add('Waste Fitting', 'Full Thread', F.halls); add('Bottle Trap', '1.25"', F.halls); add('Angle Cock (for Wash Basin)', '1/2"', F.halls); add('Nylon Connection', '2 ft', F.halls); add('Rack Bolt Set', 'For Wash Basin', F.halls, 'Set'); }
  if (F.kits) { add('Kitchen Sink Handmade Single Bowl', '24x18"', F.kits); add('Sink Cock', 'Pillar Type', F.kits); add('Waste Pipe (Flexible)', '1.5"', F.kits); add('Angle Cock (for Sink)', '1/2"', F.kits); add('Nylon Connection', '1.5 ft', F.kits); }
+ if (F.kheat) { add('Water Heater', '10 L', F.kheat); add('Hot Water Nylon Connection', '1.5 ft', F.kheat * 2); add('Hex Nipple [CP]', '1/2"', F.kheat * 2); fix += 4 * F.kheat; }   // kitchen water heater: 2 hot water nylon connections each
  const screws = acc * 2 + fix;
  if (screws) { add('SS Screw', '1.5" x 6mm', screws); add('Wall Plug', '6 mm', screws); }
  add('Silicone Sealant', 'Clear', n); // 1 tube for each bathroom: WC, basin and fittings
