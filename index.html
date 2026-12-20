@@ -10624,7 +10624,7 @@ function pcLoadSaved() { try { return JSON.parse(localStorage.getItem('lo_bath_c
 const _pc = { baths: 0, kits: 1, halls: 1, mat: 'CPVC', main: '1"', branch: '3/4"', cfg: [], open: false, init: false };
 function pcDefaultBath(i, closet, shower, saved) {
  const s = (saved && saved.baths && saved.baths[i]) || (saved && saved.tpl) || {};
- return { closet, shower, basin: true, pipe: s.pipe || '3/4"', len34: s.len34 !== undefined ? s.len34 : 6, len1: s.len1 !== undefined ? s.len1 : 0, heater: s.heater !== undefined ? s.heater : true, ...Object.fromEntries(['bodyB', 'divB', 'divW', 'divF', 'stopB', 'stopS', 'tankB', 'tankT'].filter(k => s[k]).map(k => [k, s[k]])) };
+ return { closet, shower, basin: true, pipe: s.pipe || '3/4"', len34: s.len34 !== undefined ? s.len34 : 6, len1: s.len1 !== undefined ? s.len1 : 0, heater: shower === 'Stop Cock' ? (s.shower === 'Stop Cock' && s.heater === true) : (s.heater !== undefined ? s.heater : true), ...Object.fromEntries(['bodyB', 'divB', 'divW', 'divF', 'stopB', 'stopS', 'tankB', 'tankT'].filter(k => s[k]).map(k => [k, s[k]])) };
 }
 function pcRebuild(keepTypes) {
  const saved = pcLoadSaved();
@@ -10655,7 +10655,7 @@ function pcBathCalc(b) {
  if (b.heater !== false) pts.elbow += 2; // water heater in + out (chosen per bathroom)
  pts.elbow += 2; // shower + tap / spout
  const totalPts = pts.elbow + pts.socket;
- const mta = b.shower === 'Diverter' ? 4 : 2;
+ const mta = b.shower === 'Diverter' ? ({ '2-Way': 4, '3-Way': 5, '4-Way': 6 }[pcBV(b, 'divW')] || 4) : 2;   // brass MTA: 2-way diverter 4, 3-way 5, 4-way 6; stop cock 2 (20 Dec 2026)
  const len = (+b.len34 || 0) + (+b.len1 || 0);
  return { pts, totalPts, mta, mtaSize: b.pipe === '1"' ? '1" x 1/2"' : '3/4" x 1/2"', elbow: totalPts, tee: Math.max(0, totalPts - 1), coupler: Math.max(1, Math.ceil(len / 3)), L34: Math.ceil((+b.len34 || 0) / 3), L1: Math.ceil((+b.len1 || 0) / 3) };
 }
@@ -10708,7 +10708,7 @@ function pcNum(key, d, v) { _pc[key] = Math.max(0, d ? (_pc[key] || 0) + d : (pa
 function pcSet(key, v) { _pc[key] = v; pcRender(); }
 const PC_BODY_BRANDS = ['Jaquar', 'Grafdoer', 'Conty', 'Hindware', 'Parryware', 'Cera'], PC_TANK_BRANDS = ['Grohe', 'Geberit', 'Jaquar', 'Hindware', 'Parryware', 'Cera'];
 function pcBody() { if (!_pc.body) { let d = {}; try { d = JSON.parse(localStorage.getItem('lo_pc_body') || '{}'); } catch (e) { } _pc.body = Object.assign({ divB: 'Jaquar', divF: 'High Flow', divW: '2-Way', stopB: 'Jaquar', stopS: '3/4"', tankB: 'Grohe', tankT: 'Half Frame' }, d); if (_pc.body.tankT === 'With Frame') _pc.body.tankT = 'Full Frame'; } return _pc.body; }
-function pcBodySet(k, v) { pcBody()[k] = v; try { localStorage.setItem('lo_pc_body', JSON.stringify(_pc.body)); } catch (e) { } pcRender(); if (typeof markCalcNeedsRegenerate === 'function') markCalcNeedsRegenerate(); }
+function pcBodySet(k, v) { pcBody()[k] = v; if (k === 'divW') (_pc.cfg || []).forEach(b => { if (b.ov) delete b.ov.mta; }); try { localStorage.setItem('lo_pc_body', JSON.stringify(_pc.body)); } catch (e) { } pcRender(); if (typeof markCalcNeedsRegenerate === 'function') markCalcNeedsRegenerate(); }
 // shower body (diverter / stop cock) and concealed tank: brand and type chosen inside each bathroom (14 Dec 2026)
 function pcBV(b, key) { const PB = pcBody(); return b[key] || ((key === 'divB' || key === 'stopB') && b.bodyB) || PB[key]; }
 function pcBathBodyHtml(b, i) {
@@ -10732,7 +10732,7 @@ function pcBodyHtml(k) {
   ${k['Concealed Tank'] ? `<div class="v42-extra"><span class="v42-xl">Concealed Tank (${k['Concealed Tank']}):</span>${sel('tankB', PC_TANK_BRANDS)}</div><div class="v42-extra"><span class="v42-xl">Type:</span>${chips('tankT', ['Half Frame', 'Full Frame', 'Without Frame'])}</div>` : ''}
   ${!k['Diverter'] && !k['Stop Cock'] && !k['Concealed Tank'] ? '<div class="v42-unote">No diverter, stop cock or concealed tank – set them in Bathroom Settings.</div>' : ''}</div>`;
 }
-function pcBath(i, key, v) { _pc.cfg[i][key] = v; if (key === 'divB' || key === 'stopB') _pc.cfg[i].bodyB = ''; if (key === 'pipe') { if (v === '1"' && !(+_pc.cfg[i].len1)) { _pc.cfg[i].len1 = _pc.cfg[i].len34 || 6; _pc.cfg[i].len34 = 0; } if (v === '3/4"' && !(+_pc.cfg[i].len34)) { _pc.cfg[i].len34 = _pc.cfg[i].len1 || 6; _pc.cfg[i].len1 = 0; } } pcRender(); }
+function pcBath(i, key, v) { _pc.cfg[i][key] = v; if (key === 'shower') _pc.cfg[i].heater = v !== 'Stop Cock'; if ((key === 'shower' || key === 'divW') && _pc.cfg[i].ov) delete _pc.cfg[i].ov.mta; if (key === 'divB' || key === 'stopB') _pc.cfg[i].bodyB = ''; if (key === 'pipe') { if (v === '1"' && !(+_pc.cfg[i].len1)) { _pc.cfg[i].len1 = _pc.cfg[i].len34 || 6; _pc.cfg[i].len34 = 0; } if (v === '3/4"' && !(+_pc.cfg[i].len34)) { _pc.cfg[i].len34 = _pc.cfg[i].len1 || 6; _pc.cfg[i].len1 = 0; } } pcRender(); }
 function pcToggle() { _pc.open = !_pc.open; pcRender(); }
 function pcSave() {
  try { localStorage.setItem('lo_bath_cfg', JSON.stringify({ mat: _pc.mat, main: _pc.main, branch: _pc.branch, tpl: _pc.cfg[0] ? { basin: _pc.cfg[0].basin, pipe: _pc.cfg[0].pipe, len34: _pc.cfg[0].len34, len1: _pc.cfg[0].len1 } : null, baths: _pc.cfg.map(b => ({ bodyB: b.bodyB || '', tankB: b.tankB || '', divB: b.divB || '', divW: b.divW || '', divF: b.divF || '', stopB: b.stopB || '', stopS: b.stopS || '', tankT: b.tankT || '', basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, heater: b.heater !== false })) })); } catch (e) {}
@@ -12882,7 +12882,7 @@ v42MhSVG = function (t) {
   set.insertBefore(kd, save || null);
  };
  const _sv = pcSave;
- pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.kcfg = _pc.kcfg; o.baths = _pc.cfg.map(b => ({ basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
+ pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.kcfg = _pc.kcfg; o.baths = _pc.cfg.map((b, i) => ({ ...((o.baths && o.baths[i]) || {}), heater: b.heater !== false, basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
  const _g = pcGenerate;
  pcGenerate = function () {
   const list = _g.apply(this, arguments); syncK();
@@ -12958,7 +12958,7 @@ v42MhSVG = function (t) {
   });
  };
  const _sv = pcSave;
- pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.baths = _pc.cfg.map(b => ({ basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower, mix: !!b.mix, ov: b.ov || {}, d4t: b.d4t || 'SWR' })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
+ pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.baths = _pc.cfg.map((b, i) => ({ ...((o.baths && o.baths[i]) || {}), heater: b.heater !== false, basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower, mix: !!b.mix, ov: b.ov || {}, d4t: b.d4t || 'SWR' })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
  const _g = pcGenerate;
  pcGenerate = function () {
   const list = _g.apply(this, arguments);
