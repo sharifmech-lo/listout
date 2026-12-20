@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -315,6 +315,18 @@ function draw() {
        <td data-l="Language">${esc(x.lang || '')}</td><td data-l="Last used">${esc(when(x.last))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card mu">No ProMan logins yet. Numbers appear after the Firestore rules for promanStats are published and people open the new ProMan.</div>'}`;
     return;
   }
+  if (TAB === 'lib') {   // 📚 Library (21 Dec 2026): the owner's own documents – plans, prices, specs, rules – as Word / Excel. Admin only (admlib).
+    if (!D.lib) { v.innerHTML = '<div class="card mu">Loading the library…</div>'; A.libLoad(); return; }
+    const C = D.libCats || [], q = Q.trim().toLowerCase(), L = D.lib.filter(d => d.id !== '_index');
+    const hit = d => !q || (d.title + ' ' + (d.md || '')).toLowerCase().includes(q);
+    const idx = D.lib.find(d => d.id === '_index');
+    const row = d => `<tr data-a="libOpen" data-i="${esc(d.id)}" style="cursor:pointer"><td data-l="Document"><b>${esc(d.title)}</b></td><td data-l="Files">${d.docx ? '<span class="tag">Word</span> ' : ''}${d.xlsx ? '<span class="tag">Excel</span> ' : ''}${d.txt ? '<span class="tag">Text</span> ' : ''}${d.svg ? '<span class="tag">Logo</span>' : ''}</td></tr>`;
+    v.innerHTML = `<div class="card"><b>📚 Library – every plan, price, spec and rule of the ListOut apps</b><div class="mu" style="margin-top:4px">Only you (the admin) can open these. Each document downloads as Word; tables also as Excel. Made ${esc(D.libMade || '')}.</div>
+      <div class="row" style="margin-top:8px;gap:8px">${idx ? '<button class="btn bp" data-a="libGet" data-i="_index:xlsx">⬇ Index of all (Excel)</button>' : ''}<label class="btn bo" style="cursor:pointer">⟳ Load / update library pack (.zip)<input type="file" accept=".zip,application/zip" data-libfile hidden></label></div></div>${search}
+      ${L.length ? C.map(([k, n]) => { const R = L.filter(d => d.cat === k && hit(d)).sort((a, b) => (a.order || 0) - (b.order || 0)); return R.length ? `<h3 style="margin:14px 0 6px">${esc(n)} <span class="mu">(${R.length})</span></h3><div class="tw"><table class="stack"><tbody>${R.map(row).join('')}</tbody></table></div>` : ''; }).join('') || '<div class="card mu">Nothing found.</div>'
+        : '<div class="card mu">The library is empty. Load the library pack (LO_Resources … .zip) sent in the Claude chat.</div>'}`;
+    return;
+  }
   if (TAB === 'res') {
     const L = filt((D.res || []).slice().sort((a, b) => (a.folder || '').localeCompare(b.folder || '') || (a.order || 0) - (b.order || 0)), r => [r.folder, r.title, r.body].join(' '));
     v.innerHTML = `<div class="card mu">Documents for the marketing team. They show in ListOut Field → 📁 Resources for signed-in staff only.</div>${search}
@@ -415,6 +427,20 @@ async function keySave(m, id) {
   if (!o.name) { toast('Write a name'); return; }
   id = id || 'key_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   try { await F.setDoc(F.doc(db, 'adm', id), o, { merge: true }); D.adm[id] = Object.assign(D.adm[id] || {}, o); closeTop(); TAB = 'keys'; draw(); toast('Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
+}
+// a small Markdown → HTML for the Library (headings, lists, tables, bold, code, links); text is escaped first
+function mdHtml(md) {
+  const inl = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const L = String(md).split('\n'), o = []; let i = 0;
+  while (i < L.length) { const l = L[i];
+    if (/^```/.test(l)) { const b = []; i++; while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]); i++; o.push('<pre style="white-space:pre-wrap;font-size:12px;background:#f8f5ec;padding:8px;border-radius:8px">' + esc(b.join('\n')) + '</pre>'); continue; }
+    if (/^\s*\|/.test(l)) { const r = []; while (i < L.length && /^\s*\|/.test(L[i])) r.push(L[i++]); const rows = r.filter(x => !/^\s*\|[\s:|-]+\|\s*$/.test(x)).map(x => x.trim().replace(/^\||\|$/g, '').split('|'));
+      o.push('<div class="tw"><table>' + rows.map((c, k) => '<tr>' + c.map(x => (k ? '<td>' : '<th>') + inl(x.trim()) + (k ? '</td>' : '</th>')).join('') + '</tr>').join('') + '</table></div>'); continue; }
+    if (/^\s*([-*]|\d+\.)\s/.test(l)) { const b = []; while (i < L.length && /^\s*([-*]|\d+\.)\s/.test(L[i])) { const m = /^(\s*)(?:[-*]|\d+\.)\s(.*)$/.exec(L[i++]); b.push(`<li style="margin-left:${Math.min(3, Math.floor(m[1].length / 2)) * 16}px">${inl(m[2])}</li>`); } o.push('<ul style="padding-left:18px">' + b.join('') + '</ul>'); continue; }
+    const h = /^(#{1,4})\s+(.*)$/.exec(l); if (h) { o.push(`<h${h[1].length + 1} style="margin:12px 0 4px">${inl(h[2])}</h${h[1].length + 1}>`); i++; continue; }
+    if (/^>\s?/.test(l)) { o.push('<div class="card" style="border-left:4px solid #F7CD47">' + inl(l.replace(/^>\s?/, '')) + '</div>'); i++; continue; }
+    if (l.trim()) o.push('<p style="margin:6px 0">' + inl(l) + '</p>'); i++; }
+  return o.join('');
 }
 function sheet(title, html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="sheet"><div class="row" style="margin-bottom:6px"><h2 style="flex:1;font-size:21px">${esc(title)}</h2><button class="btn bo" data-a="close" aria-label="Close">✕</button></div><div class="bd">${html}</div></div>`; m.addEventListener('click', e => { if (e.target === m) m.remove(); }); document.body.appendChild(m); return m; }
 const closeTop = () => { const m = [...document.querySelectorAll('.modal')].pop(); if (m) m.remove(); };
@@ -731,6 +757,28 @@ Object.assign(A, {
     try { if (on) await F.setDoc(F.doc(db, 'lcPro', code), { on: true, since: Date.now(), by: 'admin' }); else await F.deleteDoc(F.doc(db, 'lcPro', code));
       if (on) D.pro.add(code); else D.pro.delete(code); draw(); toast(on ? '⭐ ' + n + ' is LO Connect Pro' : n + ' is LO Connect Lite'); }
     catch (e) { toast('Not saved: ' + (e.code || e.message) + ' – publish the lcPro rule'); } },
+  // 📚 Library (21 Dec 2026)
+  async libLoad() { try { const q = await F.getDocs(F.collection(db, 'admlib')); D.lib = q.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      const m = D.lib.find(d => d.id === '_index'); D.libCats = (m && m.cats) || []; D.libMade = (m && m.made) || ''; } catch (e) { D.lib = []; toast('Library: ' + (e.code || e.message) + ' – publish the admlib rule'); } if (TAB === 'lib') draw(); },
+  async libImport(f) {
+    try { if (!window.JSZip) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+      const z = await JSZip.loadAsync(f), mf = z.file('manifest.json'); if (!mf) return toast('Not a library pack (no manifest.json)');
+      const M = JSON.parse(await mf.async('string')); let n = 0; toast('Loading ' + M.docs.length + ' documents…');
+      const b64 = async p => p && z.file(p) ? await z.file(p).async('base64') : '';
+      const ix = z.file('00 Index - all resources.xlsx');
+      await F.setDoc(F.doc(db, 'admlib', '_index'), { cats: M.cats, made: M.made, v: M.v, xlsx: ix ? await ix.async('base64') : '', title: 'Index', at: Date.now() });
+      for (let i = 0; i < M.docs.length; i++) { const d = M.docs[i], o = { cat: d.cat, title: d.title, md: d.md || '', order: i, at: Date.now(), names: d.files };
+        for (const k of ['docx', 'xlsx', 'txt', 'svg']) if (d.files[k]) o[k] = await b64(d.files[k]);
+        await F.setDoc(F.doc(db, 'admlib', String(d.id).replace(/[^A-Za-z0-9_.-]/g, '_')), o); n++; }
+      D.lib = null; await A.libLoad(); toast('📚 Library updated – ' + n + ' documents'); } catch (e) { toast('Not loaded: ' + (e.code || e.message)); } },
+  libOpen(id) { const d = (D.lib || []).find(x => x.id === id); if (!d) return;
+    sheet(d.title, `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">${d.docx ? `<button class="btn bp" data-a="libGet" data-i="${esc(id)}:docx">⬇ Word</button>` : ''}${d.xlsx ? `<button class="btn bo" data-a="libGet" data-i="${esc(id)}:xlsx">⬇ Excel (tables)</button>` : ''}${d.txt ? `<button class="btn bo" data-a="libGet" data-i="${esc(id)}:txt">⬇ File</button>` : ''}${d.svg ? `<button class="btn bo" data-a="libGet" data-i="${esc(id)}:svg">⬇ Logo</button>` : ''}</div>
+      ${d.svg ? `<div class="card" style="text-align:center"><img alt="" style="max-width:100%;max-height:220px" src="data:image/svg+xml;base64,${d.svg}"></div>` : ''}<div class="lib-md">${mdHtml(d.md || '')}</div>`); },
+  libGet(key) { const [id, k] = String(key).split(':'), d = (D.lib || []).find(x => x.id === id); if (!d || !d[k]) return;
+    const T = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', txt: 'text/plain', svg: 'image/svg+xml' };
+    const bin = atob(d[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const nm = ((d.names && d.names[k]) || (d.title + '.' + k)).split('/').pop(), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([u], { type: T[k] })); a.download = id === '_index' ? 'ListOut library – index.xlsx' : nm; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); },
   async pmGrantOff(id) { if (!confirm('Remove free-for-life for ' + String(id).slice(2) + '?')) return; try { await F.deleteDoc(F.doc(db, 'promanGrants', id)); await load(); draw(); toast('Removed'); } catch (e) { toast('Not removed: ' + (e.code || e.message)); } },
   resOpen(id) { const r = (D.res || []).find(x => x.id === id) || {};
     sheet(r.id ? 'Edit document' : 'New document', `<label for="rs-f">Folder</label><input id="rs-f" value="${esc(r.folder || '')}" list="rs-fl"><datalist id="rs-fl">${[...new Set((D.res || []).map(x => x.folder).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('')}</datalist>
@@ -817,7 +865,7 @@ function mcView() {
       <td data-l="Using">${u ? esc((u.name || u.phone || '') + (u.place ? ', ' + u.place : '')) + ' · ' + esc(ago(u.last)) : c.usedName || c.usedBy ? esc(c.usedName || (s && s.name) || '') + (c.usedBy && c.kind !== 'LO' ? ` <span class="code">${esc(c.kind === 'LC' ? c.id : c.usedBy)}</span>` : '') + (s && s.last ? '<div class="mu">' + esc(ago(s.last)) + '</div>' : '') : '<span class="mu">–</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
      : '<div class="card mu">No codes here. Tap “＋ Make codes” to make a set and give them to a staff member, or the staff make them in the Field app.</div>'}`;
 }
-document.addEventListener('change', ev => { if (ev.target.matches && ev.target.matches('[data-resfile]')) { const f = ev.target.files[0]; ev.target.value = ''; if (f) A.resImport(f); return; } if (ev.target.id === 'mc-s') { MCS = ev.target.value; draw(); } });
+document.addEventListener('change', ev => { if (ev.target.matches && ev.target.matches('[data-libfile]')) { const f = ev.target.files[0]; ev.target.value = ''; if (f) A.libImport(f); return; } if (ev.target.matches && ev.target.matches('[data-resfile]')) { const f = ev.target.files[0]; ev.target.value = ''; if (f) A.resImport(f); return; } if (ev.target.id === 'mc-s') { MCS = ev.target.value; draw(); } });
 async function mcNewId(k, taken) {
   const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   for (let i = 0; i < 10; i++) { const r = crypto.getRandomValues(new Uint8Array(k === 'LC' ? 6 : 8)), id = (k === 'LC' ? '' : k) + Array.from(r, x => a[x % 32]).join('');
