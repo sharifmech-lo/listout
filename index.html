@@ -14618,7 +14618,7 @@ function lxQuotesList(view, shopKey) {
    body = head('📂 From shops') + tabs('shops') + (L.length ? L.map(o => { const S = stmt(o); return `<button type="button" data-s="${esc(o.k)}" style="all:unset;display:flex;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:1.5px solid #e2e8f0;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer">${o.lg ? `<img src="${String(o.lg).replace(/"/g, '')}" alt="" style="width:54px;height:30px;object-fit:contain">` : '<span style="font-size:22px">🏪</span>'}<span style="flex:1;min-width:0"><b style="display:block">${esc(o.sh)}</b><span style="font-size:12.5px;color:#64748b">${Object.keys(KN).map(k => { const n = o.docs.filter(q => kind(q) === k).length; return n ? n + ' ' + KN[k][1].toLowerCase() : ''; }).filter(Boolean).join(' · ') || 'payments'}</span></span>${S.rows.length ? `<b style="white-space:nowrap;color:${S.bal > 0 ? '#b91c1c' : '#166534'}">${rs(S.bal)}</b>` : ''}</button>`; }).join('') : '<div style="color:#64748b;margin-top:10px">Nothing from shops yet.</div>');
   } else {
    const L = all.map((q, k) => ({ q, k })).filter(({ q }) => (v === 'all' || kind(q) === v) && (!qs || [q.sh, q.q, q.c, q.dt, q.bt].join(' ').toLowerCase().includes(qs.toLowerCase())));
-   body = head('📂 From shops') + tabs(v) + `<input id="fs-q" value="${esc(qs)}" placeholder="Search shop, customer, number…" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:16px;margin-top:4px">`
+   body = head('📂 From shops') + tabs(v) + ((v === 'quote' || v === 'all') && all.filter(q => (!q.kd || q.kd === 'quote') && (q.i || []).length).length >= 2 ? `<button type="button" data-x="cmp" style="width:100%;margin:6px 0 4px;border:none;border-radius:12px;padding:11px;background:#7c3aed;color:#fff;font-weight:900;font-size:14.5px">⚖️ Compare quotations line by line <span style="font:900 10px system-ui;background:#fff;color:#7c3aed;border-radius:6px;padding:2px 6px;margin-left:4px">PRO</span></button>` : '') + `<input id="fs-q" value="${esc(qs)}" placeholder="Search shop, customer, number…" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:16px;margin-top:4px">`
     + (L.length ? L.map(({ q, k }) => docRow(q, k)).join('') : `<div style="color:#64748b;margin-top:10px">${all.length ? 'Nothing here.' : 'No quotations yet. When a shop sends one from LO Connect, it comes here.'}</div>`);
   }
   w.querySelector('.bx').innerHTML = body;
@@ -14627,6 +14627,7 @@ function lxQuotesList(view, shopKey) {
  w.innerHTML = `<div class="bx" style="max-height:88vh;overflow:auto;"></div>`;
  w.addEventListener('click', e => {
   if (e.target === w || (e.target.closest && e.target.closest('[data-x="0"]'))) { w.remove(); return; }
+  if (e.target.closest && e.target.closest('[data-x="cmp"]')) { w.remove(); lxCmpPick(); return; }
   const t = e.target.closest && e.target.closest('[data-v],[data-s],[data-k]'); if (!t) return;
   if (t.dataset.v) draw(t.dataset.v); else if (t.dataset.s) draw('shop', t.dataset.s); else { w.remove(); lcQuoteShow(all[+t.dataset.k]); }
  });
@@ -20104,6 +20105,146 @@ window.LOADS_CFG = {
   if (!localStorage.getItem('lo_acct')) return;
   lxFb().then(fb => { const u = fb.auth.currentUser; if (u && u.isAnonymous) { localStorage.setItem('lo_acct_lost', localStorage.getItem('lo_acct')); localStorage.removeItem('lo_acct'); lxShowLogin(); } }).catch(() => { });
  }, 2500);
+})();
+</script>
+<script>
+/* ===== ⚖️ Compare quotations (owner, 20 Dec 2026, 11:24 am) – PRO
+   Quotations from different shops for the same list, line by line: one column per shop, the lowest rate in green,
+   lines that differ from what was asked (item, brand, size, quantity) marked, and which quotations match 100 %. */
+(function () {
+ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+ const rs = n => '₹' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-IN');
+ const PRO = '<span style="display:inline-block;margin-left:6px;font:900 10px system-ui,sans-serif;letter-spacing:.5px;background:#7c3aed;color:#fff;border-radius:6px;padding:2px 6px;vertical-align:middle">PRO</span>';
+ const L = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
+ const isQuote = q => !q.kd || q.kd === 'quote';
+ const quotes = () => L('lo_quotes').filter(q => isQuote(q) && Array.isArray(q.i) && q.i.length);
+ const N = s => String(s == null ? '' : s).toLowerCase().replace(/(\d)\s*(mm|sqmm|sq\.?\s*mm|amp|a|w|watt|inch|")\b/g, '$1$2').replace(/[^a-z0-9.]+/g, ' ').trim();
+ const STOP = new Set(['nos', 'no', 'pcs', 'pc', 'mtr', 'm', 'with', 'and', 'the', 'of', 'for', 'type', 'item']);
+ const toks = s => N(s).split(' ').filter(t => t && !STOP.has(t));
+ function sim(a, b) { const A = toks(a), B = new Set(toks(b)); if (!A.length || !B.size) return 0; let h = 0; A.forEach(t => { if (B.has(t) || [...B].some(x => x.length > 3 && t.length > 3 && (x.startsWith(t) || t.startsWith(x)))) h++; }); return h / A.length; }
+ const listOf = d => L('lo_saved_lists').find(s => d && s.docNo === d);
+ // the lines that were asked: the saved list with the same document number, else the first quotation's lines
+ function baseLines(Q) {
+  const s = Q.map(q => listOf(q.d)).find(Boolean);
+  if (s) return { from: 'list', title: s.title, lines: (s.items || []).map(it => ({ name: it.name || '', brand: it.brand || '', size: it.size || '', qty: +it.qty || 0, unit: it.unit || '' })) };
+  return { from: 'quote', title: '', lines: Q[0].i.map(r => ({ name: r[0] || '', size: r[1] || '', brand: r[2] || '', qty: +r[3] || 0, unit: r[4] || '' })) };
+ }
+ // which quotation line answers which asked line
+ function pair(B, q) {
+  const rows = q.i, out = new Array(B.length).fill(-1);
+  const S = (b, r) => sim(b.name + ' ' + b.size, (r[0] || '') + ' ' + (r[1] || ''));
+  if (rows.length === B.length) { const avg = B.reduce((a, b, k) => a + S(b, rows[k]), 0) / (B.length || 1); if (avg >= 0.3) { B.forEach((b, k) => out[k] = k); return { map: out, extra: [] }; } }
+  const used = new Set(), cand = [];
+  B.forEach((b, k) => rows.forEach((r, j) => { const v = S(b, r); if (v >= 0.34) cand.push([v - Math.abs(k - j) * 0.001, k, j]); }));
+  cand.sort((x, y) => y[0] - x[0]).forEach(([, k, j]) => { if (out[k] < 0 && !used.has(j)) { out[k] = j; used.add(j); } });
+  return { map: out, extra: rows.map((r, j) => used.has(j) ? -1 : j).filter(j => j >= 0) };
+ }
+ function cell(b, r) {
+  if (!r) return { st: 'none' };
+  const rate = r[5], qty = +r[3] || 0;
+  if (rate === null) return { st: 'nostock', r };
+  if (rate === '' || rate === undefined) return { st: 'confirm', r };
+  const d = [];
+  if (sim(b.name, r[0]) < 0.5) d.push('Item: ' + r[0]);
+  if (b.brand && r[2] && N(b.brand) !== N(r[2])) d.push('Brand: ' + r[2]);
+  if (b.size && r[1] && N(b.size).replace(/ /g, '') !== N(r[1]).replace(/ /g, '')) d.push('Size: ' + r[1]);
+  if (b.qty && qty && Math.abs(b.qty - qty) > 1e-6) d.push('Qty: ' + qty + ' ' + (r[4] || ''));
+  return { st: d.length ? 'diff' : 'ok', r, rate: +rate, qty, amt: (+rate) * qty, d };
+ }
+ function build(Q) {
+  const base = baseLines(Q), B = base.lines;
+  const cols = Q.map(q => { const p = pair(B, q); const C = B.map((b, k) => cell(b, p.map[k] >= 0 ? q.i[p.map[k]] : null));
+   const n = { ok: 0, diff: 0, nostock: 0, confirm: 0, none: 0 }; C.forEach(c => n[c.st]++);
+   const sub = q.sub || q.i.reduce((a, r) => a + ((+r[5] || 0) * (+r[3] || 0)), 0);
+   return { q, C, n, extra: p.extra.map(j => q.i[j]), sub, net: +q.t || sub, full: n.ok === B.length && B.length > 0 }; });
+  const low = B.map((b, k) => { let m = Infinity; cols.forEach(c => { const x = c.C[k]; if (x.st === 'ok') m = Math.min(m, x.rate); }); return m; });   // lowest only among lines quoted as asked
+  const mix = B.reduce((a, b, k) => a + (isFinite(low[k]) ? low[k] * (b.qty || 1) : 0), 0);
+  return { base, B, cols, low, mix };
+ }
+ function csv(R) {
+  const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
+  const head = ['#', 'Asked', 'Brand', 'Size', 'Qty', 'Unit', ...R.cols.flatMap(c => [c.q.sh + ' rate', c.q.sh + ' amount', c.q.sh + ' note'])];
+  const rows = R.B.map((b, k) => [k + 1, b.name, b.brand, b.size, b.qty, b.unit, ...R.cols.flatMap(c => { const x = c.C[k]; return x.st === 'none' ? ['', '', 'Not quoted'] : x.st === 'nostock' ? ['', '', 'Not in stock'] : x.st === 'confirm' ? ['', '', 'Rate to confirm'] : [x.rate, x.amt, x.st === 'ok' ? 'Match' : x.d.join('; ')]; })]);
+  rows.push([], ['', 'Net total', '', '', '', '', ...R.cols.flatMap(c => ['', c.net, c.full ? '100% match' : c.n.ok + '/' + R.B.length + ' match'])]);
+  return '\ufeff' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
+ }
+ function show(Q) {
+  const R = build(Q), nB = R.B.length;
+  const order = R.cols.map((c, i) => i).sort((a, b) => (R.cols[b].full - R.cols[a].full) || (R.cols[b].n.ok - R.cols[a].n.ok) || (R.cols[a].net - R.cols[b].net));
+  const fullC = R.cols.filter(c => c.full).sort((a, b) => a.net - b.net)[0];
+  const w = document.createElement('div'); w.className = 'v50-kind'; w.id = 'lx-cmp';
+  let only = false;
+  const card = c => `<div style="min-width:150px;flex:1;border:2px solid ${c.full ? '#16a34a' : '#e2e8f0'};background:${c.full ? '#f0fdf4' : '#fff'};border-radius:14px;padding:10px">
+    <div style="font-weight:900;font-size:14px">${esc(c.q.sh || 'Shop')}</div><div style="font-size:11.5px;color:#64748b">${esc([c.q.q, c.q.dt].filter(Boolean).join(' · '))}</div>
+    <div style="font-size:19px;font-weight:900;color:#ea580c;margin-top:4px">${rs(c.net)}</div>
+    <div style="font-size:12px;margin-top:2px">${c.full ? '<b style="color:#15803d">✅ 100% match</b>' : `<b>${c.n.ok}/${nB}</b> match`}</div>
+    <div style="font-size:11.5px;color:#64748b">${[c.n.diff ? c.n.diff + ' different' : '', c.n.nostock ? c.n.nostock + ' not in stock' : '', c.n.confirm ? c.n.confirm + ' rate to confirm' : '', c.n.none ? c.n.none + ' not quoted' : '', c.extra.length ? c.extra.length + ' extra' : ''].filter(Boolean).join(' · ') || 'Every line as asked'}</div></div>`;
+  const td = (x, k) => {
+   if (x.st === 'none') return `<td class="c" style="background:#fef2f2;color:#b91c1c">— not quoted</td>`;
+   if (x.st === 'nostock') return `<td class="c" style="background:#f1f5f9;color:#64748b">Not in stock</td>`;
+   if (x.st === 'confirm') return `<td class="c" style="background:#fefce8;color:#854d0e">Rate to confirm</td>`;
+   const lo = x.st === 'ok' && x.rate === R.low[k];
+   return `<td class="c" style="background:${x.st === 'diff' ? '#fff7ed' : lo ? '#dcfce7' : '#fff'}"><b style="${lo ? 'color:#15803d' : ''}">${rs(x.amt)}</b><div style="font-size:11px;color:#64748b">${rs(x.rate)} × ${x.qty}</div>${x.st === 'diff' ? `<div style="font-size:11px;color:#c2410c;font-weight:700">≠ ${x.d.map(esc).join('<br>≠ ')}</div>` : '<div style="font-size:11px;color:#15803d">✓ as asked</div>'}</td>`;
+  };
+  function draw() {
+   const rowsIdx = R.B.map((b, k) => k).filter(k => !only || R.cols.some(c => c.C[k].st !== 'ok'));
+   w.querySelector('.bx').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:16px;font-weight:900">⚖️ Compare quotations${PRO}</div><button type="button" class="btn btn-sm btn-outline" data-x="0">Close</button></div>
+    <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">${R.base.from === 'list' ? 'Your list: <b>' + esc(R.base.title) + '</b>' : 'The list was not found on this phone – compared with ' + esc(Q[0].sh || 'the first quotation') + '\'s lines'} · ${nB} lines · ${Q.length} shops</div>
+    <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px">${order.map(i => card(R.cols[i])).join('')}</div>
+    <div style="background:#f8fafc;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:12.5px;line-height:1.5">${fullC ? `✅ Lowest with every line as asked: <b>${esc(fullC.q.sh)} – ${rs(fullC.net)}</b><br>` : '⚠️ No quotation matches your list 100% – check the orange lines.<br>'}🟢 Green = lowest rate for that line, as asked. 🟠 Orange = not what you asked. Each line at its lowest rate as asked: <b>${rs(R.mix)}</b> (before discounts).</div>
+    <button type="button" data-only style="border:1.5px solid ${only ? '#ea580c' : '#cbd5e1'};background:${only ? '#fff7ed' : '#fff'};color:${only ? '#9a3412' : '#334155'};border-radius:99px;padding:6px 12px;font-weight:800;font-size:12.5px;margin:2px 0 8px">${only ? '☑' : '☐'} Show only lines with a difference</button>
+    <div style="overflow:auto;max-height:52vh;border:1px solid #e2e8f0;border-radius:12px">
+    <table style="border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:${160 + Q.length * 130}px;width:100%">
+     <thead><tr><th class="h s">Asked</th>${order.map(i => `<th class="h">${esc(R.cols[i].q.sh || 'Shop')}${R.cols[i].full ? '<div style="color:#15803d;font-size:11px">✅ 100% match</div>' : ''}</th>`).join('')}</tr></thead>
+     <tbody>${rowsIdx.map(k => { const b = R.B[k]; return `<tr><td class="c s"><b>${k + 1}. ${esc(b.name)}</b><div style="font-size:11px;color:#64748b">${esc([b.brand, b.size, (b.qty || '') + ' ' + (b.unit || '')].filter(x => String(x).trim()).join(' · '))}</div></td>${order.map(i => td(R.cols[i].C[k], k)).join('')}</tr>`; }).join('') || `<tr><td class="c s" colspan="${Q.length + 1}">Every line is as asked in every quotation.</td></tr>`}
+      <tr><td class="c s"><b>Total</b></td>${order.map(i => `<td class="c"><b>${rs(R.cols[i].sub)}</b></td>`).join('')}</tr>
+      <tr><td class="c s">Discount</td>${order.map(i => `<td class="c">${R.cols[i].q.ds ? '− ' + rs(R.cols[i].q.ds) : '–'}</td>`).join('')}</tr>
+      <tr><td class="c s"><b>Net total</b></td>${order.map(i => `<td class="c"><b style="color:#ea580c">${rs(R.cols[i].net)}</b></td>`).join('')}</tr>
+      ${R.cols.some(c => c.extra.length) ? `<tr><td class="c s">Extra lines from the shop</td>${order.map(i => `<td class="c" style="font-size:11px">${R.cols[i].extra.map(r => esc(r[0]) + (r[5] ? ' ' + rs(r[5]) : '')).join('<br>') || '–'}</td>`).join('')}</tr>` : ''}
+     </tbody></table></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button type="button" class="btn btn-outline" data-x="csv">⬇ Excel (CSV)</button><button type="button" class="btn btn-outline" data-x="wa">💬 Share summary</button></div>`;
+  }
+  w.innerHTML = `<style>#lx-cmp .h{position:sticky;top:0;background:#0f172a;color:#fff;padding:8px;text-align:left;z-index:2;font-size:12.5px}#lx-cmp .h.s{left:0;z-index:3}#lx-cmp .c{padding:7px 8px;border-bottom:1px solid #e2e8f0;vertical-align:top}#lx-cmp .c.s{position:sticky;left:0;background:#fff;z-index:1;min-width:150px;max-width:170px;border-right:1px solid #e2e8f0}</style><div class="bx" style="max-height:92vh;overflow:auto;max-width:980px"></div>`;
+  w.addEventListener('click', e => {
+   if (e.target === w || (e.target.closest && e.target.closest('[data-x="0"]'))) { w.remove(); return; }
+   if (e.target.closest && e.target.closest('[data-only]')) { only = !only; draw(); return; }
+   const b = e.target.closest && e.target.closest('[data-x]'); if (!b) return;
+   if (b.dataset.x === 'csv') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv(R)], { type: 'text/csv' })); a.download = 'Quotation comparison ' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); }
+   if (b.dataset.x === 'wa') { const t = `*Quotation comparison*${R.base.title ? ' – ' + R.base.title : ''}\n${nB} lines\n\n` + order.map(i => { const c = R.cols[i]; return `${c.full ? '✅' : '•'} ${c.q.sh}: ${rs(c.net)} – ${c.full ? '100% match' : c.n.ok + '/' + nB + ' match' + (c.n.diff ? ', ' + c.n.diff + ' different' : '') + (c.n.nostock ? ', ' + c.n.nostock + ' not in stock' : '') + (c.n.none ? ', ' + c.n.none + ' not quoted' : '')}`; }).join('\n') + `\n\nLowest rate for each line, as asked: ${rs(R.mix)}\n– ListOut`; openExternal('https://wa.me/?text=' + encodeURIComponent(t)); }
+  });
+  document.body.appendChild(w); draw();
+ }
+ // pick the quotations: grouped by the list they answer (same document number), or chosen by hand
+ window.lxCmpPick = function (pre) {
+  const all = quotes(); if (all.length < 2) { toast('Compare needs quotations from at least 2 shops'); return; }
+  const G = new Map(); all.forEach(q => { const k = q.d || ('c:' + String(q.c || '').toLowerCase().trim()); const g = G.get(k) || []; g.push(q); G.set(k, g); });
+  const groups = [...G.entries()].filter(([, g]) => g.length >= 2).map(([k, g]) => ({ k, g, s: listOf(g[0].d) }));
+  const w = document.createElement('div'); w.className = 'v50-kind';
+  w.innerHTML = `<div class="bx" style="max-height:88vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:16px;font-weight:900">⚖️ Compare quotations${PRO}</div><button type="button" class="btn btn-sm btn-outline" data-x="0">Close</button></div>
+   ${groups.length ? `<div style="font-size:13px;font-weight:900;color:#475569;margin:12px 0 4px">FOR THE SAME LIST</div>` + groups.map((o, i) => `<button type="button" data-g="${i}" style="all:unset;display:block;box-sizing:border-box;width:100%;border:1.5px solid ${pre && o.g.some(q => q.d === pre) ? '#ea580c' : '#e2e8f0'};border-radius:12px;padding:10px;margin-top:8px;cursor:pointer"><b>${esc(o.s ? o.s.title : (o.g[0].c || o.g[0].d || 'List'))}</b><div style="font-size:12.5px;color:#64748b">${o.g.length} quotations: ${o.g.map(q => esc(q.sh || 'Shop')).join(', ')}</div></button>`).join('') : ''}
+   <div style="font-size:13px;font-weight:900;color:#475569;margin:14px 0 4px">OR CHOOSE QUOTATIONS</div>
+   ${all.map((q, i) => `<label style="display:flex;gap:10px;align-items:center;border-bottom:1px dashed #e2e8f0;padding:8px 0;font-size:13.5px"><input type="checkbox" data-q="${i}"><span style="flex:1"><b>${esc(q.sh || 'Shop')}</b> <span style="color:#64748b">· ${esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))} · ${q.i.length} lines</span></span><b style="color:#ea580c">${rs(q.t)}</b></label>`).join('')}
+   <button type="button" class="btn btn-primary btn-block" data-x="go" style="margin-top:12px">⚖️ Compare the chosen ones</button></div>`;
+  w.addEventListener('click', e => {
+   if (e.target === w || (e.target.closest && e.target.closest('[data-x="0"]'))) { w.remove(); return; }
+   const g = e.target.closest && e.target.closest('[data-g]'); if (g) { w.remove(); show(groups[+g.dataset.g].g); return; }
+   if (e.target.closest && e.target.closest('[data-x="go"]')) { const Q = [...w.querySelectorAll('[data-q]:checked')].map(c => all[+c.dataset.q]); if (Q.length < 2) { toast('Choose at least 2 quotations'); return; } w.remove(); show(Q); }
+  });
+  document.body.appendChild(w);
+ };
+ window.lxCmpShow = show;
+ // a "Compare" button on a single quotation when another shop quoted for the same list
+ if (typeof lcQuoteShow === 'function') {
+  const _qs = lcQuoteShow;
+  lcQuoteShow = function (q) {
+   const r = _qs.apply(this, arguments);
+   try {
+    const same = quotes().filter(x => q && q.d && x.d === q.d);
+    if (same.length >= 2) { const bx = [...document.querySelectorAll('.v50-kind .bx')].pop(); if (bx && !bx.querySelector('[data-cmp]')) { const b = document.createElement('button'); b.type = 'button'; b.dataset.cmp = '1'; b.className = 'btn btn-block'; b.style.cssText = 'margin-top:8px;background:#7c3aed;color:#fff;font-weight:900'; b.innerHTML = '⚖️ Compare with ' + (same.length - 1) + ' other quotation' + (same.length > 2 ? 's' : '') + PRO.replace('#7c3aed', '#fff').replace('color:#fff', 'color:#7c3aed'); b.onclick = e => { e.stopPropagation(); bx.closest('.v50-kind').remove(); show(same); }; bx.appendChild(b); } }
+   } catch (e) { }
+   return r;
+  };
+ }
 })();
 </script>
 </body>
