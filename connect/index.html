@@ -4836,11 +4836,12 @@ A.skExport = async () => {
     const had = it.sc, was = it.mk;
     const r = _ap.apply(this, arguments);
     if (USER) it.mk = had && String(had) !== String(id) && was === 'a' ? 'r' : (was === 'r' ? 'r' : 'h');
-    else if (!was) it.mk = 'a';
+    else { if (!was) it.mk = 'a'; it.sys = String(id); }   // sys = what our system itself picked for this line (latest)
     return r;
   };
   const byHand = name => { const f = A[name]; if (!f) return; A[name] = function () { USER++; try { return f.apply(this, arguments); } finally { USER--; } }; };
   ['scOk', 'scChoose', 'scPick'].forEach(byHand);
+  { const ok = A.scOk; A.scOk = function (i) { const e = getEnq(openId), it = e && e.items[+i]; if (it) it.ok = 1; return ok.apply(this, arguments); }; }   // ✓ our suggestion was right
   // a match taken off by hand (reset, brand switch, rematch): the line is the shop's work from now on
   document.addEventListener('click', ev => {
     const t = ev.target && ev.target.closest && ev.target.closest('[data-scr],[data-a="scClear"],[data-a="reMatch"]'); if (!t) return;
@@ -4848,20 +4849,27 @@ A.skExport = async () => {
     const it = e.items[i]; if (it && it.mk === 'a') it.mk = 'r';
   }, true);
   // the charge for one list: lines that went out with a rate
+  // owner, 21 Dec 2026 2:09–2:10 am: a line our system missed (no match, or the shop ended on a different item) is free AND takes one more
+  // line off the list's charge (double); confirming our own suggestion (✓) is free once; picking again the item our system had already
+  // picked is the shop's choice – charged as usual. A list's charge never goes below 0.
   function lineCharge(e) {
-    let a = 0, h = 0;
+    let a = 0, h = 0, miss = 0;
     (e.items || []).forEach(it => { if (!it.avail || it.price === '') return;
-      if (it.mk === 'h' || it.mk === 'r' || it.manual) h++; else if ((it.sc && it.mk !== undefined) || it.matched) a++; else h++; });
-    return { n: a, free: h };
+      const hand = it.mk === 'h' || it.mk === 'r' || it.manual || (!it.mk && !it.matched);
+      if (!hand) { a++; return; }
+      if (it.sc && it.sys && String(it.sc) === String(it.sys)) { if (it.ok) h++; else a++; return; }   // same item our system had picked
+      h++; if (it.sc && it.mk) miss++;   // our system had nothing, or picked another item
+    });
+    return { n: Math.max(0, a - miss), a, free: h, miss };
   }
   window.lcLineCharge = lineCharge;
   async function chargeOnce(e) {
     if (!e || e.chg || !(e.lxBy || e.src === 'listout' || e.from)) return;   // only lists that came from ListOut
-    const c = lineCharge(e); e.chg = { n: c.n, free: c.free, at: Date.now() }; save('e', e);
+    const c = lineCharge(e); e.chg = { n: c.n, a: c.a, free: c.free, miss: c.miss, at: Date.now() }; save('e', e);
     try {
       const code = (ACC && ACC.code) || ''; if (!code || !LCFB) return;
       const { F, db } = LCFB, id = (code + '_' + String(e.qid || e.id || e.quoteNo || Date.now())).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
-      await F.setDoc(F.doc(db, 'lcUse', id), { code, n: c.n, free: c.free, list: String(e.quoteNo || ''), by: LCFB.uid, m: new Date().toISOString().slice(0, 7), at: F.serverTimestamp() });
+      await F.setDoc(F.doc(db, 'lcUse', id), { code, n: c.n, a: c.a, free: c.free, miss: c.miss, list: String(e.quoteNo || ''), by: LCFB.uid, m: new Date().toISOString().slice(0, 7), at: F.serverTimestamp() });
       CR.at = 0; credit();
     } catch (er) { }
   }
@@ -4875,7 +4883,7 @@ A.skExport = async () => {
       const c = await F.getDoc(F.doc(db, 'lcCredit', code)); const d = c.exists() ? c.data() : {}; CR.got = num(d.lines); CR.rc = d.rc || [];
       const q = await F.getDocs(F.query(F.collection(db, 'lcUse'), F.where('code', '==', code))), m = new Date().toISOString().slice(0, 7);
       CR.used = 0; CR.month = 0; CR.auto = 0; CR.hand = 0;
-      q.docs.forEach(x => { const u = x.data(); CR.used += num(u.n); CR.auto += num(u.n); CR.hand += num(u.free); if (u.m === m) CR.month += num(u.n); });
+      q.docs.forEach(x => { const u = x.data(); CR.used += num(u.n); CR.auto += num(u.a != null ? u.a : u.n); CR.hand += num(u.free); if (u.m === m) CR.month += num(u.n); });
       paint(); } catch (er) { }
     return CR;
   }
@@ -4890,7 +4898,7 @@ A.skExport = async () => {
         <div class="mu">${T('Received', 'ലഭിച്ചത്')} ${fmt(CR.got)} · ${T('used', 'ഉപയോഗിച്ചത്')} ${fmt(CR.used)}</div>`
       : `<div style="margin:6px 0;font-size:20px;font-weight:900">${fmt(Math.max(0, 1000 - CR.month))} <span style="font-size:13px;font-weight:700" class="mu">${T('of 1,000 free lines left this month', 'ഈ മാസത്തെ 1,000 ഫ്രീ ലൈനിൽ ബാക്കി')}</span></div>`}
       <div class="mu">${T('This month', 'ഈ മാസം')}: ${fmt(CR.month)} ${T('lines charged', 'ലൈൻ ചാർജ്')}${CR.auto + CR.hand ? ` · ${pct}% ${T('matched by itself', 'തനിയെ മാച്ച് ആയി')}` : ''}</div>
-      <div class="mu" style="font-size:12px;margin-top:4px">${T('Only lines our system matched by itself are charged; lines you matched or changed by hand are free. A list is charged once, when its first quotation goes out.', 'നമ്മുടെ സിസ്റ്റം തനിയെ മാച്ച് ചെയ്ത വരികൾക്ക് മാത്രം ചാർജ്; കൈകൊണ്ട് മാച്ച് / മാറ്റിയ വരികൾ ഫ്രീ. ഒരു ലിസ്റ്റിന് ആദ്യ ക്വട്ടേഷൻ അയക്കുമ്പോൾ ഒരിക്കൽ മാത്രം.')}</div>
+      <div class="mu" style="font-size:12px;margin-top:4px">${T('Only lines our system matched by itself are charged. A line you had to match by hand is free; when our system found nothing or picked the wrong item, one more line is taken off (double). A list is charged once, when its first quotation goes out.', 'നമ്മുടെ സിസ്റ്റം തനിയെ മാച്ച് ചെയ്ത വരികൾക്ക് മാത്രം ചാർജ്. കൈകൊണ്ട് മാച്ച് ചെയ്ത വരി ഫ്രീ; സിസ്റ്റം ഒന്നും കണ്ടില്ലെങ്കിലോ തെറ്റായ ഐറ്റം എടുത്താലോ ഒരു ലൈൻ കൂടി കുറയ്ക്കും (ഡബിൾ). ഒരു ലിസ്റ്റിന് ആദ്യ ക്വട്ടേഷൻ അയക്കുമ്പോൾ ഒരിക്കൽ മാത്രം.')}</div>
       <div class="mu" style="font-size:12px;margin-top:4px">🧪 ${T('Trial: counted and shown, nothing is taken till 31 March 2027.', 'ട്രയൽ: എണ്ണി കാണിക്കുന്നു, 31 മാർച്ച് 2027 വരെ ഒന്നും കുറയ്ക്കില്ല.')}</div>`;
   }
   // on a list: what this list costs (and how many lines were free)
@@ -4900,7 +4908,7 @@ A.skExport = async () => {
     try { const e = getEnq(openId), sum = $('ev-sum'); if (e && sum && (e.lxBy || e.from)) {
       let b = $('lc-chg'); if (!b) { b = document.createElement('div'); b.id = 'lc-chg'; b.className = 'mu'; b.style.cssText = 'font-size:12.5px;margin:6px 0 0;text-align:center'; sum.appendChild(b); }
       const c = e.chg || lineCharge(e), bal = window.LC_PRO ? CR.got - CR.used : Math.max(0, 1000 - CR.month);
-      b.innerHTML = `🎟 ${e.chg ? T('This list', 'ഈ ലിസ്റ്റ്') : T('On sending', 'അയക്കുമ്പോൾ')}: <b>${fmt(c.n)}</b> ${T('lines charged', 'ലൈൻ ചാർജ്')} · <b>${fmt(c.free)}</b> ${T('free (by hand)', 'ഫ്രീ (കൈകൊണ്ട്)')}${CR.at ? ` · ${T('left', 'ബാക്കി')} ${fmt(bal)}` : ''}`;
+      b.innerHTML = `🎟 ${e.chg ? T('This list', 'ഈ ലിസ്റ്റ്') : T('On sending', 'അയക്കുമ്പോൾ')}: <b>${fmt(c.n)}</b> ${T('lines charged', 'ലൈൻ ചാർജ്')} · <b>${fmt(c.free)}</b> ${T('free (by hand)', 'ഫ്രീ (കൈകൊണ്ട്)')}${c.miss ? ` · −${fmt(c.miss)} ${T('more (our miss)', 'കൂടി കുറച്ചു (ഞങ്ങളുടെ പിഴവ്)')}` : ''}${CR.at ? ` · ${T('left', 'ബാക്കി')} ${fmt(bal)}` : ''}`;
     } } catch (er) { }
     return r;
   };

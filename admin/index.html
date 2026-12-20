@@ -320,24 +320,24 @@ function draw() {
   if (TAB === 'lines') {   // 📊 Lines & matching (21 Dec 2026): lines charged (matched by our system by itself) and lines free (matched by hand), per shop
     const m = new Date().toISOString().slice(0, 7), U = D.use || [], CR = {}; (D.credit || []).forEach(c => { CR[c.id] = c; });
     const sum = (L, k) => L.reduce((a, x) => a + (+x[k] || 0), 0), pc = (a, h) => a + h ? Math.round(a / (a + h) * 100) : 0, f = n => Number(n || 0).toLocaleString('en-IN');
-    const UM = U.filter(x => x.m === m), am = sum(UM, 'n'), hm = sum(UM, 'free'), aa = sum(U, 'n'), ha = sum(U, 'free');
+    const A0 = L => L.reduce((t, x) => t + (+(x.a != null ? x.a : x.n) || 0), 0), UM = U.filter(x => x.m === m), am = A0(UM), hm = sum(UM, 'free'), aa = A0(U), ha = sum(U, 'free'), cm = sum(UM, 'n'), mm = sum(UM, 'miss');
     const codes = [...new Set([...U.map(x => x.code), ...Object.keys(CR)])];
     const rows = codes.map(c => { const s = (D.shops || []).find(x => x.id === c) || {}, L = U.filter(x => x.code === c), LM = L.filter(x => x.m === m), got = +(CR[c] && CR[c].lines) || 0, used = sum(L, 'n');
-      return { c, name: nm('s_' + c, s.name) || c, pro: (D.pro || new Set()).has(c), lists: LM.length, a: sum(LM, 'n'), h: sum(LM, 'free'), all: pc(used, sum(L, 'free')), got, bal: got - used }; })
+      return { c, name: nm('s_' + c, s.name) || c, pro: (D.pro || new Set()).has(c), lists: LM.length, a: A0(LM), h: sum(LM, 'free'), ch: sum(LM, 'n'), mi: sum(LM, 'miss'), all: pc(A0(L), sum(L, 'free')), got, bal: got - used }; })
       .filter(r => !Q || (r.name + ' ' + r.c).toLowerCase().includes(Q.toLowerCase())).sort((x, y) => y.a + y.h - x.a - x.h);
     const col = p => p >= 90 ? 'grn' : p >= 75 ? '' : 'red';
     v.innerHTML = `<div class="stats">
        <div class="stat"><span>🤖 Matched by itself – this month</span><b class="${col(pc(am, hm))}">${am + hm ? pc(am, hm) + '%' : '–'}</b></div>
-       <div class="stat"><span>Lines charged (auto) – this month</span><b>${f(am)}</b></div>
+       <div class="stat"><span>Lines charged – this month</span><b>${f(cm)}</b></div><div class="stat"><span>Taken off for our misses (double)</span><b>${f(mm)}</b></div>
        <div class="stat"><span>Lines free (by hand) – this month</span><b>${f(hm)}</b></div>
        <div class="stat"><span>Lists sent – this month</span><b>${f(UM.length)}</b></div>
        <div class="stat"><span>🤖 Matched by itself – all time</span><b class="${col(pc(aa, ha))}">${aa + ha ? pc(aa, ha) + '%' : '–'}</b></div>
        <div class="stat"><span>Shops sending</span><b>${f(rows.length)}</b></div></div>
-     <div class="card mu">Only lines our system matched by itself are charged; lines a shop matched or changed by hand are free. Target: 98 % matched by itself. Trial: counted only, nothing is taken till 31 March 2027. Credit is added here when a payment / receipt comes in (later by Razorpay itself).</div>${search}
-     <div class="tw"><table class="stack"><thead><tr><th>Shop</th><th>Edition</th><th>Lists (month)</th><th>Charged (month)</th><th>Free (month)</th><th>🤖 Auto %</th><th>Credit received</th><th>Balance</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
+     <div class="card mu">Only lines our system matched by itself are charged; lines a shop matched by hand are free, and when our system found nothing or picked the wrong item one more line is taken off (double); picking again the item our system had picked is charged. Target: 98 % matched by itself. Trial: counted only, nothing is taken till 31 March 2027. Credit is added here when a payment / receipt comes in (later by Razorpay itself).</div>${search}
+     <div class="tw"><table class="stack"><thead><tr><th>Shop</th><th>Edition</th><th>Lists (month)</th><th>Charged (month)</th><th>Free (month)</th><th>Our misses</th><th>🤖 Auto %</th><th>Credit received</th><th>Balance</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
        <td data-l="Shop"><b>${esc(r.name)}</b><div class="mu code">${esc(r.c)}</div></td><td data-l="Edition">${r.pro ? '<b style="color:#b45309">⭐ Pro</b>' : 'Lite'}</td>
-       <td data-l="Lists">${f(r.lists)}</td><td data-l="Charged">${f(r.a)}</td><td data-l="Free">${f(r.h)}</td><td data-l="Auto %"><b class="${col(pc(r.a, r.h))}">${r.a + r.h ? pc(r.a, r.h) + '%' : '–'}</b><div class="mu">all time ${r.all}%</div></td>
-       <td data-l="Credit">${f(r.got)}</td><td data-l="Balance"><b class="${r.bal < 1000 ? 'red' : 'grn'}">${f(r.bal)}</b></td><td><button class="btn bs bp" data-a="lcCreditAdd" data-i="${esc(r.c)}">＋ Credit</button></td></tr>`).join('') || '<tr><td colspan="9" class="mu">No lists charged yet. Shops appear here after their first quotation from a ListOut list.</td></tr>'}</tbody></table></div>
+       <td data-l="Lists">${f(r.lists)}</td><td data-l="Charged">${f(r.ch)}</td><td data-l="Free">${f(r.h)}</td><td data-l="Our misses">${f(r.mi)}</td><td data-l="Auto %"><b class="${col(pc(r.a, r.h))}">${r.a + r.h ? pc(r.a, r.h) + '%' : '–'}</b><div class="mu">all time ${r.all}%</div></td>
+       <td data-l="Credit">${f(r.got)}</td><td data-l="Balance"><b class="${r.bal < 1000 ? 'red' : 'grn'}">${f(r.bal)}</b></td><td><button class="btn bs bp" data-a="lcCreditAdd" data-i="${esc(r.c)}">＋ Credit</button></td></tr>`).join('') || '<tr><td colspan="10" class="mu">No lists charged yet. Shops appear here after their first quotation from a ListOut list.</td></tr>'}</tbody></table></div>
      <div class="row" style="margin-top:8px"><button class="btn bo" data-a="lcCreditAdd" data-i="">＋ Credit for another shop (code)</button></div>`;
     return;
   }
