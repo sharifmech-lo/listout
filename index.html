@@ -2999,10 +2999,17 @@ function lxaSaveCard() {   // the account's profile for ListOut admin (appusers/
  lxFb().then(fb => {
   const g = k => localStorage.getItem('lo_user_' + k) || '';
   let job = ''; try { job = (JSON.parse(localStorage.getItem('lo_user_prof2') || '{}').job) || ''; } catch (e) { }
-  const o = { app: 'listout', acct: 'phone', name: g('name'), phone: g('phone'), whatsapp: g('whatsapp'), license: g('license'), place: g('place') || g('extra'), taluk: g('taluk'), district: g('district'), address: g('extra'), dob: g('dob'), trade: job, last: fb.F.serverTimestamp(), v: 1 };
+  // only the fields today's Firestore rules allow (appusers: app, name, phone, place, trade, …); place carries taluk and district too
+  const o = { app: 'listout', name: g('name'), phone: g('phone'), place: [g('place') || g('extra'), g('taluk'), g('district')].filter(Boolean).join(', ').slice(0, 120), trade: job, last: fb.F.serverTimestamp(), v: 1 };
   if (window.loArea && window.loArea()) o.area = window.loArea();
-  return fb.F.setDoc(fb.F.doc(fb.db, 'appusers', fb.uid), o, { merge: true }).then(() => localStorage.setItem('lx_reg', String(Date.now())));
+  return fb.F.setDoc(fb.F.doc(fb.db, 'appusers', fb.uid), o, { merge: true }).then(() => { localStorage.setItem('lx_reg', String(Date.now())); lxaSaveExtra(fb); });
  }).catch(() => { });
+}
+function lxaSaveExtra(fb) {
+ const g = k => localStorage.getItem('lo_user_' + k) || '';
+ const x = { dob: g('dob'), district: g('district'), taluk: g('taluk'), wa: g('whatsapp'), lic: g('license'), addr: g('extra'), acct: localStorage.getItem('lo_acct') ? 'phone' : '' };
+ Object.keys(x).forEach(k => { if (!x[k]) delete x[k]; }); if (!Object.keys(x).length) return;
+ fb.F.setDoc(fb.F.doc(fb.db, 'appusers', fb.uid), x, { merge: true }).catch(() => { });   // refused until the new rules are published – the main card is not affected
 }
 async function lxaSignIn() {
  const pi = document.getElementById('lxa-in-phone'), pw = (document.getElementById('lxa-in-pw') || {}).value || '';
@@ -3019,7 +3026,7 @@ async function lxaSignIn() {
   if (auth.currentUser.displayName && !localStorage.getItem('lo_user_name')) localStorage.setItem('lo_user_name', auth.currentUser.displayName);
   try {   // the profile saved with the account, when this phone can read it
    const d = await fb.F.getDoc(fb.F.doc(fb.db, 'appusers', fb.uid));
-   if (d.exists()) { const x = d.data(); [['name','name'],['whatsapp','whatsapp'],['license','license'],['extra','address'],['place','place'],['taluk','taluk'],['district','district'],['dob','dob']].forEach(([k, f]) => { if (x[f] && !localStorage.getItem('lo_user_' + k)) localStorage.setItem('lo_user_' + k, x[f]); });
+   if (d.exists()) { const x = d.data(); [['name','name'],['whatsapp','wa'],['license','lic'],['extra','addr'],['taluk','taluk'],['district','district'],['dob','dob']].forEach(([k, f]) => { if (x[f] && !localStorage.getItem('lo_user_' + k)) localStorage.setItem('lo_user_' + k, x[f]); });
     if (x.trade) { try { const p = JSON.parse(localStorage.getItem('lo_user_prof2') || 'null') || { email: '', gst: '', upi: '', bank: '', custom: [], inv: { gst: true, upi: true } }; if (!p.job) { p.job = x.trade; localStorage.setItem('lo_user_prof2', JSON.stringify(p)); } } catch (e) { } } }
   } catch (e) { }
   const name = localStorage.getItem('lo_user_name') || '';
@@ -19383,10 +19390,10 @@ setTimeout(async () => {
   const k = 'lx_reg', last = +localStorage.getItem(k) || 0; if (Date.now() - last < 864e5) return;
   const fb = await lxFb(), o = { app: 'listout', name: c.name || '', phone: c.phone || '', place: c.place || '', trade: c.trade || '', last: fb.F.serverTimestamp(), v: 1 };
   if (window.loArea && window.loArea()) o.area = window.loArea();
-  try { const d = localStorage.getItem('lo_user_dob'); if (d) o.dob = d; if (localStorage.getItem('lo_acct')) o.acct = 'phone'; } catch (e) { }
   if (!last) o.first = fb.F.serverTimestamp();
   await fb.F.setDoc(fb.F.doc(fb.db, 'appusers', fb.uid), o, { merge: true });
   localStorage.setItem(k, String(Date.now()));
+  try { lxaSaveExtra(fb); } catch (e) { }
  } catch (e) { }
 }, 8000);
 </script>

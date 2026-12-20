@@ -334,6 +334,9 @@ function form(v, pre) {
    <label>GST registration</label>${chips('gst', ['Yes', 'No', 'Composition'], s.gst)}
    <label>GSTIN</label><input id="f-gstin" value="${esc(s.gstin || '')}" autocapitalize="characters" maxlength="15">
    <div class="g2" style="margin-top:4px">${phBox('gst', 'GST certificate / board photo')}${phBox('card', 'Visiting card')}</div>
+   <label>Member of a traders' association? <small>സംഘടനയിൽ അംഗമാണോ</small></label>${chips('assoc', ['Yes', 'No', 'Not sure'], s.assoc)}
+   <div class="g2"><div><label>Association name</label><input id="f-assocName" list="f-assoc-list" value="${esc(s.assocName || '')}" placeholder="e.g. KVVES"><datalist id="f-assoc-list"><option value="Kerala Vyapari Vyavasayi Ekopana Samithi (KVVES)"><option value="Kerala Vyapari Vyavasayi Samithi (KVVS)"></datalist></div><div><label>Unit / area</label><input id="f-assocUnit" value="${esc(s.assocUnit || '')}" placeholder="e.g. Mukkam unit"></div></div>
+   <label>Post in the association <small>(optional – member, secretary, president…)</small></label><input id="f-assocRole" value="${esc(s.assocRole || '')}">
   </div>
   <div class="card"><h3>👥 People and systems · ആളുകൾ, സിസ്റ്റം</h3>
    <div class="g3"><div><label>Owners</label><input id="s-own" inputmode="numeric" value="${esc(st.owners ?? '')}"></div><div><label>Managers</label><input id="s-mgr" inputmode="numeric" value="${esc(st.managers ?? '')}"></div><div><label>Accounts</label><input id="s-acc" inputmode="numeric" value="${esc(st.accounts ?? '')}"></div></div>
@@ -459,7 +462,7 @@ function collect() {
   const g = id => $(id).value.trim(), n = id => g(id) === '' ? null : num(g(id));
   const elec = n('b-elec'), plum = n('b-plum');
   return {
-    shop: Object.assign({}, V.shop || {}, { name: g('f-name').slice(0, 100), owner: g('f-owner').slice(0, 60), phone: ph10(g('f-phone')), ph2: g('f-ph2').replace(/[^\d+ -]/g, '').slice(0, 20), mail: g('f-mail').slice(0, 80), place: g('f-place').slice(0, 60), dist: g('f-dist').slice(0, 40), addr: g('f-addr').slice(0, 200), trade: chipVal('trade', true), gst: chipVal('gst'), gstin: g('f-gstin').toUpperCase().slice(0, 15) }),
+    shop: Object.assign({}, V.shop || {}, { name: g('f-name').slice(0, 100), owner: g('f-owner').slice(0, 60), phone: ph10(g('f-phone')), ph2: g('f-ph2').replace(/[^\d+ -]/g, '').slice(0, 20), mail: g('f-mail').slice(0, 80), place: g('f-place').slice(0, 60), dist: g('f-dist').slice(0, 40), addr: g('f-addr').slice(0, 200), trade: chipVal('trade', true), gst: chipVal('gst'), gstin: g('f-gstin').toUpperCase().slice(0, 15), assoc: chipVal('assoc'), assocName: chipVal('assoc') === 'Yes' ? g('f-assocName').slice(0, 100) : '', assocUnit: chipVal('assoc') === 'Yes' ? g('f-assocUnit').slice(0, 60) : '', assocRole: chipVal('assoc') === 'Yes' ? g('f-assocRole').slice(0, 60) : '' }),
     staff: { owners: n('s-own'), managers: n('s-mgr'), accounts: n('s-acc'), sales: n('s-sal'), others: n('s-oth') },
     people: V.people.filter(p => p.name || p.phone).slice(0, 20), pcs: n('d-pc'), mobiles: n('d-mob'),
     sw: { billing: g('w-bill'), acct: g('w-acct'), other: g('w-other').slice(0, 80), where: chipVal('where'), years: n('w-years'), cost: n('w-cost'), plan: chipVal('plan'), pyears: n('w-pyears'), users: n('w-users'), extra: n('w-extra'), extrat: g('w-extrat').slice(0, 120), dealer: g('w-dealer').slice(0, 120), api: chipVal('api'), data: Object.fromEntries(DROWS.map(([k]) => [k, chipVal('d-' + k, true)])), note: g('w-note').slice(0, 300) },
