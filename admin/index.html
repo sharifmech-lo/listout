@@ -234,7 +234,7 @@ async function load() {
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
   // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
-  try { const [st, pub, ld] = await Promise.all([all('promanStats'), all('promanPublic').catch(() => []), all('promanLeads').catch(() => [])]); D.pm = st.sort((x, y) => (y.last || 0) - (x.last || 0)); D.pmPub = pub; D.pmLeads = ld; } catch (e) { D.pm = D.pm || []; D.pmPub = D.pmPub || []; D.pmLeads = D.pmLeads || []; }
+  try { const [st, pub, ld, gr] = await Promise.all([all('promanStats'), all('promanPublic').catch(() => []), all('promanLeads').catch(() => []), all('promanGrants').catch(() => [])]); D.pm = st.sort((x, y) => (y.last || 0) - (x.last || 0)); D.pmPub = pub; D.pmLeads = ld; D.pmGr = gr; } catch (e) { D.pm = D.pm || []; D.pmPub = D.pmPub || []; D.pmLeads = D.pmLeads || []; }
   try { D.vreg = (await all('vreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.vreg = D.vreg || []; }
   try { D.reclaim = (await all('reclaim')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.reclaim = D.reclaim || []; }
   try { const d = await F.getDoc(F.doc(db, 'cfg', 'support')); D.support = d.exists() ? d.data() : {}; } catch (e) { D.support = D.support || {}; }
@@ -299,6 +299,9 @@ function draw() {
       <div class="stat"><span>Asking to be contacted</span><b>${(D.pmLeads || []).filter(l => !l.till || l.till >= new Date().toISOString().slice(0, 10)).length}</b></div></div>
      <div class="card"><b>By type</b><div class="mu">${Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, n]) => esc(TN[k] || k) + ' ' + n).join(' · ') || '–'}</div>
       <b style="display:block;margin-top:8px">By place</b><div class="mu">${Object.entries(places).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, n]) => esc(k) + ' ' + n).join(' · ') || '–'}</div></div>
+     <div class="card"><div class="row" style="gap:8px;align-items:center"><b style="flex:1">⭐ Free for life (ProMan Pro)</b><button class="btn bp" data-a="pmGrant">＋ Add a number</button></div>
+      <div class="mu" style="margin:4px 0 8px">These logins never pay for ProMan. If the person changes their number, use “Move to new number”.</div>
+      ${(D.pmGr || []).filter(g => !g.off).map(g => `<div class="row" style="gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0"><span style="flex:1"><b>${esc(g.name || '')}</b> · ${esc(String(g.id).slice(2))}<br><span class="mu">${esc(g.note || '')}${g.since ? ' · since ' + esc(when(g.since)) : ''}${g.from ? ' · moved from ' + esc(String(g.from).slice(2)) : ''}</span></span><button class="btn bo" data-a="pmGrantMove" data-i="${esc(g.id)}">Move to new number</button><button class="btn bo" data-a="pmGrantOff" data-i="${esc(g.id)}">Remove</button></div>`).join('') || '<div class="mu">None yet.</div>'}</div>
      ${search}
      ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Login</th><th>Uses ProMan as</th><th>Properties</th><th>Rooms · occupied</th><th>Units · bookings (month)</th><th>Tenants / guests</th><th>Language</th><th>Last used</th></tr></thead><tbody>${L.map(x => `<tr>
        <td data-l="Login"><b>${esc(x.name || '–')}</b><br><span class="mu">${esc(x.phone || '')}</span></td>
@@ -701,6 +704,12 @@ function rtPick() {
     .sort((a, b) => String(a.next || '9').localeCompare(String(b.next || '9'))).slice(0, 60);
 }
 Object.assign(A, {
+  async pmGrant() { const ph = (prompt('Mobile number of the ProMan login (10 digits)') || '').replace(/\D/g, '').slice(-10); if (ph.length !== 10) return;
+    const name = prompt('Name (for you)') || ''; const note = prompt('Note (why free)', 'Free for life – owner’s decision') || '';
+    try { await F.setDoc(F.doc(db, 'promanGrants', '91' + ph), { plan: 'life', name, note, since: Date.now(), by: 'admin' }); toast('Saved – ' + ph + ' is free for life'); await load(); draw(); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
+  async pmGrantMove(id) { const g = (D.pmGr || []).find(x => x.id === id); if (!g) return; const ph = (prompt('New mobile number for ' + (g.name || String(id).slice(2)) + ' (10 digits)') || '').replace(/\D/g, '').slice(-10); if (ph.length !== 10) return;
+    try { const d = Object.assign({}, g); delete d.id; await F.setDoc(F.doc(db, 'promanGrants', '91' + ph), Object.assign(d, { from: id, moved: Date.now(), off: false })); await F.deleteDoc(F.doc(db, 'promanGrants', id)); toast('Moved to ' + ph); await load(); draw(); } catch (e) { toast('Not moved: ' + (e.code || e.message)); } },
+  async pmGrantOff(id) { if (!confirm('Remove free-for-life for ' + String(id).slice(2) + '?')) return; try { await F.deleteDoc(F.doc(db, 'promanGrants', id)); await load(); draw(); toast('Removed'); } catch (e) { toast('Not removed: ' + (e.code || e.message)); } },
   resOpen(id) { const r = (D.res || []).find(x => x.id === id) || {};
     sheet(r.id ? 'Edit document' : 'New document', `<label for="rs-f">Folder</label><input id="rs-f" value="${esc(r.folder || '')}" list="rs-fl"><datalist id="rs-fl">${[...new Set((D.res || []).map(x => x.folder).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('')}</datalist>
       <label for="rs-t">Title</label><input id="rs-t" value="${esc(r.title || '')}"><label for="rs-b">Text</label><textarea id="rs-b" rows="12">${esc(r.body || '')}</textarea>
