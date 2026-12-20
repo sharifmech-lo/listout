@@ -4822,6 +4822,92 @@ A.skExport = async () => {
   openSupV = function (id) { _os.apply(this, arguments); const v = id && getSup(id); if (v && v.pl && v.pl.i.length) $('sv-orders').insertAdjacentHTML('afterbegin', `<div class="card"><div class="row"><div style="flex:1"><div class="h">Price list</div><div class="mu">${v.pl.i.length} items · rates of ${esc(fmtD(v.pl.d))}</div></div><button class="btn bp bs" style="flex:0 0 auto" data-a="plOpen" data-i="${esc(id)}">Order from list</button></div></div>`); };
 })();
 
+// ---------------- Line credits (owner, 21 Dec 2026, 2:01–2:05 am) ----------------
+// Each line of a ListOut list carries how it was matched: 'a' our system matched it by itself, 'h' the shop matched it by hand,
+// 'r' the shop changed a match the system had made. Only 'a' lines are charged – once, when the first quotation goes out;
+// edits and re-sends are free. The charge is written to lcUse/{code}_{list} (create only). The credit itself
+// (lcCredit/{code}) is written only by our server / the ListOut admin when money comes in. During the trial nothing is
+// blocked – the numbers are shown so the real use is known before 31 March 2027.
+(function () {
+  const T = (en, m) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en; } catch (er) { return en; } };
+  let USER = 0;
+  const _ap = scApply;
+  scApply = function (e, it, id, f, how) {
+    const had = it.sc, was = it.mk;
+    const r = _ap.apply(this, arguments);
+    if (USER) it.mk = had && String(had) !== String(id) && was === 'a' ? 'r' : (was === 'r' ? 'r' : 'h');
+    else if (!was) it.mk = 'a';
+    return r;
+  };
+  const byHand = name => { const f = A[name]; if (!f) return; A[name] = function () { USER++; try { return f.apply(this, arguments); } finally { USER--; } }; };
+  ['scOk', 'scChoose', 'scPick'].forEach(byHand);
+  // a match taken off by hand (reset, brand switch, rematch): the line is the shop's work from now on
+  document.addEventListener('click', ev => {
+    const t = ev.target && ev.target.closest && ev.target.closest('[data-scr],[data-a="scClear"],[data-a="reMatch"]'); if (!t) return;
+    const e = getEnq(openId); if (!e) return; const i = t.dataset.scr != null ? +t.dataset.scr : +(t.dataset.i ?? -1);
+    const it = e.items[i]; if (it && it.mk === 'a') it.mk = 'r';
+  }, true);
+  // the charge for one list: lines that went out with a rate
+  function lineCharge(e) {
+    let a = 0, h = 0;
+    (e.items || []).forEach(it => { if (!it.avail || it.price === '') return;
+      if (it.mk === 'h' || it.mk === 'r' || it.manual) h++; else if ((it.sc && it.mk !== undefined) || it.matched) a++; else h++; });
+    return { n: a, free: h };
+  }
+  window.lcLineCharge = lineCharge;
+  async function chargeOnce(e) {
+    if (!e || e.chg || !(e.lxBy || e.src === 'listout' || e.from)) return;   // only lists that came from ListOut
+    const c = lineCharge(e); e.chg = { n: c.n, free: c.free, at: Date.now() }; save('e', e);
+    try {
+      const code = (ACC && ACC.code) || ''; if (!code || !LCFB) return;
+      const { F, db } = LCFB, id = (code + '_' + String(e.qid || e.id || e.quoteNo || Date.now())).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+      await F.setDoc(F.doc(db, 'lcUse', id), { code, n: c.n, free: c.free, list: String(e.quoteNo || ''), by: LCFB.uid, m: new Date().toISOString().slice(0, 7), at: F.serverTimestamp() });
+      CR.at = 0; credit();
+    } catch (er) { }
+  }
+  const _mq = markQuoted;
+  markQuoted = function (e) { const first = e && !e.chg; const r = _mq.apply(this, arguments); if (first) chargeOnce(e); return r; };
+  // the shop's credit: received (written by the admin / our server) − lines charged, and this month's free Lite lines
+  const CR = { at: 0, got: 0, used: 0, month: 0, auto: 0, hand: 0, rc: [] };
+  async function credit() {
+    const code = (ACC && ACC.code) || ''; if (!code || Date.now() - CR.at < 5 * 60000) return CR;
+    try { const fb = LCFB || await lcFb(), { F, db } = fb; CR.at = Date.now();
+      const c = await F.getDoc(F.doc(db, 'lcCredit', code)); const d = c.exists() ? c.data() : {}; CR.got = num(d.lines); CR.rc = d.rc || [];
+      const q = await F.getDocs(F.query(F.collection(db, 'lcUse'), F.where('code', '==', code))), m = new Date().toISOString().slice(0, 7);
+      CR.used = 0; CR.month = 0; CR.auto = 0; CR.hand = 0;
+      q.docs.forEach(x => { const u = x.data(); CR.used += num(u.n); CR.auto += num(u.n); CR.hand += num(u.free); if (u.m === m) CR.month += num(u.n); });
+      paint(); } catch (er) { }
+    return CR;
+  }
+  window.lcCredit = () => { CR.at = 0; return credit(); };
+  const fmt = n => Number(n || 0).toLocaleString('en-IN');
+  function paint() {
+    const tab = $('tab-shop'); if (!tab || !(ACC && ACC.code)) return;
+    let c = $('lc-credit'); if (!c) { c = document.createElement('div'); c.className = 'card'; c.id = 'lc-credit'; const p = $('lc-plan'); if (p) p.after(c); else tab.prepend(c); }
+    const pro = !!window.LC_PRO, bal = CR.got - CR.used, pct = CR.auto + CR.hand ? Math.round(CR.auto / (CR.auto + CR.hand) * 100) : 0;
+    c.innerHTML = `<div class="h">🎟 ${T('Line credit', 'ലൈൻ ക്രെഡിറ്റ്')}</div>
+      ${pro ? `<div style="margin:6px 0;font-size:22px;font-weight:900;color:${bal < 1000 ? 'var(--rd)' : '#15803d'}">${fmt(bal)} <span style="font-size:13px;font-weight:700" class="mu">${T('lines left', 'ലൈൻ ബാക്കി')}</span></div>
+        <div class="mu">${T('Received', 'ലഭിച്ചത്')} ${fmt(CR.got)} · ${T('used', 'ഉപയോഗിച്ചത്')} ${fmt(CR.used)}</div>`
+      : `<div style="margin:6px 0;font-size:20px;font-weight:900">${fmt(Math.max(0, 1000 - CR.month))} <span style="font-size:13px;font-weight:700" class="mu">${T('of 1,000 free lines left this month', 'ഈ മാസത്തെ 1,000 ഫ്രീ ലൈനിൽ ബാക്കി')}</span></div>`}
+      <div class="mu">${T('This month', 'ഈ മാസം')}: ${fmt(CR.month)} ${T('lines charged', 'ലൈൻ ചാർജ്')}${CR.auto + CR.hand ? ` · ${pct}% ${T('matched by itself', 'തനിയെ മാച്ച് ആയി')}` : ''}</div>
+      <div class="mu" style="font-size:12px;margin-top:4px">${T('Only lines our system matched by itself are charged; lines you matched or changed by hand are free. A list is charged once, when its first quotation goes out.', 'നമ്മുടെ സിസ്റ്റം തനിയെ മാച്ച് ചെയ്ത വരികൾക്ക് മാത്രം ചാർജ്; കൈകൊണ്ട് മാച്ച് / മാറ്റിയ വരികൾ ഫ്രീ. ഒരു ലിസ്റ്റിന് ആദ്യ ക്വട്ടേഷൻ അയക്കുമ്പോൾ ഒരിക്കൽ മാത്രം.')}</div>
+      <div class="mu" style="font-size:12px;margin-top:4px">🧪 ${T('Trial: counted and shown, nothing is taken till 31 March 2027.', 'ട്രയൽ: എണ്ണി കാണിക്കുന്നു, 31 മാർച്ച് 2027 വരെ ഒന്നും കുറയ്ക്കില്ല.')}</div>`;
+  }
+  // on a list: what this list costs (and how many lines were free)
+  const _re = renderEnq;
+  renderEnq = function () {
+    const r = _re.apply(this, arguments);
+    try { const e = getEnq(openId), sum = $('ev-sum'); if (e && sum && (e.lxBy || e.from)) {
+      let b = $('lc-chg'); if (!b) { b = document.createElement('div'); b.id = 'lc-chg'; b.className = 'mu'; b.style.cssText = 'font-size:12.5px;margin:6px 0 0;text-align:center'; sum.appendChild(b); }
+      const c = e.chg || lineCharge(e), bal = window.LC_PRO ? CR.got - CR.used : Math.max(0, 1000 - CR.month);
+      b.innerHTML = `🎟 ${e.chg ? T('This list', 'ഈ ലിസ്റ്റ്') : T('On sending', 'അയക്കുമ്പോൾ')}: <b>${fmt(c.n)}</b> ${T('lines charged', 'ലൈൻ ചാർജ്')} · <b>${fmt(c.free)}</b> ${T('free (by hand)', 'ഫ്രീ (കൈകൊണ്ട്)')}${CR.at ? ` · ${T('left', 'ബാക്കി')} ${fmt(bal)}` : ''}`;
+    } } catch (er) { }
+    return r;
+  };
+  const _ta = A.tab; A.tab = function (n) { const r = _ta.apply(this, arguments); if (n === 'shop') { credit(); paint(); } return r; };
+  setTimeout(credit, 4000);
+})();
+
 linkAll(); renderAll(); aiNote(); fromHash(); initCaps(); initDb();
 
 /* ---- check the link with ListOut: is this device on the code ListOut sends to? ---- */

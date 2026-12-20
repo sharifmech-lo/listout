@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -159,7 +159,7 @@ const [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B +
 const app = Ap.initializeApp(CFG, 'lo-admin'), auth = Au.getAuth(app), db = F.getFirestore(app);
 if (auth.authStateReady) await auth.authStateReady();
 
-let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = 'codes', Q = '';
+let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = 'lines', Q = '';
 const isAdm = () => auth.currentUser && !auth.currentUser.isAnonymous && ADMINS.includes(String(auth.currentUser.email || '').toLowerCase());
 async function start() {
   if (!isAdm()) { $('gate').hidden = false; $('app').hidden = true; $('b-out').hidden = true; if (auth.currentUser && !auth.currentUser.isAnonymous) $('i-err').textContent = 'This login is not the ListOut admin.'; return; }
@@ -233,6 +233,8 @@ async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
   // LO Connect Lite / Pro (21 Dec 2026): lcPro/{code} = { on, since, by } – only the admin writes it
+  // 🎟 line credits (21 Dec 2026): lcUse = one doc per list charged (auto lines n, hand lines free), lcCredit = lines received per shop
+  try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(() => []), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
   try { D.pro = new Set((await all('lcPro')).filter(x => x.on !== false).map(x => x.id)); } catch (e) { D.pro = D.pro || new Set(); }
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
   // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
@@ -313,6 +315,30 @@ function draw() {
        <td data-l="Units · bookings">${x.units || 0} · ${x.bookMonth || 0}</td>
        <td data-l="Tenants / guests">${x.tenCards || 0}${x.tenUser ? ' <span class="mu">(is one: ' + x.tenUser + ')</span>' : ''}</td>
        <td data-l="Language">${esc(x.lang || '')}</td><td data-l="Last used">${esc(when(x.last))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card mu">No ProMan logins yet. Numbers appear after the Firestore rules for promanStats are published and people open the new ProMan.</div>'}`;
+    return;
+  }
+  if (TAB === 'lines') {   // 📊 Lines & matching (21 Dec 2026): lines charged (matched by our system by itself) and lines free (matched by hand), per shop
+    const m = new Date().toISOString().slice(0, 7), U = D.use || [], CR = {}; (D.credit || []).forEach(c => { CR[c.id] = c; });
+    const sum = (L, k) => L.reduce((a, x) => a + (+x[k] || 0), 0), pc = (a, h) => a + h ? Math.round(a / (a + h) * 100) : 0, f = n => Number(n || 0).toLocaleString('en-IN');
+    const UM = U.filter(x => x.m === m), am = sum(UM, 'n'), hm = sum(UM, 'free'), aa = sum(U, 'n'), ha = sum(U, 'free');
+    const codes = [...new Set([...U.map(x => x.code), ...Object.keys(CR)])];
+    const rows = codes.map(c => { const s = (D.shops || []).find(x => x.id === c) || {}, L = U.filter(x => x.code === c), LM = L.filter(x => x.m === m), got = +(CR[c] && CR[c].lines) || 0, used = sum(L, 'n');
+      return { c, name: nm('s_' + c, s.name) || c, pro: (D.pro || new Set()).has(c), lists: LM.length, a: sum(LM, 'n'), h: sum(LM, 'free'), all: pc(used, sum(L, 'free')), got, bal: got - used }; })
+      .filter(r => !Q || (r.name + ' ' + r.c).toLowerCase().includes(Q.toLowerCase())).sort((x, y) => y.a + y.h - x.a - x.h);
+    const col = p => p >= 90 ? 'grn' : p >= 75 ? '' : 'red';
+    v.innerHTML = `<div class="stats">
+       <div class="stat"><span>🤖 Matched by itself – this month</span><b class="${col(pc(am, hm))}">${am + hm ? pc(am, hm) + '%' : '–'}</b></div>
+       <div class="stat"><span>Lines charged (auto) – this month</span><b>${f(am)}</b></div>
+       <div class="stat"><span>Lines free (by hand) – this month</span><b>${f(hm)}</b></div>
+       <div class="stat"><span>Lists sent – this month</span><b>${f(UM.length)}</b></div>
+       <div class="stat"><span>🤖 Matched by itself – all time</span><b class="${col(pc(aa, ha))}">${aa + ha ? pc(aa, ha) + '%' : '–'}</b></div>
+       <div class="stat"><span>Shops sending</span><b>${f(rows.length)}</b></div></div>
+     <div class="card mu">Only lines our system matched by itself are charged; lines a shop matched or changed by hand are free. Target: 98 % matched by itself. Trial: counted only, nothing is taken till 31 March 2027. Credit is added here when a payment / receipt comes in (later by Razorpay itself).</div>${search}
+     <div class="tw"><table class="stack"><thead><tr><th>Shop</th><th>Edition</th><th>Lists (month)</th><th>Charged (month)</th><th>Free (month)</th><th>🤖 Auto %</th><th>Credit received</th><th>Balance</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
+       <td data-l="Shop"><b>${esc(r.name)}</b><div class="mu code">${esc(r.c)}</div></td><td data-l="Edition">${r.pro ? '<b style="color:#b45309">⭐ Pro</b>' : 'Lite'}</td>
+       <td data-l="Lists">${f(r.lists)}</td><td data-l="Charged">${f(r.a)}</td><td data-l="Free">${f(r.h)}</td><td data-l="Auto %"><b class="${col(pc(r.a, r.h))}">${r.a + r.h ? pc(r.a, r.h) + '%' : '–'}</b><div class="mu">all time ${r.all}%</div></td>
+       <td data-l="Credit">${f(r.got)}</td><td data-l="Balance"><b class="${r.bal < 1000 ? 'red' : 'grn'}">${f(r.bal)}</b></td><td><button class="btn bs bp" data-a="lcCreditAdd" data-i="${esc(r.c)}">＋ Credit</button></td></tr>`).join('') || '<tr><td colspan="9" class="mu">No lists charged yet. Shops appear here after their first quotation from a ListOut list.</td></tr>'}</tbody></table></div>
+     <div class="row" style="margin-top:8px"><button class="btn bo" data-a="lcCreditAdd" data-i="">＋ Credit for another shop (code)</button></div>`;
     return;
   }
   if (TAB === 'lib') {   // 📚 Library (21 Dec 2026): the owner's own documents – plans, prices, specs, rules – as Word / Excel. Admin only (admlib).
@@ -757,6 +783,26 @@ Object.assign(A, {
     try { if (on) await F.setDoc(F.doc(db, 'lcPro', code), { on: true, since: Date.now(), by: 'admin' }); else await F.deleteDoc(F.doc(db, 'lcPro', code));
       if (on) D.pro.add(code); else D.pro.delete(code); draw(); toast(on ? '⭐ ' + n + ' is LO Connect Pro' : n + ' is LO Connect Lite'); }
     catch (e) { toast('Not saved: ' + (e.code || e.message) + ' – publish the lcPro rule'); } },
+  // 🎟 add line credit when a payment / receipt comes in (21 Dec 2026). Only the admin (later our payment server) writes lcCredit.
+  lcCreditAdd(code) {
+    const m = sheet('＋ Line credit', `${code ? '' : '<label for="cr-code">Shop code</label><input id="cr-code" placeholder="6 letters, e.g. V4Q3U4" style="text-transform:uppercase">'}
+      <div class="mu" style="margin:4px 0 8px">${code ? esc(nm('s_' + code, ((D.shops || []).find(x => x.id === code) || {}).name) || code) + ' · ' + esc(code) : ''}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn bo bs" data-pk="12500" data-amt="4000">Pro Start · 12,500</button><button class="btn bo bs" data-pk="5000" data-amt="999">Pack ₹999 · 5,000</button></div>
+      <label for="cr-n">Lines</label><input id="cr-n" type="number" inputmode="numeric" placeholder="e.g. 12500">
+      <label for="cr-amt">Amount received ₹ (without GST)</label><input id="cr-amt" type="number" inputmode="decimal">
+      <label for="cr-no">Receipt / payment no.</label><input id="cr-no">
+      <label for="cr-note">Note</label><input id="cr-note">
+      <div class="mu" style="margin-top:6px">A minus number takes lines back (a correction).</div>
+      <button class="btn bp" style="margin-top:10px;width:100%" data-a="lcCreditSave" data-i="${esc(code)}">Save credit</button>`);
+    if (m) m.addEventListener('click', ev => { const b = ev.target.closest('[data-pk]'); if (!b) return; m.querySelector('#cr-n').value = b.dataset.pk; m.querySelector('#cr-amt').value = b.dataset.amt; });
+  },
+  async lcCreditSave(code0) {
+    const m = [...document.querySelectorAll('.modal')].pop(), code = (code0 || val(m, 'cr-code')).toUpperCase(), n = Math.round(+val(m, 'cr-n') || 0);
+    if (!/^[A-Z0-9]{6}$/.test(code)) return toast('Shop code: 6 letters / numbers'); if (!n) return toast('How many lines?');
+    const rc = { n, amt: +val(m, 'cr-amt') || 0, no: val(m, 'cr-no'), note: val(m, 'cr-note'), at: Date.now(), by: 'admin' };
+    try { await F.setDoc(F.doc(db, 'lcCredit', code), { lines: F.increment(n), rc: F.arrayUnion(rc), upd: Date.now() }, { merge: true });
+      const c = (D.credit || []).find(x => x.id === code); if (c) c.lines = (+c.lines || 0) + n; else (D.credit = D.credit || []).push({ id: code, lines: n, rc: [rc] });
+      closeTop(); draw(); toast('🎟 ' + n.toLocaleString('en-IN') + ' lines added for ' + code); } catch (e) { toast('Not saved: ' + (e.code || e.message) + ' – publish the lcCredit rule'); } },
   // 📚 Library (21 Dec 2026)
   async libLoad() { try { const q = await F.getDocs(F.collection(db, 'admlib')); D.lib = q.docs.map(d => Object.assign({ id: d.id }, d.data()));
       const m = D.lib.find(d => d.id === '_index'); D.libCats = (m && m.cats) || []; D.libMade = (m && m.made) || ''; } catch (e) { D.lib = []; toast('Library: ' + (e.code || e.message) + ' – publish the admlib rule'); } if (TAB === 'lib') draw(); },
