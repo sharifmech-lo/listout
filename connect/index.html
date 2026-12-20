@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261219-1030">
+<meta name="lo-build" content="20261220-2140">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,7 +17,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="LO Connect">
 
-<title>LO Connect ERP</title>
+<title>LO Connect</title>
 <meta property="og:title" content="ListOut – material list">
 <meta property="og:description" content="Material list sent from ListOut">
 <meta property="og:site_name" content="ListOut">
@@ -2174,7 +2174,7 @@ enqCard = function (e) { return _enqCard(e).replace('<span class="badge', `<span
 /* shop tab: no tax settings */
 const _renderShop = renderShop;
 renderShop = function () {
-  _renderShop(); $('h-shop').textContent = shop.name || 'LO Connect ERP'; if (!shop.place) $('h-sub').textContent = 'LO Connect ERP';
+  _renderShop(); $('h-shop').textContent = shop.name || 'LO Connect'; if (!shop.place) $('h-sub').textContent = 'LO Connect';
   const g = $('s-gstMode') && $('s-gstMode').closest('.g2'); if (g) g.style.display = 'none';
 };
 const _saveShop = A.saveShop; A.saveShop = function () { _saveShop.apply(this, arguments); shop.gstMode = 'none'; putShop(); renderEnqs(); };
@@ -4211,7 +4211,7 @@ A.erpOpen = async () => {
   try { await erpState(); const files = await erpFiles(); erpShow(files, erpCall); if (!ERP.online) toast('The shop PC looks offline – screens may not load'); }
   catch (e) { toast('Could not open the ERP: ' + (e.code || e.message)); }
 };
-window.loErp = { show: erpShow, unzip: erpUnzip };
+window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState, get erp() { return ERP; }, open: () => A.erpOpen() };
 /* ---------- Attendance punch with the phone's GPS (owner, 19 Dec 2026) ----------
    The ERP opened on a phone as http://<PC>:8080 gets no location: browsers give GPS only to https pages. LO Connect is https, so the
    punch is made here and sent to the ERP through the cloud link (the ERP checks the 20 m circle and marks the day). Best of 3 readings. */
@@ -8800,5 +8800,307 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
 </script>
 
 
+<script>
+/* ===== LO Connect with ERP: billing work on the phone (owner, 20 Dec 2026) =====
+   The app keeps its name, LO Connect. A shop whose LO Connect ERP is linked does its ERP work here, on phone screens:
+   sale bill, quotation, quotation / ListOut list → bill, purchase entry, sales return (staff → admin approves), approvals,
+   item rates and stock, recent bills. Every save goes to the ERP on the shop PC through the cloud link (erpCall), with the
+   login's own ERP rights; nothing is billed on the phone itself. A shop without the ERP (Basic) only views and sends lists:
+   Cash bill / GST invoice are not offered there. */
+(function () {
+  const ml = () => (localStorage.getItem('lo_lang') || 'ml') === 'ml';
+  const T = (en, m) => ml() ? m : en;
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rs = n => 'Rs. ' + (Math.round(Number(n || 0) * 100) / 100).toLocaleString('en-IN');
+  const nq = n => String(Math.round(Number(n || 0) * 1000) / 1000);
+  const say = m => { const t = $('toast'); if (!t) return alert(m); t.textContent = m; t.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(() => t.classList.remove('show'), 3500); };
+  const E = () => window.loErp;
+  const linked = () => !!window.LC_ERP_LINKED;
+  async function call(m, p, b) {
+    const r = await E().call(m, p, b);
+    if (!r || r.status >= 300) throw new Error((r && r.json && (r.json.error || r.json.message)) || 'ERP ' + (r ? r.status : '?'));
+    return r.json;
+  }
+  const NAME = { sale: ['Sale bill', 'സെയിൽ ബിൽ'], quotation: ['Quotation', 'ക്വട്ടേഷൻ'], sales_order: ['Sales order', 'സെയിൽസ് ഓർഡർ'], purchase: ['Purchase', 'പർച്ചേസ്'],
+    sale_return: ['Sales return', 'സെയിൽസ് റിട്ടേൺ'], purchase_return: ['Purchase return', 'പർച്ചേസ് റിട്ടേൺ'], enquiry: ['ListOut list', 'ListOut ലിസ്റ്റ്'], purchase_order: ['Purchase order', 'പർച്ചേസ് ഓർഡർ'] };
+  const tn = t => T(...(NAME[t] || [t, t]));
+
+  /* ---------- the page: one full-screen layer with a back button ---------- */
+  let back = null;   // one back step per page
+  function page(title, html, onBack) {
+    let w = $('ew');
+    if (!w) {
+      document.body.insertAdjacentHTML('beforeend', `<div id="ew" class="notranslate" style="position:fixed;inset:0;z-index:2500;background:var(--bg,#FFFBEF);display:flex;flex-direction:column">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));background:var(--y,#F7CD47);box-shadow:0 3px 0 var(--rr,#DF6438)">
+          <button id="ew-b" style="border:0;background:#1c1917;color:#F7CD47;border-radius:10px;padding:8px 12px;font:800 15px system-ui,sans-serif">‹</button>
+          <b id="ew-t" style="flex:1;font:800 17px Outfit,system-ui,sans-serif;color:#1c1917"></b>
+          <span id="ew-net" style="font-size:12px;color:#8a3212"></span>
+          <button id="ew-h" style="border:0;background:#fff;color:#1c1917;border-radius:10px;padding:8px 10px;font:700 14px system-ui,sans-serif">⌂</button></div>
+        <div id="ew-c" style="flex:1;overflow:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom))"></div></div>`);
+      w = $('ew');
+      $('ew-b').onclick = () => { const b = back; if (b) b(); else close(); };
+      $('ew-h').onclick = close;
+    }
+    $('ew-t').textContent = title; $('ew-c').innerHTML = html; $('ew-c').scrollTop = 0;
+    back = onBack || null;
+    return $('ew-c');
+  }
+  function close() { back = null; const w = $('ew'); if (w) w.remove(); }
+  const busy = on => { const n = $('ew-net'); if (n) n.textContent = on ? T('at the shop PC…', 'ഷോപ്പ് PC-യിൽ…') : ''; };
+  async function load(fn) { busy(1); try { return await fn(); } finally { busy(0); } }
+  const box = (inner, st) => `<div class="card" style="margin:0 0 10px;${st || ''}">${inner}</div>`;
+  const btn = (id, label, cls, st) => `<button class="btn ${cls || 'bp'} bb" id="${id}" style="${st || ''}">${label}</button>`;
+
+  /* ---------- home: the work tiles ---------- */
+  const TILES = [
+    ['sale', '🧾', ['Sale bill', 'സെയിൽ ബിൽ']],
+    ['quotation', '📝', ['Quotation', 'ക്വട്ടേഷൻ']],
+    ['toBill', '🔁', ['Quotation → bill', 'ക്വട്ടേഷൻ → ബിൽ']],
+    ['rfq', '📥', ['ListOut lists (RFQ)', 'ListOut ലിസ്റ്റുകൾ (RFQ)']],
+    ['purchase', '🛒', ['Purchase entry', 'പർച്ചേസ് എൻട്രി']],
+    ['ret', '↩️', ['Sales return', 'സെയിൽസ് റിട്ടേൺ']],
+    ['appr', '✅', ['Approvals', 'അപ്രൂവലുകൾ']],
+    ['prices', '🏷', ['Rates & stock', 'റേറ്റും സ്റ്റോക്കും']],
+    ['recent', '📄', ['Bills & documents', 'ബില്ലുകളും ഡോക്യുമെന്റുകളും']],
+    ['full', '🖥', ['Full ERP screens', 'മുഴുവൻ ERP സ്ക്രീനുകൾ']]];
+  function home() {
+    const e = E().erp || {};
+    const c = page(T('LO Connect · ERP work', 'LO Connect · ERP ജോലികൾ'), `
+      <div class="mu" style="margin:0 0 10px">${e.online ? '🟢 ' + T('Shop PC online – saved straight in the ERP', 'ഷോപ്പ് PC ഓൺലൈൻ – നേരിട്ട് ERP-ൽ സേവ് ആകും') : '🔴 ' + T('Shop PC looks offline – turn it on to save', 'ഷോപ്പ് PC ഓഫ്‌ലൈൻ ആണെന്ന് തോന്നുന്നു – സേവ് ചെയ്യാൻ ഓൺ ആക്കുക')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${TILES.map(([k, i, n]) => `<button data-k="${k}" class="card" style="margin:0;text-align:left;padding:14px 12px;min-height:84px;cursor:pointer;border:1.5px solid var(--line,#F0E4C2)">
+        <div style="font-size:26px;line-height:1">${i}</div><div style="font-weight:800;margin-top:6px">${T(...n)}</div></button>`).join('')}</div>`);
+    c.querySelectorAll('[data-k]').forEach(b => b.onclick = () => GO[b.dataset.k]());
+  }
+  const GO = {
+    sale: () => entry('sale'), quotation: () => entry('quotation'), purchase: () => entry('purchase'),
+    toBill: () => docList(['quotation', 'sales_order'], T('Quotations → bill', 'ക്വട്ടേഷൻ → ബിൽ'), true),
+    rfq, ret: retStart, appr: approvals, prices, recent: () => docList(['sale', 'purchase', 'sale_return', 'quotation', 'sales_order'], T('Bills & documents', 'ബില്ലുകളും ഡോക്യുമെന്റുകളും')),
+    full: () => { close(); E().open(); }
+  };
+
+  /* ---------- party and item pickers ---------- */
+  function partyPick(side, done, bk) {
+    const c = page(side === 'suppliers' ? T('Choose the supplier', 'സപ്ലയറെ തിരഞ്ഞെടുക്കുക') : T('Choose the customer', 'കസ്റ്റമറെ തിരഞ്ഞെടുക്കുക'), `
+      <input id="pp-q" type="search" placeholder="${T('Name or phone', 'പേര് അല്ലെങ്കിൽ ഫോൺ')}" style="margin-bottom:8px">
+      ${side === 'suppliers' ? '' : `<button class="btn bo bb" id="pp-cash" style="margin-bottom:8px">💵 ${T('Cash customer (no name)', 'ക്യാഷ് കസ്റ്റമർ (പേരില്ല)')}</button>`}
+      <div id="pp-r" class="mu">${T('Type to search', 'തിരയാൻ ടൈപ്പ് ചെയ്യുക')}</div>`, bk || home);
+    const q = $('pp-q'); let tm, seq = 0;
+    const run = async () => { const s = q.value.trim(), my = ++seq; if (s.length < 2) return;
+      $('pp-r').textContent = T('Searching…', 'തിരയുന്നു…');
+      try { const r = await load(() => call('GET', '/api/parties?side=' + side + '&q=' + encodeURIComponent(s)));
+        if (my !== seq) return;
+        const rows = (Array.isArray(r) ? r : r.rows || []).slice(0, 30);
+        $('pp-r').innerHTML = rows.length ? rows.map((p, i) => `<button data-i="${i}" class="card" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;cursor:pointer">
+          <b>${esc(p.name)}</b><div class="mu" style="font-size:13px">${esc([p.phone, p.place || p.city, p.gstin].filter(Boolean).join(' · '))}</div></button>`).join('')
+          : T('No one found', 'ആരെയും കണ്ടില്ല');
+        $('pp-r').querySelectorAll('[data-i]').forEach(b => b.onclick = () => done(rows[b.dataset.i]));
+      } catch (e) { $('pp-r').textContent = e.message; } };
+    q.oninput = () => { clearTimeout(tm); tm = setTimeout(run, 350); }; q.focus();
+    const cb = $('pp-cash'); if (cb) cb.onclick = () => done(null);
+  }
+  function itemPick(kind, done, bk) {
+    const c = page(T('Add an item', 'ഐറ്റം ചേർക്കുക'), `<input id="ip-q" type="search" placeholder="${T('e.g. 1 inch pvc pipe supreme, 2.5 sq wire', 'ഉദാ: 1 inch pvc pipe supreme, 2.5 sq wire')}" style="margin-bottom:8px">
+      <div id="ip-r" class="mu">${T('Type to search', 'തിരയാൻ ടൈപ്പ് ചെയ്യുക')}</div>`, bk || home);
+    const q = $('ip-q'); let tm, seq = 0;
+    const run = async () => { const s = q.value.trim(), my = ++seq; if (s.length < 2) return;
+      $('ip-r').textContent = T('Searching…', 'തിരയുന്നു…');
+      try { const rows = (await load(() => call('GET', '/api/items/search?limit=25&q=' + encodeURIComponent(s)))) || [];
+        if (my !== seq) return;
+        $('ip-r').innerHTML = rows.length ? rows.map((it, i) => `<button data-i="${i}" class="card" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;cursor:pointer">
+          <b>${esc(it.label || it.name)}</b><div class="mu" style="font-size:13px">${esc(it.unit || '')} · ${T('rate', 'റേറ്റ്')} ${rs(it.sale_rate)}${it.mrp ? ' · MRP ' + rs(it.mrp) : ''} · ${T('stock', 'സ്റ്റോക്ക്')} ${nq(it.stock)}${it.rack ? ' · 📍' + esc(it.rack) : ''}${kind === 'purchase' && it.last_purchase_rate != null ? ' · ' + T('last buy', 'അവസാന വാങ്ങൽ') + ' ' + rs(it.last_purchase_rate) : ''}</div></button>`).join('')
+          : T('Nothing found – try fewer words', 'ഒന്നും കണ്ടില്ല – കുറച്ച് വാക്കുകൾ മാത്രം ടൈപ്പ് ചെയ്യുക');
+        $('ip-r').querySelectorAll('[data-i]').forEach(b => b.onclick = () => done(rows[b.dataset.i]));
+      } catch (e) { $('ip-r').textContent = e.message; } };
+    q.oninput = () => { clearTimeout(tm); tm = setTimeout(run, 350); }; q.focus();
+  }
+
+  /* ---------- new sale bill / quotation / purchase ---------- */
+  let D = null;
+  function entry(type) { D = { type, party: undefined, lines: [], pay: 'cash', ref: '' }; partyPick(type === 'purchase' ? 'suppliers' : 'customers', p => { D.party = p; D.pay = p && type !== 'quotation' ? 'credit' : 'cash'; draw(); }, home); }
+  function draw() {
+    const t = D.type, tot = D.lines.reduce((s, l) => s + Number(l.qty || 0) * Number(l.rate || 0), 0);
+    const c = page(tn(t), `
+      ${box(`<div class="row" style="align-items:center"><div style="flex:1"><div class="mu" style="font-size:12px">${t === 'purchase' ? T('Supplier', 'സപ്ലയർ') : T('Customer', 'കസ്റ്റമർ')}</div><b>${D.party ? esc(D.party.name) : T('Cash customer', 'ക്യാഷ് കസ്റ്റമർ')}</b></div>
+        <button class="btn bo" id="en-p" style="flex:0 0 auto">${T('Change', 'മാറ്റുക')}</button></div>
+        ${t === 'sale' || t === 'purchase' ? `<div class="row" style="gap:6px;margin-top:8px">${['cash', 'credit', 'upi', 'bank'].filter(m => D.party || m !== 'credit').map(m => `<button data-pay="${m}" class="btn ${D.pay === m ? 'bp' : 'bo'}" style="flex:1;padding:8px 4px">${{ cash: T('Cash', 'ക്യാഷ്'), credit: T('Credit', 'ക്രെഡിറ്റ്'), upi: 'UPI', bank: T('Bank', 'ബാങ്ക്') }[m]}</button>`).join('')}</div>` : ''}
+        ${t === 'purchase' ? `<input id="en-ref" placeholder="${T("Supplier's bill no.", 'സപ്ലയറുടെ ബിൽ നമ്പർ')}" value="${esc(D.ref)}" style="margin-top:8px">` : ''}`)}
+      ${D.lines.map((l, i) => box(`<div class="row" style="align-items:flex-start"><b style="flex:1">${i + 1}. ${esc(l.label)}</b><button data-del="${i}" style="border:0;background:none;color:#dc2626;font-size:18px">✕</button></div>
+        <div class="row" style="gap:8px;margin-top:6px"><label style="flex:1;margin:0">${T('Qty', 'എണ്ണം')} (${esc(l.unit || '')})<input type="number" inputmode="decimal" data-q="${i}" value="${esc(l.qty)}"></label>
+        <label style="flex:1;margin:0">${T('Rate', 'റേറ്റ്')}<input type="number" inputmode="decimal" data-r="${i}" value="${esc(l.rate)}"></label></div>
+        <div class="mu" style="text-align:right;margin-top:4px" data-amt="${i}">${rs(Number(l.qty || 0) * Number(l.rate || 0))}</div>`, 'padding:10px 12px')).join('')}
+      ${btn('en-add', '+ ' + T('Add item', 'ഐറ്റം ചേർക്കുക'), 'bo', 'margin-bottom:10px')}
+      ${box(`<div class="row"><b style="flex:1">${T('Total (before GST)', 'ആകെ (GST-ന് മുമ്പ്)')}</b><b id="en-tot">${rs(tot)}</b></div><div class="mu" style="font-size:12px">${T('GST, discounts and round-off are worked out by the ERP when it saves.', 'GST, ഡിസ്കൗണ്ട്, റൗണ്ട് ഓഫ് എന്നിവ സേവ് ചെയ്യുമ്പോൾ ERP കണക്കാക്കും.')}</div>`)}
+      ${btn('en-save', '💾 ' + T('Save in the ERP', 'ERP-ൽ സേവ് ചെയ്യുക'))}`, home);
+    $('en-p').onclick = () => partyPick(t === 'purchase' ? 'suppliers' : 'customers', p => { D.party = p; if (!p && D.pay === 'credit') D.pay = 'cash'; draw(); }, draw);
+    c.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { D.pay = b.dataset.pay; draw(); });
+    const ref = $('en-ref'); if (ref) ref.oninput = () => D.ref = ref.value;
+    const re = () => { const s = D.lines.reduce((a, l) => a + Number(l.qty || 0) * Number(l.rate || 0), 0); $('en-tot').textContent = rs(s); };
+    c.querySelectorAll('[data-q]').forEach(x => x.oninput = () => { D.lines[x.dataset.q].qty = x.value; c.querySelector(`[data-amt="${x.dataset.q}"]`).textContent = rs(x.value * D.lines[x.dataset.q].rate); re(); });
+    c.querySelectorAll('[data-r]').forEach(x => x.oninput = () => { D.lines[x.dataset.r].rate = x.value; c.querySelector(`[data-amt="${x.dataset.r}"]`).textContent = rs(x.value * D.lines[x.dataset.r].qty); re(); });
+    c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { D.lines.splice(b.dataset.del, 1); draw(); });
+    $('en-add').onclick = () => { itemPick(t, it => { D.lines.push({ item_id: it.id, label: it.label || it.name, unit: it.unit, qty: 1,
+      rate: t === 'purchase' ? (it.last_purchase_rate != null ? Number(it.last_purchase_rate) : '') : Number(it.sale_rate || 0) }); draw(); }, draw); };
+    $('en-save').onclick = save;
+  }
+  async function save() {
+    const lines = D.lines.filter(l => Number(l.qty) > 0);
+    if (!lines.length) return say(T('Add an item', 'ഐറ്റം ചേർക്കുക'));
+    if (D.type === 'purchase' && !D.party) return say(T('Choose the supplier', 'സപ്ലയറെ തിരഞ്ഞെടുക്കുക'));
+    if (lines.some(l => l.rate === '' || isNaN(Number(l.rate)))) return say(T('Enter the rate on every line', 'എല്ലാ വരിയിലും റേറ്റ് നൽകുക'));
+    const b = $('en-save'); b.disabled = true; b.textContent = T('Saving at the shop PC…', 'ഷോപ്പ് PC-യിൽ സേവ് ചെയ്യുന്നു…');
+    try {
+      const v = await load(() => call('POST', '/api/vouchers/trade', { type: D.type, party_id: D.party ? D.party.id : undefined,
+        pay_mode: D.type === 'sale' || D.type === 'purchase' ? D.pay : undefined, ref: D.ref || undefined, source: 'lo-connect',
+        lines: lines.map(l => ({ item_id: l.item_id, qty: Number(l.qty), unit: l.unit || undefined, rate: Number(l.rate) })) }));
+      (v.warnings || []).forEach(w => say(w.message || w));
+      D = null; done(v);
+    } catch (e) { b.disabled = false; b.textContent = '💾 ' + T('Save in the ERP', 'ERP-ൽ സേവ് ചെയ്യുക'); say(T('Not saved: ', 'സേവ് ആയില്ല: ') + e.message); }
+  }
+
+  /* ---------- after a save: share, then home ---------- */
+  function msgOf(v) {
+    const l = (v.lines || []).map((x, i) => `${i + 1}. ${x.item_label || x.description} – ${nq(x.qty)} ${x.unit || ''} × ${rs(x.rate)}`).join('\n');
+    return `*${tn(v.type)} ${v.no || ''}*\n${v.party || v.party_name || ''}\n${v.date || ''}\n\n${l}\n\n*${T('Total', 'ആകെ')}: ${rs(v.total)}*`;
+  }
+  function done(v) {
+    const phone = String(v.party_phone || '').replace(/\D/g, '').slice(-10);
+    const c = page(T('Saved', 'സേവ് ആയി'), box(`<div style="font-size:40px">✅</div><div class="h">${tn(v.type)} ${esc(v.no || '')}</div>
+      <div class="mu">${esc(v.party || T('Cash customer', 'ക്യാഷ് കസ്റ്റമർ'))} · <b>${rs(v.total)}</b>${v.status === 'draft' ? ' · ' + T('waiting for approval', 'അപ്രൂവലിന് കാത്തിരിക്കുന്നു') : ''}</div>`, 'text-align:center') +
+      btn('dn-wa', '🟢 ' + T('Send on WhatsApp', 'WhatsApp-ൽ അയക്കുക'), 'bp', 'margin-bottom:8px') +
+      btn('dn-open', '📄 ' + T('Open it', 'തുറക്കുക'), 'bo', 'margin-bottom:8px') + btn('dn-home', '⌂ ' + T('ERP work home', 'ERP ജോലികൾ'), 'bo'));
+    $('dn-wa').onclick = () => window.open('https://wa.me/' + (phone ? '91' + phone : '') + '?text=' + encodeURIComponent(msgOf(v)), '_blank');
+    $('dn-open').onclick = () => view(v.id, home);
+    $('dn-home').onclick = home;
+  }
+
+  /* ---------- documents list and one document ---------- */
+  async function docList(types, title, toBill) {
+    const c = page(title, `<input id="dl-q" type="search" placeholder="${T('Number or name', 'നമ്പർ അല്ലെങ്കിൽ പേര്')}" style="margin-bottom:8px"><div id="dl-r" class="mu">${T('Loading…', 'ലോഡ് ചെയ്യുന്നു…')}</div>`, home);
+    const run = async () => { try {
+      let rows = await load(() => call('GET', '/api/vouchers?type=' + types.join(',') + ($('dl-q').value.trim() ? '&q=' + encodeURIComponent($('dl-q').value.trim()) : '')));
+      if (toBill) rows = rows.filter(r => !['converted', 'cancelled'].includes(r.status));
+      $('dl-r').innerHTML = rows.length ? rows.slice(0, 80).map(r => `<button data-id="${r.id}" class="card" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;cursor:pointer">
+        <div class="row"><b style="flex:1">${esc(tn(r.type))} ${esc(r.no || '')}</b><b>${rs(r.total)}</b></div>
+        <div class="mu" style="font-size:13px">${esc(r.party || T('Cash customer', 'ക്യാഷ് കസ്റ്റമർ'))} · ${esc(String(r.date || '').slice(0, 10))} · ${esc(r.status || '')}</div></button>`).join('')
+        : T('Nothing here', 'ഒന്നുമില്ല');
+      $('dl-r').querySelectorAll('[data-id]').forEach(b => b.onclick = () => view(+b.dataset.id, () => docList(types, title, toBill)));
+    } catch (e) { $('dl-r').textContent = e.message; } };
+    let tm; $('dl-q').oninput = () => { clearTimeout(tm); tm = setTimeout(run, 400); }; run();
+  }
+  async function view(id, back) {
+    const c = page(T('Document', 'ഡോക്യുമെന്റ്'), `<div class="mu">${T('Loading…', 'ലോഡ് ചെയ്യുന്നു…')}</div>`, back || home);
+    let v; try { v = await load(() => call('GET', '/api/vouchers/' + id)); } catch (e) { c.innerHTML = esc(e.message); return; }
+    const open = !['converted', 'cancelled'].includes(v.status), unmatched = (v.lines || []).filter(l => !l.item_id).length;
+    const acts = [];
+    if (open && ['quotation', 'sales_order', 'enquiry'].includes(v.type)) acts.push(['sale', '🧾 ' + T('Make the sale bill', 'സെയിൽ ബിൽ ഉണ്ടാക്കുക')]);
+    if (open && v.type === 'enquiry') acts.unshift(['quotation', '📝 ' + T('Make the quotation', 'ക്വട്ടേഷൻ ഉണ്ടാക്കുക')]);
+    if (open && v.type === 'purchase_order') acts.push(['purchase', '🛒 ' + T('Make the purchase entry', 'പർച്ചേസ് എൻട്രി ഉണ്ടാക്കുക')]);
+    $('ew-t').textContent = tn(v.type) + ' ' + (v.no || '');
+    c.innerHTML = box(`<b>${esc(v.party || v.party_name || T('Cash customer', 'ക്യാഷ് കസ്റ്റമർ'))}</b><div class="mu" style="font-size:13px">${esc(String(v.date || '').slice(0, 10))} · ${esc(v.status || '')}${v.ref ? ' · ' + esc(v.ref) : ''}</div>`) +
+      box((v.lines || []).map((l, i) => `<div style="padding:6px 0;border-bottom:1px solid var(--line,#F0E4C2)"><div>${i + 1}. ${l.item_id ? esc(l.item_label) : '<span style="color:#dc2626">⚠ ' + esc(l.description) + '</span>'}</div>
+        <div class="mu row" style="font-size:13px"><span style="flex:1">${nq(l.qty)} ${esc(l.unit || '')} × ${rs(l.rate)}${Number(l.disc_pct) ? ' − ' + nq(l.disc_pct) + '%' : ''}</span><span>${rs(l.total != null ? l.total : l.qty * l.rate)}</span></div></div>`).join('') +
+        `<div class="row" style="margin-top:8px"><b style="flex:1">${T('Total', 'ആകെ')}</b><b>${rs(v.total)}</b></div>`) +
+      (unmatched && acts.length ? `<div class="card alert" style="margin:0 0 10px">⚠ ${unmatched} ${T('line(s) are not matched to an item. Match them in the full ERP screens first.', 'വരി(കൾ) ഒരു ഐറ്റവുമായും മാച്ച് ആയിട്ടില്ല. ആദ്യം മുഴുവൻ ERP സ്ക്രീനിൽ മാച്ച് ചെയ്യുക.')}</div>` : '') +
+      (acts.length && ['sale'].includes(acts[acts.length - 1][0]) ? `<div class="row" style="gap:6px;margin-bottom:8px">${['cash', 'credit', 'upi', 'bank'].filter(m => v.party_id || m !== 'credit').map(m => `<button data-pm="${m}" class="btn ${m === (v.party_id ? 'credit' : 'cash') ? 'bp' : 'bo'}" style="flex:1;padding:8px 4px">${{ cash: T('Cash', 'ക്യാഷ്'), credit: T('Credit', 'ക്രെഡിറ്റ്'), upi: 'UPI', bank: T('Bank', 'ബാങ്ക്') }[m]}</button>`).join('')}</div>` : '') +
+      acts.map(([to, l]) => btn('cv-' + to, l, 'bp', 'margin-bottom:8px')).join('') +
+      btn('vw-wa', '🟢 ' + T('Send on WhatsApp', 'WhatsApp-ൽ അയക്കുക'), 'bo', 'margin-bottom:8px');
+    let pm = v.party_id ? 'credit' : 'cash';
+    c.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { pm = b.dataset.pm; c.querySelectorAll('[data-pm]').forEach(x => x.className = 'btn ' + (x.dataset.pm === pm ? 'bp' : 'bo')); });
+    acts.forEach(([to]) => $('cv-' + to).onclick = async () => {
+      if (unmatched && !confirm(T('Some lines are not matched. Make it anyway?', 'ചില വരികൾ മാച്ച് ആയിട്ടില്ല. എന്നാലും ഉണ്ടാക്കണോ?'))) return;
+      const b = $('cv-' + to); b.disabled = true;
+      try { const nv = await load(() => call('POST', '/api/vouchers/' + v.id + '/convert', { to, pay_mode: to === 'sale' || to === 'purchase' ? pm : undefined })); done(nv); }
+      catch (e) { b.disabled = false; say(T('Not done: ', 'ആയില്ല: ') + e.message); }
+    });
+    const phone = String(v.party_phone || '').replace(/\D/g, '').slice(-10);
+    $('vw-wa').onclick = () => window.open('https://wa.me/' + (phone ? '91' + phone : '') + '?text=' + encodeURIComponent(msgOf(v)), '_blank');
+  }
+
+  /* ---------- ListOut lists that came to the ERP (RFQ) ---------- */
+  async function rfq() {
+    const c = page(T('ListOut lists (RFQ)', 'ListOut ലിസ്റ്റുകൾ (RFQ)'), `<div class="row" style="gap:6px;margin-bottom:8px">${[['', T('All', 'എല്ലാം')], ['new', T('New', 'പുതിയത്')], ['quoted', T('Quoted', 'ക്വട്ട് ചെയ്തത്')], ['billed', T('Billed', 'ബിൽ ചെയ്തത്')]].map(([k, n]) => `<button data-st="${k}" class="btn bo" style="flex:1;padding:7px 4px">${n}</button>`).join('')}</div><div id="rq-r" class="mu">${T('Loading…', 'ലോഡ് ചെയ്യുന്നു…')}</div>`, home);
+    const run = async st => { c.querySelectorAll('[data-st]').forEach(b => b.className = 'btn ' + (b.dataset.st === st ? 'bp' : 'bo'));
+      try { const rows = await load(() => call('GET', '/api/listout/inbox' + (st ? '?status=' + st : '')));
+        $('rq-r').innerHTML = rows.length ? rows.map(r => `<button data-v="${r.voucher_id}" class="card" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;cursor:pointer">
+          <div class="row"><b style="flex:1">${esc(r.customer || r.from_name || '')}</b><span class="mu">${esc(r.status || '')}</span></div>
+          <div class="mu" style="font-size:13px">${esc([r.from_name, r.site, String(r.received_at || '').slice(0, 10)].filter(Boolean).join(' · '))} · ${r.lines} ${T('lines', 'വരികൾ')}${Number(r.unmatched) ? ' · <span style="color:#dc2626">⚠ ' + r.unmatched + ' ' + T('not matched', 'മാച്ച് ആയിട്ടില്ല') + '</span>' : ''}${r.total ? ' · ' + rs(r.total) : ''}</div></button>`).join('')
+          : T('No lists', 'ലിസ്റ്റുകളില്ല');
+        $('rq-r').querySelectorAll('[data-v]').forEach(b => b.onclick = () => view(+b.dataset.v, rfq));
+      } catch (e) { $('rq-r').textContent = e.message; } };
+    c.querySelectorAll('[data-st]').forEach(b => b.onclick = () => run(b.dataset.st)); run('');
+  }
+
+  /* ---------- sales return: staff enter it, an admin approves ---------- */
+  function retStart() { partyPick('customers', p => { if (!p) return say(T('Choose the customer who returns it', 'തിരികെ തരുന്ന കസ്റ്റമറെ തിരഞ്ഞെടുക്കുക')); retForm(p); }, home); }
+  async function retForm(p) {
+    const c = page(T('Sales return', 'സെയിൽസ് റിട്ടേൺ') + ' · ' + p.name, `<div class="mu">${T('Loading what they bought…', 'വാങ്ങിയ സാധനങ്ങൾ ലോഡ് ചെയ്യുന്നു…')}</div>`, home);
+    let pr; try { pr = await load(() => call('GET', '/api/parties/' + p.id + '/profile')); } catch (e) { c.innerHTML = esc(e.message); return; }
+    const items = (pr.items || []).filter(x => Number(x.qty) > 0);
+    c.innerHTML = `<label>${T('Who brought it back?', 'ആരാണ് തിരികെ കൊണ്ടുവന്നത്?')}<input id="rt-by" placeholder="${T('Name', 'പേര്')}"></label>
+      <div class="mu" style="margin:8px 0">${T('Type the quantity coming back on each item (sold to them earlier):', 'തിരികെ വരുന്ന എണ്ണം ഓരോ ഐറ്റത്തിനും ടൈപ്പ് ചെയ്യുക (മുമ്പ് അവർക്ക് വിറ്റത്):')}</div>
+      ${items.length ? items.map((x, i) => box(`<b>${esc(x.item)}</b><div class="mu" style="font-size:13px">${T('sold', 'വിറ്റത്')} ${nq(x.qty)} · ${T('last rate', 'അവസാന റേറ്റ്')} ${rs(x.last_rate)} · ${esc(String(x.last_date || '').slice(0, 10))}</div>
+        <input type="number" inputmode="decimal" data-rq="${i}" placeholder="${T('Qty back', 'തിരികെ എണ്ണം')}" style="margin-top:6px">`, 'padding:10px 12px')).join('') : `<div class="mu">${T('No sales to this customer in the ERP.', 'ഈ കസ്റ്റമർക്ക് ERP-ൽ വിൽപ്പനയൊന്നുമില്ല.')}</div>`}
+      ${btn('rt-save', '↩️ ' + T('Save the return', 'റിട്ടേൺ സേവ് ചെയ്യുക'))}
+      <div class="mu" style="font-size:12px;margin-top:6px">${T('Staff returns wait for an admin to approve; stock and the balance change only then.', 'സ്റ്റാഫ് ചെയ്യുന്ന റിട്ടേൺ അഡ്മിൻ അപ്രൂവ് ചെയ്യുന്നത് വരെ കാത്തിരിക്കും; അപ്പോൾ മാത്രം സ്റ്റോക്കും ബാലൻസും മാറും.')}</div>`;
+    $('rt-save').onclick = async () => {
+      const by = $('rt-by').value.trim(); if (!by) return say(T('Write who brought it back', 'ആരാണ് കൊണ്ടുവന്നത് എന്ന് എഴുതുക'));
+      const lines = [...c.querySelectorAll('[data-rq]')].filter(x => Number(x.value) > 0).map(x => ({ item_id: items[x.dataset.rq].item_id, qty: Number(x.value) }));
+      if (!lines.length) return say(T('Enter the quantities coming back', 'തിരികെ വരുന്ന എണ്ണം നൽകുക'));
+      const b = $('rt-save'); b.disabled = true;
+      try { const r = await load(() => call('POST', '/api/parties/' + p.id + '/returns', { brought_by: by, lines }));
+        if (r && r.pending) { page(T('Sent for approval', 'അപ്രൂവലിന് അയച്ചു'), box(`<div style="font-size:40px">⏳</div><div class="h">${T('Return saved – waiting for the admin', 'റിട്ടേൺ സേവ് ആയി – അഡ്മിൻ അപ്രൂവ് ചെയ്യണം')}</div><div class="mu">${p.name} · ${r.items} ${T('item(s)', 'ഐറ്റം')}</div>`, 'text-align:center') + btn('rt-h', '⌂ ' + T('ERP work home', 'ERP ജോലികൾ'), 'bo')); $('rt-h').onclick = home; }
+        else done(r.voucher || r);
+      } catch (e) { b.disabled = false; say(T('Not saved: ', 'സേവ് ആയില്ല: ') + e.message); }
+    };
+  }
+  async function approvals() {
+    const c = page(T('Approvals', 'അപ്രൂവലുകൾ'), `<div class="mu">${T('Loading…', 'ലോഡ് ചെയ്യുന്നു…')}</div>`, home);
+    try { const rows = await load(() => call('GET', '/api/return-requests?status=pending'));
+      c.innerHTML = `<div class="h" style="margin-bottom:8px">↩️ ${T('Sales returns waiting', 'കാത്തിരിക്കുന്ന സെയിൽസ് റിട്ടേണുകൾ')}</div>` + (rows.length ? rows.map(r => box(`<div class="row"><b style="flex:1">${esc(r.party || r.party_name || '')}</b><b>${rs(r.amount)}</b></div>
+        <div class="mu" style="font-size:13px">${T('brought by', 'കൊണ്ടുവന്നത്')} ${esc(r.brought_by)} · ${T('entered by', 'എന്റർ ചെയ്തത്')} ${esc(r.by_name || r.by || '')} · ${esc(String(r.at || '').slice(0, 16).replace('T', ' '))}</div>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn bp" data-ok="${r.id}" style="flex:1">✓ ${T('Approve', 'അപ്രൂവ്')}</button><button class="btn bo" data-no="${r.id}" style="flex:1">✕ ${T('Reject', 'നിരസിക്കുക')}</button></div>`)).join('')
+        : `<div class="mu">${T('Nothing waiting.', 'ഒന്നും കാത്തിരിക്കുന്നില്ല.')}</div>`);
+      c.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { b.disabled = true; try { await load(() => call('POST', '/api/return-requests/' + b.dataset.ok + '/approve', {})); say(T('Approved – stock and balance updated', 'അപ്രൂവ് ചെയ്തു – സ്റ്റോക്കും ബാലൻസും മാറി')); approvals(); } catch (e) { b.disabled = false; say(e.message); } });
+      c.querySelectorAll('[data-no]').forEach(b => b.onclick = async () => { const n = prompt(T('Why? (optional)', 'എന്തുകൊണ്ട്? (നിർബന്ധമില്ല)')); if (n === null) return;
+        try { await load(() => call('POST', '/api/return-requests/' + b.dataset.no + '/reject', { note: n })); approvals(); } catch (e) { say(e.message); } });
+    } catch (e) { c.innerHTML = esc(e.message); }
+  }
+
+  /* ---------- rates and stock ---------- */
+  function prices() {
+    const c = page(T('Rates & stock', 'റേറ്റും സ്റ്റോക്കും'), `<input id="pr-q" type="search" placeholder="${T('Search an item', 'ഐറ്റം തിരയുക')}" style="margin-bottom:8px"><div id="pr-r" class="mu">${T('Rates and stock straight from the ERP.', 'റേറ്റും സ്റ്റോക്കും നേരിട്ട് ERP-ൽ നിന്ന്.')}</div>`, home);
+    let tm, seq = 0;
+    $('pr-q').oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { const s = $('pr-q').value.trim(), my = ++seq; if (s.length < 2) return;
+      try { const rows = await load(() => call('GET', '/api/items/search?limit=30&q=' + encodeURIComponent(s))); if (my !== seq) return;
+        $('pr-r').innerHTML = rows.length ? rows.map(it => box(`<b>${esc(it.label || it.name)}</b><div class="row mu" style="font-size:13px;flex-wrap:wrap;gap:4px 12px;margin-top:4px">
+          <span>${T('Rate', 'റേറ്റ്')} <b style="color:var(--ink)">${rs(it.sale_rate)}</b> / ${esc(it.unit || '')}</span>${it.mrp ? `<span>MRP ${rs(it.mrp)}</span>` : ''}
+          <span>${T('Stock', 'സ്റ്റോക്ക്')} <b style="color:${Number(it.stock) > 0 ? '#15803d' : '#dc2626'}">${nq(it.stock)}</b></span>${it.rack ? `<span>📍 ${esc(it.rack)}</span>` : ''}
+          ${it.avg_cost != null ? `<span>${T('Cost', 'കോസ്റ്റ്')} ${rs(it.avg_cost)}</span>` : ''}<span>GST ${nq(it.gst_rate)}%</span></div>`, 'padding:10px 12px')).join('') : T('Nothing found', 'ഒന്നും കണ്ടില്ല');
+      } catch (e) { $('pr-r').textContent = e.message; } }, 350); };
+    $('pr-q').focus();
+  }
+
+  /* ---------- where it shows: a card on top of Lists, and in More ---------- */
+  function card() {
+    const host = $('tab-inbox'); if (!host) return;
+    let el = $('erpw-card');
+    if (!linked()) { if (el) el.remove(); return; }
+    if (!el) { host.insertAdjacentHTML('afterbegin', '<div class="card" id="erpw-card" style="padding:10px 12px"></div>'); el = $('erpw-card'); }
+    el.innerHTML = `<div class="row" style="align-items:center;margin-bottom:8px"><div class="h" style="flex:1">🧾 ${T('ERP work', 'ERP ജോലികൾ')}</div><button class="btn bo" data-ek="home" style="flex:0 0 auto;padding:6px 10px">${T('All', 'എല്ലാം')} ›</button></div>
+      <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px">${TILES.slice(0, 7).map(([k, i, n]) => `<button data-ek="${k}" style="flex:0 0 auto;border:1.5px solid var(--line,#F0E4C2);background:var(--card,#fff);color:var(--ink);border-radius:12px;padding:8px 10px;font:700 13px system-ui,sans-serif;white-space:nowrap">${i} ${T(...n)}</button>`).join('')}</div>`;
+    el.querySelectorAll('[data-ek]').forEach(b => b.onclick = () => b.dataset.ek === 'home' ? home() : GO[b.dataset.ek]());
+  }
+  // Basic (no ERP linked): view and send only – no Cash bill / GST invoice on a list
+  function basic() {
+    document.body.classList.toggle('lc-basic', !linked());
+    if (!$('lc-basic-css')) document.head.insertAdjacentHTML('beforeend', '<style id="lc-basic-css">body.lc-basic [data-a="bill"][data-i="cash"],body.lc-basic [data-a="bill"][data-i="inv"]{display:none!important}</style>');
+  }
+  async function tick() { try { if (E() && E().state) await E().state(); } catch (e) { } basic(); card(); }
+  window.lcErpWork = { home, entry, rfq, approvals, prices, refresh: tick };
+  setTimeout(tick, 3000); setInterval(tick, 5 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+})();
+</script>
 </body>
 </html>
