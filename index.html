@@ -16322,11 +16322,15 @@ function lxStatusB(s) {
  function mark(n) { try { const o = seen(); o[n] = 1; localStorage.setItem(K, JSON.stringify(o)); } catch (e) { } }
  function list() {
   const el = document.getElementById('lx-tut-list'); if (!el) return; const o = seen();
-  el.innerHTML = '<div style="font-size:12.5px;color:#64748b;margin-bottom:8px">Short videos (about 2 minutes each). Tap Back any time to stop.</div>' + T.map(t =>
+  const TU = 'https://sharifmech-lo.github.io/listout/tutorials/';
+  el.innerHTML = '<div style="font-size:12.5px;color:#64748b;margin-bottom:8px">Short videos (about 2 minutes each). Tap Back any time to stop.</div>' +
+   '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button type="button" onclick="lxTutShare()" style="font:inherit;font-size:13px;font-weight:800;border:1px solid #c7d2fe;background:#e0e7ff;color:#1e3a8a;border-radius:10px;padding:7px 11px">🔗 Share videos – no app needed</button></div>' + T.map(t =>
    '<button type="button" onclick="lxTutPlay(\'' + t[0] + '\')" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:8px;margin-bottom:8px;font:inherit">' +
    '<span style="position:relative;flex:none;width:54px;height:96px;border-radius:8px;overflow:hidden;background:#fed7aa"><img src="tutorials/t' + t[0] + '.jpg" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover"><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;text-shadow:0 1px 4px #000">▶</span></span>' +
    '<span style="flex:1"><b style="display:block;font-size:15px;color:#0f172a">' + t[0] + '. ' + t[1] + '</b><span style="font-size:12.5px;color:#64748b">' + t[2] + (o[t[0]] ? ' · <span style="color:#16a34a;font-weight:700">✓ Watched</span>' : '') + '</span></span></button>').join('');
  }
+ // owner, 20 Dec 2026: every video has its own link that plays without the app (tutorials/v1.html …)
+ window.lxTutShare = function () { const u = 'https://sharifmech-lo.github.io/listout/tutorials/'; try { if (navigator.share) { navigator.share({ title: 'ListOut – how-to videos', url: u }).catch(() => { }); return; } } catch (e) { } try { window.open(u, '_blank'); } catch (e) { location.href = u; } };
  function close() {
   const ov = document.getElementById('lx-tut-ov'); if (!ov) return;
   const v = ov.querySelector('video'); try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { }

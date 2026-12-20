@@ -3903,7 +3903,7 @@ nav button#nv-contacts,nav button#nv-prices{display:none!important}
     <div id="more-vids" class="card" style="display:none;margin-top:10px"></div>`;
   }
   A.moreVids = () => { const v = document.getElementById('more-vids'); if (!v) return; v.style.display = v.style.display === 'none' ? '' : 'none';
-    v.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<a href="../tutorials/t${n}.mp4" target="_blank" rel="noopener" style="display:inline-block;width:31%;margin:1%"><img src="../tutorials/t${n}.jpg" alt="" style="width:100%;border-radius:10px" onerror="this.parentNode.remove()"></a>`).join(''); };
+    v.innerHTML = `<a class="btn bo" href="../tutorials/" target="_blank" rel="noopener" style="display:block;margin-bottom:8px">🔗 ${T('All videos – links to copy and share (no app needed)', 'എല്ലാ വീഡിയോയും – ലിങ്ക് കോപ്പി / ഷെയർ (ആപ്പ് വേണ്ട)')}</a>` + [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<a href="../tutorials/v${n}.html" target="_blank" rel="noopener" style="display:inline-block;width:31%;margin:1%"><img src="../tutorials/t${n}.jpg" alt="" style="width:100%;border-radius:10px" onerror="this.parentNode.remove()"></a>`).join(''); };
   A.moreLang = () => { try { window.lcLangSet(ml() ? 'en' : 'ml'); } catch (e) { } };
   A.moreShop = (m) => { A.tab('shop'); setTimeout(() => { const b = document.querySelector('.shop-seg [data-m="' + m + '"]'); if (b) b.click(); }, 30); };
   // the bar: Lists · Buy · Scan · Stock · More
