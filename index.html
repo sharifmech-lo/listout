@@ -17450,7 +17450,7 @@ function lxStatusB(s) {
 /* 🎙 Speak your list (voice AI): record up to 30 s -> Worker (Sarvam speech-to-text + Claude) -> items checked against
    ListOut's own search index -> confirm sheet -> Add all. Free for now, with a daily limit per user (set in the Worker).
    Hidden until the Worker address is set: LX_VOICE_URL below, or localStorage lo_voice_url for testing. */
-const LX_VOICE_URL = '';
+const LX_VOICE_URL = 'https://listout-voice.sharifmech.workers.dev';
 (function lxVoiceList() {
  const url = () => { let u = ''; try { u = localStorage.getItem('lo_voice_url') || ''; } catch (e) { } return (u || LX_VOICE_URL).replace(/\/+$/, ''); };
  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17516,7 +17516,7 @@ const LX_VOICE_URL = '';
    if (dur < 1 || blob.size < 500) { w.remove(); toast('Nothing heard. Hold the phone closer and try again.'); return; }
    const fd = new FormData();
    fd.append('file', blob, 'voice.' + (/mp4|aac/.test(type) ? 'm4a' : 'webm'));
-   fd.append('dur', String(Math.min(30, dur))); fd.append('cat', CAT); fd.append('keyterms', KEYS);
+   fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'listout'); fd.append('cat', CAT); fd.append('keyterms', KEYS);
    try { const j = await call('/voice', fd, true); w.remove(); show(j, more); }
    catch (e) { w.remove(); toast(e.message || 'Voice failed. Please try again.'); }
   };
