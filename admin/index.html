@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="codes" class="on">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -233,6 +233,8 @@ async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
+  // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
+  try { const [st, pub, ld] = await Promise.all([all('promanStats'), all('promanPublic').catch(() => []), all('promanLeads').catch(() => [])]); D.pm = st.sort((x, y) => (y.last || 0) - (x.last || 0)); D.pmPub = pub; D.pmLeads = ld; } catch (e) { D.pm = D.pm || []; D.pmPub = D.pmPub || []; D.pmLeads = D.pmLeads || []; }
   try { D.vreg = (await all('vreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.vreg = D.vreg || []; }
   try { D.reclaim = (await all('reclaim')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.reclaim = D.reclaim || []; }
   try { const d = await F.getDoc(F.doc(db, 'cfg', 'support')); D.support = d.exists() ? d.data() : {}; } catch (e) { D.support = D.support || {}; }
@@ -277,6 +279,35 @@ function draw() {
     v.innerHTML = `<div class="stats"><div class="stat"><span>Waiting</span><b>${L.filter(a => a.st === 'pending').length}</b></div><div class="stat"><span>Live</span><b>${L.filter(a => a.st === 'live').length}</b></div><div class="stat"><span>Paid ₹</span><b>${L.reduce((s, a) => s + (a.paid ? +a.amt || 0 : 0), 0).toLocaleString('en-IN')}</b></div></div>
      ${search}<div class="row" style="margin:0 0 8px"><button class="btn bp" data-a="adNew">＋ Brand ad</button></div>
      ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Ad</th><th>By</th><th>Shows</th><th>Dates</th><th>Paid</th><th>Status</th><th>Seen / taps</th></tr></thead><tbody>${L.map(a => { const h = (D.hits || {})[a.id] || {}, st = AST[a.st] || AST.pending; return `<tr data-a="adOpen" data-i="${esc(a.id)}" style="cursor:pointer"><td data-l="Ad"><b>${esc(a.title)}</b></td><td data-l="By">${esc(a.who || '')}${a.code ? ' · ' + esc(a.code) : ' · brand'}</td><td data-l="Shows">${esc(wh(a.where || {}))} · ${esc(tg(a.tgt || {}))}</td><td data-l="Dates">${esc(a.from || '')} → ${esc(a.to || '')}</td><td data-l="Paid">${a.paid ? '₹' + esc(a.amt || 0) : '–'}</td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Seen / taps">${h.view || 0} / ${h.click || 0}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="card">No ads yet. Shops send ads from LO Connect → My shop → 📣 Ads.</div>'}`;
+    return;
+  }
+  if (TAB === 'proman') {   // 🏠 ProMan usage (20 Dec 2026): counts only – no tenant or guest names, no IDs
+    const P = D.pm || [], sum = k => P.reduce((a, x) => a + (+x[k] || 0), 0), wk = Date.now() - 7 * 864e5, mo = Date.now() - 30 * 864e5;
+    const owners = P.filter(x => (x.props || 0) > 0), ten = P.filter(x => x.mode === 'tenant' || (x.tenUser || 0) > 0), finders = P.filter(x => x.mode === 'find'), agents = P.filter(x => x.mode === 'agent');
+    const types = {}; P.forEach(x => Object.entries(x.byType || {}).forEach(([k, n]) => types[k] = (types[k] || 0) + n));
+    const TN = { resort: 'Resorts', hotel: 'Hotels / lodges', homestay: 'Homestays', res: 'Residential', com: 'Commercial', mix: 'Res + commercial', house: 'Houses / villas', pg: 'PG / hostels', land: 'Land / plots' };
+    const places = {}; P.forEach(x => (x.places || []).forEach(pl => places[pl] = (places[pl] || 0) + 1));
+    const rooms = sum('rooms'), occ = sum('occupied');
+    const L = filt(P, x => [x.name, x.phone, x.mode, (x.places || []).join(' ')].join(' '));
+    v.innerHTML = `<div class="card mu">ProMan – property management (sharifmech-lo.github.io/proman). Numbers come from each login's own phone, at most every 10 minutes while ProMan is open. No tenant or guest names or IDs are sent here.</div>
+     <div class="stats"><div class="stat"><span>ProMan logins</span><b>${P.length}</b></div><div class="stat"><span>Active this week</span><b>${P.filter(x => (x.last || 0) > wk).length}</b></div><div class="stat"><span>Active in 30 days</span><b>${P.filter(x => (x.last || 0) > mo).length}</b></div>
+      <div class="stat"><span>Owners (with a property)</span><b>${owners.length}</b></div><div class="stat"><span>Tenants and guests</span><b>${ten.length}</b></div><div class="stat"><span>Searchers · agents</span><b>${finders.length} · ${agents.length}</b></div></div>
+     <div class="stats"><div class="stat"><span>Properties</span><b>${sum('props')}</b></div><div class="stat"><span>Shown in search</span><b>${(D.pmPub || []).length}</b></div><div class="stat"><span>Shared with a team</span><b>${sum('shared')}</b></div>
+      <div class="stat"><span>Rooms (buildings)</span><b>${rooms}</b></div><div class="stat"><span>Occupied</span><b>${occ}${rooms ? ' <small class="mu">' + Math.round(occ * 100 / rooms) + '%</small>' : ''}</b></div><div class="stat"><span>People staying</span><b>${sum('people')}</b></div>
+      <div class="stat"><span>Without ID</span><b class="${sum('idMissing') ? 'red' : ''}">${sum('idMissing')}</b></div><div class="stat"><span>Stay units (resort / hotel)</span><b>${sum('units')}</b></div><div class="stat"><span>Bookings this month</span><b>${sum('bookMonth')}</b></div>
+      <div class="stat"><span>Guests this month</span><b>${sum('guestsMonth')}</b></div><div class="stat"><span>Enquiries this month</span><b>${sum('enqMonth')}</b></div><div class="stat"><span>Tenants / guests linked</span><b>${sum('tenCards')}</b></div>
+      <div class="stat"><span>Asking to be contacted</span><b>${(D.pmLeads || []).filter(l => !l.till || l.till >= new Date().toISOString().slice(0, 10)).length}</b></div></div>
+     <div class="card"><b>By type</b><div class="mu">${Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, n]) => esc(TN[k] || k) + ' ' + n).join(' · ') || '–'}</div>
+      <b style="display:block;margin-top:8px">By place</b><div class="mu">${Object.entries(places).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, n]) => esc(k) + ' ' + n).join(' · ') || '–'}</div></div>
+     ${search}
+     ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Login</th><th>Uses ProMan as</th><th>Properties</th><th>Rooms · occupied</th><th>Units · bookings (month)</th><th>Tenants / guests</th><th>Language</th><th>Last used</th></tr></thead><tbody>${L.map(x => `<tr>
+       <td data-l="Login"><b>${esc(x.name || '–')}</b><br><span class="mu">${esc(x.phone || '')}</span></td>
+       <td data-l="Uses ProMan as">${esc({ list: 'Owner / manager', agent: 'Booking agent', find: 'Searching', tenant: 'Tenant / guest' }[x.mode] || x.mode || '–')}</td>
+       <td data-l="Properties">${x.props || 0}${x.places && x.places.length ? '<br><span class="mu">' + esc(x.places.join(', ')) + '</span>' : ''}</td>
+       <td data-l="Rooms · occupied">${x.rooms || 0} · ${x.occupied || 0}${x.idMissing ? ' <span class="red">(' + x.idMissing + ' no ID)</span>' : ''}</td>
+       <td data-l="Units · bookings">${x.units || 0} · ${x.bookMonth || 0}</td>
+       <td data-l="Tenants / guests">${x.tenCards || 0}${x.tenUser ? ' <span class="mu">(is one: ' + x.tenUser + ')</span>' : ''}</td>
+       <td data-l="Language">${esc(x.lang || '')}</td><td data-l="Last used">${esc(when(x.last))}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card mu">No ProMan logins yet. Numbers appear after the Firestore rules for promanStats are published and people open the new ProMan.</div>'}`;
     return;
   }
   if (TAB === 'res') {
