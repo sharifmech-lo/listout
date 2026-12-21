@@ -6473,11 +6473,16 @@ const FORGET_ITEMS = {
 };
 function coForgetList() {
  const names = cart.map(c => c.name + ' ' + (c.size || '')).join(' | ');
- const hasElec = /conduit|wire|switch|mcb|elcb|rccb|\bdb\b|metal box|co-box|socket|jb|lug|ferrule|holder|isolator|meter board/i.test(names) || activeTrade === 'Electrical';
- const hasPlumb = cart.some(c => !c.noAuto && !/conduit|jb|junction/i.test(c.name) && /pvc pipe|cpvc|ppr|astm|valve|\btaps?\b|elbow|\btee\b|\btrap\b|bib cock|tank|swr/i.test(c.name)) || activeTrade === 'Plumbing';
+ const hasElec = /conduit|wire|switch|mcb|elcb|rccb|\bdb\b|metal box|co-box|socket|jb|lug|ferrule|holder|isolator|meter board/i.test(names) || (window._tradeExplicitlySelected && activeTrade === 'Electrical');
+ const hasPlumb = cart.some(c => !c.noAuto && !/conduit|jb|junction|wire|cable|switch|socket|box|mcb|lug|holder/i.test(c.name) && /pvc pipe|cpvc|ppr|astm|valve|\btaps?\b|elbow|\btee\b|\btrap\b|bib cock|tank|swr/i.test(c.name)) || (window._tradeExplicitlySelected && activeTrade === 'Plumbing');
+ // 21 Dec 2026 (owner): an electrical list gets only electrical consumables, a plumbing list only plumbing ones – never mixed.
+ // The trade picked on Home decides; only a list with no trade picked (General / both) goes by its items.
+ const tr = window._tradeExplicitlySelected && typeof activeTrade === 'string' ? activeTrade : '';
+ const useElec = tr === 'Electrical' ? true : tr === 'Plumbing' ? false : hasElec;
+ const usePlumb = tr === 'Plumbing' ? true : tr === 'Electrical' ? false : hasPlumb;
  let list = [];
- if (hasElec) list = list.concat(FORGET_ITEMS.elec);
- if (hasPlumb) list = list.concat(FORGET_ITEMS.plumb);
+ if (useElec) list = list.concat(FORGET_ITEMS.elec);
+ if (usePlumb) list = list.concat(FORGET_ITEMS.plumb);
  list = list.concat(FORGET_ITEMS.both);
  const seen = new Set();
  return list.filter(f => { if (seen.has(f.label)) return false; seen.add(f.label); return !f.re.test(names); });
