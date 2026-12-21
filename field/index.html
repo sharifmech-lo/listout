@@ -515,5 +515,25 @@ async function makeInv() {
 }
 start().catch(e => { $('home').hidden = false; $('home').innerHTML = `<div class="card" style="color:var(--rd)">Could not load: ${esc(e.code || e.message)}</div>`; });
 </script>
+<script>
+/* phone fields (owner, 21 Dec 2026): every phone / WhatsApp number box takes an Indian number of 10 digits only.
+   A pasted +91 / 91 / 0 in front is dropped, spaces and dashes go, and anything past 10 digits is cut. */
+(function(){
+  var SKIP=/^(checkbox|radio|search|number|date|time|datetime-local|month|email|password|file|hidden|range|color|url)$/i;
+  var NAME=/(^|[-_])(phone|mobile|mob|whatsapp|wa|ph\d?|call|cph|oph|dph|supph|wano|wnum)$/i;
+  function isPh(e){if(!e||e.tagName!=='INPUT'||SKIP.test(e.type||''))return false;
+    return e.type==='tel'||e.autocomplete==='tel'||NAME.test(e.id||'')||NAME.test(e.name||'')||/Ph$/.test(e.id||'');}
+  function clean(v){var d=String(v||'').replace(/\D/g,'');
+    if(d.length>10&&d.indexOf('91')===0)d=d.slice(2);
+    if(d.length===11&&d.charAt(0)==='0')d=d.slice(1);
+    return d.slice(0,10);}
+  function fix(e){var v=e.value,c=clean(v);if(v!==c)e.value=c;
+    try{e.setCustomValidity(c&&c.length!==10?'10 അക്ക മൊബൈൽ നമ്പർ നൽകുക / Enter a 10-digit mobile number':'')}catch(x){}}
+  document.addEventListener('focusin',function(ev){var e=ev.target;if(!isPh(e))return;e.inputMode='numeric';e.maxLength=18;},true);
+  document.addEventListener('input',function(ev){if(isPh(ev.target))fix(ev.target);},true);
+  document.addEventListener('focusout',function(ev){var e=ev.target;if(!isPh(e))return;fix(e);e.maxLength=10;},true);
+  document.addEventListener('change',function(ev){if(isPh(ev.target))fix(ev.target);},true);
+})();
+</script>
 </body>
 </html>
