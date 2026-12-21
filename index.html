@@ -1318,6 +1318,10 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
  <span>⚡ Ready Lists</span>
  <span style="font-size:11px; color:#9a3412; font-weight:700;">Tap to open</span>
  </div>
+ <button type="button" id="pp-elec-btn" class="tpl-card" style="width:100%; margin-bottom:10px; text-align:left;" onclick="window.lxPointPlannerE ? lxPointPlannerE() : (window.lxSiteSurvey && lxSiteSurvey())">
+ <span class="tpl-name">📐 Point Planner – Electrical ▸</span>
+ <span class="tpl-desc">Plan → rooms → points → switch boards → wire per point, wire to buy, point rate, load (single / three phase)</span>
+ </button>
  <div id="custom-tpl-electrical-wrap" style="display:none; margin-bottom:10px;">
  <div style="font-size:11.5px; font-weight:800; color:#9a3412; margin-bottom:6px;">⭐ My Electrical Ready Lists</div>
  <div class="tpl-grid" id="custom-tpl-electrical-grid"></div>
@@ -10631,7 +10635,7 @@ function pcLoadSaved() { try { return JSON.parse(localStorage.getItem('lo_bath_c
 const _pc = { baths: 0, kits: 1, halls: 1, mat: 'CPVC', main: '1"', branch: '3/4"', cfg: [], open: false, init: false };
 function pcDefaultBath(i, closet, shower, saved) {
  const s = (saved && saved.baths && saved.baths[i]) || (saved && saved.tpl) || {};
- return { closet, shower, basin: true, pipe: s.pipe || '3/4"', len34: s.len34 !== undefined ? s.len34 : 6, len1: s.len1 !== undefined ? s.len1 : 0, heater: shower === 'Stop Cock' ? (s.shower === 'Stop Cock' && s.heater === true) : (s.heater !== undefined ? s.heater : true), ...Object.fromEntries(['bodyB', 'divB', 'divW', 'divF', 'stopB', 'stopS', 'tankB', 'tankT'].filter(k => s[k]).map(k => [k, s[k]])) };
+ return { closet, shower, basin: true, pipe: s.pipe || '3/4"', len34: s.len34 !== undefined ? s.len34 : 6, len1: s.len1 !== undefined ? s.len1 : 0, heater: shower === 'Stop Cock' ? (s.shower === 'Stop Cock' && s.heater === true) : (s.heater !== undefined ? s.heater : true), ...Object.fromEntries(['bodyB', 'divB', 'divW', 'divF', 'stopB', 'stopS', 'tankB', 'tankT', 'hc'].filter(k => s[k]).map(k => [k, s[k]])) };
 }
 function pcRebuild(keepTypes) {
  const saved = pcLoadSaved();
@@ -10661,6 +10665,7 @@ function pcBathCalc(b) {
  if (b.basin) pts.elbow += 1;
  if (b.heater !== false) pts.elbow += 2; // water heater in + out (chosen per bathroom)
  pts.elbow += 2; // shower + tap / spout
+ if (b.shower === 'Stop Cock' && b.heater !== false) pts.elbow += 1; // no diverter + heater: hot & cold taps or a wall mixer need 2 points (21 Dec 2026)
  const totalPts = pts.elbow + pts.socket;
  const mta = b.shower === 'Diverter' ? ({ '2-Way': 4, '3-Way': 5, '4-Way': 6 }[pcBV(b, 'divW')] || 4) : 2;   // brass MTA: 2-way diverter 4, 3-way 5, 4-way 6; stop cock 2 (20 Dec 2026)
  const len = (+b.len34 || 0) + (+b.len1 || 0);
@@ -10714,7 +10719,7 @@ function pcRender() {
 function pcNum(key, d, v) { _pc[key] = Math.max(0, d ? (_pc[key] || 0) + d : (parseInt(v) || 0)); if (key === 'baths') pcRebuild(true); pcRender(); if (typeof markCalcNeedsRegenerate === 'function') markCalcNeedsRegenerate(); }
 function pcSet(key, v) { _pc[key] = v; pcRender(); }
 const PC_BODY_BRANDS = ['Jaquar', 'Grafdoer', 'Conty', 'Hindware', 'Parryware', 'Cera'], PC_TANK_BRANDS = ['Grohe', 'Geberit', 'Jaquar', 'Hindware', 'Parryware', 'Cera'];
-function pcBody() { if (!_pc.body) { let d = {}; try { d = JSON.parse(localStorage.getItem('lo_pc_body') || '{}'); } catch (e) { } _pc.body = Object.assign({ divB: 'Jaquar', divF: 'High Flow', divW: '2-Way', stopB: 'Jaquar', stopS: '3/4"', tankB: 'Grohe', tankT: 'Half Frame' }, d); if (_pc.body.tankT === 'With Frame') _pc.body.tankT = 'Full Frame'; } return _pc.body; }
+function pcBody() { if (!_pc.body) { let d = {}; try { d = JSON.parse(localStorage.getItem('lo_pc_body') || '{}'); } catch (e) { } _pc.body = Object.assign({ divB: 'Jaquar', divF: 'High Flow', divW: '2-Way', hc: 'Wall Mixer', stopB: 'Jaquar', stopS: '3/4"', tankB: 'Grohe', tankT: 'Half Frame' }, d); if (_pc.body.tankT === 'With Frame') _pc.body.tankT = 'Full Frame'; } return _pc.body; }
 function pcBodySet(k, v) { pcBody()[k] = v; if (k === 'divW') (_pc.cfg || []).forEach(b => { if (b.ov) delete b.ov.mta; }); try { localStorage.setItem('lo_pc_body', JSON.stringify(_pc.body)); } catch (e) { } pcRender(); if (typeof markCalcNeedsRegenerate === 'function') markCalcNeedsRegenerate(); }
 // shower body (diverter / stop cock) and concealed tank: brand and type chosen inside each bathroom (14 Dec 2026)
 function pcBV(b, key) { const PB = pcBody(); return b[key] || ((key === 'divB' || key === 'stopB') && b.bodyB) || PB[key]; }
@@ -10722,7 +10727,7 @@ function pcBathBodyHtml(b, i) {
  const sel = (key, list) => `<select style="max-width:170px;padding:5px 8px !important;" onchange="pcBath(${i},'${key}',this.value)">${list.map(x => `<option ${x === pcBV(b, key) ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
  const chips = (key, list) => list.map(x => pcBtn(x, pcBV(b, key) === x, `pcBath(${i},'${key}','${x.replace(/"/g, '&quot;')}')`)).join('');
  let h = '';
- if (b.shower === 'Stop Cock') h += `<div class="v42-extra"><span class="v42-xl">Stop Cock brand:</span>${sel('stopB', PC_BODY_BRANDS)}</div><div class="v42-extra"><span class="v42-xl">Size:</span>${chips('stopS', ['3/4"', '1"'])}</div>`;
+ if (b.shower === 'Stop Cock') h += `<div class="v42-extra"><span class="v42-xl">Stop Cock brand:</span>${sel('stopB', PC_BODY_BRANDS)}</div><div class="v42-extra"><span class="v42-xl">Size:</span>${chips('stopS', ['3/4"', '1"'])}</div>${b.heater !== false ? `<div class="v42-extra"><span class="v42-xl">Hot &amp; cold:</span>${chips('hc', ['Wall Mixer', '2 Taps'])}<span class="v42-unote">2 points (no diverter + heater)</span></div>` : ''}`;
  else h += `<div class="v42-extra"><span class="v42-xl">Diverter brand:</span>${sel('divB', PC_BODY_BRANDS)}</div><div class="v42-extra"><span class="v42-xl">Type:</span>${chips('divW', ['2-Way', '3-Way', '4-Way'])}</div><div class="v42-extra"><span class="v42-xl">Flow:</span>${chips('divF', ['High Flow', 'Low Flow'])}</div>`;
  if (b.closet === 'Concealed Tank') h += `<div class="v42-extra"><span class="v42-xl">Tank brand:</span>${sel('tankB', PC_TANK_BRANDS)}</div><div class="v42-extra"><span class="v42-xl">Tank type:</span>${chips('tankT', ['Half Frame', 'Full Frame', 'Without Frame'])}</div>`;
  return h;
@@ -10739,7 +10744,7 @@ function pcBodyHtml(k) {
   ${k['Concealed Tank'] ? `<div class="v42-extra"><span class="v42-xl">Concealed Tank (${k['Concealed Tank']}):</span>${sel('tankB', PC_TANK_BRANDS)}</div><div class="v42-extra"><span class="v42-xl">Type:</span>${chips('tankT', ['Half Frame', 'Full Frame', 'Without Frame'])}</div>` : ''}
   ${!k['Diverter'] && !k['Stop Cock'] && !k['Concealed Tank'] ? '<div class="v42-unote">No diverter, stop cock or concealed tank – set them in Bathroom Settings.</div>' : ''}</div>`;
 }
-function pcBath(i, key, v) { _pc.cfg[i][key] = v; if (key === 'shower') _pc.cfg[i].heater = v !== 'Stop Cock'; if ((key === 'shower' || key === 'divW') && _pc.cfg[i].ov) delete _pc.cfg[i].ov.mta; if (key === 'divB' || key === 'stopB') _pc.cfg[i].bodyB = ''; if (key === 'pipe') { if (v === '1"' && !(+_pc.cfg[i].len1)) { _pc.cfg[i].len1 = _pc.cfg[i].len34 || 6; _pc.cfg[i].len34 = 0; } if (v === '3/4"' && !(+_pc.cfg[i].len34)) { _pc.cfg[i].len34 = _pc.cfg[i].len1 || 6; _pc.cfg[i].len1 = 0; } } pcRender(); }
+function pcBath(i, key, v) { _pc.cfg[i][key] = v; if (['heater', 'basin', 'closet', 'shower'].includes(key) && _pc.cfg[i].ov) ['pe', 'ps', 'el', 'tee'].forEach(k => delete _pc.cfg[i].ov[k]); if (key === 'shower') _pc.cfg[i].heater = v !== 'Stop Cock'; if ((key === 'shower' || key === 'divW') && _pc.cfg[i].ov) delete _pc.cfg[i].ov.mta; if (key === 'divB' || key === 'stopB') _pc.cfg[i].bodyB = ''; if (key === 'pipe') { if (v === '1"' && !(+_pc.cfg[i].len1)) { _pc.cfg[i].len1 = _pc.cfg[i].len34 || 6; _pc.cfg[i].len34 = 0; } if (v === '3/4"' && !(+_pc.cfg[i].len34)) { _pc.cfg[i].len34 = _pc.cfg[i].len1 || 6; _pc.cfg[i].len1 = 0; } } pcRender(); }
 function pcToggle() { _pc.open = !_pc.open; pcRender(); }
 function pcSave() {
  try { localStorage.setItem('lo_bath_cfg', JSON.stringify({ mat: _pc.mat, main: _pc.main, branch: _pc.branch, tpl: _pc.cfg[0] ? { basin: _pc.cfg[0].basin, pipe: _pc.cfg[0].pipe, len34: _pc.cfg[0].len34, len1: _pc.cfg[0].len1 } : null, baths: _pc.cfg.map(b => ({ bodyB: b.bodyB || '', tankB: b.tankB || '', divB: b.divB || '', divW: b.divW || '', divF: b.divF || '', stopB: b.stopB || '', stopS: b.stopS || '', tankT: b.tankT || '', basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, heater: b.heater !== false })) })); } catch (e) {}
@@ -12889,7 +12894,7 @@ v42MhSVG = function (t) {
   set.insertBefore(kd, save || null);
  };
  const _sv = pcSave;
- pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.kcfg = _pc.kcfg; o.baths = _pc.cfg.map((b, i) => ({ ...((o.baths && o.baths[i]) || {}), heater: b.heater !== false, basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
+ pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.kcfg = _pc.kcfg; o.baths = _pc.cfg.map((b, i) => ({ ...((o.baths && o.baths[i]) || {}), heater: b.heater !== false, hc: b.hc || '', basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
  const _g = pcGenerate;
  pcGenerate = function () {
   const list = _g.apply(this, arguments); syncK();
@@ -12965,7 +12970,7 @@ v42MhSVG = function (t) {
   });
  };
  const _sv = pcSave;
- pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.baths = _pc.cfg.map((b, i) => ({ ...((o.baths && o.baths[i]) || {}), heater: b.heater !== false, basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower, mix: !!b.mix, ov: b.ov || {}, d4t: b.d4t || 'SWR' })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
+ pcSave = function () { const r = _sv.apply(this, arguments); try { const o = JSON.parse(localStorage.getItem('lo_bath_cfg') || '{}'); o.baths = _pc.cfg.map((b, i) => ({ ...((o.baths && o.baths[i]) || {}), heater: b.heater !== false, hc: b.hc || '', basin: b.basin, pipe: b.pipe, len34: b.len34, len1: b.len1, shower: b.shower, mix: !!b.mix, ov: b.ov || {}, d4t: b.d4t || 'SWR' })); localStorage.setItem('lo_bath_cfg', JSON.stringify(o)); } catch (e) {} return r; };
  const _g = pcGenerate;
  pcGenerate = function () {
   const list = _g.apply(this, arguments);
@@ -13215,7 +13220,7 @@ function v48ValvePanel(M, sizes) {
  acc.find(r => r.k === 'ba').tiles = ['Towel Ring', 'Corner Tray', 'Tumbler Holder', 'Robe Hook', 'Paper Holder', 'Shelf'];
  const heat = san.find(s => s.t === 'Water Heater').rows[0];
  heat.tiles = ['3 L', '5 L', '6 L', '10 L'];
- heat.note = 'With each heater: 2 Hot Water Nylon Connections + 2 Hex Nipples';
+ heat.note = 'With each heater: 2 Hot Water Nylon Connections + 2 Hex Nipples. ⚠️ Some brands give the nylon connections in the box – check and remove them if so.';
  const hl = heat.link; heat.link = c => [...hl(c), { name: 'Hex Nipple [CP]', brand: '', size: '1/2"', qty: c.qty * 2, unit: 'Nos' }];
  // 267: silicone sealant
  V47P.con2.secs[0].rows.push({ k: 'sil', name: 'Silicone Sealant', brands: ['Asian Paints', 'Pidilite', 'Wacker', 'Dow', 'Astral', 'Non Brand'], defBrand: 'Asian Paints', brandSelect: true,
@@ -13743,7 +13748,7 @@ function v48FsPrefill(force) {
   const set = (id, v) => { const el = v48Q(id); if (el) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
   set('fs-ewc-qty', B.filter(b => b.closet !== 'Orissa Pan').length);
   set('fs-basin-qty', B.filter(b => b.basin).length + (_pc.halls || 0));
-  set('fs-hf-qty', B.length); set('fs-heater-qty', B.filter(b => b.heater !== false).length); set('fs-div-qty', k['Diverter'] || 0);
+  set('fs-hf-qty', B.length); set('fs-heater-qty', B.filter(b => b.heater !== false).length + (_pc.kcfg || []).filter(k => k && k.heater).length); set('fs-div-qty', k['Diverter'] || 0);
   set('fs-tap-qty', B.length); set('fs-soap-qty', B.length); set('fs-towel-qty', B.length);
   toast('Filled from this project\'s bathroom settings – change if needed');
  } catch (e) {}
@@ -14193,9 +14198,9 @@ function v50OdRender() {
 const _v50fs = { init: false, baths: [], halls: 1, kits: 1, mat: 'SS' };
 function v50FsInit() {
  if (!_pc.init) pcInitFromProject();
- _v50fs.baths = (_pc.cfg || []).map(b => ({ wc: b.closet === 'Concealed Tank' ? 'Wall Hanging' : b.closet === 'Orissa Pan' ? 'Orissa Pan' : 'EWC Floor', sh: b.shower || 'Diverter', basin: b.basin !== false, heat: true }));
+ _v50fs.baths = (_pc.cfg || []).map(b => ({ wc: b.closet === 'Concealed Tank' ? 'Wall Hanging' : b.closet === 'Orissa Pan' ? 'Orissa Pan' : 'EWC Floor', sh: b.shower || 'Diverter', basin: b.basin !== false, heat: b.heater !== false, hc: pcBV(b, 'hc') || 'Wall Mixer', divB: pcBV(b, 'divB') || '', stopB: pcBV(b, 'stopB') || '', tankB: pcBV(b, 'tankB') || '' }));   // heater as set in the indoor calculator (21 Dec 2026)
  if (!_v50fs.baths.length) _v50fs.baths = [{ wc: 'EWC Floor', sh: 'Diverter', basin: true, heat: true }];
- _v50fs.halls = _pc.halls || 0; _v50fs.kits = _pc.kits || 1; _v50fs.init = true;
+ _v50fs.halls = _pc.halls || 0; _v50fs.kits = _pc.kits || 1; _v50fs.kheat = (_pc.kcfg || []).filter(k => k && k.heater).length; _v50fs.init = true;
 }
 function v50FsN(d) { const n = Math.max(1, _v50fs.baths.length + d); while (_v50fs.baths.length < n) _v50fs.baths.push({ ...(_v50fs.baths[_v50fs.baths.length - 1] || { wc: 'EWC Floor', sh: 'Diverter', basin: true, heat: true }) }); _v50fs.baths.length = n; v50FsRender(); }
 function v50FsB(i, k, v) { _v50fs.baths[i][k] = v; v50FsRender(); }
@@ -14205,11 +14210,12 @@ function v50FsRender() {
  if (!_v50fs.init) v50FsInit();
  const F = _v50fs, cnt = (k, v) => F.baths.filter(b => b[k] === v).length;
  host.innerHTML = `<div class="v50-box"><h4>🧮 Bathrooms ${_pc.init ? '(from this project)' : ''}</h4>
-  <div class="v42-extra"><span class="v42-xl">Bathrooms</span>${pcBtn('−', false, 'v50FsN(-1)')}<b style="min-width:24px;text-align:center;">${F.baths.length}</b>${pcBtn('+', false, 'v50FsN(1)')}<span class="v42-xl" style="margin-left:8px;">Hall basins</span><input type="number" min="0" value="${F.halls}" style="width:56px;" onchange="_v50fs.halls=parseInt(this.value)||0"><span class="v42-xl">Kitchens</span><input type="number" min="0" value="${F.kits}" style="width:56px;" onchange="_v50fs.kits=parseInt(this.value)||0"></div>
-  <div class="v42-sel" style="margin:6px 0;">EWC ${cnt('wc', 'EWC Floor')} • Wall Hanging ${cnt('wc', 'Wall Hanging')} • Orissa ${cnt('wc', 'Orissa Pan')} • Diverter ${cnt('sh', 'Diverter')} • Stop Cock ${cnt('sh', 'Stop Cock')} • Basins ${F.baths.filter(b => b.basin).length + F.halls} • Heaters ${F.baths.filter(b => b.heat).length}</div>
+  <div class="v42-extra"><span class="v42-xl">Bathrooms</span>${pcBtn('−', false, 'v50FsN(-1)')}<b style="min-width:24px;text-align:center;">${F.baths.length}</b>${pcBtn('+', false, 'v50FsN(1)')}<span class="v42-xl" style="margin-left:8px;">Hall basins</span><input type="number" min="0" value="${F.halls}" style="width:56px;" onchange="_v50fs.halls=parseInt(this.value)||0"><span class="v42-xl">Kitchens</span><input type="number" min="0" value="${F.kits}" style="width:56px;" onchange="_v50fs.kits=parseInt(this.value)||0"><span class="v42-xl">Kitchen heaters</span><input type="number" min="0" value="${F.kheat || 0}" style="width:56px;" onchange="_v50fs.kheat=parseInt(this.value)||0; v50FsRender()"></div>
+  <div class="v42-sel" style="margin:6px 0;">EWC ${cnt('wc', 'EWC Floor')} • Wall Hanging ${cnt('wc', 'Wall Hanging')} • Orissa ${cnt('wc', 'Orissa Pan')} • Diverter ${cnt('sh', 'Diverter')} • Stop Cock ${cnt('sh', 'Stop Cock')} • Basins ${F.baths.filter(b => b.basin).length + F.halls} • Heaters ${F.baths.filter(b => b.heat).length + (F.kheat || 0)}</div>
   ${F.baths.map((b, i) => `<div class="pc-bath"><div class="pc-bath-h"><span>🚿 Bathroom ${i + 1}</span></div>
    <div class="v42-extra"><span class="v42-xl">Water Closet:</span>${['EWC Floor', 'Wall Hanging', 'Orissa Pan'].map(x => pcBtn(x, b.wc === x, `v50FsB(${i},'wc','${x}')`)).join('')}</div>
-   <div class="v42-extra"><span class="v42-xl">Shower:</span>${['Diverter', 'Stop Cock'].map(x => pcBtn(x, b.sh === x, `v50FsB(${i},'sh','${x}')`)).join('')}<span class="v42-xl" style="margin-left:6px;">Basin ✓</span><span class="v42-xl">Heater</span>${pcBtn(b.heat ? 'Yes' : 'No', b.heat, `v50FsB(${i},'heat',${!b.heat})`)}</div></div>`).join('')}
+   <div class="v42-extra"><span class="v42-xl">Shower:</span>${['Diverter', 'Stop Cock'].map(x => pcBtn(x, b.sh === x, `v50FsB(${i},'sh','${x}')`)).join('')}<span class="v42-xl" style="margin-left:6px;">Basin</span>${pcBtn(b.basin !== false ? 'Yes' : 'No', b.basin !== false, `v50FsB(${i},'basin',${b.basin === false})`)}<span class="v42-xl">Heater</span>${pcBtn(b.heat ? 'Yes' : 'No', b.heat, `v50FsB(${i},'heat',${!b.heat})`)}</div>${b.sh === 'Stop Cock' && b.heat ? `<div class="v42-extra"><span class="v42-xl">Hot &amp; cold:</span>${['Wall Mixer', '2 Taps'].map(x => pcBtn(x, (b.hc || 'Wall Mixer') === x, `v50FsB(${i},'hc','${x}')`)).join('')}</div>` : ''}</div>`).join('')}
+  ${F.baths.some(b => b.heat) || F.kheat ? `<div class="v42-extra" style="flex-wrap:wrap"><span class="v42-xl">Hot water nylon connection:</span>${pcBtn('Add 2 per heater', !F.hnyl, '_v50fs.hnyl=false; v50FsRender()')}${pcBtn('Comes with heater', !!F.hnyl, '_v50fs.hnyl=true; v50FsRender()')}<div class="v42-unote" style="width:100%">⚠️ Some heater brands give the nylon connections in the box, some do not – check the brand.</div></div>` : ''}
   <div class="v42-extra"><span class="v42-xl">Accessories:</span>${['SS', 'PVC'].map(x => pcBtn(x, F.mat === x, `_v50fs.mat='${x}'; v50FsRender()`)).join('')}</div>
   <button type="button" class="btn btn-dark btn-block" style="margin-top:6px;" onclick="v50FsGen()">Generate Sanitary List</button>
   <button type="button" class="tp-link" onclick="v50FsManual()">▸ Manual entry (old form)</button></div>`;
@@ -14222,24 +14228,27 @@ function v50FsManual(keep) {
  els.forEach(c => { c.style.display = window._v50fsMan ? '' : 'none'; });
 }
 function v50FsGen() {
- const F = _v50fs, L = [], add = (name, size, qty, unit) => { if (!(qty > 0)) return; const f = L.find(x => x.name === name && x.size === size); if (f) f.qty += qty; else L.push({ name, brand: '', size, qty, unit: unit || 'Nos', diagram: '' }); };
+ const F = _v50fs, L = [], add = (name, size, qty, unit, brand) => { if (!(qty > 0)) return; if (F.hnyl && name === 'Hot Water Nylon Connection') return; const f = L.find(x => x.name === name && x.size === size && x.brand === (brand || '')); if (f) f.qty += qty; else L.push({ name, brand: brand || '', size, qty, unit: unit || 'Nos', diagram: '' }); };
  const n = F.baths.length, M = F.mat;
  let acc = 0, fix = 0;
  F.baths.forEach(b => {
   if (b.wc === 'EWC Floor') { add('EWC Floor Mounted', '12"', 1); add('Angle Cock (for EWC)', '1/2"', 1); fix += 2; }
-  if (b.wc === 'Wall Hanging') { add('Wall Hanging WC', '7"', 1); add('Concealed Flush Plate', '-', 1); }
+  if (b.wc === 'Wall Hanging') { add('Wall Hanging WC', '7"', 1); add('Concealed Flush Plate', '-', 1, 'Nos', b.tankB); }
   add('Nylon Connection', '1 ft', 1); // one nylon connection for every WC
   add('Health Faucet', 'With 1 m Tube', 1); add('Angle Cock (for Health Faucet)', '1/2"', 1);
-  add('Steel Tap (Bib Cock) Long Body', '-', 1);
+  const hotCold = b.sh === 'Stop Cock' && b.heat;   // no diverter + heater: wall mixer, or 2 taps (hot + cold)
+  if (hotCold && (b.hc || 'Wall Mixer') === 'Wall Mixer') add('Wall Mixer (Hot & Cold)', 'With Shower Outlet', 1); else add('Steel Tap (Bib Cock) Long Body', '-', hotCold ? 2 : 1);
+  if (hotCold && b.hc === '2 Taps') add('Extension Nipple [CP]', '1/2" x 1"', 1);
   add('Overhead Shower', '6"', 1); add('Shower Arm', '12"', 1);
-  if (b.sh === 'Diverter') { add('Bath Spout', 'Standard', 1); add('Diverter Plate', '-', 1); } else add('Stop Cock Plate', '-', 1);
-  { add('Wash Basin Wall Mounted', '-', 1); add('Pillar Cock', 'Standard', 1); add('Waste Fitting', 'Full Thread', 1); add('Bottle Trap', '1.25"', 1); add('Angle Cock (for Wash Basin)', '1/2"', 1); add('Nylon Connection', '2 ft', 1); add('Rack Bolt Set', 'For Wash Basin', 1, 'Set'); } // wash basin in every bathroom
+  if (b.sh === 'Diverter') { add('Bath Spout', 'Standard', 1); add('Diverter Plate', '-', 1, 'Nos', b.divB); } else add('Stop Cock Plate', '-', 1, 'Nos', b.stopB);
+  if (b.basin !== false) { add('Wash Basin Wall Mounted', '-', 1); add('Pillar Cock', 'Standard', 1); add('Waste Fitting', 'Full Thread', 1); add('Bottle Trap', '1.25"', 1); add('Angle Cock (for Wash Basin)', '1/2"', 1); add('Nylon Connection', '2 ft', 1); add('Rack Bolt Set', 'For Wash Basin', 1, 'Set'); } // wash basin in every bathroom
   if (b.heat) { add('Water Heater', '10 L', 1); add('Hot Water Nylon Connection', '1.5 ft', 2); add('Hex Nipple [CP]', '1/2"', 2); fix += 4; }
   add('Extension Nipple [CP]', '1/2" x 1"', 3);
   add(`Towel Rod [${M}]`, '24"', 1); add(`Soap Dish Double [${M}]`, '-', 1); add(`Towel Ring [${M}]`, '-', 1); add(`Robe Hook [${M}]`, '-', 1); acc += 4;
  });
  if (F.halls) { add('Wash Basin Wall Mounted', '-', F.halls); add('Pillar Cock', 'Standard', F.halls); add('Waste Fitting', 'Full Thread', F.halls); add('Bottle Trap', '1.25"', F.halls); add('Angle Cock (for Wash Basin)', '1/2"', F.halls); add('Nylon Connection', '2 ft', F.halls); add('Rack Bolt Set', 'For Wash Basin', F.halls, 'Set'); }
  if (F.kits) { add('Kitchen Sink Handmade Single Bowl', '24x18"', F.kits); add('Sink Cock', 'Pillar Type', F.kits); add('Waste Pipe (Flexible)', '1.5"', F.kits); add('Angle Cock (for Sink)', '1/2"', F.kits); add('Nylon Connection', '1.5 ft', F.kits); }
+ if (F.kheat) { add('Water Heater', '10 L', F.kheat); add('Hot Water Nylon Connection', '1.5 ft', F.kheat * 2); add('Hex Nipple [CP]', '1/2"', F.kheat * 2); fix += 4 * F.kheat; }   // kitchen water heater: 2 hot water nylon connections each
  const screws = acc * 2 + fix;
  if (screws) { add('SS Screw', '1.5" x 6mm', screws); add('Wall Plug', '6 mm', screws); }
  add('Silicone Sealant', 'Clear', n); // 1 tube for each bathroom: WC, basin and fittings
@@ -16587,7 +16596,7 @@ function lxStatusB(s) {
  async function home() {
   S = null; drawing = false;
   let all = []; try { all = (await sAll()).sort((a, b) => b.t - a.t); } catch (e) { }
-  shell(top('📐 Site Survey') + `<div style="flex:1;overflow:auto;padding:14px">
+  shell(top('📐 ' + TT('Point Planner – Electrical')) + `<div style="flex:1;overflow:auto;padding:14px">
    <button type="button" id="ss-new" style="${btn}width:100%;background:#f97316;color:#fff;padding:14px;font-size:16px;margin-bottom:6px">＋ New site survey</button>
    <div style="font-size:12.5px;color:#64748b;margin:0 2px 8px">Customer and project first, then the plan. The survey is kept under that project.</div>
    <div style="font-size:12px;color:#5b21b6;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:8px 10px;margin:0 0 14px"><b>PRO.</b> Suggestions are estimates – check on site. <a href="#" onclick="lxTerms();return false" style="color:#5b21b6;font-weight:800">Terms</a></div>
@@ -17014,7 +17023,7 @@ function lxStatusB(s) {
  }
  // ---- wiring method: the electrician's own way; saved as their default, kept with each survey ----
  const COLS = ['Red', 'Yellow', 'Blue', 'Black', 'Green', 'Green-Yellow', 'Brown', 'Grey', 'White', 'Orange', 'Pink', 'Violet'];
- const WM_DEF = { colour: 'is', c: { lph: 'Red', pph: 'Red', inv: 'Yellow', sw: 'Red', neu: 'Black', earth: 'Green' }, neutral: 'common', prot: 'rccb', circ: 'mixed', inv: 'line', supply: '1', bal: 'auto', sz: { light: '1.0', s6: '1.5', s16: '2.5', ac: '4', gy: '2.5' } };
+ const WM_DEF = { colour: 'is', c: { lph: 'Red', pph: 'Red', inv: 'Yellow', sw: 'Red', neu: 'Black', earth: 'Green' }, neutral: 'common', prot: 'rccb', circ: 'mixed', inv: 'line', supply: '1', bal: 'auto', sz: { light: '1.0', s6: '1.5', s16: '2.5', ac: '2.5', gy: '2.5' } };   // AC 2.5 by default (inverter AC), choose 4 if needed (21 Dec 2026)
  const wmGet = () => { let d = {}; try { d = JSON.parse(localStorage.getItem('lx_wire_method') || '{}'); } catch (e) { } return JSON.parse(JSON.stringify(Object.assign({}, WM_DEF, d, S && S.wm ? S.wm : {}))); };
  const TT = t => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' && LX_ML_UI[t] || t; } catch (e) { return t; } };
  const WM_TXT = {
@@ -17070,9 +17079,102 @@ function lxStatusB(s) {
      `<div style="margin-top:8px;font-size:13px"><b>Total</b><b>:</b> ${sbText(b.T)}</div>` : ''}
    ${b.ex.length ? `<b style="display:block;margin:14px 0 6px">Also</b>` + b.ex.map(x => `<div class="lx-notr" style="font-size:13px;padding:3px 0">• ${esc2(x)}</div>`).join('') : ''}
    <button type="button" id="sm-list" style="${btn}width:100%;margin-top:14px;background:#f97316;color:#fff">📝 Make material list → BOQ</button>
+   <button type="button" id="sm-pr" style="${btn}width:100%;margin-top:8px;background:#fff;border:1.5px solid #f97316;color:#c2410c">💰 Wire &amp; point rate</button>
    <div style="display:flex;align-items:center;margin:14px 0 6px"><b style="flex:1">Wiring method</b><button type="button" id="sm-wm" style="${btn}background:#fff;border:1.5px solid #cbd5e1;color:#334155;padding:6px 10px;font-size:12.5px">⚙ Change</button></div>
    ${wmLines().map(x => `<div class="lx-notr" style="font-size:12.5px;padding:2px 0;color:#334155">• ${esc2(x)}</div>`).join('')}
-   <div class="lx-notr" style="font-size:11.5px;color:#94a3b8;margin-top:12px">${esc2(TT('Blue “I” = on the inverter line (default: the fan, one light and one 6A socket in each room; tap a point to change). At most 8M on one plate; more is split into two plates side by side. Module size: switch 1M, socket 2M, DP switch 2M, 20A power switch 2M, regulator 2M, blank 1M. Lights: 2 ceiling lights on 1 switch. Power plugs are placed where they can be used – move them next to the dressing table, study table or TV. Next step: DB place and wire runs. Make the material list from this plan with the button above.'))}</div>`, w => { w.querySelector('#sm-x').onclick = () => w.remove(); w.querySelector('#sm-wm').onclick = () => { w.remove(); wiringSheet(); }; w.querySelector('#sm-list').onclick = () => { w.remove(); surveyToList(); }; });
+   <div class="lx-notr" style="font-size:11.5px;color:#94a3b8;margin-top:12px">${esc2(TT('Blue “I” = on the inverter line (default: the fan, one light and one 6A socket in each room; tap a point to change). At most 8M on one plate; more is split into two plates side by side. Module size: switch 1M, socket 2M, DP switch 2M, 20A power switch 2M, regulator 2M, blank 1M. Lights: 2 ceiling lights on 1 switch. Power plugs are placed where they can be used – move them next to the dressing table, study table or TV. Next step: DB place and wire runs. Make the material list from this plan with the button above.'))}</div>`, w => { w.querySelector('#sm-x').onclick = () => w.remove(); w.querySelector('#sm-wm').onclick = () => { w.remove(); wiringSheet(); }; w.querySelector('#sm-list').onclick = () => { w.remove(); surveyToList(); }; w.querySelector('#sm-pr').onclick = () => { w.remove(); pointRate(); }; });
+ }
+
+ // ---- 21 Dec 2026: Point Planner – Electrical: wire per point, wire to buy, material + labour, point rate, load ----
+ // Same method as 'ListOut Electrical Point Rate.xlsx'. No prices are built in: the electrician types the shop rates and own labour once (saved on the phone).
+ const PR_T = [
+  { k: 'light', n: 'Light', ks: ['light', 'strip', 'wlight', 'mirror', 'foot', 'glight', 'cwlight', 'garden', 'flood'], at: 'c', cond: 2, sz: 'light', w: 20 },
+  { k: 'fan', n: 'Fan', ks: ['fan', 'fanb', 'fanw', 'exfan'], at: 'c', cond: 3, sz: 'light', w: 75 },
+  { k: 'tw', n: 'Two-way (2 travellers)', ks: [], at: 'c', cond: 2, sz: 'light', w: 0 },
+  { k: 's6', n: '6A socket', ks: ['s6', 'usb'], at: 'l', cond: 3, sz: 's6', w: 100 },
+  { k: 's16', n: '16A power socket', ks: ['s16'], at: 'l', cond: 3, sz: 's16', w: 1500 },
+  { k: 'ac', n: 'AC', ks: ['ac'], at: 'h', cond: 3, sz: 'ac', w: 1500 },
+  { k: 'gy', n: 'Geyser', ks: ['geyser'], at: 'h', cond: 3, sz: 'gy', w: 2000 },
+  { k: 'pump', n: 'Water pump', ks: ['pump'], at: 'l', cond: 3, sz: 's16', w: 750 }
+ ];
+ const PR_SZ = ['1.0', '1.5', '2.5', '4', '6', '10'];
+ const PR_DEF = () => ({ ceil: 3, board: 1.2, sock: 0.3, acH: 2.2, loops: 0.6, waste: 10, coil: 90, earthL: false, bends: 2, coup: 1, sund: 4, cf: 1.3, hf: 1.1, oh: '', pf: '', long: 50,
+  wr: {}, conduit: '', bend: '', coupler: '', t: Object.fromEntries(PR_T.map(x => [x.k, { run: 3, acc: '', lab: '', w: x.w }])) });
+ const prGet = () => { const d = PR_DEF(); let s = {}; try { s = JSON.parse(localStorage.getItem('lx_prate') || '{}'); } catch (e) { } const o = Object.assign(d, s); o.wr = Object.assign({}, s.wr || {}); o.t = Object.assign(d.t, s.t || {}); PR_T.forEach(x => { o.t[x.k] = Object.assign({ run: 3, acc: '', lab: '', w: x.w }, o.t[x.k] || {}); }); return o; };
+ const prPut = o => { try { localStorage.setItem('lx_prate', JSON.stringify(o)); } catch (e) { } };
+ const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+ const szOf = s => String(s) === '4.0' ? '4' : String(s) === '6.0' ? '6' : String(s);
+ function prCalc(o) {
+  const wm = wmGet(), b = boards(), cnt = {};
+  S.marks.forEach(m => PR_T.forEach(x => { if (x.ks.includes(m.k)) cnt[x.k] = (cnt[x.k] || 0) + 1; }));
+  cnt.tw = Math.floor((b.T.sw2 || 0) / 2);
+  const mk = (1 + num(o.oh) / 100) * (1 + num(o.pf) / 100), rows = [], buy = {};
+  let mat = 0, lab = 0, kw = 0, pts = 0;
+  PR_T.forEach(x => {
+   const n = cnt[x.k] || 0; if (!n) return;
+   const t = o.t[x.k], sz = szOf(wm.sz[x.sz] || '1.5');
+   const vert = x.at === 'c' ? o.ceil - o.board : x.at === 'l' ? o.board - o.sock : Math.abs(o.acH - o.board);
+   const L = num(t.run) + vert + num(o.loops), cond = x.k === 'light' && o.earthL ? 3 : x.cond;
+   const wire = L * cond * (1 + num(o.waste) / 100);
+   const m1 = (wire * num(o.wr[sz]) + L * num(o.conduit) + num(o.bends) * num(o.bend) + num(o.coup) * num(o.coupler) + num(t.acc)) * (1 + num(o.sund) / 100);
+   const l1 = num(t.lab) * num(o.cf) * num(o.hf);
+   const nx = PR_SZ[PR_SZ.indexOf(sz) + 1] || sz;
+   rows.push({ x, n, sz, L, cond, wire, m1, l1, rate: (m1 + l1) * mk, long: L > num(o.long) ? nx : '', ask: (x.k === 'ac' || x.k === 'gy') && !(S.wm && S.wm.szSet && S.wm.szSet[x.sz]) });
+   buy[sz] = (buy[sz] || 0) + wire * n; mat += m1 * n; lab += l1 * n; kw += n * num(t.w) / 1000; if (x.k !== 'tw') pts += n;
+  });
+  return { rows, buy, mat, lab, tot: (mat + lab) * mk, kw, pts, mk };
+ }
+ function pointRate() {
+  const o = prGet(); let showSet = false;
+  const f = v => Math.round(v).toLocaleString('en-IN'), f1 = v => (Math.round(v * 10) / 10).toString();
+  const inp = (key, val, w, ph) => `<input data-pr="${key}" inputmode="decimal" value="${esc2(val)}" placeholder="${ph || ''}" style="width:${w || 64}px;border:1.5px solid #fbbf24;background:#fffbeb;border-radius:8px;padding:6px;font:700 13px system-ui;text-align:right">`;
+  const lab = s => `<span style="flex:1;font-size:13px">${s}</span>`;
+  const rowI = (l, key, val, u) => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0">${lab(l)}${inp(key, val)}<span style="width:26px;font-size:12px;color:#64748b">${u || ''}</span></div>`;
+  const body = () => {
+   const c = prCalc(o), wm = wmGet();
+   return `<div style="display:flex;align-items:center;margin-bottom:6px"><b style="flex:1;font-size:17px">💰 Wire &amp; point rate</b><button type="button" id="pr-x" style="${btn}background:#f1f5f9;color:#334155;padding:8px 12px">Close</button></div>
+   <div style="font-size:12px;color:#64748b;margin-bottom:10px">Points from this plan. Type your shop rates and your labour once (yellow) – saved on this phone. Run = board to the point (m), check it for your site.</div>
+   ${c.rows.length ? c.rows.map(r => `<div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:9px 10px;margin-bottom:8px">
+     <div style="display:flex;align-items:center;gap:6px"><b style="flex:1">${esc2(r.x.n)} × ${r.n}</b><span style="font-size:12px;color:#64748b">${r.sz} sq mm · ${r.cond} wires</span></div>
+     ${r.x.k === 'ac' || r.x.k === 'gy' ? `<div style="display:flex;align-items:center;gap:6px;margin:6px 0">${lab('Wire size')}${['2.5', '4'].map(s => `<button type="button" data-sz="${r.x.sz}" data-v="${s}" style="${btn}padding:6px 12px;font-size:13px;border:1.5px solid ${r.sz === s ? '#f97316' : '#e2e8f0'};background:${r.sz === s ? '#fff7ed' : '#fff'};color:#0f172a">${s}</button>`).join('')}</div>${r.ask ? '<div style="font-size:12px;color:#b45309;font-weight:800">Choose 2.5 or 4 sq mm</div>' : ''}` : ''}
+     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;align-items:center">Run ${inp('t.' + r.x.k + '.run', o.t[r.x.k].run, 46)} m · Accessories ₹ ${inp('t.' + r.x.k + '.acc', o.t[r.x.k].acc, 56, '0')} · Labour ₹ ${inp('t.' + r.x.k + '.lab', o.t[r.x.k].lab, 56, '0')}</div>
+     <div style="font-size:12.5px;margin-top:6px;color:#334155">Route ${f1(r.L)} m → wire ${f1(r.wire)} m a point · material ₹${f(r.m1)} + labour ₹${f(r.l1)}</div>
+     ${r.long ? `<div style="font-size:12px;color:#b45309;font-weight:800">Long run (over ${o.long} m) – suggest ${r.long} sq mm</div>` : ''}
+     <div style="display:flex;margin-top:4px"><b style="flex:1;color:#15803d">Point rate ₹${f(r.rate)}</b><b>₹${f(r.rate * r.n)}</b></div></div>`).join('') : '<div style="color:#94a3b8;margin:10px 0">No light, fan, socket, AC or geyser points in this plan yet.</div>'}
+   <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:10px;margin:6px 0 10px">
+    <div style="display:flex"><span style="flex:1">Material</span><b>₹${f(c.mat * c.mk)}</b></div><div style="display:flex"><span style="flex:1">Labour</span><b>₹${f(c.lab * c.mk)}</b></div>
+    <div style="display:flex;font-size:15px;margin-top:4px"><b style="flex:1">Job total</b><b>₹${f(c.tot)}</b></div>
+    <div style="display:flex;font-size:13px;color:#334155"><span style="flex:1">Average a point (${c.pts} points)</span><b>₹${f(c.pts ? c.tot / c.pts : 0)}</b></div></div>
+   <b style="display:block;margin:6px 0">Wire to buy</b>
+   ${Object.keys(c.buy).sort((a, b2) => PR_SZ.indexOf(a) - PR_SZ.indexOf(b2)).map(s => `<div style="display:flex;font-size:13px;padding:3px 0;border-bottom:1px dashed #e2e8f0"><span style="flex:1">${s} sq mm</span><span>${f1(c.buy[s])} m → <b>${Math.ceil(c.buy[s] / (num(o.coil) || 90))} coil${Math.ceil(c.buy[s] / (num(o.coil) || 90)) > 1 ? 's' : ''}</b></span></div>`).join('') || '<div style="color:#94a3b8">–</div>'}
+   <div style="font-size:13px;margin:10px 0"><b>Connected load</b> ${f1(c.kw)} kW → <b>${c.kw > 5 ? 'Three phase' : 'Single phase'}</b> <span style="color:#64748b;font-size:11.5px">(KSEB: single phase up to 5 kW – confirm with the section office)</span></div>
+   <b style="display:block;margin:10px 0 4px">Your rates (₹)</b>
+   ${PR_SZ.slice(0, 5).map(s => rowI(`Wire ${s} sq mm (a metre)`, 'wr.' + s, o.wr[s] || '', '/m')).join('')}
+   ${rowI('Conduit (a metre)', 'conduit', o.conduit, '/m')}${rowI('Bend', 'bend', o.bend)}${rowI('Coupler', 'coupler', o.coupler)}
+   ${rowI('Overhead', 'oh', o.oh, '%')}${rowI('Profit', 'pf', o.pf, '%')}
+   <button type="button" id="pr-set" style="${btn}width:100%;background:#fff;border:1.5px solid #cbd5e1;color:#334155;margin-top:8px">⚙ Heights &amp; factors ${showSet ? '▴' : '▾'}</button>
+   ${showSet ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-top:6px">
+    ${rowI('Ceiling height', 'ceil', o.ceil, 'm')}${rowI('Switch board height', 'board', o.board, 'm')}${rowI('Socket height', 'sock', o.sock, 'm')}${rowI('AC / geyser point height', 'acH', o.acH, 'm')}
+    ${rowI('Loops (both ends)', 'loops', o.loops, 'm')}${rowI('Wire waste', 'waste', o.waste, '%')}${rowI('Coil length', 'coil', o.coil, 'm')}
+    ${rowI('Bends a point', 'bends', o.bends)}${rowI('Couplers a point', 'coup', o.coup)}${rowI('Sundries', 'sund', o.sund, '%')}
+    ${rowI('Concealed factor (wall chasing)', 'cf', o.cf, '×')}${rowI('Height / difficulty factor', 'hf', o.hf, '×')}${rowI('Long run – next wire size above', 'long', o.long, 'm')}
+    <div style="display:flex;align-items:center;gap:6px;margin:6px 0">${lab('Earth wire for lights')}${['No', 'Yes'].map(v => `<button type="button" data-earth="${v}" style="${btn}padding:6px 12px;font-size:13px;border:1.5px solid ${(o.earthL ? 'Yes' : 'No') === v ? '#f97316' : '#e2e8f0'};background:${(o.earthL ? 'Yes' : 'No') === v ? '#fff7ed' : '#fff'};color:#0f172a">${v}</button>`).join('')}</div>
+    <b style="display:block;margin:8px 0 2px;font-size:13px">Load a point (W)</b>${PR_T.filter(x => x.k !== 'tw').map(x => rowI(x.n, 't.' + x.k + '.w', o.t[x.k].w, 'W')).join('')}</div>` : ''}
+   <div style="font-size:11.5px;color:#64748b;margin-top:10px">Route = run + up / down (ceiling − board for lights and fans, board − socket for sockets, AC height − board) + loops. Wire = route × wires × (1 + waste). Labour = your labour × concealed factor × height factor. Point rate = (material + labour) × (1 + overhead) × (1 + profit). Light: 2 wires; fan, sockets, AC, geyser: 3. AC and geyser: 2.5 sq mm unless you choose 4. The main from the DB to the board is not in this yet. Estimates.</div>`;
+  };
+  const wire = w => {
+   const re = () => { const sc = w.firstElementChild.scrollTop; w.firstElementChild.innerHTML = body(); wire(w); w.firstElementChild.scrollTop = sc; };
+   w.querySelector('#pr-x').onclick = () => w.remove();
+   w.querySelector('#pr-set').onclick = () => { showSet = !showSet; re(); };
+   w.querySelectorAll('[data-pr]').forEach(e => e.onchange = () => {
+    const p = e.dataset.pr.split('.'), v = e.value.trim();
+    if (p[0] === 't') o.t[p[1]][p[2]] = v; else if (p[0] === 'wr') o.wr[p[1]] = v; else o[p[0]] = v === '' && (p[0] === 'oh' || p[0] === 'pf' || p[0] === 'conduit' || p[0] === 'bend' || p[0] === 'coupler') ? '' : (v === '' ? PR_DEF()[p[0]] : v);
+    prPut(o); re();
+   });
+   w.querySelectorAll('[data-sz]').forEach(e => e.onclick = () => { const st = wmGet(); st.sz[e.dataset.sz] = e.dataset.v; st.szSet = Object.assign({}, st.szSet || {}, { [e.dataset.sz]: 1 }); if (S) { S.wm = st; save(); } re(); });
+   w.querySelectorAll('[data-earth]').forEach(e => e.onclick = () => { o.earthL = e.dataset.earth === 'Yes'; prPut(o); re(); });
+  };
+  sheet(body(), wire);
  }
 
  // ---- marked plan as one picture, with counts and switch boards ----
@@ -17094,7 +17196,7 @@ function lxStatusB(s) {
   S.marks.forEach(m => { const g = imgs[m.k]; if (g) x.drawImage(g, m.x * W - sz / 2, m.y * H - sz / 2, sz, sz);
    if (m.inv) { x.fillStyle = '#1d4ed8'; x.beginPath(); x.arc(m.x * W + sz * 0.45, m.y * H + sz * 0.45, sz * 0.2, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = `900 ${Math.round(sz * 0.28)}px Arial`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('I', m.x * W + sz * 0.45, m.y * H + sz * 0.46); x.textAlign = 'start'; } });
   let y = H; x.fillStyle = '#0f172a'; x.fillRect(0, y, W, 3); x.textBaseline = 'middle';
-  x.font = `800 ${Math.round(f * 1.2)}px Arial,sans-serif`; x.fillText('Site Survey – ' + (S.cust || S.name), rowH * 0.4, y + rowH * 0.7);
+  x.font = `800 ${Math.round(f * 1.2)}px Arial,sans-serif`; x.fillText('Point Planner – ' + (S.cust || S.name), rowH * 0.4, y + rowH * 0.7);
   x.font = `600 ${Math.round(f * 0.9)}px Arial,sans-serif`; x.fillStyle = '#475569'; x.fillText([S.proj, S.loc].filter(Boolean).join(' · '), rowH * 0.4, y + rowH * 1.35);
   y += Math.round(rowH * 1.9); x.font = `700 ${f}px Arial,sans-serif`;
   c.forEach(([s, n], i) => { const cx = (i % cols) * (W / cols) + rowH * 0.4, cy = y + Math.floor(i / cols) * rowH; const g = imgs[s.k]; if (g) x.drawImage(g, cx, cy + rowH * 0.1, rowH * 0.8, rowH * 0.8); x.fillStyle = '#0f172a'; x.fillText(`${s.n}  ×  ${n}`, cx + rowH, cy + rowH / 2); });
@@ -17110,14 +17212,15 @@ function lxStatusB(s) {
  async function share() {
   const b = $o('#ss-share'); b.textContent = '…';
   try {
-   const blob = await picture(); const fn = ('Site Survey ' + (S.cust || '') + ' ' + (S.proj || S.name)).replace(/[^\w\s.-]/g, ' ').replace(/\s+/g, ' ').trim() + '.jpg';
+   const blob = await picture(); const fn = ('Point Planner ' + (S.cust || '') + ' ' + (S.proj || S.name)).replace(/[^\w\s.-]/g, ' ').replace(/\s+/g, ' ').trim() + '.jpg';
    const file = new File([blob], fn, { type: 'image/jpeg' });
-   if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Site Survey – ' + (S.cust || S.name) });
+   if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Point Planner – ' + (S.cust || S.name) });
    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); toastS('Picture saved'); }
   } catch (e) { if (!/abort/i.test(e && e.name)) toastS('Could not share'); }
   b.textContent = 'Share';
  }
  window.lxSiteSurvey = function () { home(); };
+ window.lxPointPlannerE = function () { home(); };   // Point Planner – Electrical, opened from the Electrical section
  // Projects (15 Dec 2026): open a saved survey straight away, or start a new one with the customer / project filled in
  window.lxSurveyList = () => sAll().catch(() => []);
  window.lxSurveyOpen = async id => { let all = []; try { all = await sAll(); } catch (e) { } const s = all.find(x => x.id === id); if (!s) return home(); shell(''); S = s; S.rooms = S.rooms || []; S.set = S.set || {}; zoom = 1; sel = -1; editor(); };
@@ -18127,7 +18230,7 @@ try { if (typeof LX_ML_UI === 'object') Object.assign(LX_ML_UI, { 'CPVC brand:':
    <button type="button" id="pj-new" style="${B}width:100%;margin-top:6px;background:#fff7ed;color:#9a3412;border:1.5px solid #fdba74">＋ New list for this project</button>
    ${sec('📐 Site survey')}
    ${SV.map(v => `<button type="button" data-sv="${esc(v.id)}" style="display:flex;width:100%;align-items:center;gap:8px;text-align:left;background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:9px 10px;margin-bottom:6px;cursor:pointer;color:inherit;font:inherit"><span style="flex:1;min-width:0"><b style="display:block">${esc(v.proj || v.name || 'Survey')}</b><span style="font-size:12.5px;color:#64748b">${(v.rooms || []).length} <span>rooms</span> · ${(v.marks || []).length} <span>points</span> · ${new Date(v.t || Date.now()).toLocaleDateString('en-IN')}</span></span><span style="color:#94a3b8;font-weight:900">›</span></button>`).join('')}
-   <button type="button" id="pj-ss" style="${B}width:100%;background:#fff;color:#0f172a;border:1.5px solid #cbd5e1">＋ New site survey for this project</button>
+   <button type="button" id="pj-ss" style="${B}width:100%;background:#fff;color:#0f172a;border:1.5px solid #cbd5e1">＋ New Point Planner – Electrical</button>
    ${WD.length ? sec('🗓️ Work diary') + WD.slice(0, 6).map(e => `<div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:8px 10px;margin-bottom:6px;font-size:13.5px"><b>${esc(new Date((e.date || '') + 'T00:00').toLocaleDateString('en-IN'))}</b> · ${esc(e.type || '')} · ${esc(e.workers || 0)} 👷 · ₹${esc(Math.round(e.total || 0).toLocaleString('en-IN'))}${e.notes ? `<div style="color:#64748b;margin-top:2px">${esc(e.notes)}</div>` : ''}</div>`).join('') + (WD.length > 6 ? `<div style="font-size:12.5px;color:#64748b">+ ${WD.length - 6} <span>more in the Diary</span></div>` : '') : ''}
    ${sec('📷 Site photos')}
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px"><button type="button" id="ph-cam" style="${B}background:#f97316;color:#fff">📷 Take photo</button><button type="button" id="ph-gal" style="${B}background:#fff;color:#0f172a;border:1.5px solid #cbd5e1">🖼️ From gallery</button></div>
@@ -19110,7 +19213,7 @@ try { Object.assign(LX_ML_UI, { '⭐ My plan & points': '⭐ എന്റെ പ
  // Site Survey lives inside Projects now: the Tools entry is hidden, and opening Site Survey goes to Projects
  function hideTools() { const t = document.getElementById('lx-ss-tools'); if (t && t.style.display !== 'none') { t.style.display = 'none'; } }
  setTimeout(hideTools, 1200); setTimeout(hideTools, 3000); setTimeout(hideTools, 6000);
- setTimeout(() => { if (window.lxSiteSurvey && !window.lxSiteSurvey._pj) { const f = () => { if (window.lxProjects) { window.lxProjects(); T('Open a project → ＋ New site survey'); } }; f._pj = 1; window.lxSiteSurvey = f; } }, 0);
+ setTimeout(() => { if (window.lxSiteSurvey && !window.lxSiteSurvey._pj) { const f = () => { if (window.lxProjects) { window.lxProjects(); T('Open a project → ＋ New Point Planner – Electrical'); } }; f._pj = 1; window.lxSiteSurvey = f; } }, 0);
  try { if (typeof LX_ML_UI === 'object') Object.assign(LX_ML_UI, {
   '📐 Plans & drawings': '📐 പ്ലാനുകളും ഡ്രോയിംഗുകളും', '📷 Photo of plan': '📷 പ്ലാനിന്റെ ഫോട്ടോ', '📎 Upload plan / PDF': '📎 പ്ലാൻ / PDF അപ്‌ലോഡ്',
   'Keep the house plan, electrical / plumbing drawings here – photo, screenshot or PDF. Site Survey can start from these plans.': 'വീടിന്റെ പ്ലാൻ, ഇലക്ട്രിക്കൽ / പ്ലംബിംഗ് ഡ്രോയിംഗുകൾ ഇവിടെ സൂക്ഷിക്കാം – ഫോട്ടോ, സ്ക്രീൻഷോട്ട് അല്ലെങ്കിൽ PDF. സൈറ്റ് സർവേ ഈ പ്ലാനുകളിൽ നിന്ന് തുടങ്ങാം.',
@@ -20284,6 +20387,63 @@ window.LOADS_CFG = {
    return r;
   };
  }
+})();
+</script>
+<script>
+// ===== 21 Dec 2026: Point Planner – Plumbing (inside the Indoor Concealed Work Smart Calculator) =====
+// Points per bathroom (point elbow / point socket / brass MTA), drainage, and the rate a water point, a drainage line and a bathroom.
+// Quantities come from the calculator itself (pcGenerate). No prices are built in: the plumber types shop rates and own labour once (saved on the phone).
+(function () {
+ const K = 'lx_pprate', num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+ const get = () => { let o = {}; try { o = JSON.parse(localStorage.getItem(K) || '{}'); } catch (e) { } o.r = o.r || {}; return o; };
+ const put = o => { try { localStorage.setItem(K, JSON.stringify(o)); } catch (e) { } };
+ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+ const f = v => Math.round(v).toLocaleString('en-IN');
+ const isDrain = e => /^PVC /.test(e.name || '') && (/Multi Trap|P-Trap/.test(e.name) || ['4"', '2.5"', '2"', '1.5"'].includes(e.size));
+ window.ppTog = () => { _pc.ppOpen = !_pc.ppOpen; pcRender(); };
+ window.ppSet = (k, v) => { const o = get(); if (k.startsWith('r:')) o.r[k.slice(2)] = v; else o[k] = v; put(o); pcRender(); };
+ function panel() {
+  const o = get(), list = (typeof pcGenerate === 'function' ? pcGenerate() : []) || [];
+  const water = list.filter(e => !isDrain(e)), drain = list.filter(isDrain);
+  const key = e => [e.name, e.size].join('|');
+  const amt = arr => arr.reduce((a, e) => a + num(e.qty) * num(o.r[key(e)]), 0);
+  const pts = list.filter(e => /Point (Elbow|Socket)$/.test(e.name)).reduce((a, e) => a + num(e.qty), 0);
+  const baths = (_pc.cfg || []).length, lines = baths + (_pc.kits || 0);
+  const mk = (1 + num(o.oh) / 100) * (1 + num(o.pf) / 100);
+  const wM = amt(water), wL = pts * num(o.labP), dM = amt(drain), dL = lines * num(o.labD);
+  const wT = (wM + wL) * mk, dT = (dM + dL) * mk;
+  const inp = (k, v, w) => `<input inputmode="decimal" value="${esc(v || '')}" placeholder="0" onchange="ppSet('${k.replace(/'/g, "\\'")}', this.value.trim())" style="width:${w || 62}px;border:1.5px solid #fbbf24;background:#fffbeb;border-radius:8px;padding:5px;font:700 12.5px system-ui;text-align:right">`;
+  const rows = arr => arr.map(e => `<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px dashed #e2e8f0;font-size:12px"><span style="flex:1">${esc(e.name)} <span style="color:#64748b">${esc(e.size)}</span></span><span style="width:54px;text-align:right">${num(e.qty)} ${esc(e.unit === 'Meters' ? 'm' : '')}</span>₹${inp('r:' + key(e), o.r[key(e)])}</div>`).join('');
+  const bt = (_pc.cfg || []).map((b, i) => { const c = pcBathCalc(b); return `<tr><td>${i + 1}</td><td>${esc(b.closet)}<br><span style="color:#64748b">${esc(b.shower)}${b.heater !== false ? ' + heater' : ''}</span></td><td>${c.pts.elbow}</td><td>${c.pts.socket}</td><td>${c.mta}</td></tr>`; }).join('');
+  const line = (l, v, b) => `<div style="display:flex;padding:2px 0${b ? ';font-weight:900' : ''}"><span style="flex:1">${l}</span><span>${v}</span></div>`;
+  return `<div id="pp-panel" style="margin-top:8px;border:1.5px solid #fdba74;border-radius:12px;padding:10px;background:#fff">
+   <div style="font-size:12px;color:#64748b;margin-bottom:6px">Points of each bathroom from the settings above. Type your shop rates and labour once (yellow) – saved on this phone.</div>
+   <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center" border="1" bordercolor="#e2e8f0"><tr style="background:#fff7ed"><th>Bath</th><th>Closet / shower</th><th>Point elbow</th><th>Point socket</th><th>Brass MTA</th></tr>${bt || '<tr><td colspan="5">Set the number of bathrooms</td></tr>'}</table>
+   <div style="font-size:11.5px;color:#64748b;margin:4px 0 8px">Point elbow: EWC 1, basin 1, health faucet 1, shower 1, tap / spout 1, water heater 2, stop cock + heater +1 (hot &amp; cold). Point socket: concealed tank 1. MTA: 2-way 4, 3-way 5, 4-way 6, stop cock 2. Kitchens and halls are added in the list.</div>
+   <b style="display:block;margin:8px 0 2px">Water lines – material</b>${rows(water)}
+   <div style="display:flex;align-items:center;gap:6px;margin:6px 0;font-size:12.5px"><span style="flex:1">Labour a water point (${pts} points)</span>₹${inp('labP', o.labP)}</div>
+   <b style="display:block;margin:10px 0 2px">Drainage (PVC) – material</b>${rows(drain) || '<div style="color:#94a3b8;font-size:12px">–</div>'}
+   <div style="display:flex;align-items:center;gap:6px;margin:6px 0;font-size:12.5px"><span style="flex:1">Labour a drainage line (${lines} lines)</span>₹${inp('labD', o.labD)}</div>
+   <div style="display:flex;align-items:center;gap:6px;margin:6px 0;font-size:12.5px"><span style="flex:1">Overhead %</span>${inp('oh', o.oh, 50)}<span style="flex:1;text-align:right">Profit %</span>${inp('pf', o.pf, 50)}</div>
+   <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:10px;margin-top:8px;font-size:13px">
+    ${line('Water lines (material + labour)', '₹' + f(wT))}${line('Drainage (material + labour)', '₹' + f(dT))}${line('Job total', '₹' + f(wT + dT), 1)}
+    ${line('Rate a water point', '₹' + f(pts ? wT / pts : 0), 1)}${line('Rate a drainage line', '₹' + f(lines ? dT / lines : 0), 1)}${line('Rate a bathroom (kitchen shared in)', '₹' + f(baths ? (wT + dT) / baths : 0), 1)}</div>
+   <div style="font-size:11px;color:#94a3b8;margin-top:6px">Final fixtures (WC, taps, plates, heater, nylon connections) are not in this rate – they come at the end. Estimates.</div></div>`;
+ }
+ const init = () => {
+  if (typeof pcRender !== 'function') return;
+  const _r = pcRender;
+  pcRender = function () {
+   const r = _r.apply(this, arguments);
+   const host = document.getElementById('v42-calc'); if (!host) return r;
+   const b = document.createElement('div');
+   b.innerHTML = `<button type="button" class="btn btn-outline btn-block" style="margin-top:8px;border-color:#f97316;color:#c2410c;font-weight:900" onclick="ppTog()">📐 Point Planner – Plumbing: points &amp; rate ${_pc.ppOpen ? '▴' : '▾'}</button>${_pc.ppOpen ? panel() : ''}`;
+   host.appendChild(b);
+   return r;
+  };
+ };
+ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+ try { if (typeof LX_ML_UI === 'object') Object.assign(LX_ML_UI, { 'Point Planner – Electrical': 'പോയിന്റ് പ്ലാനർ – ഇലക്ട്രിക്കൽ', 'Point Planner – Plumbing': 'പോയിന്റ് പ്ലാനർ – പ്ലംബിംഗ്' }); } catch (e) { }
 })();
 </script>
 </body>
