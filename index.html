@@ -215,7 +215,12 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
  .item-card select, .item-card input:not(.qty-input) { padding: 7px 9px; }
  .qty-box { margin-top: 7px !important; padding-top: 7px !important; }
  /* Start New List – big 2-line button */
- .snl-btn { padding: 16px 18px !important; border-radius: 16px !important; display: flex !important; align-items: center; justify-content: center; gap: 12px; box-shadow: 0 8px 20px rgba(234,88,12,0.28); }
+ /* phone header (owner, 21 Dec 2026): on narrow phones the tagline gives its room to the + Customer pill, which never gets cut */
+@media (max-width: 420px) { .hdr-tagline { display: none !important; } #hdr-cust-right { flex-shrink: 0 !important; max-width: 40vw !important; } #hdr-right-cust-name { text-overflow: ellipsis; font-size: 11px !important; padding: 3px 7px !important; }
+  header .lo-logo { width: 40px !important; height: 40px !important; min-width: 40px !important; } header .lo-logo img { width: 100% !important; height: 100% !important; }
+  .hdr-back { width: 28px !important; height: 30px !important; font-size: 17px !important; } #lx-qr-btn { width: 32px !important; height: 32px !important; flex-basis: 32px !important; margin-left: 5px !important; } #v47-prof-btn { width: 34px !important; height: 34px !important; flex-basis: 34px !important; margin-left: 5px !important; }
+  #hdr-name { font-size: 17px !important; } header .brand-left { gap: 7px !important; } }
+.snl-btn { padding: 16px 18px !important; border-radius: 16px !important; display: flex !important; align-items: center; justify-content: center; gap: 12px; box-shadow: 0 8px 20px rgba(234,88,12,0.28); }
  .snl-plus { font-size: 26px; font-weight: 900; line-height: 1; }
  .snl-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
  .snl-en { font-size: 18.5px; font-weight: 900; letter-spacing: 0.2px; }
@@ -11058,9 +11063,9 @@ function v47NavSync() {
  // one list at a time (owner, 18 Dec 2026): while a list has items, home shows "Continue your list" instead of New List;
  // a new list starts only after this one is saved or sent
  try { const has = (typeof cart !== 'undefined') && cart.length > 0, bn = document.getElementById('home-newlist-banner'), nb = document.getElementById('home-create-new-list-btn');
-  if (bn && nb) { nb.style.display = has ? 'none' : ''; let cb = document.getElementById('home-continue-btn');
+  if (bn && nb) { has ? nb.style.setProperty('display', 'none', 'important') : nb.style.removeProperty('display'); let cb = document.getElementById('home-continue-btn');
    if (has && !cb) { bn.insertAdjacentHTML('beforeend', '<button type="button" id="home-continue-btn" class="btn btn-primary btn-block snl-btn" onclick="v47Nav(\'co\')"></button>'); cb = document.getElementById('home-continue-btn'); }
-   if (cb) { cb.style.display = has ? '' : 'none'; if (has) cb.innerHTML = `<span class="snl-plus">→</span><span class="snl-text"><span class="snl-en">Continue your list · ${cart.length} items</span><span class="snl-ml">ലിസ്റ്റ് തുടരുക</span></span>`; } }
+   if (cb) { has ? cb.style.removeProperty('display') : cb.style.setProperty('display', 'none', 'important'); if (has) cb.innerHTML = `<span class="snl-plus">→</span><span class="snl-text"><span class="snl-en">Continue your list · ${cart.length} items</span><span class="snl-ml">ലിസ്റ്റ് തുടരുക</span></span>`; } }
   document.querySelectorAll('.nav-new').forEach(b => { b.style.display = has ? 'none' : ''; }); } catch (e) { }
  if (nl) {
   const has = (typeof cart !== 'undefined') && cart.length > 0, mode = !has ? 'new' : v === 'export' ? 'send' : 'co';
