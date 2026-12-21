@@ -16717,7 +16717,7 @@ function lxStatusB(s) {
  function editor() {
   shell(top(esc2(S.cust ? S.cust + ' · ' + S.proj : S.name), `<button type="button" id="ss-sum" style="${btn}background:#334155;color:#fff;padding:10px 10px">Summary</button><button type="button" id="ss-share" style="${btn}background:#16a34a;color:#fff;padding:10px 12px">Share</button>`) + `
   <div id="ss-wrap" style="flex:1;min-height:0;overflow:auto;background:#cbd5e1;position:relative;-webkit-overflow-scrolling:touch">
-   <div id="ss-plan" style="position:relative;margin:0 auto"><img id="ss-img" src="${S.img}" style="display:block;width:100%;user-select:none;-webkit-user-select:none;pointer-events:none"><div id="ss-rm"></div><div id="ss-mk"></div><div id="ss-draw" style="display:none;position:absolute;border:3px dashed #f97316;background:#f9731622"></div></div>
+   <div id="ss-plan" style="position:relative;margin:0 auto"><img id="ss-img" src="${S.img}" style="display:block;width:100%;user-select:none;-webkit-user-select:none;pointer-events:none"><div id="ss-rm"></div><div id="ss-mk"></div><div id="ss-scl" style="position:absolute;inset:0;pointer-events:none"></div><div id="ss-draw" style="display:none;position:absolute;border:3px dashed #f97316;background:#f9731622"></div></div>
   </div>
   <div style="position:absolute;right:10px;top:calc(env(safe-area-inset-top,0px) + 66px);display:grid;gap:6px;z-index:2">
    <button type="button" data-z="1.5" style="${btn}background:#fff;color:#0f172a;width:44px;padding:8px 0;box-shadow:0 2px 8px #0003">＋</button>
@@ -16725,6 +16725,7 @@ function lxStatusB(s) {
    <button type="button" id="ss-undo" style="${btn}background:#fff;color:#0f172a;width:44px;padding:8px 0;font-size:11px;box-shadow:0 2px 8px #0003">Undo</button>
    <button type="button" id="ss-eye" style="${btn}background:#fff;color:#0f172a;width:44px;padding:6px 0;font-size:10.5px;line-height:1.15;box-shadow:0 2px 8px #0003">Hide<br>points</button>
    <button type="button" id="ss-sz" style="${btn}background:#fff;color:#0f172a;width:44px;padding:6px 0;font-size:10.5px;line-height:1.15;box-shadow:0 2px 8px #0003">⊕<br>Symbols</button>
+   <button type="button" id="ss-scale" style="${btn}background:#fff;color:#0f172a;width:44px;padding:6px 0;font-size:10.5px;line-height:1.15;box-shadow:0 2px 8px #0003">📏<br>Scale</button>
   </div>
   <div id="ss-hint" style="display:none;flex:none;background:#0f172a;color:#fff;padding:10px 12px;font-weight:700;font-size:13px"></div>
   <div id="ss-selbar" style="display:none;flex:none;background:#fff7ed;border-top:1px solid #fed7aa;padding:8px 10px;align-items:center;gap:8px"></div>
@@ -16748,6 +16749,7 @@ function lxStatusB(s) {
    if (r.x1 - r.x0 < 0.04 || r.y1 - r.y0 < 0.03) { toastS('Drag a bigger box'); return; }
    stopDraw(); if (drawWhat === 'bound') { S.bound = Object.assign(S.bound || {}, r); save(); rooms(); pal(); boundSheet(); } else roomSheet(null, r); });
   plan.addEventListener('click', e => {
+   if (scaleFor) { const [x, y] = U(e); if (x >= 0 && y >= 0 && x <= 1 && y <= 1) scaleTap(x, y); return; }
    if (doorFor) { const [x, y] = U(e); doorTapped(x, y, doorFor, false); return; }
    if (gateFor) { const [x, y] = U(e); gateFor = false; $o('#ss-hint').style.display = 'none'; S.bound.gate = { x: +x.toFixed(4), y: +y.toFixed(4) }; outdoorLights(); save(); marks(); rooms(); pal(); return; }
    if (drawing || e.target.closest('[data-m]') || e.target.closest('[data-room]')) return;
@@ -16763,9 +16765,11 @@ function lxStatusB(s) {
   $a('[data-tr]').forEach(b => b.onclick = () => { tr = b.dataset.tr; if (tr !== 'R') { stopDraw(); const f = SYM.find(s => s.tr === tr); if (SK[tool].tr !== tr) tool = f.k; } pal(); });
   $o('#ss-share').onclick = share; $o('#ss-sum').onclick = summary;
   $o('#ss-sz').onclick = () => { BIG = !BIG; marks(); };
+  $o('#ss-scale').onclick = () => S.scale ? scaleSheet() : scaleStart();
   $o('#ss-eye').onclick = () => { vis = vis === 'all' ? 'hide' : 'all'; sel = -1; marks(); rooms(); };
-  tr = tr === 'R' ? 'R' : SK[tool].tr; size(); pal(); marks(); rooms();
+  tr = tr === 'R' ? 'R' : SK[tool].tr; size(); pal(); marks(); rooms(); drawScale();
   window.addEventListener('resize', size);
+  if (!S.scale) setTimeout(() => { if (S && !S.scale && !S.scaleAsked) { S.scaleAsked = 1; save(); toastS('📏 Set the plan scale (button on the right) – then wire lengths are measured from the plan'); } }, 1500);
  }
  function drawBox(a, b) { const d = $o('#ss-draw'); d.style.display = 'block'; d.style.left = Math.min(a[0], b[0]) * 100 + '%'; d.style.top = Math.min(a[1], b[1]) * 100 + '%'; d.style.width = Math.abs(a[0] - b[0]) * 100 + '%'; d.style.height = Math.abs(a[1] - b[1]) * 100 + '%'; }
  let drawWhat = 'room';
@@ -16796,6 +16800,68 @@ function lxStatusB(s) {
   $o('#ss-pal').innerHTML = (tr === 'O' ? `<button type="button" id="ss-bound" style="${btn}flex:none;background:${O};color:#fff;padding:8px 10px;font-size:12.5px;line-height:1.2">${S.bound ? '✎ Boundary<br>&amp; gate' : '＋ Mark<br>boundary wall'}</button>` : '') + SYM.filter(s => s.tr === tr).map(s => `<button type="button" data-k="${s.k}" style="flex:none;width:74px;border-radius:12px;padding:6px 2px;background:${s.k === tool ? '#fff7ed' : '#fff'};border:2px solid ${s.k === tool ? '#f97316' : '#e2e8f0'};display:flex;flex-direction:column;align-items:center;gap:3px;font:700 10.5px system-ui,sans-serif;color:#334155;line-height:1.15">${svg(s, 30)}<span>${s.n}</span></button>`).join('');
   $a('[data-k]').forEach(b => b.onclick = () => { tool = b.dataset.k; pal(); });
   const bd = $o('#ss-bound'); if (bd) bd.onclick = () => { if (S.bound) boundSheet(); else startDraw('bound'); };
+ }
+
+ // ---- 21 Dec 2026 (owner): plan scale – tap the two ends of a length you know, type it in metres; then every length on the plan is real ----
+ let scaleFor = null;
+ const asp = () => { const im = $o('#ss-img'); return im && im.naturalWidth ? im.naturalHeight / im.naturalWidth : ((S.scale && S.scale.asp) || 1); };
+ // metres between two plan points; man = along the walls (sideways + up/down the plan), else straight
+ function metres(p, q, man) { if (!S.scale) return 0; const a = S.scale.asp || asp(), dx = q.x - p.x, dy = (q.y - p.y) * a; return S.scale.k * (man ? Math.abs(dx) + Math.abs(dy) : Math.hypot(dx, dy)); }
+ const f2 = v => (Math.round(v * 10) / 10).toString();
+ function roomDims(r) { return f2(metres({ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 })) + '×' + f2(metres({ x: r.x0, y: r.y0 }, { x: r.x0, y: r.y1 })) + ' m'; }
+ function scaleStart() {
+  scaleFor = []; sel = -1; marks(); drawScale();
+  const h = $o('#ss-hint'); h.style.display = 'block';
+  h.innerHTML = '📏 Tap the <b>two ends</b> of a length you know – a wall with its size written on the plan, or the whole house width. <button type="button" id="ss-scx" style="border:0;background:#334155;color:#fff;border-radius:8px;padding:4px 8px;font-weight:800;margin-left:6px">Cancel</button>';
+  h.querySelector('#ss-scx').onclick = () => { scaleFor = null; h.style.display = 'none'; drawScale(); };
+ }
+ function scaleTap(x, y) {
+  scaleFor.push({ x: +x.toFixed(4), y: +y.toFixed(4) }); drawScale();
+  if (scaleFor.length < 2) { $o('#ss-hint').firstChild.textContent = '📏 Now tap the other end. '; return; }
+  const [a, b] = scaleFor; scaleFor = null; $o('#ss-hint').style.display = 'none';
+  if (Math.hypot(b.x - a.x, (b.y - a.y) * asp()) < 0.03) { toastS('The two ends are too close – zoom in and tap again'); drawScale(); return; }
+  scaleSheet({ a, b });
+ }
+ function scaleSheet(nw) {
+  const cur = S.scale, unit = (cur && cur.u) || 'm', val = nw ? '' : (unit === 'ft' ? f2(cur.m / 0.3048) : f2(cur.m));
+  sheet(`<b style="display:block;font-size:17px;margin-bottom:6px">📏 Plan scale</b>
+   <div style="font-size:13px;color:#475569;margin-bottom:10px">${nw ? 'How long is the line you marked, in real life?' : 'The scale line is shown on the plan. Change its length, or mark it again.'}</div>
+   <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input id="sc-len" inputmode="decimal" value="${val}" placeholder="e.g. 4.2" style="flex:1;border:2px solid #fbbf24;background:#fffbeb;border-radius:10px;padding:10px;font:800 18px system-ui;text-align:right">
+    ${['m', 'ft'].map(u => `<button type="button" data-u="${u}" style="${btn}padding:10px 14px;border:2px solid ${u === unit ? '#f97316' : '#e2e8f0'};background:${u === unit ? '#fff7ed' : '#fff'};color:#0f172a">${u}</button>`).join('')}</div>
+   <div style="display:flex;gap:8px"><button type="button" id="sc-ok" style="${btn}flex:2;background:#f97316;color:#fff">Save scale</button>
+    ${nw ? '' : `<button type="button" id="sc-again" style="${btn}flex:1;background:#fff;border:1.5px solid #cbd5e1;color:#334155">Mark again</button>`}
+    <button type="button" id="sc-x" style="${btn}flex:1;background:#f1f5f9;color:#334155">${nw ? 'Cancel' : 'Close'}</button></div>
+   ${nw ? '' : `<button type="button" id="sc-del" style="${btn}width:100%;margin-top:8px;background:#fff;border:1.5px solid #fecaca;color:#b91c1c">Remove scale</button>`}
+   <div style="font-size:11.5px;color:#64748b;margin-top:10px">Tip: use the longest length you know (the house width), zoomed in, for the best accuracy. Room sizes and the wire runs in "Wire &amp; point rate" then come from the plan.</div>`, w => {
+   let u = unit;
+   w.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { u = b.dataset.u; w.querySelectorAll('[data-u]').forEach(x => { const on = x.dataset.u === u; x.style.borderColor = on ? '#f97316' : '#e2e8f0'; x.style.background = on ? '#fff7ed' : '#fff'; }); });
+   const done = () => { w.remove(); drawScale(); rooms(); };
+   w.querySelector('#sc-x').onclick = done;
+   const ag = w.querySelector('#sc-again'); if (ag) ag.onclick = () => { w.remove(); scaleStart(); };
+   const dl = w.querySelector('#sc-del'); if (dl) dl.onclick = () => { delete S.scale; save(); done(); toastS('Scale removed'); };
+   w.querySelector('#sc-ok').onclick = () => {
+    const v = parseFloat(String(w.querySelector('#sc-len').value).replace(',', '.')); if (!(v > 0)) { toastS('Type the length'); return; }
+    const m = u === 'ft' ? v * 0.3048 : v, a = nw ? nw.a : cur.a, b = nw ? nw.b : cur.b, A = asp();
+    const span = Math.hypot(b.x - a.x, (b.y - a.y) * A);
+    S.scale = { a, b, m: +m.toFixed(3), u, asp: +A.toFixed(5), k: +(m / span).toFixed(5) }; save(); done();
+    const W = metres({ x: 0, y: 0 }, { x: 1, y: 0 }), H = metres({ x: 0, y: 0 }, { x: 0, y: 1 });
+    toastS(`Scale saved: the plan picture is about ${f2(W)} × ${f2(H)} m`);
+   };
+   setTimeout(() => { const i = w.querySelector('#sc-len'); if (i && nw) i.focus(); }, 200);
+  });
+ }
+ function drawScale() {
+  const L = $o('#ss-scl'); if (!L) return;
+  const sb = $o('#ss-scale'); if (sb) { sb.style.background = S.scale ? '#16a34a' : '#fff'; sb.style.color = S.scale ? '#fff' : '#0f172a'; sb.innerHTML = S.scale ? '📏<br>' + f2(S.scale.u === 'ft' ? S.scale.m / 0.3048 : S.scale.m) + (S.scale.u || 'm') : '📏<br>Scale'; }
+  const pts = scaleFor ? scaleFor : (S.scale ? [S.scale.a, S.scale.b] : []);
+  const dot = p => `<div style="position:absolute;left:${p.x * 100}%;top:${p.y * 100}%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#16a34a;border:2px solid #fff;box-shadow:0 0 0 1px #16a34a"></div>`;
+  let h = pts.map(dot).join('');
+  if (pts.length === 2) {
+   const [a, b] = pts;
+   h += `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><line x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" stroke="#16a34a" stroke-width="3" stroke-dasharray="8 5" vector-effect="non-scaling-stroke"/></svg>`;
+   if (S.scale && !scaleFor) h += `<div style="position:absolute;left:${(a.x + b.x) * 50}%;top:${(a.y + b.y) * 50}%;transform:translate(-50%,-130%);background:#16a34a;color:#fff;font:800 11px system-ui,sans-serif;padding:2px 7px;border-radius:8px;white-space:nowrap">${f2(S.scale.u === 'ft' ? S.scale.m / 0.3048 : S.scale.m)} ${S.scale.u || 'm'}</div>`;
+  }
+  L.innerHTML = h;
  }
  // ---- boundary wall + gate + outdoor lights ----
  let gateFor = false;
@@ -16828,7 +16894,7 @@ function lxStatusB(s) {
  function rooms() {
   $o('#ss-rm').innerHTML = (S.bound ? `<div style="position:absolute;left:${S.bound.x0 * 100}%;top:${S.bound.y0 * 100}%;width:${(S.bound.x1 - S.bound.x0) * 100}%;height:${(S.bound.y1 - S.bound.y0) * 100}%;border:4px dashed ${O};pointer-events:none"></div><div style="position:absolute;left:${S.bound.x0 * 100}%;top:${S.bound.y0 * 100}%;background:${O};color:#fff;font:800 10.5px system-ui,sans-serif;padding:2px 6px;border-radius:0 0 6px 0;pointer-events:none">Boundary wall</div>` : '') + S.rooms.map(r => `<div style="position:absolute;left:${r.x0 * 100}%;top:${r.y0 * 100}%;width:${(r.x1 - r.x0) * 100}%;height:${(r.y1 - r.y0) * 100}%;border:2px dashed #f9731699;pointer-events:none;background:${vis !== 'all' && vis !== r.id && S.marks.some(m => m.r === r.id) ? 'rgba(22,163,74,.10)' : 'transparent'}"></div>
    ${r.door ? `<div style="position:absolute;left:${r.door.x * 100}%;top:${r.door.y * 100}%;transform:translate(-50%,-50%);font-size:13px;pointer-events:none;opacity:.85">🚪</div>` : ''}
-   <button type="button" data-room="${r.id}" style="position:absolute;left:${r.x0 * 100}%;top:${r.y1 * 100}%;transform:translateY(-100%);border:0;border-radius:6px 6px 6px 0;background:#f97316;color:#fff;font:800 10.5px system-ui,sans-serif;padding:2px 6px;${vis === r.id ? 'outline:2px solid #0f172a;' : ''}">${S.marks.some(m => m.r === r.id) ? '✓ ' : ''}${esc2(r.name)}${S.marks.some(m => m.r === r.id) ? ' · ' + S.marks.filter(m => m.r === r.id).length : ''}</button>`).join('');
+   <button type="button" data-room="${r.id}" style="position:absolute;left:${r.x0 * 100}%;top:${r.y1 * 100}%;transform:translateY(-100%);border:0;border-radius:6px 6px 6px 0;background:#f97316;color:#fff;font:800 10.5px system-ui,sans-serif;padding:2px 6px;${vis === r.id ? 'outline:2px solid #0f172a;' : ''}">${S.marks.some(m => m.r === r.id) ? '✓ ' : ''}${esc2(r.name)}${S.marks.some(m => m.r === r.id) ? ' · ' + S.marks.filter(m => m.r === r.id).length : ''}${S.scale ? ' · ' + roomDims(r) : ''}</button>`).join('');
   $a('[data-room]').forEach(b => b.onclick = e => { if (doorFor) return; e.stopPropagation(); const r = S.rooms.find(x => x.id === b.dataset.room); if (r) roomSheet(r); });
  }
  // room type + options, then the default points
@@ -17111,20 +17177,28 @@ function lxStatusB(s) {
  const szOf = s => String(s) === '4.0' ? '4' : String(s) === '6.0' ? '6' : String(s);
  function prCalc(o) {
   const wm = wmGet(), b = boards(), cnt = {};
-  S.marks.forEach(m => PR_T.forEach(x => { if (x.ks.includes(m.k)) cnt[x.k] = (cnt[x.k] || 0) + 1; }));
+  // with a plan scale, each point's run is measured from its room's switch board (or the nearest board):
+  // ceiling points straight through the slab, wall points along the walls (21 Dec 2026)
+  const runs = {}, sbs = S.marks.filter(m => m.k === 'sb');
+  const boardOf = m => sbs.find(q => m.r && q.r === m.r) || sbs.slice().sort((p, q) => Math.hypot(p.x - m.x, p.y - m.y) - Math.hypot(q.x - m.x, q.y - m.y))[0];
+  S.marks.forEach(m => PR_T.forEach(x => { if (!x.ks.includes(m.k)) return; cnt[x.k] = (cnt[x.k] || 0) + 1;
+   const bd = S.scale && boardOf(m); if (bd) (runs[x.k] = runs[x.k] || []).push(metres(bd, m, x.at !== 'c')); }));
   cnt.tw = Math.floor((b.T.sw2 || 0) / 2);
+  if (runs.light && cnt.tw) runs.tw = runs.light.slice();
   const mk = (1 + num(o.oh) / 100) * (1 + num(o.pf) / 100), rows = [], buy = {};
   let mat = 0, lab = 0, kw = 0, pts = 0;
   PR_T.forEach(x => {
    const n = cnt[x.k] || 0; if (!n) return;
    const t = o.t[x.k], sz = szOf(wm.sz[x.sz] || '1.5');
    const vert = x.at === 'c' ? o.ceil - o.board : x.at === 'l' ? o.board - o.sock : Math.abs(o.acH - o.board);
-   const L = num(t.run) + vert + num(o.loops), cond = x.k === 'light' && o.earthL ? 3 : x.cond;
+   const rr = runs[x.k] && runs[x.k].length === (x.k === 'tw' ? runs.light.length : n) ? runs[x.k] : null;
+   const run = rr ? rr.reduce((a, v) => a + v, 0) / rr.length : num(t.run), runMax = rr ? Math.max(...rr) : num(t.run);
+   const L = run + vert + num(o.loops), cond = x.k === 'light' && o.earthL ? 3 : x.cond;
    const wire = L * cond * (1 + num(o.waste) / 100);
    const m1 = (wire * num(o.wr[sz]) + L * num(o.conduit) + num(o.bends) * num(o.bend) + num(o.coup) * num(o.coupler) + num(t.acc)) * (1 + num(o.sund) / 100);
    const l1 = num(t.lab) * num(o.cf) * num(o.hf);
    const nx = PR_SZ[PR_SZ.indexOf(sz) + 1] || sz;
-   rows.push({ x, n, sz, L, cond, wire, m1, l1, rate: (m1 + l1) * mk, long: L > num(o.long) ? nx : '', ask: (x.k === 'ac' || x.k === 'gy') && !(S.wm && S.wm.szSet && S.wm.szSet[x.sz]) });
+   rows.push({ x, n, sz, L, cond, wire, m1, l1, rate: (m1 + l1) * mk, long: runMax + vert + num(o.loops) > num(o.long) ? nx : '', meas: !!rr, run, runMax, ask: (x.k === 'ac' || x.k === 'gy') && !(S.wm && S.wm.szSet && S.wm.szSet[x.sz]) });
    buy[sz] = (buy[sz] || 0) + wire * n; mat += m1 * n; lab += l1 * n; kw += n * num(t.w) / 1000; if (x.k !== 'tw') pts += n;
   });
   return { rows, buy, mat, lab, tot: (mat + lab) * mk, kw, pts, mk };
@@ -17138,11 +17212,12 @@ function lxStatusB(s) {
   const body = () => {
    const c = prCalc(o), wm = wmGet();
    return `<div style="display:flex;align-items:center;margin-bottom:6px"><b style="flex:1;font-size:17px">💰 Wire &amp; point rate</b><button type="button" id="pr-x" style="${btn}background:#f1f5f9;color:#334155;padding:8px 12px">Close</button></div>
-   <div style="font-size:12px;color:#64748b;margin-bottom:10px">Points from this plan. Type your shop rates and your labour once (yellow) – saved on this phone. Run = board to the point (m), check it for your site.</div>
+   <div style="font-size:12px;color:#64748b;margin-bottom:10px">Points from this plan. Type your shop rates and your labour once (yellow) – saved on this phone. ${S.scale ? '📏 Runs are measured on the plan from each room\'s switch board.' : 'Run = board to the point (m), check it for your site.'}</div>
+   ${S.scale ? '' : `<button type="button" id="pr-scale" style="${btn}width:100%;margin-bottom:10px;background:#f0fdf4;border:1.5px solid #86efac;color:#166534">📏 Set the plan scale – measure every run from the plan</button>`}
    ${c.rows.length ? c.rows.map(r => `<div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:9px 10px;margin-bottom:8px">
      <div style="display:flex;align-items:center;gap:6px"><b style="flex:1">${esc2(r.x.n)} × ${r.n}</b><span style="font-size:12px;color:#64748b">${r.sz} sq mm · ${r.cond} wires</span></div>
      ${r.x.k === 'ac' || r.x.k === 'gy' ? `<div style="display:flex;align-items:center;gap:6px;margin:6px 0">${lab('Wire size')}${['2.5', '4'].map(s => `<button type="button" data-sz="${r.x.sz}" data-v="${s}" style="${btn}padding:6px 12px;font-size:13px;border:1.5px solid ${r.sz === s ? '#f97316' : '#e2e8f0'};background:${r.sz === s ? '#fff7ed' : '#fff'};color:#0f172a">${s}</button>`).join('')}</div>${r.ask ? '<div style="font-size:12px;color:#b45309;font-weight:800">Choose 2.5 or 4 sq mm</div>' : ''}` : ''}
-     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;align-items:center">Run ${inp('t.' + r.x.k + '.run', o.t[r.x.k].run, 46)} m · Accessories ₹ ${inp('t.' + r.x.k + '.acc', o.t[r.x.k].acc, 56, '0')} · Labour ₹ ${inp('t.' + r.x.k + '.lab', o.t[r.x.k].lab, 56, '0')}</div>
+     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;align-items:center">${r.meas ? `<span style="background:#dcfce7;color:#166534;border-radius:8px;padding:4px 7px;font-weight:800">📏 Run from plan: ${f1(r.run)} m avg${r.n > 1 ? ', longest ' + f1(r.runMax) + ' m' : ''}</span> ·` : `Run ${inp('t.' + r.x.k + '.run', o.t[r.x.k].run, 46)} m ·`} Accessories ₹ ${inp('t.' + r.x.k + '.acc', o.t[r.x.k].acc, 56, '0')} · Labour ₹ ${inp('t.' + r.x.k + '.lab', o.t[r.x.k].lab, 56, '0')}</div>
      <div style="font-size:12.5px;margin-top:6px;color:#334155">Route ${f1(r.L)} m → wire ${f1(r.wire)} m a point · material ₹${f(r.m1)} + labour ₹${f(r.l1)}</div>
      ${r.long ? `<div style="font-size:12px;color:#b45309;font-weight:800">Long run (over ${o.long} m) – suggest ${r.long} sq mm</div>` : ''}
      <div style="display:flex;margin-top:4px"><b style="flex:1;color:#15803d">Point rate ₹${f(r.rate)}</b><b>₹${f(r.rate * r.n)}</b></div></div>`).join('') : '<div style="color:#94a3b8;margin:10px 0">No light, fan, socket, AC or geyser points in this plan yet.</div>'}
@@ -17171,6 +17246,7 @@ function lxStatusB(s) {
    const re = () => { const sc = w.firstElementChild.scrollTop; w.firstElementChild.innerHTML = body(); wire(w); w.firstElementChild.scrollTop = sc; };
    w.querySelector('#pr-x').onclick = () => w.remove();
    w.querySelector('#pr-set').onclick = () => { showSet = !showSet; re(); };
+   const ps = w.querySelector('#pr-scale'); if (ps) ps.onclick = () => { w.remove(); scaleStart(); };
    w.querySelectorAll('[data-pr]').forEach(e => e.onchange = () => {
     const p = e.dataset.pr.split('.'), v = e.value.trim();
     if (p[0] === 't') o.t[p[1]][p[2]] = v; else if (p[0] === 'wr') o.wr[p[1]] = v; else o[p[0]] = v === '' && (p[0] === 'oh' || p[0] === 'pf' || p[0] === 'conduit' || p[0] === 'bend' || p[0] === 'coupler') ? '' : (v === '' ? PR_DEF()[p[0]] : v);
