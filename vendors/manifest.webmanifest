@@ -51,5 +51,11 @@
     }
    ]
   }
+ ],
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://sharifmech-lo.github.io/listout/vendors/manifest.webmanifest"
+  }
  ]
 }

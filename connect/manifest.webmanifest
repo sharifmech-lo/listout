@@ -25,5 +25,11 @@
   }
  ],
  "id": "/listout/connect/",
- "description": "Shop app for ListOut: lists, quotations, orders"
+ "description": "Shop app for ListOut: lists, quotations, orders",
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://sharifmech-lo.github.io/listout/connect/manifest.webmanifest"
+  }
+ ]
 }

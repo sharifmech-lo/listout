@@ -18,5 +18,11 @@
    "type": "image/png"
   }
  ],
- "id": "/listout/field/"
+ "id": "/listout/field/",
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://sharifmech-lo.github.io/listout/field/manifest.webmanifest"
+  }
+ ]
 }
