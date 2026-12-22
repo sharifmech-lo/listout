@@ -1,6 +1,6 @@
 // ListOut service worker: newest version when online, saved copy when offline
-const C='listout-v191';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./lib/kl-places.js','./lib/lo-voice.js','./lib/voice-cat.js','./lib/install.js','./icons/icon-192.png','./icons/icon-512.png'])));});
+const C='listout-v192';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./lib/kl-places.js','./lib/lo-voice.js','./lib/voice-cat.js','./lib/install.js','./lib/shop-brands.js','./icons/icon-192.png','./icons/icon-512.png'])));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x.startsWith('listout-')).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin||/\.mp4$/.test(new URL(r.url).pathname))return;
  const fresh=r.mode==='navigate'||/\.html?$|\/$/.test(new URL(r.url).pathname);
