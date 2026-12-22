@@ -4,13 +4,13 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0330">
+<meta name="lo-build" content="20261223-0415">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="only light">
 <!-- always light, also when the phone is in dark mode (owner, 16 Dec 2026) -->
-<meta name="theme-color" content="#F7CD47">
+<meta name="theme-color" content="#1c1f2b">
 <script src="../lib/install.js" data-app="LO Connect" data-at="after:body>header|in:.gate-box"></script><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -9457,5 +9457,11 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
   document.addEventListener('change',function(ev){if(isPh(ev.target))fix(ev.target);},true);
 })();
 </script>
+<style id="lc-calm">/* calmer colours for the eyes (owner, 23 Dec 2026): dark top bar with a thin yellow line instead of a full yellow bar */
+header{background:#1c1f2b!important;color:#f8fafc!important;box-shadow:none!important;border-bottom:3px solid var(--y)!important}
+header h1,header #h-shop{color:#f8fafc!important}header .sub{color:#cbd5e1!important}#h-staff{color:#94a3b8!important;font-weight:600!important}
+body>header .hbtn,body>header .in>button{background:#2b3040!important;color:#f1f5f9!important;border:1px solid #454c61!important}
+.full header .btn.bo{background:#2b3040!important;color:#f1f5f9!important;border-color:#454c61!important}
+@media print{header{background:#fff!important;color:#000!important}}</style>
 </body>
 </html>

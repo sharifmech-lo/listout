@@ -84,9 +84,10 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
   </div>
   <div class="card" id="g-cnew" hidden>
    <h2 style="font-size:22px">New business account</h2>
-   <div class="mu">You become the owner. Your staff sign in on their own phones with your business code. You need an access code from ListOut to start.</div>
+   <div class="mu">You become the owner. Your staff sign in on their own phones with your business code. No access code is needed.</div>
    <form id="f-cnew">
-    <label for="cn-inv">Access code from ListOut</label><input id="cn-inv" required autocapitalize="characters" autocomplete="off" placeholder="LV-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:1px">
+    <!-- 23 Dec 2026 (owner): no access code needed; a code from ListOut (vendor form) only fills the details -->
+    <details id="cn-invd" style="margin:4px 0 8px"><summary class="mu" style="cursor:pointer">I have a code from ListOut (optional)</summary><input id="cn-inv" aria-label="Code from ListOut" autocapitalize="characters" autocomplete="off" placeholder="LV-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:1px"></details>
     <label for="cn-biz">Business name</label><input id="cn-biz" required placeholder="e.g. Bright Line Electrical Agencies">
     <div class="g2"><div><label for="cn-ph">WhatsApp number</label><input id="cn-ph" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 digits"></div><div><label for="cn-place">Place</label><input id="cn-place"></div></div>
     <label for="cn-name">Your name</label><input id="cn-name" required>
@@ -654,7 +655,7 @@ $('ci-forgot').addEventListener('click', async () => {
 });
 $('f-cnew').addEventListener('submit', async ev => {
   ev.preventDefault(); $('cn-err').textContent = ''; const b = $('cn-go');
-  const ic = await invOnline($('cn-inv').value); if (!ic.ok) { $('cn-err').textContent = ic.msg; $('cn-inv').focus(); return; }
+  const iv = $('cn-inv').value.trim(); let ic = { ok: true, label: 'open' }; if (iv) { ic = await invOnline(iv); if (!ic.ok) { $('cn-err').textContent = ic.msg + ' You can also leave the code empty.'; $('cn-invd').open = true; $('cn-inv').focus(); return; } }
   if ($('cn-pw').value.length < 6) { $('cn-err').textContent = 'Password: at least 6 characters'; return; }
   if (ph10($('cn-ph').value).length !== 10) { $('cn-err').textContent = 'WhatsApp number: 10 digits'; return; }
   if (!loginOf($('cn-em').value)) { $('cn-err').textContent = 'Your mobile number (10 digits) or email'; $('cn-em').focus(); return; }
@@ -679,7 +680,7 @@ setTimeout(async () => { try {
   if (!$('gt-new') || !$('cn-inv') || !$('gate').offsetParent) return;
   const code = await lvPendingCode(); if (!code) return;
   try { const { F, db } = await fbLoad(); const d = await F.getDoc(F.doc(db, 'invites', code)); if (!d.exists() || d.data().usedBy) { localStorage.removeItem('lv_pending_code'); return; } } catch (e) { }
-  $('gt-new').click(); if (!$('cn-inv').offsetParent || $('cn-inv').value) return;
+  $('gt-new').click(); $('cn-invd').open = true; if (!$('cn-inv').offsetParent || $('cn-inv').value) return;
   $('cn-inv').value = code; $('cn-inv').dispatchEvent(new Event('change', { bubbles: true })); if (location.hash) history.replaceState(null, '', location.pathname);
   toast('Your code ' + code.slice(0, 2) + '-' + code.slice(2, 6) + '-' + code.slice(6) + ' is filled in – set your email and password');
 } catch (e) { } }, 1200);
