@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0320">
+<meta name="lo-build" content="20261223-0520">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8406,6 +8406,84 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
  };
  A.lcCmpOpen = id => { const o = getPo(id); if (!o) return; const L = grp(o) ? S.o.filter(x => x.rate && grp(x) === grp(o)) : [o]; if (L.length < 2) { toast('Ask at least one more supplier first'); return; } show(L); };
  A.lcCmpAsk = id => { const o = getPo(id); if (o) askMore(o); };
+})();
+/* 🎲 10 test lists (owner, 23 Dec 2026, 4:55 am) – Chakkingal Traders, admins only. Prices tab → "Make 10 test lists".
+   Random ListOut items, 40 % electrical, 40 % plumbing, 20 % general; no Ready Lists or templates. Only what the shop deals in:
+   a line is taken when the shop's own price list has that item, size and brand with a rate. The lists go into Lists, with their amount. */
+(function lcTestLists() {
+  const N = 10, MIX = { E: 8, P: 8, G: 4 }, T = (en, m) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en; } catch (er) { return en; } };
+  const BAD = /undefined|^(Others?|Other Accessories|Switches|Sockets|Indicators & Others|TV, Data|News Paper|Conduit Fittings|Bulb Holders)|Complete Set/;
+  const PL = /^(PVC (?!Conduit|Insulation|Surface|Trunking|Channel)|CPVC|PPR|ASTM|Ball Valve|Non-Return|NRV|Float Valve|Gate Valve|Foot Valve|Air Release|Wall Hanging WC|EWC|Orissa|Wash Basin|Pillar Cock|Kitchen Sink|Sink Cock|Waste|Steel Tap|Angle Cock|Health Faucet|Shower|Overhead|Bath |Hex Nipple|Extension Nipple|Towel|Soap|Nylon Conn|Hot Water|Water Heater|Concealed|Bottle Trap|Washing Machine|Corner Tray|Tumbler|Robe|Paper Holder|Shelf|Urinal|Bidet|Diverter|Stop Cock|Flush|Manhole|Line Filter|Thread Seal|Solvent Cement(?! \(Cond)|M-Seal Plumber|Hose Clip)/;
+  const GN = /^(Rack Bolt|White Cement|GP2|Cutting|Hacksaw|Slotted|Threaded|Nut|Washer|Anchor|Concrete|Cycle|SS (?!Metal|Combined)|Project Clamp|Vertical|U Bolt|Split Clamp|Screw|Self Screw|Wall (?!Fan|Hang)|Nails|Masking|Cello|Brown Tape|Duct Tape|Double-Side|Plastic Rope|MS Binding|Binding|Cable Tie|Drill|Metal Drill|Wood|Hammer|Silicone|M-Seal|Sand Paper|Hand Gloves|Cotton|Marker|Measuring|Spirit|Chisel|Shell|Heavy Washer|Cover Blocks|Spray|Line Dori|Patta|Chalk)/;
+  const kindOf = n => PL.test(n) ? 'P' : GN.test(n) ? 'G' : 'E', baseOf = n => n.split(' [')[0];
+  const pick = a => a[Math.floor(Math.random() * a.length)], shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function qtyOf(n, u) {
+    u = u.toLowerCase();
+    if (/^meter/.test(u)) return pick([5, 10, 20, 30]); if (/^length/.test(u)) return pick([2, 4, 5, 6, 10]); if (/roll|packet|bag|box|can|set|pair|sheet|kg/.test(u)) return pick([1, 2, 3]);
+    if (/Heater|WC|Basin|Sink|Fan\b|DB|Board|Urinal|Bidet|Tray|Contactor|RCCB|RCBO|ELCB|SPD|Main Switch|Drill|Frame|Hammer|Level|Flush Tank/.test(n)) return pick([1, 1, 2]);
+    if (/Elbow|Tee|Coupler|Bend|MTA|FTA|Clamp|Cap|Socket|Reduc|JB|Co-Box|Switch|Screw|Nut|Washer|Bolt|Plug|Saddle|Lug|Plate|Fastener|Tie/.test(n)) return pick([2, 4, 5, 6, 10, 12, 20]);
+    return pick([1, 2, 3, 4]);
+  }
+  // the shop deals in it: matched to its own price list, with a rate, the brand named in that item, and every size number in it
+  function sold(l) {
+    const it = fixEnq({ id: 'x', items: [{ name: l[0], size: l[1], brand: l[2], qty: 1, unit: normUnit(l[3]), price: '', gst: '', avail: true, matched: null, note: '' }] }).items[0];
+    try { scFill({ items: [it] }, false); } catch (er) { return false; }
+    const r = it.sc && SCX.get(String(it.sc)); if (!r || !(num(r.sell) > 0) || !(num(it.price) > 0)) return false;
+    const b = String(l[2] || '').toLowerCase().replace(/[^a-z0-9]/g, ''), rt = (String(r.brand || '') + ' ' + r.name).toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (b && !rt.includes(b)) return false;
+    if (it.how === 'saved' || (window.lcRuleFor && window.lcRuleFor(it))) return true;   // the shop's own choice or its own rule
+    // every word of the item is in the shop's item name (first 4 letters: clamp = clamb), so a vent cowl never takes an elbow's rate
+    const nm = ' ' + snorm(r.name + ' ' + (r.brand || '')).replace(/[^a-z]+/g, ' '), SAME = { coupler: 'socket', coupling: 'socket', socket: 'coup', lengths: '' };
+    const w = snorm(String(l[0]).replace(/\[(?:red|black|blue|yellow|green|grey|white|brown|orange|ivory)\]/ig, ' ') + ' ' + (l[1] || '')).replace(/[^a-z]+/g, ' ').split(' ').filter(x => (x.length > 2 || /^(ss|gi|ms|dp|sp|tp|fp)$/.test(x)) && !STOP.has(x) && !/^(sqmm|roll|inch|item|non|isi|nos)$/.test(x));
+    if (!w.every(x => nm.includes(' ' + x.slice(0, 4)) || (SAME[x] && nm.includes(' ' + SAME[x])))) return false;
+    const has = t => { const z = stoks(t).filter(isSize); return z.every(x => r.t.has(x)); }, m = String(l[1] || '').match(/^(.*?)\((.*)\)\s*$/);
+    return has(l[1] || '') || (!!m && (has(m[1]) || has(m[2])));   // 25mm (3/4"): one of the two is enough
+  }
+  async function build(say) {
+    const L = (await (await fetch('../catalog/lines.json')).json()).filter(l => !BAD.test(l[0]));
+    const G = { E: new Map(), P: new Map(), G: new Map() }; L.forEach(l => { const m = G[kindOf(l[0])], b = baseOf(l[0]); if (!m.has(b)) m.set(b, []); m.get(b).push(l); });
+    const got = { E: [], P: [], G: [] };
+    for (const k of ['E', 'P', 'G']) {
+      const need = MIX[k] * N, names = shuf([...G[k].keys()]), seen = new Set();
+      // first every kind of item once, then a second and third size / brand of them, until there is enough
+      for (let round = 0; round < 15 && got[k].length < need; round++) for (const b of names) {
+        if (got[k].length >= need) break;
+        const L1 = shuf(G[k].get(b).slice()).slice(0, 25), hit = L1.find(l => !seen.has(l.join('|')) && sold(l));
+        if (hit) { seen.add(hit.join('|')); got[k].push(hit); }
+        if (say) { say(got.E.length + got.P.length + got.G.length); }
+        await new Promise(ok => setTimeout(ok));
+      }
+    }
+    const out = []; for (let i = 0; i < N; i++) { const a = []; ['E', 'P', 'G'].forEach(k => a.push(...got[k].filter((_, j) => j % N === i))); if (a.length) out.push(shuf(a).map(l => ({ name: l[0], size: l[1], brand: l[2], qty: qtyOf(l[0], l[3]), unit: l[3] }))); }
+    return { out, got };
+  }
+  function sheet(html) { let m = $('tl-modal'); if (!m) { document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="tl-modal"><div class="sheet" id="tl-sheet"></div></div>'); m = $('tl-modal'); } $('tl-sheet').innerHTML = html; m.classList.add('open'); }
+  let busyT = false;
+  async function run() {
+    if (busyT) return; if (!canDelE()) return noDel(); if (!SC.length) { toast(T('Bring the price list first (Prices)', 'ആദ്യം വിലപ്പട്ടിക കൊണ്ടുവരിക (Prices)')); return; }
+    busyT = true; const all = (MIX.E + MIX.P + MIX.G) * N;
+    try {
+      sheet(`<div class="ttl">🎲 ${T('Making 10 test lists…', '10 ടെസ്റ്റ് ലിസ്റ്റ് ഉണ്ടാക്കുന്നു…')}</div><div class="mu">${T('Only items and brands in your price list', 'നിങ്ങളുടെ വിലപ്പട്ടികയിലുള്ള ഐറ്റവും ബ്രാൻഡും മാത്രം')}</div><div class="h" id="tl-n" style="margin-top:10px">0 / ${all}</div>`);
+      const { out, got } = await build(n => { const x = $('tl-n'); if (x) x.textContent = n + ' / ' + all; });
+      if (!out.length) throw new Error('none');
+      const tag = 'TEST-' + new Date().toISOString().slice(5, 16).replace(/\D/g, '');
+      const E = out.map((items, i) => addEnquiry({ docNo: tag + '-' + String(i + 1).padStart(2, '0'), from: 'ListOut Test', customer: 'Test customer', site: 'Test list ' + String(i + 1).padStart(2, '0'), kind: 'rfq', listNote: 'Test list – not a real order', items }, 'text'));
+      renderAll();
+      const cost = canCost(), R = E.map(e => ({ e, t: calc(e).total, c: e.items.reduce((a, it) => a + num(it.cost) * num(it.qty), 0), n: e.items.filter(it => it.price === '').length })), sum = k => R.reduce((a, r) => a + r[k], 0);
+      const td = 'padding:7px 4px;border-top:1px solid var(--line)', rt = td + ';text-align:right';
+      sheet(`<div class="ttl">🎲 ${T(E.length + ' test lists are in Lists', E.length + ' ടെസ്റ്റ് ലിസ്റ്റ് Lists-ൽ എത്തി')}</div>
+       <div class="mu">${T('Electrical', 'ഇലക്ട്രിക്കൽ')} ${got.E.length} · ${T('Plumbing', 'പ്ലംബിങ്')} ${got.P.length} · ${T('General', 'ജനറൽ')} ${got.G.length}${sum('n') ? ' · <span style="color:var(--rd)">' + sum('n') + ' ' + T('without a rate', 'റേറ്റില്ല') + '</span>' : ''}</div>
+       <table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:14px"><tr><th style="text-align:left">${T('List', 'ലിസ്റ്റ്')}</th><th style="text-align:right">${T('Items', 'ഐറ്റം')}</th><th style="text-align:right">${T('Selling', 'വില്പന വില')}</th>${cost ? `<th style="text-align:right">${T('Buying', 'വാങ്ങൽ വില')}</th>` : ''}</tr>
+       ${R.map(r => `<tr data-tl="${esc(r.e.id)}" style="cursor:pointer"><td style="${td};font-weight:700;text-decoration:underline">${esc(r.e.site)}</td><td style="${rt}">${r.e.items.length}</td><td style="${rt}">${esc(rs(r.t))}</td>${cost ? `<td style="${rt}">${esc(rs(Math.round(r.c)))}</td>` : ''}</tr>`).join('')}
+       <tr style="font-weight:800"><td style="${td}">${T('Total', 'ആകെ')}</td><td style="${rt}">${R.reduce((a, r) => a + r.e.items.length, 0)}</td><td style="${rt}">${esc(rs(sum('t')))}</td>${cost ? `<td style="${rt}">${esc(rs(Math.round(sum('c'))))}</td>` : ''}</tr></table>
+       <div class="mu" style="margin-top:8px">${T('Rates are from your price list, with GST. Tap a list to open it. To remove them: Lists → Select many → Delete.', 'റേറ്റ് നിങ്ങളുടെ വിലപ്പട്ടികയിൽ നിന്ന്, GST അടക്കം. ലിസ്റ്റ് തുറക്കാൻ അതിൽ അമർത്തുക. കളയാൻ: Lists → പലത് തിരഞ്ഞെടുക്കുക → ഡിലീറ്റ്.')}</div>
+       <button class="btn bp bb" data-tl="close" style="margin-top:10px">${T('Done', 'ശരി')}</button>`);
+    } catch (er) { $('tl-modal').classList.remove('open'); toast(er.message === 'none' ? T('No ListOut item matched the price list', 'വിലപ്പട്ടികയുമായി ഒന്നും ഒത്തുവന്നില്ല') : T('Could not make the lists – check the internet', 'ലിസ്റ്റ് ഉണ്ടാക്കാനായില്ല – ഇന്റർനെറ്റ് നോക്കുക')); }
+    busyT = false;
+  }
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-tl]'); if (!b) return; const k = b.dataset.tl; if (k === 'run') return run(); $('tl-modal').classList.remove('open'); try { A.tab('inbox'); } catch (er) { } if (k !== 'close') openEnq(k); });
+  const _rsc = renderScCard; renderScCard = function () { const r = _rsc.apply(this, arguments); try { const c = $('sc-card'), b = $('tl-run'); if (b) b.remove(); if (c && SC.length && lcIsChak() && canDelE()) c.insertAdjacentHTML('beforeend', `<button type="button" class="btn bo bb" id="tl-run" data-tl="run" style="margin-top:10px">🎲 ${T('Make 10 test lists', '10 ടെസ്റ്റ് ലിസ്റ്റ് ഉണ്ടാക്കുക')}</button>`); } catch (er) { } return r; };
+  { const _t = A.tab; A.tab = function (n) { const r = _t.apply(this, arguments); if (n !== 'inbox') try { renderScCard(); } catch (er) { } return r; }; }
 })();
 /* 🎙 Voice list in LO Connect (23 Dec 2026, owner): the same voice as ListOut – Malayalam and English mixed, only ListOut's items –
    then "Check the list" with item, size, brand and quantity, and Save to inbox. "Speak more" adds to the same list. */
