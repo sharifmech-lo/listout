@@ -544,7 +544,8 @@ const UNS = new Set(ld('lc_unsynced', []));
 const unsSave = () => svl('lc_unsynced', [...UNS].slice(-500));
 function rPut(key, obj) { if (!COL) return; UNS.add(key); unsSave(); clearTimeout(pend[key]); pend[key] = setTimeout(() => { const v = JSON.parse(JSON.stringify(obj)); queue(() => Promise.resolve(COL.doc(key).set(v)).then(() => { UNS.delete(key); unsSave(); })); }, 500); }
 function rDel(key) { if (!COL) return; clearTimeout(pend[key]); UNS.delete(key); unsSave(); queue(() => COL.doc(key).delete()); }
-function save(k, obj) { svl(K[k], S[k]); if (obj) rPut(k + '_' + obj.id, Object.assign({ _k: k }, obj)); }
+// 23 Dec 2026 (owner): deleted on one device = deleted on every device. A deleted list is not written again by a phone that still had it open.
+function save(k, obj) { svl(K[k], S[k]); if (k === 'e' && obj && DELE.has(obj.id) && !S.e.some(x => x.id === obj.id)) return; if (obj) rPut(k + '_' + obj.id, Object.assign({ _k: k }, obj)); }
 const DELE = new Set(ld('lc_del_e', []));   // lists deleted on purpose (any device), so a list from ListOut is never brought back after a delete
 const delMark = id => { DELE.add(id); svl('lc_del_e', [...DELE].slice(-800)); };
 // 17 Dec 2026: a deleted list is not wiped – it is kept as a "deleted" record (del = time, delBy = who) in the cloud and in
@@ -552,11 +553,16 @@ const delMark = id => { DELE.add(id); svl('lc_del_e', [...DELE].slice(-800)); };
 const EDEL = ld('lc_e_del', []);
 const archiveEnq = x => { const i = EDEL.findIndex(y => y.id === x.id); if (i >= 0) EDEL[i] = x; else EDEL.push(x); if (EDEL.length > 2000) EDEL.splice(0, EDEL.length - 2000); svl('lc_e_del', EDEL); };
 window.lcDeletedLists = () => EDEL.slice();
+// owner, 23 Dec 2026: only people with admin rights delete lists (and bring them back) – the main owner, a partner (role owner) or an Admin login.
+// Remembered on the device, so it also holds before the account has loaded. A phone with no shop account keeps its own lists as before.
+function canDelE() { let a = null; try { a = ACC; } catch (e) { } if (a) return !!(a.main || a.role === 'owner' || a.role === 'admin'); return (ld('lo_acc', null) || {}).code ? !!ld('lc_can_del', false) : true; }
+function noDel() { toast('Only the owner or an admin can delete lists'); return false; }
 function remove(k, id) {
+  if (k === 'e' && !canDelE()) return noDel();
   if (k === 'e') {
     delMark(id); const e = S.e.find(x => x.id === id);
     S.e = S.e.filter(x => x.id !== id); svl(K.e, S.e);
-    if (e) { const t = Object.assign({}, e, { del: Date.now(), delBy: (typeof ACC !== 'undefined' && ACC && (ACC.name || ACC.login)) || '' }); archiveEnq(t); rPut('e_' + id, Object.assign({ _k: 'e' }, t)); }
+    if (e) { const t = Object.assign({}, e, { del: Date.now(), dv: 1, delBy: (typeof ACC !== 'undefined' && ACC && (ACC.name || ACC.login)) || '' }); archiveEnq(t); rPut('e_' + id, Object.assign({ _k: 'e' }, t)); }
     else rDel('e_' + id);
     return;
   }
@@ -907,8 +913,9 @@ function openEnq(id, again) {
 }
 // a deleted list back in the Inbox, on every phone
 function restoreEnq(id) {
+  if (!canDelE()) return noDel();
   const i = EDEL.findIndex(x => x.id === id); if (i < 0) return false;
-  const e = Object.assign({}, EDEL[i]); delete e.del; delete e.delBy; EDEL.splice(i, 1); svl('lc_e_del', EDEL);
+  const e = Object.assign({}, EDEL[i], { back: Date.now() }); delete e.del; delete e.delBy; delete e.dv; EDEL.splice(i, 1); svl('lc_e_del', EDEL);
   DELE.delete(id); svl('lc_del_e', [...DELE]); S.e = S.e.filter(x => x.id !== id); S.e.unshift(fixEnq(e)); S.e.sort((a, b) => b.received - a.received); save('e', e); renderAll(); return true;
 }
 window.lcRestoreEnq = restoreEnq;
@@ -957,7 +964,7 @@ function renderEnq() {
    <div class="row" style="margin-top:8px"><div>${it.matched ? `<span class="badge ${it.how === 'ai' ? 'b-ai' : 'b-q'}">${it.how === 'ai' ? 'AI matched' : 'From price list'}</span>` : it.price === '' ? '<span class="badge b-no">Enter rate</span>' : `<button class="btn bo bs" data-a="toList" data-i="${i}">Save rate to price list</button>`}${showG ? ` <span class="mu">GST ${gstOf(it)}%</span>` : ''}</div>
     <div class="num h">${it.avail && it.price !== '' ? esc(rs(num(it.price) * num(it.qty))) : '—'}</div></div>
   </div>`).join('') +
-  `<div class="g2"><button class="btn bo" data-a="dupEnq">Duplicate</button><button class="btn bo" style="color:var(--rd)" data-a="delEnq">Delete</button></div>`;
+  `<div class="g2"><button class="btn bo" data-a="dupEnq">Duplicate</button><button class="btn bo" style="color:var(--rd)${canDelE() ? '' : ';display:none'}" data-a="delEnq">Delete</button></div>`;
   renderSum();
 }
 function renderSum() {
@@ -1481,7 +1488,7 @@ const A = {
   pick(id) { const p = S.p.find(x => x.id === id); if (!p) return; picked = p; $('im-name').value = p.name; $('im-size').value = p.size || ''; $('im-brand').value = p.brand || ''; $('im-unit').value = p.unit || 'Nos'; $('im-price').value = itemCtx === 'o' ? (p.cost || '') : p.price; if (itemCtx === 'e' && p.gst !== '' && p.gst != null) $('im-gst').value = p.gst; $('im-sug').innerHTML = ''; },
   toList(i) { const it = getEnq(openId).items[+i]; openPrice(null, { name: it.name, size: it.size, brand: it.brand, unit: it.unit, price: it.price, gst: it.gst }); },
   dupEnq() { const e = JSON.parse(JSON.stringify(getEnq(openId))); e.id = uid(); e.received = Date.now(); e.status = 'new'; e.quoteNo = ''; e.docNo = ''; S.e.unshift(e); save('e', e); openEnq(e.id); toast('Copy made'); },
-  delEnq() { confirmBox('Delete this enquiry?', 'The list and its rates will be removed from this inbox.', 'Delete', () => { const id = openId; remove('e', id); A.closeEnq(); toast('Deleted'); }); },
+  delEnq() { if (!canDelE()) return noDel(); confirmBox('Delete this enquiry?', 'The list and its rates will be removed from this inbox.', 'Delete', () => { const id = openId; remove('e', id); A.closeEnq(); toast('Deleted'); }); },
   sent() { const e = getEnq(openId); setTimeout(() => { markQuoted(e); renderEnq(); }, 300); },
   pdf(_, btn) { busy(btn, async () => { try { await quotePdf(getEnq(openId)); } catch (err) { toast('Could not make the PDF'); } }); },
   copyQ() { const e = getEnq(openId); markQuoted(e); copy(quoteText(e), 'Quotation copied'); renderEnq(); },
@@ -2755,6 +2762,15 @@ function applyShared(key, data, del) {
   if (!K[k]) return;
   const id = key.slice(k.length + 1);
   if (del && k === 'e') delMark(id);
+  if (k === 'e' && !del && data && !data.del) {
+    // an older copy from a phone that was offline, or a delete made here that never reached the cloud: the delete wins and is sent again.
+    // Only "Bring back" (back = time, later than the delete) returns the list – then on every device.
+    const t = EDEL.find(x => x.id === id);
+    if (t && t.dv && t.del > (data.back || 0)) { delMark(id); S.e = S.e.filter(x => x.id !== id); svl(K.e, S.e); rPut(key, Object.assign({ _k: 'e' }, t)); return; }
+    if (data.back && DELE.has(id)) { DELE.delete(id); svl('lc_del_e', [...DELE]); if (t) { EDEL.splice(EDEL.indexOf(t), 1); svl('lc_e_del', EDEL); } }
+  }
+  if (k === 'e' && (del || (data && data.del)) && openId === id && $('enq-view').classList.contains('open')) {   // open on this phone while another one deletes it
+    openId = null; $('enq-view').classList.remove('open'); toast('This list was deleted' + (data && data.delBy ? ' by ' + data.delBy : ' on another phone')); }
   S[k] = S[k].filter(x => x.id !== id);
   if (!del && data && k === 'e' && data.del) { delMark(id); archiveEnq(strip(data)); svl(K[k], S[k]); return; }
   if (!del && data) { let v = strip(data); if (k === 'e') v = fixEnq(v); if (k === 'o') v = fixPo(v); S[k].push(v); }
@@ -2793,6 +2809,7 @@ async function accStart(code) {
   }
   ACC = Object.assign({ code, uid: fb.uid }, m.data()); svl('lo_acc', { code });
   try { const sd = await F.getDoc(F.doc(db, 'shops', code)); ACC.main = sd.exists() && sd.data().owner === fb.uid; } catch (e) { ACC.main = false; }
+  svl('lc_can_del', canDelE());
   COL = accCol(fb);
   const mods = myMods(), cols = mods.map(m => F.collection(db, 'shops', code, 'mods', m, 'docs'));
   const firsts = await Promise.all(cols.map(c => F.getDocs(c).catch(() => null))), all = [].concat(...firsts.filter(Boolean).map(q => q.docs));
@@ -6200,10 +6217,10 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   }; }
 
   // 🗑 delete straight from the inbox list, without opening it
-  { const _ec = enqCard; enqCard = function (e) { const h = _ec.apply(this, arguments); return h.replace('<div style="flex:0 0 auto;text-align:right">', `<div style="flex:0 0 auto;text-align:right"><button type="button" class="lc-del" data-del="${esc(e.id)}" title="Delete" aria-label="Delete" style="all:unset;cursor:pointer;font-size:15px;padding:2px 6px;margin:-4px -4px 2px 0;border-radius:8px;color:#b91c1c;display:inline-block">🗑</button><br>`); }; }
+  { const _ec = enqCard; enqCard = function (e) { const h = _ec.apply(this, arguments); if (!canDelE()) return h; return h.replace('<div style="flex:0 0 auto;text-align:right">', `<div style="flex:0 0 auto;text-align:right"><button type="button" class="lc-del" data-del="${esc(e.id)}" title="Delete" aria-label="Delete" style="all:unset;cursor:pointer;font-size:15px;padding:2px 6px;margin:-4px -4px 2px 0;border-radius:8px;color:#b91c1c;display:inline-block">🗑</button><br>`); }; }
   document.addEventListener('click', ev => {
     const b = ev.target && ev.target.closest && ev.target.closest('.lc-del'); if (!b) return; ev.preventDefault(); ev.stopImmediatePropagation();
-    const e = getEnq(b.dataset.del); if (!e) return;
+    const e = getEnq(b.dataset.del); if (!e) return; if (!canDelE()) return noDel();
     confirmBox('Delete ' + (e.customer || e.from || 'this enquiry') + '?', (enqKind(e) === 'order' ? 'Sales order' : 'Quotation request') + ' · ' + e.items.length + ' items. It will be removed from this inbox.', 'Delete', () => { remove('e', e.id); if (openId === e.id) { try { A.closeEnq(); } catch (er) { } } renderEnqs(); toast('Deleted'); });
   }, true);
 
@@ -8406,11 +8423,12 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
   const inbox = () => $('tab-inbox').classList.contains('on') && !$('enq-view').classList.contains('open');
   function bar(html) { let b = $('ms-bar'); if (!html) { if (b) b.remove(); return; } if (!b) { b = document.createElement('div'); b.id = 'ms-bar'; b.setAttribute('role', 'toolbar'); document.body.appendChild(b); } b.innerHTML = html; }
   function paint() {
+    if (on && !canDelE()) { on = false; SEL.clear(); }
     [...SEL].forEach(id => { if (!getEnq(id)) SEL.delete(id); });
     list().classList.toggle('ms-on', on);
     const C = cards(); C.forEach(c => c.classList.toggle('ms-sel', on && SEL.has(c.dataset.i)));
     let t = $('ms-tools'); if (!t) { t = document.createElement('div'); t.id = 'ms-tools'; $('filters').after(t); }
-    t.innerHTML = (S.e.length && !on ? '<button type="button" class="btn bo bs" data-ms="on">☑ <span>Select many</span></button>' : '') + (EDEL.length ? '<button type="button" class="btn bo bs" data-ms="old">🗑 <span>Deleted lists</span></button>' : '');
+    t.style.display = canDelE() ? '' : 'none'; t.innerHTML = !canDelE() ? '' : (S.e.length && !on ? '<button type="button" class="btn bo bs" data-ms="on">☑ <span>Select many</span></button>' : '') + (EDEL.length ? '<button type="button" class="btn bo bs" data-ms="old">🗑 <span>Deleted lists</span></button>' : '');
     if (!on) { if (!armed) bar(''); return; }
     const all = C.length > 0 && C.every(c => SEL.has(c.dataset.i));
     if (!inbox()) { bar(''); return; }
