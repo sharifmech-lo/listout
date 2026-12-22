@@ -1,7 +1,7 @@
 {
  "name": "LO Connect Lite",
  "short_name": "LO Connect",
- "start_url": "./",
+ "start_url": "./?app=1",
  "scope": "./",
  "display": "standalone",
  "background_color": "#FFFBEF",
@@ -24,6 +24,6 @@
    "purpose": "maskable"
   }
  ],
- "id": "./",
+ "id": "/listout/connect/",
  "description": "Shop app for ListOut: lists, quotations, orders"
 }

@@ -16,7 +16,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LO Vendors">
-<link rel="manifest" href="manifest.webmanifest">
+<script src="../lib/install.js" data-app="LO Vendors" data-at="before:#g-inst|after:#app header|after:.app header"></script><style>#g-inst{display:none!important}</style><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">

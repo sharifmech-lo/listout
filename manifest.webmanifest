@@ -1,9 +1,10 @@
 {
+ "id": "/listout/",
  "name": "ListOut – The BOQ Generator",
  "short_name": "ListOut",
  "description": "Material list maker for electricians and plumbers",
- "start_url": "./",
- "scope": "./",
+ "start_url": "./index.html",
+ "scope": "./index.html",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#ffffff",
