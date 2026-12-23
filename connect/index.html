@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0830">
+<meta name="lo-build" content="20261223-0905">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9241,9 +9241,12 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     pill();
     try { window.lcErpWork && window.lcErpWork.refresh(); } catch (e) { }
   }
+  const OWN_PRO = ['V4Q3U4'];
   async function check() {
     const c = code();
     if (!c) { if (PRO) { PRO = false; } apply(); return; }
+    // 23 Dec 2026 (owner): Chakkingal Traders is the owner's own shop – always the full version (Pro), no Admin switch needed
+    if (OWN_PRO.includes(c)) { try { localStorage.setItem(memo(c), '1'); } catch (e) { } if (!PRO) { PRO = true; } apply(); return; }
     try {
       const { F, db } = await window.LC_AUTHMODS();
       const d = await F.getDoc(F.doc(db, 'lcPro', c));
