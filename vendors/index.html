@@ -521,6 +521,18 @@ const retFix = t => { const m = String(t || '').match(/LP1:([A-Za-z0-9+\/=_-]{8,
 function readLC(t) {
   const m = String(t || '').match(/LC1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
   const d = unb64(m[1]), sh = shopOf(d.s);
+  if (d.k === 'stmask') { if (stmOn(sh)) { sh.stm.sig = ''; put('shops', sh); setTimeout(stmPush, 300); return { sh, msg: '' }; } sh.stm = Object.assign({}, sh.stm, { st: 'ask', at: Date.now() }); put('shops', sh); return { sh, msg: sh.name + ' asks for its account statement' }; }
+  if (d.k === 'stmr' || d.k === 'docask') { const M = sh.stm; if (!stmOn(sh) || String((d.s || {}).c || '') !== M.to) return null;
+    if (d.k === 'docask') { const x = S.docs.find(y => y.kind === 'invoice' && y.shopId === sh.id && y.no === d.no && y.status !== 'cancelled'); if (x) tellShop(sh, lv1(x)); return { sh, msg: x ? sh.name + ' asked for ' + d.no + ' again – sent' : '' }; }
+    const o = M.df || {}, df = {}; let n = 0; Object.keys(d.df || {}).slice(0, 200).forEach(k => { const x = d.df[k] || {}, w = o[k], same = w && w.t === x.t && num(w.a) === num(x.a); df[k] = same ? w : { t: String(x.t || '').slice(0, 300), a: num(x.a), d: String(x.d || '').slice(0, 10), at: num(x.at) || Date.now(), by: String(x.by || '').slice(0, 60), st: 'open' }; if (!same) n++; });
+    M.df = df; if (d.ok) M.ok = { bal: num(d.ok.bal), at: num(d.ok.at) || Date.now() }; put('shops', sh);
+    if (d.ok) shopNote(sh, '✔ Statement matches: they agree to ' + rs(num(d.ok.bal))); else if (n) shopNote(sh, '✖ Statement: ' + n + (n === 1 ? ' difference' : ' differences') + ' – ' + Object.values(df).filter(x => x.st === 'open').map(x => x.t).slice(0, 3).join('; ')); setTimeout(stmPush, 300);
+    return { sh, msg: d.ok ? sh.name + ' says the statement matches' : n ? sh.name + ' found ' + n + (n === 1 ? ' difference' : ' differences') + ' in the statement' : '' }; }
+  if (d.k === 'sk') {   // the shop allowed (or stopped) its stock count for us
+    const was = sh.sk && sh.sk.st; if (!d.on) { sh.sk = { st: 'no', at: Date.now() }; put('shops', sh); return { sh, msg: was === 'on' ? sh.name + ' has stopped sharing its stock' : sh.name + ' did not allow its stock to be seen' }; }
+    sh.sk = { st: 'on', at: num(d.at) || Date.now(), i: (d.i || []).slice(0, 1500).map(r => [String(r[0] || ''), String(r[1] || ''), String(r[2] || ''), String(r[3] || ''), num(r[4]), String(r[5] || ''), num(r[6])]) }; put('shops', sh);
+    return { sh, quiet: was === 'on', msg: was === 'on' ? '' : sh.name + ' allowed it: you can now see its stock of your items' };
+  }
   if (d.k === 'cancel') {
     const o = S.docs.find(x => x.kind === (d.t === 'rfq' ? 'quote' : 'order') && x.shopId === sh.id && d.no && x.poNo === d.no), what = d.t === 'rfq' ? 'rate request' : 'order';
     if (o && o.status === 'cancelled') return { sh, msg: '' };
@@ -544,6 +556,48 @@ function readLC(t) {
   return null;
 }
 function lc1Cancel(d) { return 'LC1:' + b64({ v: 1, k: 'cancel', t: d.kind === 'dn' ? 'dn' : 'invoice', no: d.no, po: d.poNo || '', d: today(), b: shopBal(d.shopId), s: bizCard() }); }
+/* 📦 A shop's stock (owner, 23 Dec 2026, 6:19 am): we ask, the shop allows; only then its exact count of our items comes here.
+   Minimum stock can be recommended with or without it – the shop decides whether to set it. */
+const canSk = () => can('orders') || can('products');
+function skCard(s) {
+  if (!CLOUD || !s.lc || !canSk()) return ''; const k = s.sk || {}, lowN = k.st === 'on' ? k.i.filter(skLow(s)).length : 0;
+  return `<div class="card"><h2 style="font-size:18px;margin:0 0 4px">📦 Their stock of our items</h2><div class="mu">${k.st === 'on' ? k.i.length + ' items · ' + (lowN ? '<b class="red">' + lowN + ' low</b> · ' : '') + 'as of ' + esc(fmtAt(k.at)) : k.st === 'ask' ? 'Asked ' + esc(fmtAt(k.at)) + ' – waiting for the shop to allow it' : k.st === 'no' ? 'The shop has not allowed it' : 'The shop must allow it. Ask first.'}</div>
+   <div class="g2" style="margin-top:8px">${k.st === 'on' ? `<button class="btn bp" data-a="skView" data-i="${s.id}">See stock</button>` : `<button class="btn bp" data-a="skAsk" data-i="${s.id}">${k.st === 'ask' || k.st === 'no' ? 'Ask again' : 'Ask to see stock'}</button>`}<button class="btn bo" data-a="skView" data-i="${s.id}" data-s="rec">Recommend minimum stock</button></div></div>`;
+}
+const fmtAt = t => new Date(num(t)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const skLow = s => r => { const m = num(r[6]) || num((s.skr || {})[r[0]]); return num(r[4]) <= 0 || (m > 0 && num(r[4]) <= m); };
+const lcOut = (k, x) => 'LC1:' + b64(Object.assign({ v: 1, k, d: today(), s: bizCard() }, x || {}));
+/* 📒 The same account statement on both sides (owner, 23 Dec 2026, 6:22 am). Shared once for a shop, then every new bill, receipt and
+   credit note goes by itself. The shop says it matches, or writes what differs; the answer here goes back to it. */
+const stmOn = s => !!(s && s.stm && s.stm.st === 'on' && s.stm.to && s.stm.to === s.lc);
+function stmData(s) { const d0 = new Date(); d0.setFullYear(d0.getFullYear() - 1); d0.setDate(1); let f = iso(d0), R = stmtRows(s.id, f, '2999-12-31'), e = R.rows, open = R.open;
+  if (e.length > 400) { const cut = e.slice(0, e.length - 400); open = cut[cut.length - 1].bal; e = e.slice(-400); f = e[0].date; } return { f, open, bal: R.close, e: e.map(r => [r.k, r.date, r.t, r.dr, r.cr]) }; }
+function stmPush() { if (!CLOUD || !ME || !can('accounts')) return; S.shops.filter(stmOn).forEach(s => { const x = stmData(s), M = s.stm, p = Object.assign(x, { on: 1, df: M.df || {}, ok: M.ok || null }), j = JSON.stringify(p); let h = 5381; for (let i = 0; i < j.length; i++) h = ((h * 33) ^ j.charCodeAt(i)) >>> 0; const sig = h.toString(36) + j.length; if (sig === M.sig) return; M.sig = sig; M.sent = Date.now(); put('shops', s); tellShop(s, lcOut('stm', Object.assign({ at: Date.now() }, p)), 1); }); }
+setInterval(stmPush, 60000);
+function stmCard(s) {
+  if (!CLOUD || !s.lc || !can('accounts')) return ''; const M = s.stm || {}, on = stmOn(s), D_ = Object.keys(M.df || {}), op = D_.filter(k => M.df[k].st !== 'ok'), bal = shopBal(s.id);
+  return `<div class="card"><h2 style="font-size:18px;margin:0 0 4px">📒 Statement with the shop</h2><div class="mu">${on ? 'Shared – new bills, receipts and credit notes go by themselves.' + (M.ok ? ' <b class="grn">✔ They agreed ' + rs(num(M.ok.bal)) + ' on ' + esc(fmtAt(M.ok.at)) + '</b>' + (num(M.ok.bal) !== bal ? ' (now ' + rs(bal) + ')' : '') : '') : M.st === 'ask' ? '<b class="red">The shop asks for its statement.</b>' : M.st === 'on' ? 'Stopped: the shop\'s code has changed. Share again if it is the right shop.' : 'Not shared. When you share it, the shop sees the same bills, receipts and balance as you.'}</div>
+   ${D_.map(k => { const x = M.df[k]; return `<div class="ln"><b class="${x.st === 'ok' ? 'grn' : 'red'}">${x.st === 'ok' ? '✓' : '✖'} ${esc(k.startsWith('P:') ? 'Missing' : k.slice(2))}: ${esc(x.t)}</b><div class="mu">${x.a ? rs(x.a) + ' · ' : ''}${x.d ? esc(fmtD(x.d)) + ' · ' : ''}${esc(x.by || '')}</div>${x.rep ? `<div class="mu">You: ${esc(x.rep)}</div>` : ''}${on ? `<div class="row" style="margin-top:4px;gap:6px"><input data-stm="${esc(k)}" placeholder="Answer" value="" style="flex:1" aria-label="Answer"><button class="btn bo" style="flex:none" data-a="stmRep" data-i="${s.id}" data-s="${esc(k)}">Reply</button>${x.st === 'ok' ? '' : `<button class="btn bp" style="flex:none" data-a="stmRep" data-i="${s.id}" data-s="${esc(k)}" data-ok="1">Cleared</button>`}</div>` : ''}</div>`; }).join('')}
+   <div class="g2" style="margin-top:8px">${on ? `<button class="btn bo" data-a="stmStop" data-i="${s.id}">Stop sharing</button>` : `<button class="btn bp" data-a="stmShare" data-i="${s.id}">Share with the shop</button>`}<button class="btn bo" data-a="stmt" data-i="${s.id}">Open statement</button></div></div>`;
+}
+function skSheet(s, seg) {
+  const b = sheet(s.name + ' – stock'), on = s.sk && s.sk.st === 'on'; let f = seg === 'rec' && !on ? 'mine' : 'all', w = ''; const ed = {};
+  const rows = () => { const have = on ? s.sk.i : [], ids = new Set(have.map(r => r[0]).filter(Boolean));
+    const L = f === 'mine' ? S.products.filter(p => p.active !== false && !ids.has(p.id)).map(p => [p.id, p.name, p.size || '', p.brand || '', null, p.unit || 'Nos', 0]) : f === 'low' ? have.filter(skLow(s)) : have;
+    const q_ = norm(w).split(' ').filter(Boolean); return L.filter(r => q_.every(x => norm(r[1] + ' ' + r[2] + ' ' + r[3]).includes(x))).sort((a, c) => (skLow(s)(c) && c[4] != null) - (skLow(s)(a) && a[4] != null)); };
+  b.innerHTML = `${on ? `<div class="mu">Exact count, as of ${esc(fmtAt(s.sk.at))}. It is updated while the shop has LO Connect open.</div>` : '<div class="mu">The stock count shows here after the shop allows it. You can recommend a minimum stock now.</div>'}
+   <input type="search" id="sk2-q" placeholder="Search item, size, brand" aria-label="Search" style="margin-top:8px"><div class="chips" style="margin-top:8px" id="sk2-f"></div><div id="sk2-l"></div>
+   <button class="btn bp" id="sk2-send" style="width:100%;margin-top:10px">Send recommended minimum</button>`;
+  const draw = () => { const L = rows(); b.querySelector('#sk2-f').innerHTML = [on && ['all', 'Their stock ' + s.sk.i.length], on && ['low', 'Low ' + s.sk.i.filter(skLow(s)).length], ['mine', on ? 'Our other products' : 'Our products']].filter(Boolean).map(x => `<button class="${f === x[0] ? 'on' : ''}" data-skf="${x[0]}">${x[1]}</button>`).join('');
+    b.querySelector('#sk2-l').innerHTML = L.slice(0, 200).map(r => { const id = r[0] || r.slice(1, 4).join('|'), rc = ed[id] != null ? ed[id] : (s.skr || {})[r[0]] || ''; return `<div class="ln row" style="gap:8px;align-items:center"><div style="flex:1;min-width:0"><b>${esc([r[1], r[2]].filter(Boolean).join(' '))}</b><div class="mu">${esc(r[3])}${r[4] == null ? '' : ` · <b class="${skLow(s)(r) ? 'red' : 'grn'}">${num(r[4])} ${esc(r[5])}</b>${num(r[6]) ? ' · their minimum ' + num(r[6]) : ''}`}</div></div><input data-skr="${esc(id)}" inputmode="decimal" placeholder="Min" value="${esc(rc)}" style="width:76px;flex:none" aria-label="Recommended minimum"></div>`; }).join('') || '<div class="card empty">Nothing here.</div>'; };
+  draw();
+  b.addEventListener('input', ev => { const t = ev.target; if (t.id === 'sk2-q') { w = t.value; draw(); } if (t.dataset.skr != null) ed[t.dataset.skr] = t.value.trim(); });
+  b.addEventListener('click', ev => { const t = ev.target.closest('[data-skf]'); if (t) { f = t.dataset.skf; draw(); } });
+  b.querySelector('#sk2-send').onclick = () => { const R_ = Object.keys(ed).filter(id => num(ed[id]) > 0).map(id => { const r = (on ? s.sk.i : []).find(x => (x[0] || x.slice(1, 4).join('|')) === id), p = get('products', id); return r ? [r[0], r[1], r[2], r[3], r[5], num(ed[id])] : p ? [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', num(ed[id])] : null; }).filter(Boolean);
+    if (!R_.length) { toast('Type a minimum for at least one item'); return; } s.skr = Object.assign({}, s.skr); R_.forEach(r => { if (r[0]) s.skr[r[0]] = r[5]; }); s.skrAt = Date.now(); put('shops', s);
+    const all = Object.keys(s.skr).map(id => { const r = (on ? s.sk.i : []).find(x => x[0] === id), p = get('products', id); return r ? [r[0], r[1], r[2], r[3], r[5], num(s.skr[id])] : p ? [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', num(s.skr[id])] : null; }).filter(Boolean).concat(R_.filter(r => !r[0]));
+    tellShop(s, lcOut('skrec', { i: all })); closeSheet(); toast(R_.length + ' recommended – the shop decides'); };
+}
 // a return from a shop: check, then accept – stock in (what can be sold again) and a credit note on its balance
 function retSheet(o) {
   const sh = get('shops', o.shopId) || {}, inv = get('docs', o.fromInv), done = o.status !== 'new', t = totals(o), b = sheet('Return ' + o.no);
@@ -867,6 +921,7 @@ function rHome() {
   if (can('invoices')) st.push(['Sales today', rs(sale), 'sales', 'invoices']); if (can('collect') || can('accounts')) st.push(['Collected today', rs(col), 'money', 'in']);
   if (can('accounts')) st.push(['Due from shops', rs(out), 'money', 'dues']); st.push(['Low stock', lw + (lw === 1 ? ' item' : ' items'), 'prod', 'low']);
   H.push(`<div class="stats">${st.map(s => `<button class="stat" data-a="tab" data-i="${s[2]}" data-s="${s[3]}"><span>${s[0]}</span><b>${s[1]}</b></button>`).join('')}</div>`);
+  const sta = can('accounts') ? S.shops.filter(x => x.stm && x.stm.st === 'ask') : []; if (sta.length) H.push(`<div class="sh"><h2>Asking for their statement</h2><span class="tag r">${sta.length}</span></div>` + sta.map(x => `<div class="card li"><div class="m"><b>${esc(x.name)}</b><span class="mu">Balance ${rs(shopBal(x.id))}</span></div><button class="btn bp" style="flex:none" data-a="stmShare" data-i="${x.id}">Share</button></div>`).join(''));
   const asks = S.shops.filter(x => x.ask), unr = S.shops.filter(x => num(x.unread) > 0);
   if (unr.length) H.push(`<div class="sh"><h2>Messages from shops</h2><span class="tag r">${unr.reduce((a, x) => a + num(x.unread), 0)}</span></div>` + unr.map(x => `<div class="card li" data-a="shopOpen" data-i="${x.id}"><div class="m"><b>${esc(x.name)}</b><span class="mu">${esc(String(((x.msgs || []).slice(-1)[0] || {}).t || '').split('\n')[0].slice(0, 110))}</span></div><span class="tag r">${num(x.unread)}</span></div>`).join(''));
   { const pc = can('notify') ? pchgList() : [], up = pc.filter(x => x.pc > 0).length; if (pc.length) H.push(`<div class="card" style="border-left:5px solid var(--o);display:flex;gap:10px;align-items:center"><div style="flex:1"><b>📢 Price changes not told to shops</b><div class="mu">${up ? '⬆️ ' + up + ' up' : ''}${up && pc.length - up ? ' · ' : ''}${pc.length - up ? '⬇️ ' + (pc.length - up) + ' down' : ''}</div></div><button class="btn bp" style="flex:none" data-a="notify" data-i="pchg">Tell shops</button></div>`); }
@@ -1132,6 +1187,8 @@ function shopView(s) {
    <div class="g3"><a class="btn bo" href="${esc(wa(s.phone, ''))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn bo" href="tel:${esc(ph10(s.phone))}">Call</a><a class="btn bo" href="${esc(mapUrl(s))}" target="_blank" rel="noopener">Map</a></div>
    <div class="g2" style="margin-top:8px">${can('invoices') ? `<button class="btn bp" data-a="newDoc" data-i="invoice" data-s="${s.id}">New invoice</button>` : ''}${can('quotes') ? `<button class="btn bo" data-a="newDoc" data-i="quote" data-s="${s.id}">Quotation</button>` : ''}${can('collect') ? `<button class="btn bo" data-a="newMoney" data-i="in" data-s="${s.id}">Collect</button>` : ''}${can('accounts') ? `<button class="btn bo" data-a="stmt" data-i="${s.id}">Statement</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="order:" data-s="${s.id}">Ask for order</button>` : ''}${can('products') ? `<button class="btn bo" data-a="shopRates" data-i="${s.id}">Special rates${s.rates && Object.keys(s.rates).length ? ' (' + Object.keys(s.rates).length + ')' : ''}</button>` : ''}${can('notify') ? `<button class="btn bo" data-a="notify" data-i="prices:" data-s="${s.id}">Send price list</button>` : ''}${can('shops') ? `<button class="btn bo" data-a="shopEdit" data-i="${s.id}">Edit shop</button>` : ''}</div>
    ${trkMe() ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="checkIn" data-i="${s.id}">📍 Check in – I am at this shop</button>` : ''}
+   ${skCard(s)}
+   ${stmCard(s)}
    ${shopMsgs(s)}
    <div class="sh"><h2 style="font-size:18px">Recent</h2></div>${L.length ? L.map(docRow).join('') : '<div class="mu">No orders or bills yet.</div>'}`;
   if (s.unread) { s.unread = 0; put('shops', s); }
@@ -1165,8 +1222,8 @@ function shopRatesSheet(sid) {
 /* ================= STATEMENT ================= */
 function stmtRows(sid, from, to) {
   const s = get('shops', sid) || {}, E = [];
-  S.docs.forEach(d => { if (d.kind === 'invoice' && d.shopId === sid && d.status !== 'cancelled') E.push({ date: d.date, t: 'Invoice ' + d.no, dr: num(d.tot), cr: 0 }); });
-  S.money.forEach(m => { if (m.k === 'in' && m.shopId === sid) E.push({ date: m.date, t: (m.mode === 'Credit note' ? 'Credit note ' + m.no : 'Received ' + m.mode) + (m.ref ? ' ' + m.ref : ''), dr: 0, cr: num(m.amt) }); });
+  S.docs.forEach(d => { if (d.kind === 'invoice' && d.shopId === sid && d.status !== 'cancelled') E.push({ k: 'I:' + d.no, date: d.date, t: 'Invoice ' + d.no, dr: num(d.tot), cr: 0 }); });
+  S.money.forEach(m => { if (m.k === 'in' && m.shopId === sid) E.push({ k: 'M:' + m.no, date: m.date, t: (m.mode === 'Credit note' ? 'Credit note ' + m.no : 'Received ' + m.mode) + (m.ref ? ' ' + m.ref : ''), dr: 0, cr: num(m.amt) }); });
   E.sort((a, b) => a.date.localeCompare(b.date));
   let open = num(s.open); const rows = [];
   E.forEach(e => { if (e.date < from) open += e.dr - e.cr; });
@@ -2196,8 +2253,8 @@ async function shopLc(s, force) {
 async function inboxSend(to, p) { const { F, db, auth } = FB; await F.setDoc(F.doc(db, 'inbox', shortId(20)), { to, by: auth.currentUser.uid, p, at: F.serverTimestamp(), fn: biz.name || CLOUD.name || '' }); }
 // what must reach the shop even if the internet is off now: kept on this phone and sent again
 const vqL = () => ld(PFX + 'vq', []);
-async function vqFlush() { if (!CLOUD || !FB || vqFlush.on) return; vqFlush.on = 1; try { for (const x of vqL()) { const sh = get('shops', x.sid); const lc = sh ? await shopLc(sh, true) : ''; if (lc) await inboxSend(lc, x.p); sv(PFX + 'vq', vqL().filter(y => y.id !== x.id)); if (lc) toast(sh.name + ' is told in LO Connect'); } } catch (e) { } vqFlush.on = 0; }
-function tellShop(sh, p) { if (!CLOUD || !sh) return; sv(PFX + 'vq', vqL().concat([{ id: uid(), sid: sh.id, p }]).slice(-50)); vqFlush(); }
+async function vqFlush() { if (!CLOUD || !FB || vqFlush.on) return; vqFlush.on = 1; try { for (const x of vqL()) { const sh = get('shops', x.sid); const lc = sh ? await shopLc(sh, true) : ''; if (lc) await inboxSend(lc, x.p); sv(PFX + 'vq', vqL().filter(y => y.id !== x.id)); if (lc && !x.q) toast(sh.name + ' is told in LO Connect'); } } catch (e) { } vqFlush.on = 0; }
+function tellShop(sh, p, q) { if (!CLOUD || !sh) return; sv(PFX + 'vq', vqL().concat([{ id: uid(), sid: sh.id, p, ...(q ? { q: 1 } : {}) }]).slice(-50)); vqFlush(); }
 setInterval(vqFlush, 60000); addEventListener('online', vqFlush);
 // a WhatsApp send also delivers the same document into the shop's LO Connect, when it is online
 function alsoApp(sh, code, done) { if (!CLOUD || !FB || !sh || !code) return; shopLc(sh).then(lc => { if (!lc) return; return inboxSend(lc, code).then(() => { if (done) done(); toast('Also delivered to ' + sh.name + ' in LO Connect'); }); }).catch(() => { }); }
@@ -2278,6 +2335,11 @@ const A = {
   opRead() { try { const tx = retFix(val('op-t')); if (/LC1:/.test(tx)) { const r = readLC(tx); if (r) { closeAll(); render(); if (r.o) retSheet(r.o); else shopView(r.sh); if (r.msg) toast(r.msg); return; } } if (/LQ1:/.test(tx)) { const sh = readLQ(tx); closeAll(); render(); shopView(sh); toast(sh.name + ' asks for your price list – tap Send price list'); return; } if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { toast('No LO Connect order code (LP1) in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.changed ? 'Order ' + r.o.no + ' changed as the shop sent it' : r.late ? 'Changed after the delivery note – see Messages' : r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
   /* shops */
   shopNew() { shopSheet({ id: uid(), name: '', days: 30 }); },
+  stmShare(id) { const s = get('shops', id); if (!s || !s.lc) return; confirmBox('Share the account statement with ' + s.name + ' (' + s.lc + ')? They see their own bills, receipts, credit notes and balance: ' + rs(shopBal(id)) + '.', () => { s.stm = { st: 'on', to: s.lc, at: Date.now(), df: (s.stm || {}).df || {}, ok: (s.stm || {}).ok || null }; put('shops', s); stmPush(); closeAll(); shopView(s); toast('Shared with ' + s.name); }, 'Share'); },
+  stmStop(id) { const s = get('shops', id); if (!s || !s.stm) return; s.stm.st = 'off'; s.stm.sig = ''; put('shops', s); tellShop(s, lcOut('stm', { on: 0 }), 1); closeAll(); shopView(s); toast('Not shared any more'); },
+  stmRep(id, el) { const s = get('shops', id), k = el && el.dataset.s, x = s && s.stm && (s.stm.df || {})[k]; if (!x) return; const i = [...document.querySelectorAll('[data-stm]')].filter(y => y.dataset.stm === k).pop(), t = i ? i.value.trim() : ''; if (!t && !el.dataset.ok) { toast('Write the answer'); return; } if (t) x.rep = t.slice(0, 300); x.st = el.dataset.ok ? 'ok' : 'open'; put('shops', s); stmPush(); closeAll(); shopView(s); toast(el.dataset.ok ? 'Cleared – the shop is told' : 'Answer sent'); },
+  skAsk(id) { const s = get('shops', id); if (!s) return; s.sk = { st: 'ask', at: Date.now() }; put('shops', s); tellShop(s, lcOut('skask')); closeSheet(); shopView(s); toast('Asked – you will see the stock after the shop allows it'); },
+  skView(id, el) { const s = get('shops', id); if (s) skSheet(s, el && el.dataset.s); },
   shopOpen(id) { const s = get('shops', id); if (s) shopView(s); },
   shopEdit(id) { shopSheet(JSON.parse(JSON.stringify(get('shops', id)))); },
   myLoc() { const m = q('#se-locm'); if (!navigator.geolocation) { m.textContent = 'Location is not available here. Paste a Maps link instead.'; return; } m.textContent = 'Finding location…'; navigator.geolocation.getCurrentPosition(p => { q('#se-loc').value = p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6); m.textContent = 'Location set (±' + Math.round(p.coords.accuracy) + ' m).'; }, () => { m.textContent = 'Location is blocked in this view. Open Maps, drop a pin at the shop, share it and paste the link here.'; }, { timeout: 12000, enableHighAccuracy: true }); },

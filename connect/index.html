@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0630">
+<meta name="lo-build" content="20261223-0700">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4576,14 +4576,14 @@ A.skExport = async () => {
         const d = unb64(t.slice(4)); const v = d && supFromCode(d.s || {}); if (!v) return;
         v.msgs = (Array.isArray(v.msgs) ? v.msgs : []).concat([{ at: Date.now(), me: false, k: d.k || 'msg', t: String(d.t || '').slice(0, 2000), who: (d.s && d.s.n) || who }]).slice(-200); v.unread = (v.unread || 0) + 1; save('v', v); renderAll();
         if ($('sup-view').classList.contains('open') && editSup === v.id) openSupV(v.id); vNotify(who + ': ' + String(d.t || '').slice(0, 80));
-      } else if (/^LC1:/.test(t)) { const r = readLCv(t); if (!r) return; renderAll(); if (r.o && openPo === r.o.id) renderPo(); vNotify(r.msg);
+      } else if (/^LC1:/.test(t)) { const r = readLCv(t); if (!r) return; renderAll(); if (r.o && openPo === r.o.id) renderPo(); if (r.msg) vNotify(r.msg);
       } else if (/^LM1:/.test(t)) { const r = readLM(t); if (!r) return; renderAll(); if ($('sup-view').classList.contains('open') && editSup === r.v.id) openSupV(r.v.id); vNotify(who + ': ' + r.msg.replace(' from ' + r.v.name, '')); }
       else { const r = lrApply(t, true); if (r && r.v) vNotify(who + ': ' + r.msg + ' – open Suppliers to order'); }
     } catch (e) { vNotify('A message from ' + who + ' could not be read – ask them to send it again'); }
   };
   // LC1 (23 Dec 2026): the vendor cancelled an invoice or a delivery note
   function readLCv(t) {
-    const d = unb64(t.slice(4)); if (!d || d.k !== 'cancel') return null; const v = supFromCode(d.s || {}), inv = d.t !== 'dn', what = (inv ? 'invoice ' : 'delivery note ') + d.no;
+    const d = unb64(t.slice(4)); if (d && /^sk/.test(d.k)) return skIn(d); if (d && d.k === 'stm') { const r = stmIn(d); if (r.v && stmV === r.v.id && $('stm-modal') && $('stm-modal').classList.contains('open')) stmDraw(); return r; } if (!d || d.k !== 'cancel') return null; const v = supFromCode(d.s || {}), inv = d.t !== 'dn', what = (inv ? 'invoice ' : 'delivery note ') + d.no;
     const o = S.o.find(x => x.sid === v.id && (inv ? x.pinv && x.pinv.no === d.no : x.dn && x.dn.no === d.no)); if (d.b != null) { v.bal = num(d.b); v.balAt = todayISO(); }
     v.msgs = (Array.isArray(v.msgs) ? v.msgs : []).concat([{ at: Date.now(), me: false, k: 'note', t: '✖ We cancelled ' + what + (d.po ? ' (your order ' + d.po + ')' : '') + '.', who: v.name }]).slice(-200); v.unread = (v.unread || 0) + 1; save('v', v);
     if (o) { o.pinvX = { no: d.no, t: inv ? 'invoice' : 'dn', at: Date.now(), tot: inv && o.pinv.t ? o.pinv.t.tot : 0 };
@@ -4594,14 +4594,111 @@ A.skExport = async () => {
   }
   // what must reach the vendor even if the internet is off now: kept on this phone and sent again (cancelled orders, returns)
   const vqL = () => ld('lc_vq', []);
-  let vqOn = 0; async function vqFlush() { if (vqOn || !vqL().length) return; vqOn = 1; try { for (const x of vqL()) { await inboxSend(x.to, x.p); svl('lc_vq', vqL().filter(y => y.id !== x.id)); toast(x.ok); } } catch (e) { } vqOn = 0; }
-  const tellV = (v, p, ok) => { svl('lc_vq', vqL().concat([{ id: uid(), to: v.lc, p: 'LC1:' + b64(Object.assign({ v: 1, d: todayISO(), s: { n: shop.name, p: ph10(shop.phone), c: shop.code || '' } }, p)), ok }]).slice(-50)); vqFlush(); };
+  let vqOn = 0; async function vqFlush() { if (vqOn || !vqL().length) return; vqOn = 1; try { for (const x of vqL()) { await inboxSend(x.to, x.p); svl('lc_vq', vqL().filter(y => y.id !== x.id)); if (x.ok) toast(x.ok); } } catch (e) { } vqOn = 0; }
+  const tellV = (v, p, ok, sk) => { svl('lc_vq', vqL().concat([{ id: uid(), to: v.lc, p: 'LC1:' + b64(Object.assign({ v: 1, d: todayISO(), s: { n: shop.name, p: ph10(shop.phone), c: shop.code || '' } }, p)), ok, ...(sk ? { sk: 1 } : {}) }]).slice(-50)); vqFlush(); };
   setInterval(vqFlush, 60000); window.addEventListener('online', vqFlush);
   // an order already in the vendor's app that we cancel or delete is cancelled there too
   function tellCancel(o) { const v = getSup(o.sid); if (!o.appAt || o.cxAt || !canApp(v)) return false; o.cxAt = Date.now(); tellV(v, { k: 'cancel', t: o.rate ? 'rfq' : 'po', no: o.no }, v.name + ' is told: ' + o.no + ' is cancelled'); return true; }
   { const _sv = save; save = function (k, o) { if (k === 'o' && o && o.id) { try { if (o.status === 'cancelled') tellCancel(o); else if (o.cxAt) { delete o.cxAt; } } catch (e) { } } return _sv.apply(this, arguments); }; }
   { const _rm = remove; remove = function (k, id) { if (k === 'o') { try { const o = getPo(id); if (o && o.status !== 'cancelled' && !o.dn && !o.pinv && !o.items.some(x => num(x.recv) > 0)) tellCancel(o); } catch (e) { } } return _rm.apply(this, arguments); }; }
   // a purchase return goes into the vendor's app with the same tap that opens WhatsApp
+  /* 📦 Our stock for a vendor (owner, 23 Dec 2026, 6:19 am): the exact count goes to a vendor only after THEY ask and WE allow it, and
+     only for the items they supply us. It stops the moment we switch it off. The vendor can also recommend a minimum stock (skrec);
+     nothing changes until the shop sets it (Stock → suggested by vendors). LC1 codes: skask / skrec in, sk out. */
+  const TT = (en, m) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en; } catch (er) { return en; } };
+  const skOn = v => !!(v && v.sk && v.sk.st === 'on' && v.sk.to && v.sk.to === v.lc);   // another business code on that supplier = not the one we allowed
+  function skIn(d) {
+    const v = supFromCode(d.s || {});
+    if (d.k === 'skask') { if (skOn(v)) { v.sk.sig = ''; save('v', v); setTimeout(skPush, 500); return { msg: v.name + ' asked for the stock again – sent' }; }
+      v.sk = { st: 'ask', at: Date.now(), to: v.lc }; save('v', v); return { msg: v.name + ' asks to see your stock of their items – allow it or not' }; }
+    return skRecIn(d, v);
+  }
+  /* 📒 One account statement for both sides (owner, 23 Dec 2026, 6:22 am; plan of 20 Dec, section 8). The vendor shares it once, then every new
+     bill, receipt and credit note comes by itself. We check each line, write what differs with the reason, or say it matches. LC1: stm in; stmask / stmr / docask out. */
+  function stmIn(d) {
+    const v = supFromCode(d.s || {}), code = String((d.s || {}).c || ''), o = v.stm || {}; if (o.to && o.to !== code) return { msg: v.name + ': a statement came from another business code (' + code + ') – not taken. Ask them for it again if they have changed.' };
+    if (!d.on) { v.stm = Object.assign(o, { live: 0 }); save('v', v); return { msg: v.name + ' stopped sharing the account statement' }; }
+    const df = Object.assign({}, d.df || {}); Object.keys(o.df || {}).forEach(k => { if (o.df[k].nw) df[k] = o.df[k]; });   // what we wrote and have not sent yet stays
+    const first = !o.live, was = o.bal, rep = Object.keys(d.df || {}).some(k => d.df[k].rep && (!(o.df || {})[k] || o.df[k].rep !== d.df[k].rep));
+    v.stm = { live: 1, to: code, at: num(d.at) || Date.now(), f: d.f || '', open: num(d.open), bal: num(d.bal), e: (d.e || []).slice(-400), df, ok: d.ok || null }; v.bal = v.stm.bal; v.balAt = todayISO(); save('v', v);
+    return { v, msg: first ? v.name + ' shares the account statement: ' + vBal(v.bal) : rep ? v.name + ' answered your difference in the statement' : was !== v.stm.bal ? v.name + ' – statement updated: ' + vBal(v.bal) : '' };
+  }
+  const stmDoc = (v, no) => S.o.find(o => o.sid === v.id && o.pinv && o.pinv.no === no);
+  function stmChk(v, r) {   // [ok?, words] for one line, worked out from our own papers
+    if (/^I:/.test(r[0])) { const no = r[0].slice(2), o = stmDoc(v, no); if (!o) return [0, TT('This invoice is not with us', 'ഈ ബിൽ നമ്മുടെ കയ്യിലില്ല'), no]; const t = o.pinv.t ? num(o.pinv.t.tot) : poTotal(o); return Math.abs(t - num(r[3])) < 1 ? [1, TT('Same as ours', 'നമ്മുടേതുമായി ഒക്കുന്നു')] : [0, TT('We have ', 'നമ്മുടേത് ') + rs(t)]; }
+    if (/^M:/.test(r[0])) return (v.pays || []).some(x => x.no === r[0].slice(2) && Math.abs(num(x.amt) - num(r[4])) < 1) ? [1, TT('Receipt with us', 'രസീത് കയ്യിലുണ്ട്')] : null;
+    return null;
+  }
+  let stmV = '';
+  function stmDraw() {
+    const v = getSup(stmV); if (!v || !v.stm) return; const M = v.stm, df = M.df = M.df || {}, can = !ACC || accCan('purchase'), nw = Object.values(df).filter(x => x.nw).length, op = Object.values(df).filter(x => x.st !== 'ok').length; let bal = M.open;
+    const dh = (k, x) => `<div style="margin-top:6px;border-radius:10px;padding:6px 8px;background:${x.st === 'ok' ? '#f0fdf4' : '#fef2f2'};border:1px solid ${x.st === 'ok' ? '#bbf7d0' : '#fecaca'};color:#1f2937"><b>${x.st === 'ok' ? '✓ ' : '✖ '}${esc(x.t)}</b>${x.a ? ' · ' + esc(rs(x.a)) + (x.d ? ' · ' + esc(fmtD(x.d)) : '') : ''}${x.rep ? `<div>↩ ${esc(v.name)}: ${esc(x.rep)}</div>` : ''}<div class="mu">${x.nw ? TT('Not sent yet', 'അയച്ചിട്ടില്ല') : x.st === 'ok' ? TT('Cleared by them', 'അവർ തീർത്തു') : TT('Sent – waiting', 'അയച്ചു – മറുപടി കാക്കുന്നു')}${can ? ` · <a href="#" data-stx="${esc(k)}">${TT('Remove', 'കളയുക')}</a>` : ''}</div></div>`;
+    const miss = S.o.filter(o => o.sid === v.id && o.pinv && (o.pinv.date || '') >= (M.f || '') && !M.e.some(r => r[0] === 'I:' + o.pinv.no));
+    let m = $('stm-modal'); if (!m) { document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="stm-modal"><div class="sheet"></div></div>'); m = $('stm-modal'); m.addEventListener('click', stmClick); }
+    const y = m.firstElementChild.scrollTop;
+    m.firstElementChild.innerHTML = `<div class="ttl">📒 ${TT('Statement', 'സ്റ്റേറ്റ്‌മെന്റ്')} · ${esc(v.name)}</div><div class="mu">${M.live ? TT('Updated by itself', 'തനിയെ പുതുക്കുന്നു') : TT('Not shared any more', 'ഇപ്പോൾ പങ്കുവെക്കുന്നില്ല')} · ${esc(new Date(M.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</div>
+     <div class="card" style="margin-top:8px"><div class="row"><div style="flex:1">${TT('Balance with them', 'അവരുമായുള്ള ബാക്കി')}</div><b class="amt" style="flex:0 0 auto;font-size:20px">${esc(vBal(M.bal))}</b></div>${M.ok ? `<div class="mu">✔ ${TT('We agreed ', 'നമ്മൾ സമ്മതിച്ചത് ')}${esc(rs(M.ok.bal))} · ${esc(new Date(M.ok.at).toLocaleDateString('en-IN'))}${num(M.ok.bal) !== num(M.bal) ? ' · ' + TT('changed after that', 'അതിനു ശേഷം മാറി') : ''}</div>` : ''}${op ? `<div style="color:var(--rd);font-weight:700">${op} ${TT('differences open', 'വ്യത്യാസം തീരാനുണ്ട്')}</div>` : ''}</div>
+     <div class="mu" style="padding:4px 0">${TT('Opening', 'തുടക്കം')}: <b>${esc(rs(M.open))}</b>${M.f ? ' · ' + esc(M.f.split('-').reverse().join('-')) : ''}</div>
+     ${M.e.map(r => { bal = r2(bal + num(r[3]) - num(r[4])); const c = stmChk(v, r), k = r[0]; return `<div style="border-top:1px solid var(--line);padding:8px 0"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>${esc(r[2])}</b><div class="mu">${esc(fmtD(r[1]))}${c ? ` · <span style="color:${c[0] ? 'var(--gr)' : 'var(--rd)'};font-weight:700">${c[0] ? '✓' : '⚠'} ${esc(c[1])}</span>` : ''}</div></div><div style="flex:0 0 auto;text-align:right"><b style="color:${num(r[4]) ? 'var(--gr)' : 'inherit'}">${num(r[4]) ? '− ' + esc(rs(r[4])) : esc(rs(r[3]))}</b><div class="mu">${esc(rs(bal))}</div></div></div>
+       ${df[k] ? dh(k, df[k]) : can ? `<div style="display:flex;gap:8px;margin-top:4px">${c && !c[0] && c[2] && M.live ? `<button class="btn bo bs" data-stg="${esc(c[2])}">${TT('Get this invoice', 'ബിൽ വാങ്ങുക')}</button>` : ''}<button class="btn bo bs" data-std="${esc(k)}">✖ ${TT('Differs', 'വ്യത്യാസമുണ്ട്')}</button></div>` : ''}</div>`; }).join('')}
+     ${Object.keys(df).filter(k => !M.e.some(r => r[0] === k)).map(k => dh(k, df[k])).join('')}
+     ${miss.length ? `<div class="card alert"><b>${TT('With us, but not in their statement', 'നമ്മുടെ കയ്യിലുണ്ട്, അവരുടെ സ്റ്റേറ്റ്‌മെന്റിലില്ല')}</b>${miss.map(o => `<div>${esc(o.pinv.no)} · ${esc(fmtD(o.pinv.date))} · ${esc(rs(o.pinv.t ? o.pinv.t.tot : poTotal(o)))}</div>`).join('')}</div>` : ''}
+     ${can && M.live ? `<div class="card"><div class="h">＋ ${TT('Something missing in it?', 'അതിൽ ഇല്ലാത്തത് ഉണ്ടോ?')}</div><div class="mu">${TT('A payment we made, a credit note or discount not given…', 'നമ്മൾ കൊടുത്ത പണം, കിട്ടാത്ത ക്രെഡിറ്റ് നോട്ട്, ഡിസ്കൗണ്ട്…')}</div><input id="stm-t" placeholder="${TT('What? e.g. Paid by UPI', 'എന്ത്? ഉദാ: UPI വഴി കൊടുത്തു')}" style="margin-top:6px"><div class="g2" style="margin-top:6px"><input id="stm-a" type="number" inputmode="decimal" min="0" placeholder="₹" aria-label="Amount"><input id="stm-d" type="date" value="${todayISO()}" aria-label="Date"></div><button class="btn bo bb" style="margin-top:6px" data-stadd="1">${TT('Add', 'ചേർക്കുക')}</button></div>
+     <button class="btn bp bb" style="margin-top:8px" data-stsend="${nw || op ? 'df' : 'ok'}">${nw ? TT('Send ', 'അയക്കുക: ') + nw + TT(' differences', ' വ്യത്യാസം') : op ? TT('Send again', 'വീണ്ടും അയക്കുക') : '✔ ' + TT('It matches – tell them', 'ഒക്കുന്നു – അവരെ അറിയിക്കുക')}</button>` : ''}
+     <div class="g2" style="margin-top:8px"><button class="btn bo" data-stcsv="1">Excel (CSV)</button><button class="btn bo" data-a="closeModal" data-i="stm-modal">${TT('Close', 'അടയ്ക്കുക')}</button></div>`;
+    m.classList.add('open'); m.firstElementChild.scrollTop = y;
+  }
+  function stmClick(ev) {
+    if (ev.target.id === 'stm-modal') { ev.target.classList.remove('open'); return; } const b = ev.target.closest('[data-std],[data-stk],[data-stx],[data-stadd],[data-stsend],[data-stcsv],[data-stg]'), v = getSup(stmV); if (!b || !v) return; ev.preventDefault(); const M = v.stm, D = b.dataset;
+    const keep = () => { save('v', v); stmDraw(); };
+    if (D.std != null) { b.parentElement.innerHTML = `<div style="flex:1"><input data-str="${esc(D.std)}" placeholder="${TT('Reason, e.g. discount not given', 'കാരണം, ഉദാ: ഡിസ്കൗണ്ട് തന്നില്ല')}"><button class="btn bp bs" style="margin-top:6px" data-stk="${esc(D.std)}">${TT('Note it', 'കുറിക്കുക')}</button></div>`; const i = $('stm-modal').querySelector('[data-str]'); if (i) i.focus(); return; }
+    if (D.stk != null) { const i = b.parentElement.querySelector('input'), t = i.value.trim(); if (!t) { toast(TT('Write the reason', 'കാരണം എഴുതുക')); return; } M.df[D.stk] = { t: t.slice(0, 300), at: Date.now(), by: (ACC && ACC.name) || shop.name || '', st: 'open', nw: 1 }; return keep(); }
+    if (D.stx != null) { const was = M.df[D.stx]; delete M.df[D.stx]; keep(); if (was && !was.nw && M.live) stmSend(v); return; }
+    if (D.stadd) { const t = $('stm-t').value.trim(), a = num($('stm-a').value); if (!t) { toast(TT('Write what is missing', 'എന്താണ് ഇല്ലാത്തതെന്ന് എഴുതുക')); return; } M.df['P:' + uid()] = { t: t.slice(0, 300), a, d: $('stm-d').value || todayISO(), at: Date.now(), by: (ACC && ACC.name) || shop.name || '', st: 'open', nw: 1 }; return keep(); }
+    if (D.stg) { tellV({ lc: M.to, name: v.name }, { k: 'docask', no: D.stg }, TT('Asked for ', 'ചോദിച്ചു: ') + D.stg); return; }
+    if (D.stcsv) { let bal = M.open; const q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', L = [['Date', 'Details', 'Debit', 'Credit', 'Balance', 'Difference'], ['', 'Opening', '', '', M.open, '']].concat(M.e.map(r => { bal = r2(bal + num(r[3]) - num(r[4])); return [r[1], r[2], num(r[3]) || '', num(r[4]) || '', bal, (M.df[r[0]] || {}).t || '']; })); saveFile('Statement ' + v.name.replace(/[^A-Za-z0-9 ._-]/g, '') + ' ' + todayISO() + '.csv', new Blob(['\ufeff' + L.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' })); return; }
+    if (D.stsend) { stmSend(v, D.stsend === 'ok'); stmDraw(); }
+  }
+  function stmSend(v, ok) { const M = v.stm; Object.values(M.df).forEach(x => { delete x.nw; }); if (ok) M.ok = { bal: M.bal, at: Date.now() }; save('v', v); tellV({ lc: M.to, name: v.name }, { k: 'stmr', df: M.df, ...(ok ? { ok: M.ok } : {}) }, ok ? TT('Told them: it matches', 'അറിയിച്ചു: ഒക്കുന്നു') : TT('Differences sent', 'വ്യത്യാസം അയച്ചു')); }
+  A.stmOpen = id => { stmV = id; stmDraw(); };
+  A.stmAsk = id => { const v = getSup(id); if (!canApp(v)) return; if (v.stm) v.stm.to = v.lc; v.stmAsk = Date.now(); save('v', v); tellV(v, { k: 'stmask' }, TT('Asked for the statement', 'സ്റ്റേറ്റ്‌മെന്റ് ചോദിച്ചു')); openSupV(id); };
+  { const _os = openSupV; openSupV = function (id) { const r = _os.apply(this, arguments); try { const v = id && getSup(id); if (v && (v.lc || v.stm) && $('sv-orders') && (!ACC || accCan('purchase'))) { const M = v.stm, op = M ? Object.values(M.df || {}).filter(x => x.st !== 'ok').length : 0; $('sv-orders').insertAdjacentHTML('afterbegin', `<div class="card" id="sv-stm"><div class="h">📒 ${TT('Account statement – the same on both sides', 'അക്കൗണ്ട് സ്റ്റേറ്റ്‌മെന്റ് – രണ്ടുപേർക്കും ഒന്നുതന്നെ')}</div><div class="mu" style="margin:4px 0 8px">${M ? `<b style="color:var(--ink)">${esc(vBal(M.bal))}</b>${op ? ` · <b style="color:var(--rd)">${op} ${TT('differences open', 'വ്യത്യാസം തീരാനുണ്ട്')}</b>` : ''}${M.live ? '' : ' · ' + TT('not shared any more', 'ഇപ്പോൾ പങ്കുവെക്കുന്നില്ല')}` : v.stmAsk ? TT('Asked – waiting for them to share it', 'ചോദിച്ചു – അവർ പങ്കുവെക്കാൻ കാക്കുന്നു') : TT('Bills, payments and credit notes, kept up to date by the vendor.', 'ബില്ലുകൾ, പണം, ക്രെഡിറ്റ് നോട്ട് – വെണ്ടറിൽ നിന്ന് തനിയെ പുതുക്കും.')}</div><div class="g2">${M ? `<button class="btn bp bs" data-a="stmOpen" data-i="${esc(v.id)}">${TT('Open', 'തുറക്കുക')}</button>` : ''}${!M || !M.live ? `<button class="btn ${M ? 'bo' : 'bp'} bs" data-a="stmAsk" data-i="${esc(v.id)}">${TT('Ask for the statement', 'സ്റ്റേറ്റ്‌മെന്റ് ചോദിക്കുക')}</button>` : ''}</div></div>`); } } catch (e) { } return r; }; }
+  function skRecIn(d, v) {
+    if (d.k === 'skrec') { const i = (d.i || []).filter(r => num(r[5]) > 0).slice(0, 300); if (!i.length) return null; v.skr = { at: Date.now(), i }; save('v', v); try { window.lcVrecCard && window.lcVrecCard(); } catch (e) { } return { msg: v.name + ' recommends minimum stock for ' + i.length + ' items – see Stock' }; }
+    return null;
+  }
+  const skM = {};   // vendor's product -> our item, worked out once for each price list
+  async function skRows(v) {
+    const tag = (v.pl ? v.pl.at : 0) + '|' + (scMeta && scMeta.at || 0) + '|' + SC.length, c = skM[v.id] && skM[v.id].tag === tag ? skM[v.id] : (skM[v.id] = { tag, m: new Map() }), SM = stockMap(), out = [], seen = new Set();
+    const add = (k, vid, n, z, b) => { if (!k || seen.has(k)) return; const r = SCX.get(k), q = SM.has(k) ? SM.get(k) : r && r.stk != null && r.stk !== '' ? num(r.stk) : null; if (q == null) return; seen.add(k); out.push([vid || '', n, z || '', b || '', q, r ? U(r.unit) : 'Nos', num(SKL[k]) || 0, k]); };
+    S.o.filter(o => o.sid === v.id && !o.rate && o.status !== 'cancelled').forEach(o => o.items.forEach(it => { if (num(it.recv) > 0) add(skKey(it), it.vid, it.name, it.size, it.brand); }));   // what we bought from them
+    let n = 0; for (const x of (v.pl && v.pl.i || [])) { let k = c.m.get(x.id); if (k === undefined) { k = SC.length && window.lcStrict ? window.lcStrict([x.name, x.size, x.brand, x.unit]) : ''; c.m.set(x.id, k); if (++n % 25 === 0) await new Promise(ok => setTimeout(ok)); } if (k) add(k, x.id, x.name, x.size, x.brand); }
+    return out.slice(0, 1500);
+  }
+  window.lcSkRows = skRows;
+  let skBusy = 0;
+  async function skPush() {
+    if (skBusy || inClaude || (ACC && !accCan('stock') && !canDelE())) return; if (scMeta && !SC.length) return;   // this phone does not have the price list yet
+    skBusy = 1; try { for (const v of S.v.filter(skOn)) { if (!canApp(v) || (v.sk.sig && Date.now() - num(v.sk.sent) < 10 * 60000)) continue;
+      const rows = await skRows(v), i = rows.map(r => r.slice(0, 7)), sig = String(slId(JSON.stringify(i))) + i.length; if (!skOn(v) || sig === v.sk.sig) continue;
+      v.sk.sig = sig; v.sk.sent = Date.now(); v.sk.n = i.length; save('v', v); svl('lc_vq', vqL().filter(y => !(y.sk && y.to === v.lc))); tellV(v, { k: 'sk', on: 1, at: Date.now(), i }, '', 1); } } catch (e) { } skBusy = 0;
+  }
+  window.lcSkPush = skPush; setInterval(skPush, 3 * 60000); setTimeout(skPush, 20000);
+  A.skAllow = id => { const v = getSup(id); if (!v) return; if (!canDelE()) { toast(TT('Only the owner or an admin can allow this', 'ഓണർക്കോ അഡ്മിനോ മാത്രമേ അനുവദിക്കാനാകൂ')); return; }
+    confirmBox(TT('Show your stock to ', 'സ്റ്റോക്ക് കാണിക്കണോ: ') + v.name + '?', TT('They will see the exact count and your minimum level of the items they supply you – no rates, no other items. You can stop it any time.', 'അവർ നിങ്ങൾക്ക് തരുന്ന ഐറ്റങ്ങളുടെ കൃത്യമായ എണ്ണവും മിനിമം അളവും മാത്രം കാണും. റേറ്റും മറ്റ് ഐറ്റങ്ങളും കാണില്ല. എപ്പോൾ വേണമെങ്കിലും നിർത്താം.'), TT('Allow', 'അനുവദിക്കുക'), () => { v.sk = { st: 'on', at: Date.now(), to: v.lc, by: (ACC && ACC.name) || shop.name || '' }; save('v', v); skCards(); if (editSup === v.id) openSupV(v.id); toast(TT('Allowed – the stock is being sent', 'അനുവദിച്ചു – സ്റ്റോക്ക് അയക്കുന്നു')); skPush(); }); };
+  A.skStop = id => { const v = getSup(id); if (!v || !v.sk) return; if (!canDelE()) { toast(TT('Only the owner or an admin can change this', 'ഓണർക്കോ അഡ്മിനോ മാത്രമേ മാറ്റാനാകൂ')); return; }
+    const to = v.sk.to; svl('lc_vq', vqL().filter(y => !(y.sk && y.to === to))); v.sk = { st: 'off', at: Date.now() }; save('v', v); if (to) tellV({ lc: to, name: v.name }, { k: 'sk', on: 0 }, ''); skCards(); if (editSup === v.id) openSupV(v.id); toast(TT(v.name + ' cannot see your stock', v.name + ' ഇനി സ്റ്റോക്ക് കാണില്ല')); };
+  A.skShow = async id => { const v = getSup(id); if (!v) return; const rows = await skRows(v); let m = $('sks-modal'); if (!m) { document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="sks-modal"><div class="sheet"></div></div>'); m = $('sks-modal'); m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }); }
+    m.firstElementChild.innerHTML = `<div class="ttl">📦 ${TT('What ' + esc(v.name) + ' sees', esc(v.name) + ' കാണുന്നത്')}</div><div class="mu">${rows.length} ${TT('items', 'ഐറ്റം')}</div>${rows.slice(0, 300).map(r => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><div style="flex:1">${esc([r[3], r[1], r[2]].filter(Boolean).join(' · '))}<div class="mu">${esc(skName(r[7]))}</div></div><b style="flex:0 0 auto">${esc(r[4])} ${esc(r[5])}${r[6] ? `<div class="mu">min ${esc(r[6])}</div>` : ''}</b></div>`).join('') || `<div class="empty">${TT('None of their items has a stock count here yet.', 'അവരുടെ ഐറ്റങ്ങൾക്ക് ഇവിടെ സ്റ്റോക്ക് എണ്ണം ഇതുവരെ ഇല്ല.')}</div>`}<button class="btn bo bb" style="margin-top:10px" data-a="closeModal" data-i="sks-modal">${TT('Close', 'അടയ്ക്കുക')}</button>`; m.classList.add('open'); };
+  const skAskHtml = v => `<div class="card alert"><div class="h">📦 ${esc(v.name)} ${TT('asks to see your stock', 'നിങ്ങളുടെ സ്റ്റോക്ക് കാണാൻ ചോദിക്കുന്നു')}</div><div class="mu" style="margin:4px 0 8px">${esc([ph10(v.phone), v.sk.to].filter(Boolean).join(' · '))} · ${TT('only the count of the items they supply you', 'അവർ തരുന്ന ഐറ്റങ്ങളുടെ എണ്ണം മാത്രം')}</div>${canDelE() ? `<div class="g2"><button class="btn bo" data-a="skStop" data-i="${esc(v.id)}">${TT('Do not allow', 'വേണ്ട')}</button><button class="btn bp" data-a="skAllow" data-i="${esc(v.id)}">${TT('Allow', 'അനുവദിക്കുക')}</button></div><button class="btn bo bs bb" style="margin-top:6px" data-a="skShow" data-i="${esc(v.id)}">${TT('See what they will see', 'അവർ എന്ത് കാണും എന്ന് നോക്കുക')}</button>` : `<div class="mu">⏳ ${TT('Waiting for the owner or an admin', 'ഓണറോ അഡ്മിനോ അനുവദിക്കണം')}</div>`}</div>`;
+  function skCards() { let b = $('lc-skask'); if (!b) { const h = $('tab-inbox'); if (!h) return; h.insertAdjacentHTML('afterbegin', '<div id="lc-skask"></div>'); b = $('lc-skask'); } b.innerHTML = S.v.filter(v => v.sk && v.sk.st === 'ask').map(skAskHtml).join(''); }
+  { const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); try { skCards(); } catch (e) { } return r; }; }
+  { const _os = openSupV; openSupV = function (id) { const r = _os.apply(this, arguments); try { const v = id && getSup(id); if (v && v.lc && $('sv-orders')) $('sv-orders').insertAdjacentHTML('afterbegin', v.sk && v.sk.st === 'ask' ? skAskHtml(v) : `<div class="card" id="sv-sk"><div class="h">📦 ${TT('Our stock, for them', 'നമ്മുടെ സ്റ്റോക്ക് ഇവർക്ക്')}</div><div class="mu" style="margin:4px 0 8px">${skOn(v) ? TT('ON – they see the exact count of ', 'ഓൺ – കൃത്യമായ എണ്ണം കാണുന്നു: ') + num(v.sk.n) + TT(' items', ' ഐറ്റം') + (v.sk.sent ? ' · ' + esc(new Date(v.sk.sent).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : '') : v.sk && v.sk.st === 'on' ? TT('Stopped: their business code has changed. They must ask again.', 'നിർത്തി: അവരുടെ ബിസിനസ് കോഡ് മാറി. അവർ വീണ്ടും ചോദിക്കണം.') : TT('OFF – they cannot see it. They must ask first; then you allow it here.', 'ഓഫ് – അവർക്ക് കാണാനാകില്ല. അവർ ആദ്യം ചോദിക്കണം, പിന്നെ നിങ്ങൾ അനുവദിക്കണം.')}</div>${skOn(v) ? `<div class="g2"><button class="btn bo bs" data-a="skShow" data-i="${esc(v.id)}">${TT('See it', 'കാണുക')}</button><button class="btn bo bs" style="color:var(--rd)" data-a="skStop" data-i="${esc(v.id)}">${TT('Stop', 'നിർത്തുക')}</button></div>` : ''}</div>`); } catch (e) { } return r; }; }
+  // minimum stock the vendors recommend in the app: shown with the ones from the vendor form (Stock)
+  window.lcSkRecs = () => S.v.filter(v => v.skr && v.skr.i && v.skr.i.length).map(v => ({ id: 'v:' + v.id + ':' + v.skr.at, vid: v.id, vendor: v.name, place: v.place || '', phone: v.phone || '', person: v.person || '', done: v.skr.done, rec: v.skr.i.map(r => ({ i: [r[3], r[1], r[2]].filter(Boolean).join(' '), q: r[5], u: r[4] || '', k: (() => { const o = S.o.filter(x => x.sid === v.id).flatMap(x => x.items).find(x => r[0] && x.vid === r[0] && x.sc); return o ? String(o.sc) : window.lcStrict && SC.length ? window.lcStrict([r[1], r[2], r[3], r[4]]) : ''; })() })) }));
+  window.lcSkRecDone = (vid, set) => { const v = getSup(vid); if (!v || !v.skr) return; v.skr.done = Date.now(); v.skr.set = set; if (v.sk) v.sk.sent = 0; save('v', v); svl('lc_skr_' + v.id, v.skr.at); setTimeout(skPush, 300); };
+  const skMins = () => S.v.forEach(v => { if (v.skr && v.skr.set && ld('lc_skr_' + v.id, 0) !== v.skr.at) { Object.assign(SKL, v.skr.set); svl('so_stock_min', SKL); svl('lc_skr_' + v.id, v.skr.at); } });   // levels set on one phone reach the shop's other phones
+  setTimeout(skMins, 8000); setInterval(skMins, 60000);
   window.lcRetApp = o => { const v = o && getSup(o.sid); if (!canApp(v)) return false; const i = o.items.filter(it => num(it.ret) > 0).map(it => [it.name, it.size || '', it.brand || '', num(it.ret), it.unit || 'Nos', it.vid || '', it.price === '' ? '' : num(it.price), it.gst == null ? '' : it.gst]); if (!i.length) return false;
     const sig = JSON.stringify([i, o.retNote || '']); if (o.retSig === sig) return true; o.retSig = sig; o.retAt = Date.now(); save('o', o); tellV(v, { k: 'ret', no: (o.no || 'PO') + '-R', po: o.no || '', n: o.retNote || '', i }, 'Return is in ' + v.name + '’s app'); return true; };
   async function inboxSend(to, p) {
@@ -7242,6 +7339,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
 (function () {
   let VR = [], open = null;
   const done = () => ld('lc_vrec_done', {});
+  const all = () => VR.concat(window.lcSkRecs ? window.lcSkRecs() : []); window.lcVrecCard = () => card();
   const toks = t => snorm(t).split(/[^a-z0-9.]+/).filter(w => w.length > 1 || /\d/.test(w));
   function cands(t) {
     const w = toks(t); if (!w.length || !SC.length) return [];
@@ -7249,14 +7347,14 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
       .filter(a => a[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 6).map(a => ({ k: String(a[1].id), n: a[1].name + (a[1].brand && !snorm(a[1].name).includes(snorm(a[1].brand)) ? ' · ' + a[1].brand : ''), sc: a[0], max: w.reduce((m, x) => m + (/\d/.test(x) ? 2 : 1), 0) }));
   }
   function card() {
-    const box = $('sk-vrec'); if (!box) return; const D = done(), L = VR.filter(v => (v.rec || []).length);
+    let box = $('sk-vrec'); if (!box) { if (!$('sk-list')) return; $('sk-list').insertAdjacentHTML('beforebegin', '<div class="card" id="sk-vrec" hidden></div>'); box = $('sk-vrec'); } const D = done(), L = all().filter(v => (v.rec || []).length); L.forEach(v => { if (v.done) D[v.id] = v.done; });
     box.hidden = !L.length; if (!L.length) return;
-    box.innerHTML = `<div class="h">📦 Stock suggested by vendors</div><div class="mu">Minimum stock your vendors suggest from what you buy. Set them as low-stock levels: the item then shows under “Low” when it runs down.</div>` +
+    box.innerHTML = `<div class="h">📦 Stock suggested by vendors</div><div class="mu">Minimum stock your vendors recommend. Set them as low-stock levels: the item then shows under “Low” when it runs down.</div>` +
       L.map(v => `<div class="row" style="justify-content:space-between;margin-top:8px"><div><b>${esc(v.vendor || '')}</b> <span class="mu">${esc(v.place || '')} · ${v.rec.length} items</span>${D[v.id] ? ' <span class="mu">✓ set</span>' : ''}</div><button class="btn ${D[v.id] ? 'bo' : 'bp'} bs" style="flex:0 0 auto" data-vr="open" data-i="${esc(v.id)}">${D[v.id] ? 'Open' : 'Check & set'}</button></div>`).join('');
   }
   function sheetOpen(id) {
-    const v = VR.find(x => x.id === id); if (!v) return; open = v;
-    const rows = v.rec.map((r, i) => { const c = cands(r.i), best = c[0] && c[0].sc >= Math.max(2, c[0].max * 0.6) ? c[0].k : '';
+    const v = all().find(x => x.id === id); if (!v) return; open = v;
+    const rows = v.rec.map((r, i) => { const c = cands(r.i); if (r.k && SCX.get(r.k) && !c.some(o => o.k === r.k)) c.unshift({ k: r.k, n: SCX.get(r.k).name, sc: 99, max: 1 }); const best = r.k && SCX.get(r.k) ? r.k : c[0] && c[0].sc >= Math.max(2, c[0].max * 0.6) ? c[0].k : '';
       return `<div class="vr-r" data-n="${i}" style="border-bottom:1px solid #e5e7eb;padding:8px 0"><div><b>${esc(r.i)}</b> <span class="mu">– min ${esc(r.q || '?')} ${esc(r.u || '')}</span></div>
         <div class="row" style="margin-top:4px;gap:6px"><select data-vr="k" style="flex:1;min-width:0"><option value="">– not in my price list –</option>${c.map(o => `<option value="${esc(o.k)}" ${o.k === best ? 'selected' : ''}>${esc(o.n)}</option>`).join('')}</select>
         <input data-vr="q" type="number" inputmode="decimal" min="0" value="${esc(num(r.q) || '')}" style="width:80px;flex:0 0 auto" aria-label="Low-stock level"></div>
@@ -7272,8 +7370,8 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     if (b.dataset.vr === 'open') return sheetOpen(b.dataset.i);
     if (b.dataset.vr === 'close') { const m = $('vr-sheet'); if (m) m.remove(); return; }
     if (b.dataset.vr === 'set' && open) {
-      let n = 0; document.querySelectorAll('#vr-sheet .vr-r').forEach(r => { const k = r.querySelector('[data-vr=k]').value, q = num(r.querySelector('[data-vr=q]').value); if (k && q > 0) { SKL[k] = q; n++; } });
-      svl('so_stock_min', SKL); const D = done(); D[open.id] = Date.now(); svl('lc_vrec_done', D);
+      let n = 0; const setK = {}; document.querySelectorAll('#vr-sheet .vr-r').forEach(r => { const k = r.querySelector('[data-vr=k]').value, q = num(r.querySelector('[data-vr=q]').value); if (k && q > 0) { SKL[k] = q; setK[k] = q; n++; } });
+      svl('so_stock_min', SKL); const D = done(); D[open.id] = Date.now(); svl('lc_vrec_done', D); if (open.vid && window.lcSkRecDone) window.lcSkRecDone(open.vid, setK);
       const m = $('vr-sheet'); if (m) m.remove(); try { renderStock(); } catch (e) { } card(); toast(n + ' low-stock levels set');
     }
   });
@@ -8451,7 +8549,7 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
   function sold(l) {
     const it = fixEnq({ id: 'x', items: [{ name: l[0], size: l[1], brand: l[2], qty: 1, unit: normUnit(l[3]), price: '', gst: '', avail: true, matched: null, note: '' }] }).items[0];
     try { scFill({ items: [it] }, false); } catch (er) { return false; }
-    const r = it.sc && SCX.get(String(it.sc)); if (!r || !(num(r.sell) > 0) || !(num(it.price) > 0)) return false;
+    const r = it.sc && SCX.get(String(it.sc)); if (!r || !(num(r.sell) > 0) || !(num(it.price) > 0)) return false; sold.id = String(it.sc);
     const b = String(l[2] || '').toLowerCase().replace(/[^a-z0-9]/g, ''), rt = (String(r.brand || '') + ' ' + r.name).toLowerCase().replace(/[^a-z0-9]/g, '');
     if (b && !rt.includes(b)) return false;
     if (it.how === 'saved' || (window.lcRuleFor && window.lcRuleFor(it))) return true;   // the shop's own choice or its own rule
@@ -8462,6 +8560,14 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
     const has = t => { const z = stoks(t).filter(isSize); return z.every(x => r.t.has(x)); }, m = String(l[1] || '').match(/^(.*?)\((.*)\)\s*$/);
     return has(l[1] || '') || (!!m && (has(m[1]) || has(m[2])));   // 25mm (3/4"): one of the two is enough
   }
+  function fits(l, r) {
+    const b = String(l[2] || '').toLowerCase().replace(/[^a-z0-9]/g, ''), rt = (String(r.brand || '') + ' ' + r.name).toLowerCase().replace(/[^a-z0-9]/g, ''); if (b && !rt.includes(b)) return false;
+    const nm = ' ' + snorm(r.name + ' ' + (r.brand || '')).replace(/[^a-z]+/g, ' '), w = snorm(l[0]).replace(/[^a-z]+/g, ' ').split(' ').filter(x => (x.length > 2 || /^(ss|gi|ms|dp|sp|tp|fp|fr)$/.test(x)) && !STOP.has(x) && !/^(sqmm|inch|item|nos)$/.test(x));
+    if (!w.every(x => nm.includes(' ' + x.slice(0, 4)) || (x === 'coupler' && nm.includes(' sock')) || (x === 'socket' && nm.includes(' coup')))) return false;
+    const N = t => stoks(String(t || '').replace(/90\s*°|(?:^|\s)90(?=\s*(?:deg|elbow|bend|$))/ig, m => /elbow|bend/i.test(l[0]) ? ' ' : m)).filter(isSize).map(x => x.replace(/^(\d+(?:\.\d+)?)(m|mtr)$/, '$1')), have = new Set([...r.t].filter(isSize).map(x => x.replace(/^(\d+(?:\.\d+)?)(m|mtr)$/, '$1')));
+    return N(l[0] + ' ' + (l[1] || '')).every(x => have.has(x));
+  }
+  window.lcStrict = l => { try { if (sold(l) && fits(l, SCX.get(sold.id))) return sold.id; const c = scRank([l[0], l[1], l[2]].join(' '), 6, l[2]).filter(x => x.s >= 0.4 && fits(l, x.r)); return c.length ? String(c[0].r.id) : ''; } catch (er) { return ''; } };   // also for sharing stock with a vendor: the shop's own item for a vendor's product, or nothing
   async function build(say) {
     const L = (await (await fetch('../catalog/lines.json')).json()).filter(l => !BAD.test(l[0]));
     const G = { E: new Map(), P: new Map(), G: new Map() }; L.forEach(l => { const m = G[kindOf(l[0])], b = baseOf(l[0]); if (!m.has(b)) m.set(b, []); m.get(b).push(l); });
