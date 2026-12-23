@@ -910,6 +910,7 @@ function rHome() {
   if (can('settings') && gstReg() && !biz.gstin) H.push(`<div class="card" style="border-left:5px solid #e0643a;margin-top:10px"><b>GST is added on your bills, but there is no GSTIN</b><div class="mu" style="margin:4px 0 8px">If you are not GST registered or are in the composition scheme, change it in Business details.</div><button class="btn bo" data-a="bizSheet">Business details</button></div>`);
   if (PWA_BTN()) H.push(`<div class="inst">${PWA_BTN()}</div>`);
   if (!S.products.length && can('products')) H.push(`<div class="card"><h3 style="font-size:19px">Set up your products</h3><div class="mu" style="margin:4px 0 10px">Pick what you supply from the electrical, plumbing and hardware catalogue, then add products in a few taps, or fill the Excel template with all your prices.</div><div class="g2"><button class="btn bp" data-a="supply">What I supply</button><button class="btn bo" data-a="xlSheet">Excel template</button></div></div>`);
+  if (S.products.length) H.push('<button class="btn bo" style="width:100%;justify-content:flex-start;margin:0 0 10px" data-a="priceSearch">🔍 Price search</button>');
   const qa = [];
   if (can('orders')) qa.push(['pasteOrder', 'order', 'Paste order']); if (can('invoices')) qa.push(['newDoc', 'inv', 'New invoice', 'invoice']); if (can('quotes')) qa.push(['newDoc', 'quote', 'Quotation', 'quote']); if (can('collect')) qa.push(['newMoney', 'cash', 'Collect', 'in']);
   if (can('notify')) qa.push(['notify', 'bell', 'Notify shops', 'new']); if (can('products')) qa.push(['prodAdd', 'box', 'Add product']); if (can('shops')) qa.push(['shopNew', 'shop', 'Add shop']); qa.push(['tab', 'route', 'Routes', 'shops', 'routes']);
@@ -968,7 +969,7 @@ function rProd() {
   if (PF.q) { const w = norm(PF.q).split(' '); L = L.filter(p => { const h = norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')); return w.every(x => h.includes(x)); }); }
   L.sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name));
   const bl = brandList();
-  $('tab-prod').innerHTML = `<div class="row" style="margin-top:10px"><input type="search" id="p-q" placeholder="Search name, size, brand" value="${esc(PF.q)}" aria-label="Search products"><button class="btn bo" style="flex:none" data-a="brands">Brands</button>${can('stock') ? '<button class="btn bo" style="flex:none" data-a="stockSheet">Stock</button>' : ''}</div>
+  $('tab-prod').innerHTML = `<button class="btn bo" style="width:100%;justify-content:flex-start;margin:10px 0 0" data-a="priceSearch">🔍 Price search</button><div class="row" style="margin-top:10px"><input type="search" id="p-q" placeholder="Search name, size, brand" value="${esc(PF.q)}" aria-label="Search products"><button class="btn bo" style="flex:none" data-a="brands">Brands</button>${can('stock') ? '<button class="btn bo" style="flex:none" data-a="stockSheet">Stock</button>' : ''}</div>
    ${(() => { const cs = [...new Set(S.products.map(p => p.cat).filter(Boolean))].sort(); return cs.length > 1 ? `<select id="p-cat" style="margin-top:8px" aria-label="Category"><option value="">All categories</option>${cs.map(c => `<option${PF.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''; })()}
    <div class="chips" style="margin-top:8px"><button class="${!PF.brand && !PF.low ? 'on' : ''}" data-a="pf" data-i="">All ${S.products.length}</button><button class="${PF.low ? 'on' : ''}" data-a="pf" data-i="!low">Low stock</button>${bl.map(b => `<button class="${PF.brand === b ? 'on' : ''}" data-a="pf" data-i="${esc(b)}">${esc(b)}</button>`).join('')}</div>
    ${L.length ? L.slice(0, 300).map(prodRow).join('') : `<div class="card empty">${S.products.length ? 'Nothing matches.' : 'No products yet. Tap + to add your first product.'}</div>`}`;
@@ -1951,6 +1952,59 @@ function xiRun() {
   XI = null; closeAll(); render(); toast(np + ' products, ' + ns + ' shops, ' + nr + ' shop rates imported');
 }
 
+/* ================= PRICE SEARCH (owner, 23 Dec 2026) =================
+   Type an item, see every price of it. Filter: ASTM / PVC / PPR / CPVC (SWR), and pipe or fittings. One shop can be chosen to see its own rate. */
+const PIPE_K = [['ASTM', 'ASTM pipes & fittings'], ['PVC', 'uPVC pipes & fittings'], ['PPR', 'PPR pipes & fittings'], ['CPVC', 'CPVC pipes & fittings'], ['SWR', 'SWR & drainage']];
+function pipeKind(t) {
+  t = ' ' + String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+  if (/ c ?pvc/.test(t)) return 'CPVC'; if (/ pp ?r /.test(t)) return 'PPR'; if (/ (swr|drainage) /.test(t)) return 'SWR';
+  if (/ astm| sch ?(40|80) /.test(t)) return 'ASTM'; if (/ u? ?pvc/.test(t)) return 'PVC'; return '';
+}
+const prodKind = p => /\b(wire|cable|tape|insulat\w*|flexible)\b/i.test(p.name) ? '' : pipeKind([p.name, p.model, p.size].join(' ')) || pipeKind(p.cat);
+const isPipe = p => /\bpipes?\b|\b(mtr|meter|metre)s?\b/i.test([p.name, p.size].join(' ')) && !/\b(clamp|clip|cutter|bend|elbow|tee|coupler|adapt[eo]r|reducer|cap|plug|union|valve|saddle|hook|holder|trap|cement)\b/i.test(p.name);
+const psN = s => (' ' + String(s || '').toLowerCase().replace(/½/g, ' 1/2').replace(/¼/g, ' 1/4').replace(/¾/g, ' 3/4').replace(/["”″]|\binch(es)?\b/g, ' inch ').replace(/(\d)([a-z])/g, '$1 $2').replace(/[^a-z0-9./]+/g, ' ')).replace(/\s+/g, ' ').trimEnd() + ' ';
+function psNear(a, b) { // one letter wrong, missing or extra
+  if (Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+}
+let PS = { q: '', k: '', t: '', shop: '', n: 60 };
+function psFind() {
+  const w = psN(PS.q).trim().split(' ').filter(Boolean), ph = ' ' + w.join(' ') + ' ', out = [];
+  S.products.forEach(p => {
+    if (p.active === false && !can('products')) return; if (PS.k && prodKind(p) !== PS.k) return; if (PS.t && isPipe(p) !== (PS.t === 'pipe')) return;
+    const h = psN([p.name, p.size, p.brand, p.model, p.cat, p.code].join(' ')), T = h.trim().split(' '), sz = psN(p.size); let sc = 0;
+    for (const x of w) { if (/pvc$|^ppr$/.test(x)) { if (!T.includes(x) && !(x === 'pvc' && T.includes('upvc')) && !(PIPE_K.some(y => y[0] === x.toUpperCase()) && prodKind(p) === x.toUpperCase())) return; } else if (/^\d/.test(x) && x.length < 4) { if (!T.includes(x)) return; } else if (h.includes(' ' + x)) { } else if (h.includes(x)) sc += 1; else if (x.length > 3 && T.some(y => y.length > 3 && psNear(x, y))) sc += 3; else return; }
+    if (w.length && h.includes(ph)) sc -= 2; const d = w.filter(x => /^\d/.test(x)); // "1 inch" puts 1" before 1 1/2"
+    if (d.length && sz.trim().split(' ').filter(x => /^\d/.test(x)).join(' ') === d.join(' ')) sc -= 4; out.push([p, sc]);
+  });
+  return out.sort((a, b) => a[1] - b[1] || a[0].name.localeCompare(b[0].name) || (a[0].brand || '').localeCompare(b[0].brand || '') || a[0].size?.localeCompare(b[0].size || '', undefined, { numeric: true }) || 0).map(x => x[0]);
+}
+function psSheet() {
+  PS.n = 60; if (PS.shop && !get('shops', PS.shop)) PS.shop = ''; const b = sheet('Price search');
+  b.innerHTML = `<input type="search" id="ps-q" placeholder="Item, size, brand or code" aria-label="Search prices" autocomplete="off" value="${esc(PS.q)}">
+   <div class="chips" style="margin-top:8px" id="ps-k"></div>
+   ${S.shops.length ? `<select id="ps-s" aria-label="Rate for a shop"><option value="">Normal rates (all shops)</option>${S.shops.slice().sort((x, y) => x.name.localeCompare(y.name)).map(s => `<option value="${s.id}"${s.id === PS.shop ? ' selected' : ''}>Rate for ${esc(s.name)}</option>`).join('')}</select>` : ''}<div id="ps-l" style="margin-top:8px"></div>`;
+  b.addEventListener('input', ev => { if (ev.target.id !== 'ps-q') return; PS.q = ev.target.value; PS.n = 60; clearTimeout(b._t); b._t = setTimeout(() => psDraw(b), 150); });
+  b.addEventListener('change', ev => { if (ev.target.id === 'ps-s') { PS.shop = ev.target.value; psDraw(b); } });
+  b.addEventListener('click', ev => { const t = ev.target.closest('[data-psk],[data-pst],#ps-more'); if (!t) return; ev.stopPropagation(); if (t.id === 'ps-more') PS.n += 200; else { PS.n = 60; if (t.dataset.psk != null) { PS.k = t.dataset.psk; PS.t = ''; } else PS.t = t.dataset.pst; } psDraw(b); });
+  psDraw(b); if (!PS.q) b.querySelector('#ps-q').focus();
+}
+function psDraw(b) {
+  const c = (at, v, on, l) => `<button type="button" data-${at}="${v}" class="${on ? 'on' : ''}" aria-pressed="${!!on}">${l}</button>`;
+  b.querySelector('#ps-k').innerHTML = c('psk', '', !PS.k, 'All') + PIPE_K.map(x => c('psk', x[0], PS.k === x[0], x[0])).join('');
+  let e = b.querySelector('#ps-t'); if (!e) { e = document.createElement('div'); e.id = 'ps-t'; e.className = 'chips'; b.querySelector('#ps-k').after(e); }
+  e.hidden = !PS.k; e.innerHTML = PS.k ? c('pst', '', !PS.t, 'Pipes & fittings') + c('pst', 'pipe', PS.t === 'pipe', PS.k + ' pipes') + c('pst', 'fit', PS.t === 'fit', PS.k + ' fittings') : '';
+  const bx = b.querySelector('#ps-l'); if (!PS.q.trim() && !PS.k) { bx.innerHTML = `<div class="card empty">${S.products.length ? 'Type an item, or tap a pipe type.' : 'No products yet. Add products or upload a price list first.'}</div>`; return; }
+  const L = psFind(), sh = PS.shop ? get('shops', PS.shop) : null, line = (k, v, big) => `<div style="display:flex;justify-content:space-between;gap:8px"><span class="mu">${esc(k)}</span><b class="${big ? 'amt' : ''}"${big ? ' style="font-size:17px"' : ''}>${rs(v)}</b></div>`;
+  bx.innerHTML = `<div class="mu">${L.length} ${L.length === 1 ? 'item' : 'items'}</div>` + (L.length ? L.slice(0, PS.n).map(p => {
+    const bs = baseRate(p, sh), r = bs.r, g = gstReg() ? num(p.gst) : 0, sc = schemeText(p, sh), R = [];
+    if (r) { R.push(line(sh ? bs.src : 'Normal rate', r, 1)); if (g) R.push(line('With GST ' + g + '%', r2(r * (1 + g / 100)))); } else R.push('<div class="mu red">No rate given yet</div>');
+    if (!sh) levels().forEach(l => { const v = num((p.lv || {})[l.id]); if (v) R.push(line(l.name + ' rate', v)); }); else if (num(p.rate) && num(p.rate) !== r) R.push(line('Normal rate', num(p.rate)));
+    if (num(p.lp)) R.push(line('List price', num(p.lp))); if (num(p.mrp)) R.push(line('MRP', num(p.mrp))); if (can('cost') && num(p.cost)) R.push(line('Buying cost', num(p.cost)));
+    return `<div class="card" style="cursor:pointer" data-a="prodOpen" data-i="${p.id}"><b>${esc(pName(p))}</b><div class="mu">${esc([p.brand, p.code, 'per ' + (p.unit || 'Nos')].filter(Boolean).join(' · '))} · <span class="${low(p) ? 'red' : ''}">Stock ${num(p.stock)}</span></div><div style="margin-top:6px">${R.join('')}</div>${sc.length ? `<div class="mu" style="margin-top:4px">🎁 ${esc(sc.join(' · '))}</div>` : ''}</div>`;
+  }).join('') + (L.length > PS.n ? `<button class="btn bo" style="width:100%" id="ps-more">Show more (${L.length - PS.n})</button>` : '') : `<div class="card empty">Nothing found${PS.k ? ' in ' + PS.k + (PS.t === 'pipe' ? ' pipes' : PS.t ? ' fittings' : '') : ''}.</div>`);
+}
+
 /* ================= PRICE LIST FROM A READABLE PDF (owner, 23 Dec 2026) =================
    Read on the phone from the PDF's own text (pdf.js), no AI. Lines → columns → items; the person checks the list before anything is saved. */
 const PP_ROLES = () => [['', '– leave out –'], ['item name', 'Item name'], ['size', 'Size'], ['item code', 'Item code'], ['unit', 'Unit'], ['list price', 'List price'], ['mrp', 'MRP'], ['normal rate', 'Normal rate (to shops)']].concat(levels().filter(l => l.name.toLowerCase() !== 'normal').map(l => [l.name.toLowerCase() + ' rate', l.name + ' rate']), can('cost') ? [['buying cost', 'Buying cost']] : [], [['hsn', 'HSN'], ['gst %', 'GST %']]);
@@ -2089,7 +2143,7 @@ function ppSheet() {
       const r = await ppRead(f, (p, n) => { const w = b.querySelector('#pp-w'); if (w) w.textContent = 'Reading page ' + p + ' of ' + n + '…'; });
       if (!r.rows.length) { say('No price table was found in this PDF.'); return; }
       const hay = ' ' + norm(f.name + ' ' + r.txt) + ' ', br = S.brands.map(x => x.name).filter(x => norm(x).length > 2 && hay.includes(' ' + norm(x) + ' ')).sort((x, y) => hay.split(' ' + norm(y) + ' ').length - hay.split(' ' + norm(x) + ' ').length)[0] || '';
-      PP = Object.assign(r, { brand: br, unit: 'Nos', file: f.name, off: {}, show: 60, q: '' }); ppDraw(e);
+      const kd = pipeKind(f.name) || pipeKind(r.txt.slice(0, 600)); PP = Object.assign(r, { cat: (PIPE_K.find(x => x[0] === kd) || [])[1] || '', brand: br, unit: 'Nos', file: f.name, off: {}, show: 60, q: '' }); ppDraw(e);
     } catch (x) { console.warn(x); say(x && x.message === 'net' ? 'The PDF reader needs internet the first time.' : x && x.message === 'scan' ? 'This PDF has no readable text – it is a scanned photo. Ask the company for the original PDF or an Excel file.' : x && x.name === 'PasswordException' ? 'This PDF is locked with a password. Save it without the password and try again.' : 'This PDF could not be read.'); }
   });
 }
@@ -2097,6 +2151,7 @@ function ppDraw(e) {
   const R = PP_ROLES();
   e.innerHTML = `<div class="g2" style="margin-top:10px"><div><label for="pp-br">Brand of this list</label><input id="pp-br" list="pp-brl" value="${esc(PP.brand)}" placeholder="e.g. company name"><datalist id="pp-brl">${S.brands.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div>
     <div><label for="pp-un">Unit, when not in the PDF</label><select id="pp-un">${UNITS.map(u => `<option${u === PP.unit ? ' selected' : ''}>${u}</option>`).join('')}</select></div></div>
+   <label for="pp-ct">Kind of items (for the ASTM / PVC / PPR / CPVC filter)</label><input id="pp-ct" list="pp-ctl" value="${esc(PP.cat)}" placeholder="e.g. CPVC pipes & fittings"><datalist id="pp-ctl">${[...new Set(PIPE_K.map(x => x[1]).concat(S.products.map(x => x.cat).filter(Boolean)))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
    <details class="card" ${PP.lay.length < 3 ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">Which column is what?${PP.lay.length > 1 ? ' (' + PP.lay.length + ' kinds of table)' : ''}</summary>${PP.lay.map((L, i) => { const sm = PP.rows.filter(r => r.L === L).slice(0, 40); return `<div style="margin-top:8px${i ? ';border-top:1px solid var(--line);padding-top:8px' : ''}">${PP.lay.length > 1 ? `<div class="mu">Page ${sm[0].pg} · ${L.rows} lines</div>` : ''}${L.roles.map((r, j) => `<div class="row" style="margin-top:6px;align-items:center"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(L.lab[j] || 'Column ' + (j + 1))}</b><br><span class="mu">${esc(((sm.find(x => x.v[j]) || { v: [] }).v[j] || '').slice(0, 40))}</span></span><select data-pp="${i}.${j}" aria-label="${esc(L.lab[j] || 'Column ' + (j + 1))}" style="flex:0 0 52%">${R.map(x => `<option value="${esc(x[0])}"${x[0] === r ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`).join('')}</div>`; }).join('')}</details>
    <input type="search" id="pp-q" placeholder="Search the items read" aria-label="Search the items read" value="${esc(PP.q)}" style="margin-top:8px"><div id="pp-l"></div>`;
   if (!e._on) { e._on = 1;
@@ -2118,11 +2173,11 @@ function ppList(e, again) {
   ppBtn(e);
 }
 function ppSave(e) {
-  const br = e.querySelector('#pp-br').value.trim(); PP.brand = br; ppList(e, 1);
+  const br = e.querySelector('#pp-br').value.trim(); PP.brand = br; ppList(e, 1); const cat = e.querySelector('#pp-ct').value.trim();
   const L = ppOn(); if (!L.length) return; const nw = L.filter(o => !o._p).length;
   XI = { shops: [], rates: [], prod: L.map(o => { const p = o._p ? get('products', o._p) : null, x = { _p: o._p, 'item name': p ? p.name : o['item name'] };
     PP_KEYS(o).forEach(k => { x[k] = o[k]; });
-    if (!p) { x.size = o.size || ''; x.unit = o.unit || PP.unit; } if ((!p || !p.brand) && o.brand) x.brand = o.brand; // a saved product keeps its own name, size and unit
+    if (!p) { x.size = o.size || ''; x.unit = o.unit || PP.unit; } if ((!p || !p.brand) && o.brand) x.brand = o.brand; if (cat && !(p && p.cat)) x.category = cat; // a saved product keeps its own name, size and unit
     [['item code', 'code'], ['hsn', 'hsn']].forEach(([k, f]) => { if (o[k] && !(p && p[f])) x[k] = o[k]; }); if (o['gst %'] && !p) x['gst %'] = o['gst %']; return x; }) };
   PP = null; xiRun(); if (TAB !== 'prod') tab('prod'); toast(nw + ' new items, ' + (L.length - nw) + ' price updates saved');
 }
@@ -2608,7 +2663,7 @@ const A = {
     <div class="card"><b>2 · Fill it in Excel or Google Sheets, then import</b><label class="btn bp" style="width:100%;margin-top:8px" for="xl-file">Choose filled Excel file</label><input type="file" id="xl-file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><div id="xl-pv"></div></div>`;
     b.querySelector('#xl-file').addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return; const pv = b.querySelector('#xl-pv'); pv.innerHTML = '<div class="mu">Reading…</div>'; try { await readXlsx(f); pv.innerHTML = xiSummary() + (can('products') ? '<button class="btn bp" style="width:100%" data-a="xiRun">Import now</button>' : '<div class="mu">You need the products right to import.</div>'); } catch (e) { pv.innerHTML = `<div class="mu red">${e && e.message === 'net' ? 'The Excel reader needs internet the first time.' : 'This file could not be read.'}</div>`; } }); },
   async xlDown() { try { toast('Making the Excel file…'); const blob = await makeTemplate(q('#xl-cat') && q('#xl-cat').checked); await saveBlob('ListOut Vendors template ' + today() + '.xlsx', blob); toast('Excel template saved'); } catch (e) { toast(e && e.message === 'net' ? 'The Excel maker needs internet the first time' : 'The file was not saved'); } },
-  xiRun() { xiRun(); }, pdfPrices() { ppSheet(); },
+  xiRun() { xiRun(); }, pdfPrices() { ppSheet(); }, priceSearch() { closeAll(); psSheet(); },
   async pwaInstall() { if (!BIP) return; BIP.prompt(); try { await BIP.userChoice; } catch (e) { } BIP = null; render(); },
   async deskInstall() { try { const r = await DESK.install.request(); if (r === 'installed') { toast('Installing ListOut Vendors as an app…'); INST = instHTML(await DESK.install.state()); render(); } } catch (e) { toast('Install is not available here'); } },
   async deskOpen() { try { await DESK.install.open(); } catch (e) { } },
