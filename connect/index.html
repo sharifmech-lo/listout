@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-1010">
+<meta name="lo-build" content="20261223-1715">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2705,6 +2705,15 @@ const permsR2 = p => { p = p || []; if (p.includes('r2')) return p; let q = p.sl
   return [...new Set(q)]; };
 const myPerms = () => { const p = permsR2((ACC && ACC.perms) || []); return ACC && ACC.role === 'owner' && OLD_MODS.every(x => p.includes(x)) && !p.includes('costs') && !p.includes('logins') ? ALL_MODS.slice() : p; };   // partners made before v13 keep everything
 const accCan = mod => !ACC || ACC.main || myPerms().includes(mod);
+/* the shop's code in brackets after its name in the header (owner, 23 Dec 2026): a long name is cut short, never the code */
+function hdrCode() {
+  const h = $('h-shop'), c = shop.name ? (ACC && ACC.code) || shop.code || '' : ''; if (!h) return;
+  const el = $('h-code'), nm = shop.name || 'LO Connect';
+  if (!c) { if (el) { h.style.display = ''; h.textContent = nm; } return; }
+  if (el && h.textContent === nm + '(' + c + ')') return;
+  h.style.display = 'flex'; h.innerHTML = `<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(nm)}</span><span id="h-code" class="notranslate" style="flex:none;margin-left:.3em">(${esc(c)})</span>`;
+}
+{ const r0 = renderShop; renderShop = function () { const r = r0.apply(this, arguments); hdrCode(); return r; }; } setInterval(hdrCode, 1500); setTimeout(hdrCode, 0);
 window.LC_ACC = () => ACC; window.LC_CAN = m => accCan(m); window.LC_AUTHMODS = () => authMods();   // for the add-on scripts after the main block (17 Dec 2026; authMods 21 Dec for Lite / Pro)
 /* 📱 Mobile number as the owner's login (17 Dec 2026): an owner can sign up and sign in with a 10-digit mobile number
    instead of an email (kept as 91XXXXXXXXXX@phone.lo-connect.app). Staff keep their usernames; the owner resets theirs.

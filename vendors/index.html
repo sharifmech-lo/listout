@@ -1520,7 +1520,7 @@ function menuSheet() {
   const b = sheet(ME.name + ' · ' + roleName(ME)), items = [];
   if (can('notify')) items.push(['notify', 'Notify shops: new products, offers, order day', 'new']);
   items.push(['notifTog', (localStorage.getItem('lv_notif_off') === '1' ? '🔕 Notifications: off – tap to turn on' : '🔔 Notifications: on – tap to turn off')]); items.push(['demoVid', '▶ Demo video: how ListOut Vendors works (2 min)']); if (CLOUD && ME.role === 'owner') items.push(['lvAds', '📣 Ads: reach shops, electricians and plumbers near you']); items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
-  if (can('products')) items.push(['supply', 'Item catalogue: what I supply']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
+  if (can('products')) items.push(['supply', 'Item catalogue: what I supply'], ['pdfPrices', '📄 Upload PDF price list']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
   if (can('users')) items.push(['users', 'Logins & roles']); if (CLOUD && (ME.role === 'owner' || can('users'))) items.push(['trk', 'Staff tracking: location & shop visits · PRO']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
   if (CLOUD && window.Notification && Notification.permission !== 'granted') items.unshift(['notifOn', 'Turn on notifications: new orders, goods received']);
   if (CLOUD) items.unshift(['showCode', 'Business code: ' + CLOUD.code]); else if (cloudOK() && ME.role === 'owner') items.unshift(['goCloud', 'Put this business online – staff on their own phones']);
@@ -1915,7 +1915,7 @@ async function readXlsx(file) {
   if (!XI.prod.length && wb.SheetNames.length === 1) XI.prod = tab_(get_(wb.SheetNames[0]));
   return XI;
 }
-function findP(o) { const code = o['item code']; if (code) { const p = S.products.find(x => x.code && x.code === code); if (p) return p; } return S.products.find(x => norm(x.name) === norm(o['item name']) && norm(x.size) === norm(o['size']) && norm(x.brand) === norm(o['brand'])); }
+function findP(o) { if (o._p !== undefined) return o._p ? get('products', o._p) : undefined; const code = o['item code']; if (code) { const p = S.products.find(x => x.code && x.code === code); if (p) return p; } return S.products.find(x => norm(x.name) === norm(o['item name']) && norm(x.size) === norm(o['size']) && norm(x.brand) === norm(o['brand'])); }
 function findS(o) { const ph = ph10(o['whatsapp'] || o['shop whatsapp']); return (ph.length === 10 && S.shops.find(s => ph10(s.phone) === ph)) || S.shops.find(s => s.name.toLowerCase() === String(o['shop name'] || '').toLowerCase()); }
 const xFilled = o => ['normal rate', 'mrp', 'list price', 'buying cost', 'supplier price', 'stock'].concat(levels().map(l => l.name.toLowerCase() + ' rate')).some(k => o[k] !== undefined && o[k] !== '');
 function xiSummary() { const skip = XI.prod.filter(o => o['item name'] && !findP(o) && !xFilled(o)).length, np = XI.prod.filter(o => o['item name'] && !findP(o) && xFilled(o)).length, up = XI.prod.filter(o => o['item name'] && findP(o)).length, ns = XI.shops.filter(o => o['shop name'] && !findS(o)).length, us = XI.shops.filter(o => o['shop name'] && findS(o)).length;
@@ -1949,6 +1949,182 @@ function xiRun() {
   });
   XI.rates.forEach(o => { if (!o['special rate']) return; const s = findS(o), p = findP(o); if (!s || !p) return; s.rates = s.rates || {}; s.rates[p.id] = num(o['special rate']); put('shops', s); nr++; });
   XI = null; closeAll(); render(); toast(np + ' products, ' + ns + ' shops, ' + nr + ' shop rates imported');
+}
+
+/* ================= PRICE LIST FROM A READABLE PDF (owner, 23 Dec 2026) =================
+   Read on the phone from the PDF's own text (pdf.js), no AI. Lines → columns → items; the person checks the list before anything is saved. */
+const PP_ROLES = () => [['', '– leave out –'], ['item name', 'Item name'], ['size', 'Size'], ['item code', 'Item code'], ['unit', 'Unit'], ['list price', 'List price'], ['mrp', 'MRP'], ['normal rate', 'Normal rate (to shops)']].concat(levels().filter(l => l.name.toLowerCase() !== 'normal').map(l => [l.name.toLowerCase() + ' rate', l.name + ' rate']), can('cost') ? [['buying cost', 'Buying cost']] : [], [['hsn', 'HSN'], ['gst %', 'GST %']]);
+const PP_TXT = ['', 'item name', 'size', 'item code', 'unit', 'hsn', 'gst %'], ppIsP = r => !PP_TXT.includes(r);
+const ppPrice = t => { const m = String(t || '').trim().match(/^(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:\/-|\/=)?$/i); return m ? parseFloat(m[1].replace(/,/g, '')) : 0; };
+function ppRole(t) {
+  const s = String(t || '').toLowerCase().replace(/[^a-z%]+/g, ' ').trim(); if (!s) return null;
+  if (/\bm ?r ?p\b|maximum retail/.test(s)) return 'mrp';
+  if (/\b(list price|l ?p|list rate|basic price)\b/.test(s)) return 'list price';
+  if (/\b(price|rate|d ?p|d ?l ?p|dealer)\b/.test(s) && !/gst rate|tax rate|rate of (gst|tax)/.test(s)) return 'normal rate';
+  if (/\bhsn|\bsac\b/.test(s)) return 'hsn';
+  if (/\bgst|\btax\b/.test(s)) return 'gst %';
+  if (/^(s|sl|sr|si|serial) ?(no|n|number)?$|^no$/.test(s)) return '';
+  if (/\b(pack|packing|pkg|pkt|carton|box|qty|quantity|moq|bundle|weight|wt)\b/.test(s)) return '';
+  if (/\b(code|cat no|catalogue no|part no|article|sku|ref no|item no|model no)\b/.test(s)) return 'item code';
+  if (/\b(size|sizes|dia|diameter|dimension|sq ?mm|rating)\b/.test(s)) return 'size';
+  if (/\b(unit|units|uom)\b/.test(s)) return 'unit';
+  if (/\b(name|item|items|product|products|description|particulars|material)\b/.test(s)) return 'item name';
+  return null;
+}
+let pjsP = null;
+function pdfReadLib() {
+  const B = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', one = u => new Promise((res, rej) => { const s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = () => rej(new Error('net')); document.head.appendChild(s); });
+  return pjsP || (pjsP = one(B + 'pdf.min.js').then(() => one(B + 'pdf.worker.min.js')).then(() => window.pdfjsLib).catch(e => { pjsP = null; throw e; }));
+}
+// one page: text pieces → lines of cells {a: left, b: right, t}
+function ppLines(items) {
+  const L = [];
+  items.filter(i => i.t.trim()).sort((p, q) => p.y - q.y || p.a - q.a).forEach(i => { const l = L.slice(-4).reverse().find(l => Math.abs(l.y - i.y) < Math.max(2, Math.min(l.h, i.h) * 0.45)); if (l) l.it.push(i); else L.push({ y: i.y, h: i.h, it: [i] }); });
+  return L.map(l => {
+    const C = []; l.it.sort((p, q) => p.a - q.a).forEach(i => { const c = C[C.length - 1], g = c ? i.a - c.b : 0; if (c && g < i.h * 0.5) { c.t += (g > i.h * 0.12 && !/\s$/.test(c.t) ? ' ' : '') + i.t; c.b = Math.max(c.b, i.b); } else C.push({ a: i.a, b: i.b, t: i.t }); });
+    C.forEach(c => { c.t = c.t.replace(/\s+/g, ' ').trim(); }); const c = C.filter(c => c.t);
+    const roles = (l.it.length > c.length ? l.it.map(i => ({ t: i.t })) : c).map(x => x.t.length < 40 && !ppPrice(x.t) ? ppRole(x.t) : null);
+    const head = roles.filter(r => r != null).length >= 2 && roles.some(r => r && ppIsP(r)) && !c.some(x => ppPrice(x.t));
+    return { y: l.y, h: l.h, c, p: l.it, head, data: !head && c.length > 1 && c.some(x => ppPrice(x.t)) };
+  }).filter(l => l.c.length);
+}
+// columns of one table: the empty gutters that (nearly) every item line shares
+function ppCols(D) {
+  const max = Math.ceil(Math.max(...D.map(l => l.c[l.c.length - 1].b))) + 2, n = new Array(max + 1).fill(0), lim = Math.floor(D.length * 0.04), R = [];
+  D.forEach(l => l.c.forEach(c => { for (let x = Math.max(0, Math.floor(c.a)); x <= Math.min(max, Math.ceil(c.b)); x++) n[x]++; }));
+  for (let x = 0, s = -1; x <= max; x++) { if (n[x] > lim) { if (s < 0) s = x; } else if (s >= 0) { R.push({ a: s, b: x - 1 }); s = -1; } }
+  return R;
+}
+const ppAt = (cols, c) => { let best = 0, bv = -1e9; cols.forEach((k, i) => { const v = Math.min(k.b, c.b) - Math.max(k.a, c.a); if (v > bv) { bv = v; best = i; } }); return best; };
+function ppGuess(rows, n) { // no heading row: look at what the columns hold
+  const V = [...Array(n)].map((_, i) => rows.map(r => r.v[i]).filter(Boolean)), sh = (i, f) => V[i].length ? V[i].filter(f).length / V[i].length : 0, R = new Array(n).fill('');
+  for (let i = n - 1; i >= 0; i--) if (sh(i, ppPrice) > 0.7 && !(i === 0 && n > 1)) { R[i] = 'list price'; break; }
+  const T = V.map((v, i) => [i, sh(i, t => /[a-z]{3}/i.test(t)) * v.join('').length]).filter(x => !R[x[0]]).sort((a, b) => b[1] - a[1]); if (T.length && T[0][1] > 0) R[T[0][0]] = 'item name';
+  V.forEach((v, i) => { if (!R[i] && !R.includes('size') && sh(i, t => /\d\s*(mm|sq|inch|"|”|w\b|a\b|x)/i.test(t)) > 0.5) R[i] = 'size'; });
+  return R;
+}
+// all pages → layouts (one per kind of table) and their rows; headings kept as the item name for tables that show only sizes
+function ppTables(pages) {
+  const lay = {}, rows = []; let last = null, title = '';
+  const seen = {}; pages.forEach(P => new Set(P.map(l => l.c.map(c => c.t).join(' '))).forEach(t => { seen[t] = (seen[t] || 0) + 1; }));
+  pages.forEach((P, pg) => {
+    const segs = [{ h: null, L: [] }];
+    P.forEach((l, i) => { if (l.head) { const prev = segs[segs.length - 1]; segs.push({ h: l, hi: i, L: [] }); if (!prev.h && !prev.L.length) segs.shift(); } else segs[segs.length - 1].L.push(l); });
+    segs.forEach(S => {
+      const D = S.L.filter(l => l.data); if (!D.length) { S.L.forEach(l => { if (isHead(l)) title = l.c.map(c => c.t).join(' '); }); return; }
+      const cols = ppCols(D), n = cols.length; let lab = new Array(n).fill(''), roles = null;
+      if (S.h) { S.h.p.forEach((c, j) => { const i = S.h.p.length === n ? j : ppAt(cols, c); lab[i] = (lab[i] + ' ' + c.t).trim(); }); roles = lab.map(t => ppRole(t) || ''); last = { n, lab, roles }; }
+      else if (last && last.n === n) { lab = last.lab; roles = last.roles; }
+      const pitch = D.slice(1).map((l, i) => l.y - D[i].y).sort((a, b) => a - b)[Math.floor((D.length - 1) / 2)] || 0, out = [];
+      D.forEach(l => { const v = new Array(n).fill(''); l.c.forEach(c => { const i = ppAt(cols, c); v[i] = (v[i] + ' ' + c.t).trim(); }); out.push({ v, y: l.y, title, pg: pg + 1 }); });
+      const nc = (roles || []).indexOf('item name'), mid = []; let di = 0;
+      S.L.forEach(l => {
+        if (l.data) { out[di++].title = title; return; }
+        const pv = out[di - 1], nx = out[di], one = l.c.length === 1 && !ppPrice(l.c[0].t), t = one ? l.c[0].t : '', i = one ? ppAt(cols, l.c[0]) : -1;
+        if (one && pv && nx && i === nc && !pv.v[i] && !nx.v[i] && nx.y - pv.y < pitch * 1.3) { mid.push({ y: l.y, t }); return; } // a name printed in the middle of its merged rows
+        const near = pv && (!nx || l.y - pv.y <= nx.y - l.y) ? pv : nx, d = near ? Math.abs(near.y - l.y) : 1e9;
+        if (one && pitch && d < pitch * 0.8 && d < l.h * 1.7) { near.v[i] = (near === pv ? near.v[i] + ' ' + t : t + ' ' + near.v[i]).trim(); return; } // a long name on two lines
+        if (isHead(l)) title = l.c.map(c => c.t).join(' ');
+      });
+      if (nc >= 0 && (mid.length || (out[0] && !out[0].v[nc]))) { // merged cells: each name stands at the middle of its rows
+        const N = mid.concat(out.filter(r => r.v[nc]).map(r => ({ y: r.y, t: r.v[nc] }))).sort((x, y) => x.y - y.y); let k = 0;
+        N.forEach(m => { if (k >= out.length) return; const end = 2 * m.y - out[k].y + (pitch || 10) * 0.4; while (k < out.length && out[k].y <= end) { if (!out[k].v[nc]) { out[k].v[nc] = m.t; out[k].chk = 1; } k++; } });
+      }
+      if (!roles || !roles.some(r => r && ppIsP(r))) roles = ppGuess(out, n);
+      // the same table printed twice or more side by side: Size | MRP | Size | MRP
+      let w = n; for (let k = 1; k <= n / 2; k++) if (n % k === 0 && roles[0] && roles.slice(0, k).some(r => r && ppIsP(r)) && roles.every((r, i) => r === roles[i % k])) { w = k; break; }
+      const key = w + '|' + (lab.some(Boolean) ? lab.slice(0, w).join('|').toLowerCase() : 'x' + roles.slice(0, w).join('|'));
+      const G = lay[key] || (lay[key] = { key, n: w, lab: lab.slice(0, w), roles: once(roles.slice(0, w)), rows: 0 });
+      for (let b = 0; b < n; b += w) out.forEach(r => { const v = r.v.slice(b, b + w); if (v.some(Boolean)) { rows.push({ L: G, v, title: r.title, pg: r.pg, chk: r.chk, b: ppSeg + '.' + b }); G.rows++; } });
+      ppSeg++;
+    });
+  });
+  return { lay: Object.values(lay).sort((a, b) => b.rows - a.rows), rows };
+  function isHead(l) { const t = l.c.map(c => c.t).join(' '); return l.c.length <= 2 && /[a-z]{3}/i.test(t) && t.length < 70 && !(pages.length > 2 && seen[t] > pages.length / 2) && !/^page\b|www\.|@|w\.?e\.?f|effective|subject to|terms|gstin|^note|price list|phone|email|^\*/i.test(t); }
+  function once(R) { const s = {}; return R.map(r => { if (!r || s[r]) return ''; s[r] = 1; return r; }); }
+}
+let ppSeg = 0, PP = null;
+async function ppRead(file, onp) {
+  const lib = await pdfReadLib(), doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise, pages = []; let chars = 0, txt = '';
+  for (let p = 1; p <= doc.numPages; p++) {
+    onp && onp(p, doc.numPages); const pg = await doc.getPage(p), vp = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
+    const it = tc.items.filter(i => i.str && i.str.trim()).map(i => { const m = lib.Util.transform(vp.transform, i.transform), h = Math.hypot(m[2], m[3]) || i.height || 8; return { t: i.str, a: m[4], b: m[4] + i.width, y: m[5], h, up: Math.abs(m[1]) > Math.abs(m[0]) }; }).filter(i => !i.up);
+    it.forEach(i => { chars += i.t.length; }); if (p <= 2) txt += ' ' + it.map(i => i.t).join(' '); pages.push(ppLines(it)); pg.cleanup();
+  }
+  try { doc.destroy(); } catch (e) { }
+  if (chars < 30) throw new Error('scan');
+  return Object.assign(ppTables(pages), { np: pages.length, txt });
+}
+function ppFind(o) { // an item code counts only inside the same brand: two companies can both have a code "101"
+  const same = p => norm(p.brand) === norm(o.brand); let p = o['item code'] && S.products.find(x => x.code && norm(x.code) === norm(o['item code']) && (same(x) || !x.brand || !o.brand));
+  return p || S.products.find(x => norm(x.name) === norm(o['item name']) && norm(x.size) === norm(o.size) && same(x));
+}
+const ppUnit = t => { const k = String(t || '').toLowerCase().replace(/[^a-z]/g, ''); if (!k) return ''; if (/^(pc|pcs|piece|pieces|no|nos|each|ea|unit)$/.test(k)) return 'Nos'; if (/^(m|mt|mtr|mtrs|meter|metre|meters|metres)$/.test(k)) return 'Mtr'; return UNITS.find(u => u.toLowerCase() === k || u.toLowerCase() === k.replace(/(e?s)$/, '')) || String(t).trim(); };
+function ppBuild() {
+  const out = [], seen = {}, brand = PP.brand; PP.lost = 0; let nm = '', at = '';
+  PP.rows.forEach(r => {
+    if (at !== r.b + r.title) { at = r.b + r.title; nm = ''; }
+    const o = { brand }; let ok = false, chk = r.chk ? 'name shared by a few lines' : '';
+    r.L.roles.forEach((k, i) => { const t = r.v[i]; if (!k || !t) return; if (ppIsP(k)) { const n = ppPrice(t); if (n > 0) { o[k] = n; ok = true; } } else if (k === 'gst %') { const m = t.match(/^(\d+(?:\.\d+)?)\s*%?$/); if (m && +m[1] <= 40) o[k] = m[1]; } else o[k] = k === 'unit' ? ppUnit(t) : t; });
+    if (o['item name'] && !/[a-z]{2}/i.test(o['item name'].replace(/\b(mm|cm|mtr|inch|sq|sqmm)\b/ig, ''))) { if (!o.size) o.size = o['item name']; delete o['item name']; }
+    if (o['item name']) nm = o['item name']; else if (nm) { o['item name'] = nm; chk = 'name from the line above'; } else if (r.title) { o['item name'] = r.title; }
+    if (!ok) return; if (!o['item name']) { PP.lost++; return; }
+    const k = [norm(o['item code']), norm(o['item name']), norm(o.size)].join('|'); if (seen[k]) { if (PP_KEYS(o).some(x => seen[k][x] !== o[x])) seen[k].chk = 'printed twice with different prices'; return; }
+    const old = ppFind(o); o._p = old ? old.id : ''; o.chk = chk; o.pg = r.pg; o.k = k; seen[k] = o; out.push(o);
+  });
+  // two lines of the PDF must never land on one saved product
+  const by = {}; out.forEach(o => { if (!o._p) return; if (by[o._p]) { o._p = ''; o.chk = 'same code or name as another line'; } else by[o._p] = 1; });
+  return out;
+}
+const PP_KEYS = o => Object.keys(o).filter(k => ['list price', 'mrp', 'normal rate', 'buying cost'].includes(k) || / rate$/.test(k));
+const ppOld = (p, k) => k === 'list price' ? num(p.lp) : k === 'mrp' ? num(p.mrp) : k === 'normal rate' ? num(p.rate) : k === 'buying cost' ? num(p.cost) : num((p.lv || {})[(levels().find(l => l.name.toLowerCase() + ' rate' === k) || {}).id]);
+function ppSheet() {
+  if (!can('products')) { toast('You need the products right to import'); return; }
+  closeAll(); PP = null; const b = sheet('Price list from PDF');
+  b.innerHTML = `<div class="mu">For a PDF price list with text you can select (readable). A scanned photo saved as PDF cannot be read here. Nothing is saved until you check the items and tap Save.</div>
+   <label class="btn bp" style="width:100%;margin-top:10px" for="pp-file">📄 Choose PDF price list</label><input type="file" id="pp-file" accept="application/pdf,.pdf" hidden><div id="pp-b"></div>`;
+  b.querySelector('#pp-file').addEventListener('change', async ev => {
+    const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; const e = b.querySelector('#pp-b'), say = t => { e.innerHTML = `<div class="card mu red">${t}</div>`; }; PP = null; e.innerHTML = '<div class="mu" id="pp-w" style="margin-top:10px">Reading…</div>';
+    try {
+      const r = await ppRead(f, (p, n) => { const w = b.querySelector('#pp-w'); if (w) w.textContent = 'Reading page ' + p + ' of ' + n + '…'; });
+      if (!r.rows.length) { say('No price table was found in this PDF.'); return; }
+      const hay = ' ' + norm(f.name + ' ' + r.txt) + ' ', br = S.brands.map(x => x.name).filter(x => norm(x).length > 2 && hay.includes(' ' + norm(x) + ' ')).sort((x, y) => hay.split(' ' + norm(y) + ' ').length - hay.split(' ' + norm(x) + ' ').length)[0] || '';
+      PP = Object.assign(r, { brand: br, unit: 'Nos', file: f.name, off: {}, show: 60, q: '' }); ppDraw(e);
+    } catch (x) { console.warn(x); say(x && x.message === 'net' ? 'The PDF reader needs internet the first time.' : x && x.message === 'scan' ? 'This PDF has no readable text – it is a scanned photo. Ask the company for the original PDF or an Excel file.' : x && x.name === 'PasswordException' ? 'This PDF is locked with a password. Save it without the password and try again.' : 'This PDF could not be read.'); }
+  });
+}
+function ppDraw(e) {
+  const R = PP_ROLES();
+  e.innerHTML = `<div class="g2" style="margin-top:10px"><div><label for="pp-br">Brand of this list</label><input id="pp-br" list="pp-brl" value="${esc(PP.brand)}" placeholder="e.g. company name"><datalist id="pp-brl">${S.brands.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div>
+    <div><label for="pp-un">Unit, when not in the PDF</label><select id="pp-un">${UNITS.map(u => `<option${u === PP.unit ? ' selected' : ''}>${u}</option>`).join('')}</select></div></div>
+   <details class="card" ${PP.lay.length < 3 ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">Which column is what?${PP.lay.length > 1 ? ' (' + PP.lay.length + ' kinds of table)' : ''}</summary>${PP.lay.map((L, i) => { const sm = PP.rows.filter(r => r.L === L).slice(0, 40); return `<div style="margin-top:8px${i ? ';border-top:1px solid var(--line);padding-top:8px' : ''}">${PP.lay.length > 1 ? `<div class="mu">Page ${sm[0].pg} · ${L.rows} lines</div>` : ''}${L.roles.map((r, j) => `<div class="row" style="margin-top:6px;align-items:center"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(L.lab[j] || 'Column ' + (j + 1))}</b><br><span class="mu">${esc(((sm.find(x => x.v[j]) || { v: [] }).v[j] || '').slice(0, 40))}</span></span><select data-pp="${i}.${j}" aria-label="${esc(L.lab[j] || 'Column ' + (j + 1))}" style="flex:0 0 52%">${R.map(x => `<option value="${esc(x[0])}"${x[0] === r ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select></div>`).join('')}</div>`; }).join('')}</details>
+   <input type="search" id="pp-q" placeholder="Search the items read" aria-label="Search the items read" value="${esc(PP.q)}" style="margin-top:8px"><div id="pp-l"></div>`;
+  if (!e._on) { e._on = 1;
+    e.addEventListener('change', ev => { const t = ev.target; if (!PP) return; if (t.dataset.pp) { const [i, j] = t.dataset.pp.split('.').map(Number), L = PP.lay[i]; if (t.value) L.roles = L.roles.map(r => r === t.value ? '' : r); L.roles[j] = t.value; e.querySelectorAll('select[data-pp^="' + i + '."]').forEach((s, n) => { s.value = L.roles[n]; }); ppList(e, 1); } else if (t.id === 'pp-br') { PP.brand = t.value.trim(); setTimeout(() => { if (PP) ppList(e, 1); }, 300); } else if (t.id === 'pp-un') PP.unit = t.value; else if (t.dataset.ppk != null) { const o = PP.out[+t.dataset.ppk]; if (t.checked) delete PP.off[o.k]; else PP.off[o.k] = 1; ppBtn(e); } else if (t.id === 'pp-all') { PP.off = {}; if (!t.checked) PP.out.forEach(o => { PP.off[o.k] = 1; }); ppList(e); } });
+    e.addEventListener('input', ev => { if (ev.target.id === 'pp-q' && PP) { PP.q = ev.target.value; PP.show = 60; ppList(e); } });
+    e.addEventListener('click', ev => { const t = ev.target.closest('button'); if (!t || !PP) return; if (t.id === 'pp-more') { PP.show += 200; ppList(e); } else if (t.id === 'pp-save') ppSave(e); });
+  }
+  ppList(e, 1);
+}
+const ppOn = () => PP.out.filter(o => !PP.off[o.k]);
+function ppBtn(e) { const n = ppOn().length, s = e.querySelector('#pp-save'), a = e.querySelector('#pp-all'); if (s) { s.disabled = !n; s.textContent = 'Save ' + n + ' items'; } if (a) a.checked = n === PP.out.length; }
+function ppList(e, again) {
+  if (again) PP.out = ppBuild(); const O = PP.out, bx = e.querySelector('#pp-l'); if (!O.length) { bx.innerHTML = '<div class="card empty">No items with a price. Choose which column is the price, above.</div>'; return; }
+  const f = norm(PP.q), L = O.map((o, i) => [o, i]).filter(x => !f || norm([x[0]['item name'], x[0].size, x[0]['item code']].join(' ')).includes(f)), nw = O.filter(o => !o._p).length, ck = O.filter(o => o.chk).length, lb = Object.fromEntries(PP_ROLES());
+  bx.innerHTML = `<div class="card"><b>${O.length} items read</b> <span class="mu">from ${PP.np} page${PP.np > 1 ? 's' : ''}</span><div class="mu">${nw} new · ${O.length - nw} already in your products (only their prices change)${ck ? ` · <b class="red">${ck} to check</b>` : ''}${PP.lost ? ` · <b class="red">${PP.lost} lines left out: no item name found</b>` : ''}</div>
+    <label class="tick" style="border:0"><input type="checkbox" id="pp-all" checked> All items</label><button class="btn bp" style="width:100%" id="pp-save"></button></div>
+   ${L.sort((x, y) => (y[0].chk ? 1 : 0) - (x[0].chk ? 1 : 0) || x[1] - y[1]).slice(0, PP.show).map(([o, i]) => { const p = o._p ? get('products', o._p) : null; return `<label class="tick"><input type="checkbox" data-ppk="${i}" ${PP.off[o.k] ? '' : 'checked'}><span style="flex:1;min-width:0"><b>${esc(o['item name'])}${o.size ? ' · ' + esc(o.size) : ''}</b><br><span class="mu">${esc([o['item code'], o.unit, p ? 'already saved' : 'new', 'page ' + o.pg].filter(Boolean).join(' · '))}${o.chk ? ` · <b class="red">check: ${esc(o.chk)}</b>` : ''}</span></span><span style="text-align:right">${PP_KEYS(o).map(k => { const w = p ? ppOld(p, k) : 0; return `<span class="mu">${esc((lb[k] || k).replace(' (to shops)', ''))}</span> ${w && w !== o[k] ? `<s class="mu">${rs(w)}</s> ` : ''}<b class="amt">${rs(o[k])}</b>`; }).join('<br>')}</span></label>`; }).join('')}
+   ${L.length > PP.show ? `<button class="btn bo" style="width:100%;margin-top:8px" id="pp-more">Show more (${L.length - PP.show})</button>` : ''}`;
+  ppBtn(e);
+}
+function ppSave(e) {
+  const br = e.querySelector('#pp-br').value.trim(); PP.brand = br; ppList(e, 1);
+  const L = ppOn(); if (!L.length) return; const nw = L.filter(o => !o._p).length;
+  XI = { shops: [], rates: [], prod: L.map(o => { const p = o._p ? get('products', o._p) : null, x = { _p: o._p, 'item name': p ? p.name : o['item name'] };
+    PP_KEYS(o).forEach(k => { x[k] = o[k]; });
+    if (!p) { x.size = o.size || ''; x.unit = o.unit || PP.unit; } if ((!p || !p.brand) && o.brand) x.brand = o.brand; // a saved product keeps its own name, size and unit
+    [['item code', 'code'], ['hsn', 'hsn']].forEach(([k, f]) => { if (o[k] && !(p && p[f])) x[k] = o[k]; }); if (o['gst %'] && !p) x['gst %'] = o['gst %']; return x; }) };
+  PP = null; xiRun(); if (TAB !== 'prod') tab('prod'); toast(nw + ' new items, ' + (L.length - nw) + ' price updates saved');
 }
 
 /* ================= CLOUD ACCOUNTS: Firebase, the same project and rules as LO Connect =================
@@ -2420,7 +2596,7 @@ const A = {
   showCode() { codeSheet(CLOUD.code); },
   supply() { closeAll(); supplySheet(false); },
   supSave() { setTimeout(vdirSync, 300); biz.supply = SUP; Object.keys(SUP).forEach(sid => SUP[sid].forEach(n => { if (!S.brands.find(b => b.name.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); })); putBiz(); closeAll(); render(); const n = Object.keys(SUP).length; toast(n ? n + ' product groups saved' : 'Saved'); if (n && !S.products.length) setTimeout(() => quickSheet(), 300); },
-  prodAdd() { const b = sheet('Add product'); b.innerHTML = `<button class="btn bp" style="width:100%;justify-content:flex-start;margin-top:4px" data-a="prodQuick">From the catalogue – many sizes and brands at once</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="prodNew1">One product, typed in</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="xlSheet">From Excel – with all prices</button>`; },
+  prodAdd() { const b = sheet('Add product'); b.innerHTML = `<button class="btn bp" style="width:100%;justify-content:flex-start;margin-top:4px" data-a="prodQuick">From the catalogue – many sizes and brands at once</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="prodNew1">One product, typed in</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="xlSheet">From Excel – with all prices</button><button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="pdfPrices">📄 From a PDF price list</button>`; },
   prodQuick() { closeAll(); quickSheet(); },
   prodNew1() { closeAll(); A.prodNew(); },
   qbMake() { qbMake(); }, rgSave() { rgSave(); },
@@ -2432,7 +2608,7 @@ const A = {
     <div class="card"><b>2 · Fill it in Excel or Google Sheets, then import</b><label class="btn bp" style="width:100%;margin-top:8px" for="xl-file">Choose filled Excel file</label><input type="file" id="xl-file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><div id="xl-pv"></div></div>`;
     b.querySelector('#xl-file').addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return; const pv = b.querySelector('#xl-pv'); pv.innerHTML = '<div class="mu">Reading…</div>'; try { await readXlsx(f); pv.innerHTML = xiSummary() + (can('products') ? '<button class="btn bp" style="width:100%" data-a="xiRun">Import now</button>' : '<div class="mu">You need the products right to import.</div>'); } catch (e) { pv.innerHTML = `<div class="mu red">${e && e.message === 'net' ? 'The Excel reader needs internet the first time.' : 'This file could not be read.'}</div>`; } }); },
   async xlDown() { try { toast('Making the Excel file…'); const blob = await makeTemplate(q('#xl-cat') && q('#xl-cat').checked); await saveBlob('ListOut Vendors template ' + today() + '.xlsx', blob); toast('Excel template saved'); } catch (e) { toast(e && e.message === 'net' ? 'The Excel maker needs internet the first time' : 'The file was not saved'); } },
-  xiRun() { xiRun(); },
+  xiRun() { xiRun(); }, pdfPrices() { ppSheet(); },
   async pwaInstall() { if (!BIP) return; BIP.prompt(); try { await BIP.userChoice; } catch (e) { } BIP = null; render(); },
   async deskInstall() { try { const r = await DESK.install.request(); if (r === 'installed') { toast('Installing ListOut Vendors as an app…'); INST = instHTML(await DESK.install.state()); render(); } } catch (e) { toast('Install is not available here'); } },
   async deskOpen() { try { await DESK.install.open(); } catch (e) { } },
