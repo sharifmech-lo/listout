@@ -992,7 +992,7 @@ function rShops() {
     if (SF.route) L = L.filter(s => SF.route === '-' ? !s.routeId : s.routeId === SF.route);
     if (SF.q) { const f = SF.q.toLowerCase(); L = L.filter(s => [s.name, s.place, s.person, s.phone].join(' ').toLowerCase().includes(f)); }
     L.sort((a, b) => a.name.localeCompare(b.name));
-    body = `<div class="chips"><button class="${!SF.route ? 'on' : ''}" data-a="sf" data-i="">All ${S.shops.length}</button>${S.routes.map(r => `<button class="${SF.route === r.id ? 'on' : ''}" data-a="sf" data-i="${r.id}">${esc(r.name)}</button>`).join('')}<button class="${SF.route === '-' ? 'on' : ''}" data-a="sf" data-i="-">No route</button></div>` + (L.length ? L.map(shopRow).join('') : `<div class="card empty">${S.shops.length ? 'Nothing matches.' : 'No shops yet. Tap + to add a shop.'}</div>`);
+    body = `<div class="chips"><button class="${!SF.route ? 'on' : ''}" data-a="sf" data-i="">All ${S.shops.length}</button>${S.routes.map(r => `<button class="${SF.route === r.id ? 'on' : ''}" data-a="sf" data-i="${r.id}">${esc(r.name)}</button>`).join('')}<button class="${SF.route === '-' ? 'on' : ''}" data-a="sf" data-i="-">No route</button></div>` + (L.length ? L.map(shopRow).join('') : `<div class="card empty">${S.shops.length ? 'Nothing matches.' : 'No shops yet. Add one with its shop code or QR.'}</div>`);
   }
   $('tab-shops').innerHTML = `<div class="seg" style="margin-top:10px"><button class="${seg === 'shops' ? 'on' : ''}" data-a="seg" data-i="shops" data-s="shops">Shops</button><button class="${seg === 'routes' ? 'on' : ''}" data-a="seg" data-i="shops" data-s="routes">Routes</button></div>
    ${seg === 'shops' ? `<input type="search" id="s-q" placeholder="Search shop, place, phone" value="${esc(SF.q)}" aria-label="Search shops">` : ''}<div style="margin-top:8px">${body}</div>`;
@@ -2334,7 +2334,8 @@ const A = {
   pasteOrder() { closeAll(); orderPasteSheet(); },
   opRead() { try { const tx = retFix(val('op-t')); if (/LC1:/.test(tx)) { const r = readLC(tx); if (r) { closeAll(); render(); if (r.o) retSheet(r.o); else shopView(r.sh); if (r.msg) toast(r.msg); return; } } if (/LQ1:/.test(tx)) { const sh = readLQ(tx); closeAll(); render(); shopView(sh); toast(sh.name + ' asks for your price list – tap Send price list'); return; } if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { toast('No LO Connect order code (LP1) in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.changed ? 'Order ' + r.o.no + ' changed as the shop sent it' : r.late ? 'Changed after the delivery note – see Messages' : r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
   /* shops */
-  shopNew() { shopSheet({ id: uid(), name: '', days: 30 }); },
+  shopNew() { if (CLOUD && FB && typeof lvAddSheet === 'function') lvAddSheet(); else shopSheet({ id: uid(), name: '', days: 30 }); },
+  shopNewForm() { closeAll(); shopSheet({ id: uid(), name: '', days: 30 }); },
   stmShare(id) { const s = get('shops', id); if (!s || !s.lc) return; confirmBox('Share the account statement with ' + s.name + ' (' + s.lc + ')? They see their own bills, receipts, credit notes and balance: ' + rs(shopBal(id)) + '.', () => { s.stm = { st: 'on', to: s.lc, at: Date.now(), df: (s.stm || {}).df || {}, ok: (s.stm || {}).ok || null }; put('shops', s); stmPush(); closeAll(); shopView(s); toast('Shared with ' + s.name); }, 'Share'); },
   stmStop(id) { const s = get('shops', id); if (!s || !s.stm) return; s.stm.st = 'off'; s.stm.sig = ''; put('shops', s); tellShop(s, lcOut('stm', { on: 0 }), 1); closeAll(); shopView(s); toast('Not shared any more'); },
   stmRep(id, el) { const s = get('shops', id), k = el && el.dataset.s, x = s && s.stm && (s.stm.df || {})[k]; if (!x) return; const i = [...document.querySelectorAll('[data-stm]')].filter(y => y.dataset.stm === k).pop(), t = i ? i.value.trim() : ''; if (!t && !el.dataset.ok) { toast('Write the answer'); return; } if (t) x.rep = t.slice(0, 300); x.st = el.dataset.ok ? 'ok' : 'open'; put('shops', s); stmPush(); closeAll(); shopView(s); toast(el.dataset.ok ? 'Cleared – the shop is told' : 'Answer sent'); },
@@ -2908,17 +2909,45 @@ async function lvScanQR() {
 }
 async function lvLinkShop(code) {
   try {
-    const d = await FB.F.getDoc(FB.F.doc(FB.db, 'shops', code)); if (!d.exists() || d.data().kind === 'vendor') { toast('This QR is not an LO Connect shop'); return; }
+    const d = await FB.F.getDoc(FB.F.doc(FB.db, 'shops', code)); if (!d.exists() || d.data().kind === 'vendor') { toast('No LO Connect shop has this code: ' + code); return false; }
     const v = d.data(), ph = ph10(v.phone);
     let sh = S.shops.find(x => x.lc === code) || (ph.length === 10 && S.shops.find(x => ph10(x.phone) === ph));
     const isNew = !sh; if (!sh) sh = { id: uid(), name: v.name || ('Shop ' + code), phone: ph, place: v.place || '', address: v.addr || '', gstin: v.gst || '', days: 30, added: today() };
     sh.lc = code; const l = parseLoc(v.loc || ''); if (l && !sh.lat) { sh.lat = l.lat; sh.lng = l.lng; }
-    put('shops', sh); render(); toast((isNew ? 'Added ' : 'Linked ') + sh.name + ' – price lists and bills now reach its LO Connect');
+    put('shops', sh); try { closeAll(); } catch (e) { } render(); toast((isNew ? 'Added ' : 'Linked ') + sh.name + ' – price lists and bills now reach its LO Connect');
     try { A.shopOpen(sh.id); } catch (e) { }
-  } catch (e) { toast('Could not reach the shop – check the internet'); }
+  } catch (e) { toast('Could not reach the shop – check the internet'); return false; }
 }
 A.lvScanQR = lvScanQR;
-{ const _rs = rShops; rShops = function () { const r = _rs.apply(this, arguments); try { const t = $('tab-shops'); if (t && !t.querySelector('#lv-qr') && CLOUD) t.insertAdjacentHTML('afterbegin', '<button class="btn bo" id="lv-qr" data-a="lvScanQR" style="width:100%;margin-top:10px">📷 Scan a shop\'s ListOut QR – add &amp; connect</button>'); } catch (e) { } return r; }; }
+// adding a shop needs only its shop code or its QR (owner, 23 Dec 2026, 9:58 am); the details come from the shop's own LO Connect
+const lvCodeRow = k => `<div class="row" style="gap:8px;margin-top:10px;align-items:stretch"><input id="lv-code-${k}" data-lvcode="${k}" placeholder="Shop code" aria-label="Shop code" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0;margin:0;text-transform:uppercase;letter-spacing:1px"><button class="btn bp" style="flex:0 0 auto" data-a="lvCodeAdd" data-i="${k}">Add</button><button class="btn bo" style="flex:0 0 auto" data-a="lvScanQR" aria-label="Scan the shop's QR">📷 Scan</button></div>`;
+function lvAddSheet(first) {
+  const b = sheet(first ? 'Connect your shop' : 'Add a shop'); if (first) b.id = 'lv-first';
+  b.innerHTML = `<div class="mu">Type the shop code, or scan the QR on the shop's counter card.${first ? ' Its orders then come straight to this app.' : ''}</div>${lvCodeRow('s')}
+   <div style="margin-top:22px;text-align:center"><button type="button" data-a="${first ? 'back' : 'shopNewForm'}" style="border:0;background:none;color:#64748b;text-decoration:underline;font:inherit;font-size:14px;padding:10px;cursor:pointer">${first ? 'Later' : 'The shop has no LO Connect? Type its details'}</button></div>`;
+}
+// at the start: a vendor with no connected shop is asked for the shop code or the QR – once each time the app opens, and a card on Home until then (owner, 23 Dec 2026, 9:58 am)
+const lvNoShop = () => !!(CLOUD && FB && ME && can('shops') && !S.shops.some(x => x.lc));
+// a shop's QR opened this app (…/vendors/#shop=CODE), or the vendor came through the shop's QR and its form: connected once signed in
+{ const m = location.hash.match(/[#&]shop=([A-Z0-9]{6})\b/i), K = 'lv_pending_shop'; if (m) { try { localStorage.setItem(K, JSON.stringify({ c: m[1].toUpperCase(), at: Date.now() })); } catch (e) { } history.replaceState(null, '', location.pathname + location.search); }
+  let n = 0, busy = false; setInterval(async () => {
+    let x = null; try { x = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { } if (!x || busy) return;
+    if (Date.now() - x.at > 14 * 864e5) { localStorage.removeItem(K); return; }
+    if (!(CLOUD && FB && ME && can('shops')) || stack.length || ++n < 3) return;
+    if (S.shops.some(s => s.lc === x.c)) { localStorage.removeItem(K); return; }
+    busy = true; try { if (await lvLinkShop(x.c) !== false) localStorage.removeItem(K); else { n = -20; } } finally { busy = false; } }, 1500); }
+{ let n = 0, asked = false; setInterval(() => {
+  if (localStorage.getItem('lv_pending_shop') && n < 8) { n++; return; }
+  const o = $('lv-first'); if (!lvNoShop()) { n = 0; if (o && S.shops.some(x => x.lc)) { closeAll(); render(); } return; }
+  if (asked || stack.length || document.hidden || !$('tab-home').offsetParent) return; if (++n < 3) return; asked = true; lvAddSheet(true); }, 1500); }
+{ const _rh = rHome; rHome = function () { const r = _rh.apply(this, arguments); try { if (lvNoShop()) $('tab-home').insertAdjacentHTML('afterbegin', `<div class="card" id="lv-homeconn" style="border:2px solid #f97316;margin-top:10px"><b>🏪 Connect your shop</b><div class="mu">Type the shop code or scan its QR.</div>${lvCodeRow('h')}</div>`); } catch (e) { } return r; }; }
+A.lvCodeAdd = async k => {
+  const el = $('lv-code-' + k); if (!el) return; const t = el.value.trim(), m = t.match(/[#&?]shop=([A-Z0-9]{6})\b/i), code = (m ? m[1] : t.replace(/[\s-]/g, '')).toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) { toast('The shop code has 6 letters / numbers'); el.focus(); return; }
+  if (await lvLinkShop(code) === false) el.focus();
+};
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.lvcode) { e.preventDefault(); A.lvCodeAdd(e.target.dataset.lvcode); } });
+{ const _rs = rShops; rShops = function () { const r = _rs.apply(this, arguments); try { const t = $('tab-shops'); if (t && !t.querySelector('#lv-qr') && CLOUD && can('shops') && SEG.shops !== 'routes') t.insertAdjacentHTML('afterbegin', `<div id="lv-qr">${lvCodeRow('t')}</div>`); } catch (e) { } return r; }; }
 
 /* ListOut Vendors: 📣 Ads – a distributor makes ads for shops, electricians and plumbers (15 Dec 2026), approved by ListOut like LO Connect's */
 let LVADS = [], LVHITS = {};

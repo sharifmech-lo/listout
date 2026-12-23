@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0940">
+<meta name="lo-build" content="20261223-1010">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7499,7 +7499,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
       <div class="c"><div class="top"><div class="lgs">${logo('../icons/icon-192.png', 'ListOut<sup>®</sup>')}${logo('icons/icon-192.png', 'LO Connect<sup>™</sup>')}${logo('../vendors/icons/icon-192.png', 'ListOut Vendors<sup>™</sup>')}</div><div class="k">LISTOUT CONNECTED SHOP</div></div>
       <div class="mid"><div class="sh">${esc(shop.name || '')}</div><div class="pl">${esc([shop.place, shop.phone].filter(Boolean).join(' · '))}</div>
       <div class="qr">${svg(link(), 280)}</div>
-      <div class="s">Scan with your phone camera – send your material list straight to us</div>
+      <div class="s">Electrician · Plumber · Vendor<br>Scan with your phone camera</div>
       <div class="code">SHOP CODE: <b>${esc(shop.code || '')}</b><span>Type it in ListOut if the scan does not work · ListOut-ൽ ഷോപ്പ് ചേർക്കാൻ ഈ കോഡ്</span></div>
       ${waNo() ? `<div class="wa"><div class="wh"><div class="nl"><img src="../icons/icon-192.png" alt=""><i></i></div><div><b>NO LISTOUT APP? WHATSAPP US</b><span>ListOut ആപ്പ് ഇല്ലെങ്കിൽ WhatsApp ചെയ്യാം</span></div></div><div class="wq">${svg(waLink(), 200)}</div><b class="wn">WhatsApp ${esc(waNo())}</b></div>` : ''}</div>
       <div class="ft">ListOut · LO Connect · ListOut Vendors – electricians, shops and distributors, connected</div></div>`;
