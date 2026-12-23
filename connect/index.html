@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-2015">
+<meta name="lo-build" content="20261223-2025">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7187,12 +7187,29 @@ a plus = Aplus`;
 
   // ---------- on a list: mapping help ----------
   const need = it => it.avail && !it.manual && !(it.how === 'rule') && !(it.matched && !it.sc && it.price !== '') && (!(it.sc && SCX.get(String(it.sc))) || it.how === 'check');
+  // the kind of a pipe fitting (owner's photo, 23 Dec 2026: a bush, an SWR 45 and a bend were offered for a "PVC Vent Cowl 2.5 inch"): only the same kind may be offered
+  const FK = { cowl: /\bcow+[ea]?ls?\b|\bcawls?\b|\bvent\s*(cap|cover|pipe\s*cap)?\b/i, cement: /\b(solvent|cement|adhesive)\b/i, valve: /valves?\b|\bnrv\b|\bvlv\b/i, trap: /\btraps?\b|\bnah?ani\b|\bgully\b/i, clamp: /\bclam[pb]s?\b|\bclips?\b|\bsaddles?\b/i, tee: /\btees?\b|\bwye\b/i, bend: /\b(bends?|elbows?)\b|\b(45|87\.5)\b/i, coup: /\bcoup\w*|\bsockets?\b/i, red: /\breduc\w*|\bbush(es)?\b/i, union: /\bunions?\b/i, mta: /\bmta\b|\bmale\b/i, fta: /\bfta\b|\bfemale\b/i, cap: /end\s*cap|\bcaps?\b/i, plug: /\bplugs?\b/i, nip: /\bnipples?\b/i, flange: /\bflanges?\b/i, door: /\bdoor\b/i, pipe: /\bpipes?\b/i }, FK_SURE = ['cowl', 'cement', 'valve', 'trap', 'clamp'];
+  const fkOf = t => { const k = Object.keys(FK).filter(x => FK[x].test(t)); if (k.includes('cowl')) return ['cowl']; return k.length > 1 ? k.filter(x => x !== 'pipe') : k; };
+  const isPl = t => /\b(c?pvc|upvc|ppr|astm|swr)\b/i.test(t);
+  function sameKind(it, r) {
+    const q = low(it.name); if (!isPl(q) && !FK.cowl.test(q)) return true; const a = fkOf(q); if (!a.length) return true;
+    const b = fkOf(low(r.name)); return b.length ? a.some(k => b.includes(k)) : !FK_SURE.includes(a[0]);
+  }
+  // the same kind and size written another way in the price list ("COWEL", "VENT CAP", 75 mm for 2.5") – the word search does not find it
+  const IN_MM = { '1/2': 20, '3/4': 25, 1: 32, '1.25': 40, '1.5': 50, 2: 63, '2.5': 75, 3: 90, 4: 110, 5: 140, 6: 160, 8: 200 };
+  function kindMore(it, have) {
+    const a = isPl(low(it.name)) ? fkOf(low(it.name)).filter(k => FK_SURE.includes(k)) : []; if (!a.length || a[0] === 'cement') return [];
+    const z = stoks(it.size || '').filter(isSize), alt = z.length === 1 ? [z[0], IN_MM[z[0]] && IN_MM[z[0]] + 'mm', IN_MM[z[0]] && String(IN_MM[z[0]])].filter(Boolean) : null, bk = noBrand(it.brand) ? '' : sq(scBrand(it.brand) || brandAlias(it.brand));
+    return SC.filter(r => !have.has(String(r.id)) && String(r.id) !== String(it.sc || '') && fkOf(low(r.name)).some(k => a.includes(k)) && sameGroup(it, r) && (alt ? alt.some(t => r.t.has(t)) : z.every(t => r.t.has(t))))
+      .map(r => ({ r, s: bk && sq(String(r.name) + String(r.brand)).includes(bk) ? 1 : 0 })).sort((x, y) => y.s - x.s).slice(0, 3);
+  }
   function sugFor(it) {
     const q = [it.name, it.size, noBrand(it.brand) ? '' : it.brand].join(' ');
-    let r = scRank(q, 10, it.brand).filter(x => x.s > 0.3 && String(x.r.id) !== String(it.sc || '') && sameGroup(it, x.r));
+    let r = scRank(q, 10, it.brand).filter(x => x.s > 0.3 && String(x.r.id) !== String(it.sc || '') && sameGroup(it, x.r) && sameKind(it, x.r));
+    if (r.length < 3) r = r.concat(kindMore(it, new Set(r.map(x => String(x.r.id)))));
     if (brandMissing(it) || noBrand(it.brand)) {   // ⭐ the same item in the shop's preferred brands comes first
       const nq = [it.name, it.size].join(' '), pf = [];
-      prefBrands(it).forEach(b => { const bk = sq(scBrand(b) || brandAlias(b)), x = scRank(nq, 3, b).find(x => x.s > 0.4 && sameGroup(it, x.r) && sq(String(x.r.name) + String(x.r.brand)).includes(bk)); if (x && !pf.some(y => y.r === x.r)) pf.push({ r: x.r, s: 8, star: 1 }); });
+      prefBrands(it).forEach(b => { const bk = sq(scBrand(b) || brandAlias(b)), x = scRank(nq, 3, b).find(x => x.s > 0.4 && sameGroup(it, x.r) && sameKind(it, x.r) && sq(String(x.r.name) + String(x.r.brand)).includes(bk)); if (x && !pf.some(y => y.r === x.r)) pf.push({ r: x.r, s: 8, star: 1 }); });
       r = pf.concat(r.filter(x => !pf.some(y => y.r === x.r)));
     }
     if (it.aiAlt && SCX.get(String(it.aiAlt))) r = [{ r: SCX.get(String(it.aiAlt)), s: 9, ai: 1 }].concat(r.filter(x => String(x.r.id) !== String(it.aiAlt)));
@@ -7207,7 +7224,7 @@ a plus = Aplus`;
     const out = [], seen = new Set(), d = defaultFor(it);
     const add = (b, tag) => { const k = sq(b); if (!k || seen.has(k) || sq(brandAlias(it.brand)) === k) return; seen.add(k); out.push({ b: tag ? b : niceB(b), tag }); };
     prefBrands(it).forEach(b => add(b, 'pref'));
-    scRank([it.name, it.size].join(' '), 40, '').forEach(x => { if (x.s < 0.3 || !sameGroup(it, x.r)) return; const b = String(x.r.brand || '').trim(); if (b && !/^(local|gen|general|others?|na|-|none|copper)$/i.test(b)) add(b); });
+    scRank([it.name, it.size].join(' '), 40, '').forEach(x => { if (x.s < 0.3 || !sameGroup(it, x.r) || !sameKind(it, x.r)) return; const b = String(x.r.brand || '').trim(); if (b && !/^(local|gen|general|others?|na|-|none|copper)$/i.test(b)) add(b); });
     return out.slice(0, Math.max(6, out.filter(x => x.tag).length));
   }
   let fixOpen = false, bulk = null, aiBusy = false;
