@@ -231,7 +231,9 @@ function news(alert) {
 }
 async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
-  const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => Object.values(D.adm || {})), all('ads').catch(() => []), all('adhit').catch(() => [])]);
+  // bill / invoice files (23 Dec 2026) sit in adm as f_… pieces: read everything else, not the files
+  const admNoFiles = async () => { const c = F.collection(db, 'adm'), q = w => F.getDocs(F.query(c, F.where(F.documentId(), w[0], w[1]))); const [a, b] = await Promise.all([q(['<', 'f_']), q(['>=', 'f`'])]); return [...a.docs, ...b.docs].map(d => Object.assign({ id: d.id }, d.data())); };
+  const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), admNoFiles().catch(() => Object.values(D.adm || {})), all('ads').catch(() => []), all('adhit').catch(() => [])]);
   // LO Connect Lite / Pro (21 Dec 2026): lcPro/{code} = { on, since, by } – only the admin writes it
   // 🎟 line credits (21 Dec 2026): lcUse = one doc per list charged (auto lines n, hand lines free), lcCredit = lines received per shop
   try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(() => []), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
@@ -899,6 +901,8 @@ function tmView() {
 // ---- 💰 Money (owner, 23 Dec 2026, 1:34 pm): expenses of ListOut and of PROWAYZ, kept apart, and the investments received (ListOut only).
 // Kept in adm (admin only, rule already live): kind 'exp' { co, date, amt, what, purpose, to, by, mode, ref, note }, 'investor' { name, phone, place, agreed, date, st, terms, note },
 // 'invpay' { inv, date, amt, mode, ref, note }. Removing one only marks it gone.
+// Bills / invoices (owner, 23 Dec 2026, 3:23 pm): exp.files = [{ fid, name, type, size, n }]; each file is kept in adm as n pieces f_<fid>_<i> { kind: 'fpart', exp, i, d (base64) }.
+// Photos are made smaller (1600 px JPEG) first; a PDF may be up to 4 MB. The pieces are read only when a bill is opened.
 let MOS = 'listout', MOM = '', MOP = '';
 const MOCO = { listout: 'ListOut', prowayz: 'PROWAYZ' };
 const MOPUR = ['Software & AI tools', 'Domain & hosting', 'Play Store / App Store', 'Marketing & ads', 'Printing', 'Salary & wages', 'Travel & fuel', 'Food', 'Phone & internet', 'Office rent', 'Electricity', 'Equipment', 'Legal, CA & registration', 'Bank charges', 'Other'];
@@ -928,7 +932,7 @@ function exView(co) {
    ${A0.length ? `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><select id="mo-m" style="flex:1;min-width:130px" aria-label="Month"><option value="">All months</option>${ms1.map(m => `<option value="${m}"${m === MOM ? ' selected' : ''}>${moMon(m)}</option>`).join('')}</select><select id="mo-p" style="flex:1;min-width:130px" aria-label="Purpose"><option value="">All purposes</option>${moOpt(pu, MOP)}</select></div>
    <div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search expense, person, note" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="exCsv">⬇ CSV</button></div>` : ''}
    ${Object.keys(by).length > 1 ? `<div class="card"><b>By purpose</b>${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="row" style="justify-content:space-between;margin-top:4px"><span>${esc(k)}</span><b>${rs(n)}</b></div>`).join('')}</div>` : ''}
-   ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Expense</th><th>Date</th><th>Purpose</th><th>Paid to</th><th>Paid by</th><th>Amount</th></tr></thead><tbody>${L.map(x => `<tr class="cl" data-a="exOpen" data-i="${esc(x.id)}"><td><b>${esc(x.what)}</b>${x.note ? `<div class="mu">${esc(x.note)}</div>` : ''}</td><td data-l="Date">${moD(x.date)}</td><td data-l="Purpose">${esc(x.purpose || '')}</td><td data-l="Paid to">${esc(x.to || '–')}</td><td data-l="Paid by">${esc([x.by, x.mode].filter(Boolean).join(' · ') || '–')}</td><td data-l="Amount"><b>${rs(x.amt)}</b></td></tr>`).join('')}</tbody></table></div>`
+   ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Expense</th><th>Date</th><th>Purpose</th><th>Paid to</th><th>Paid by</th><th>Amount</th></tr></thead><tbody>${L.map(x => `<tr class="cl" data-a="exOpen" data-i="${esc(x.id)}"><td><b>${esc(x.what)}</b>${(x.files || []).length ? ` <span title="Bill attached">📎${x.files.length > 1 ? x.files.length : ''}</span>` : ''}${x.note ? `<div class="mu">${esc(x.note)}</div>` : ''}</td><td data-l="Date">${moD(x.date)}</td><td data-l="Purpose">${esc(x.purpose || '')}</td><td data-l="Paid to">${esc(x.to || '–')}</td><td data-l="Paid by">${esc([x.by, x.mode].filter(Boolean).join(' · ') || '–')}</td><td data-l="Amount"><b>${rs(x.amt)}</b></td></tr>`).join('')}</tbody></table></div>`
      : `<div class="card mu">${A0.length ? 'Nothing matches.' : 'No ' + MOCO[co] + ' expenses yet.'}</div>`}`;
 }
 function ivView() {
@@ -940,6 +944,71 @@ function ivView() {
    ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Investor</th><th>Status</th><th>Agreed</th><th>Received</th><th>Balance</th><th>Last payment</th></tr></thead><tbody>${L.map(x => { const P = ivPays(x.id), g = moSum(P), st = IVST[ivSt(x)]; return `<tr class="cl" data-a="ivShow" data-i="${esc(x.id)}"><td><b>${esc(x.name)}</b><div class="mu">${esc([x.phone, x.place].filter(Boolean).join(' · '))}</div></td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Agreed">${rs(x.agreed)}</td><td data-l="Received"><b class="grn">${rs(g)}</b></td><td data-l="Balance">${ivSt(x) === 'out' ? '–' : rs(Math.max(0, (+x.agreed || 0) - g))}</td><td data-l="Last payment">${P[0] ? moD(P[0].date) : '–'}</td></tr>`; }).join('')}</tbody></table></div>`
      : `<div class="card mu">${I.length ? 'Nothing matches.' : 'No investors yet.'}</div>`}`;
 }
+// ---- 📎 bill / invoice files for expenses (23 Dec 2026)
+const EXF_PART = 700000, EXF_PDF = 4 * 1024 * 1024;
+const exKb = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const exB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+async function exShrink(file) {   // a photo: at most 1600 px on the long side, JPEG, under about 900 KB
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Could not read this photo')); i.src = url; });
+    let side = 1600, q = 0.8, out = null;
+    for (let t = 0; t < 6; t++) {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      out = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q));
+      if (out && out.size <= 900 * 1024) break; side = Math.round(side * 0.8); q = Math.max(0.55, q - 0.08);
+    }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+function exFilesDraw(m) {
+  const box = m.querySelector('#ex-files'); if (!box) return; const L = m._files || [];
+  box.innerHTML = L.length ? L.map((f, i) => `<div class="row" style="align-items:center;gap:8px;margin-top:6px;padding:8px;border:1px solid #e2e8f0;border-radius:10px">
+    <span style="font-size:20px">${/pdf/.test(f.type) ? '📄' : '🖼️'}</span><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</div><div class="mu">${exKb(f.size)}${f.data ? ' · new – saved when you tap Save' : ''}</div></div>
+    <button class="btn bo" type="button" data-xf="see" data-n="${i}">Open</button><button class="btn bo" type="button" data-xf="del" data-n="${i}" aria-label="Remove ${esc(f.name)}">✕</button></div>`).join('')
+    : '<div class="mu" style="margin-top:4px">No bill attached.</div>';
+}
+async function exFilesAdd(m, files) {
+  for (const file of files) {
+    try {
+      const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name), img = /^image\//.test(file.type);
+      if (!pdf && !img) { toast(file.name + ': only a photo or a PDF'); continue; }
+      if (pdf && file.size > EXF_PDF) { toast(file.name + ' is ' + exKb(file.size) + ' – a PDF can be at most 4 MB'); continue; }
+      const blob = pdf ? file : await exShrink(file); if (!blob) { toast('Could not read ' + file.name); continue; }
+      const name = pdf ? file.name : file.name.replace(/\.[^.]+$/, '') + '.jpg';
+      m._files.push({ fid: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: name.slice(0, 100), type: pdf ? 'application/pdf' : 'image/jpeg', size: blob.size, data: await exB64(blob) });
+    } catch (e) { toast((file.name || 'File') + ': ' + (e.message || e)); }
+  }
+  exFilesDraw(m);
+}
+async function exFilesPut(exp, L) {   // new files go up in pieces; returns the list kept on the expense
+  for (const f of L) if (f.data) {
+    const n = Math.ceil(f.data.length / EXF_PART) || 1;
+    for (let i = 0; i < n; i++) await F.setDoc(F.doc(db, 'adm', 'f_' + f.fid + '_' + i), { kind: 'fpart', exp, i, n, d: f.data.slice(i * EXF_PART, (i + 1) * EXF_PART), at: F.serverTimestamp() });
+    f.n = n; delete f.data;
+  }
+  return L.map(({ fid, name, type, size, n }) => ({ fid, name, type, size, n }));
+}
+function exFilesDrop(L) { (L || []).forEach(f => { for (let i = 0; i < (f.n || 0); i++) F.deleteDoc(F.doc(db, 'adm', 'f_' + f.fid + '_' + i)).catch(() => {}); }); }
+async function exFileBlob(f) {
+  if (f.data) return new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], { type: f.type });
+  const parts = await Promise.all(Array.from({ length: f.n || 1 }, (_, i) => F.getDoc(F.doc(db, 'adm', 'f_' + f.fid + '_' + i))));
+  if (parts.some(p => !p.exists())) throw new Error('part of this bill is missing');
+  return new Blob([Uint8Array.from(atob(parts.map(p => p.data().d).join('')), c => c.charCodeAt(0))], { type: f.type });
+}
+async function exFileSee(f) {
+  if (!f.data && !navigator.onLine) return toast('No internet – cannot open the bill');
+  toast('Opening ' + f.name + '…'); let b; try { b = await exFileBlob(f); } catch (e) { return toast('Could not open: ' + (e.message || e)); }
+  const url = URL.createObjectURL(b);
+  sheet(f.name, `${/pdf/.test(f.type) ? `<iframe src="${url}" title="${esc(f.name)}" style="width:100%;height:65vh;border:1px solid #e2e8f0;border-radius:10px"></iframe>` : `<img src="${url}" alt="${esc(f.name)}" style="width:100%;border-radius:10px;border:1px solid #e2e8f0">`}
+    <div class="row" style="gap:8px;margin-top:10px"><a class="btn bp" style="flex:1;text-align:center" href="${url}" download="${esc(f.name)}">⬇ Download</a><a class="btn bo" style="flex:1;text-align:center" href="${url}" target="_blank" rel="noopener">Open in new tab</a></div>`);
+}
+document.addEventListener('change', ev => { const t = ev.target; if (t.id !== 'ex-file') return; const m = t.closest('.modal'); if (m && m._files && t.files.length) exFilesAdd(m, [...t.files]).finally(() => { t.value = ''; }); });
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-xf]'); if (!b) return; const m = b.closest('.modal'), f = m && m._files && m._files[+b.dataset.n]; if (!f) return; ev.preventDefault(); ev.stopPropagation();
+  if (b.dataset.xf === 'see') exFileSee(f);
+  else if (confirm('Remove ' + f.name + ' from this expense?')) { m._files.splice(+b.dataset.n, 1); if (!f.data) m._drop.push(f); exFilesDraw(m); } }, true);
 const moId = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 async function moSave(id, o, el) {
   if (!navigator.onLine) { toast('No internet – not saved'); return false; } if (el) el.disabled = true;
@@ -958,15 +1027,23 @@ Object.assign(A, {
       <label for="ex-pur">Purpose</label><select id="ex-pur"><option value="">Choose</option>${moOpt(pu, x.purpose)}</select>
       <div class="g2"><div><label for="ex-to">Paid to</label><input id="ex-to" value="${esc(x.to || '')}" placeholder="Shop / person"></div><div><label for="ex-by">Paid by</label><input id="ex-by" list="ex-byl" value="${esc(x.by || '')}" placeholder="Who paid"><datalist id="ex-byl">${seen('by')}</datalist></div></div>
       <div class="g2"><div><label for="ex-mode">How</label><select id="ex-mode">${moOpt(MOMODE, x.mode)}</select></div><div><label for="ex-ref">Bill / UPI no.</label><input id="ex-ref" value="${esc(x.ref || '')}"></div></div>
+      <label>Bill / invoice <span class="mu">(photo or PDF)</span></label><div id="ex-files"></div>
+      <label class="btn bo" style="width:100%;margin-top:6px;text-align:center;cursor:pointer">📎 Attach bill – photo or PDF<input type="file" id="ex-file" accept="image/*,application/pdf" multiple hidden></label>
       <label for="ex-note">Note</label><textarea id="ex-note" rows="2">${esc(x.note || '')}</textarea>
       ${id ? `<label for="ex-co">Kept under</label><select id="ex-co">${Object.keys(MOCO).map(k => `<option value="${k}"${k === x.co ? ' selected' : ''}>${MOCO[k]}</option>`).join('')}</select>` : ''}
       <button class="btn bp" style="width:100%;margin-top:12px" data-a="exSave" data-i="${esc(id || '')}">Save</button>
       ${id ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="moDel" data-i="${esc(id)}">Delete</button>` : ''}`);
+    const m = moTop(); m._files = (x.files || []).map(f => Object.assign({}, f)); m._drop = []; exFilesDraw(m);
   },
   async exSave(id, el) {
     const m = moTop(), o = { kind: 'exp', co: (id && val(m, 'ex-co')) || MOS, amt: moAmt(val(m, 'ex-amt')), date: val(m, 'ex-date'), what: val(m, 'ex-what'), purpose: val(m, 'ex-pur'), to: val(m, 'ex-to'), by: val(m, 'ex-by'), mode: val(m, 'ex-mode'), ref: val(m, 'ex-ref'), note: val(m, 'ex-note') };
     if (!(o.amt > 0)) return toast('Type the amount'); if (!o.date) return toast('Pick the date'); if (!o.what) return toast('Write what it was for'); if (!o.purpose) return toast('Choose the purpose');
-    if (!id) o.made = Date.now(); if (await moSave(id || moId('ex'), o, el)) { m.remove(); draw(); toast('Saved in ' + MOCO[o.co]); }
+    if (!id) o.made = Date.now(); const k = id || moId('ex');
+    if ((m._files || []).some(f => f.data) || (m._drop || []).length) { if (!navigator.onLine) return toast('No internet – not saved'); if (el) { el.disabled = true; el.textContent = 'Saving bill…'; }
+      try { o.files = await exFilesPut(k, m._files); } catch (e) { if (el) { el.disabled = false; el.textContent = 'Save'; } return toast('Bill not saved: ' + (e.code || e.message)); } }
+    else o.files = (m._files || []).map(({ fid, name, type, size, n }) => ({ fid, name, type, size, n }));
+    if (await moSave(k, o, el)) { exFilesDrop(m._drop); m.remove(); draw(); toast('Saved in ' + MOCO[o.co]); }
+    else if (el) el.textContent = 'Save';
   },
   ivOpen(id) {
     const x = (id && D.adm[id]) || { date: today(), st: 'agreed' };
@@ -1005,7 +1082,7 @@ Object.assign(A, {
     if (await moSave(id || moId('ip'), o, el)) { while (moTop()) moTop().remove(); draw(); A.ivShow(inv); toast('Saved'); }
   },
   async moDel(id) { const x = D.adm[id]; if (!x || !confirm('Delete this ' + ({ exp: 'expense', investor: 'investor', invpay: 'payment' })[x.kind] + '?')) return; if (await moSave(id, { gone: true })) { while (moTop()) moTop().remove(); draw(); if (x.kind === 'invpay') A.ivShow(x.inv); toast('Deleted'); } },
-  exCsv() { moCsv(MOCO[MOS] + ' expenses', [['Date', 'What for', 'Purpose', 'Paid to', 'Paid by', 'How', 'Bill / UPI no.', 'Note', 'Amount']].concat(exFilt(MOS).map(x => [x.date, x.what, x.purpose, x.to, x.by, x.mode, x.ref, x.note, x.amt]))); },
+  exCsv() { moCsv(MOCO[MOS] + ' expenses', [['Date', 'What for', 'Purpose', 'Paid to', 'Paid by', 'How', 'Bill / UPI no.', 'Note', 'Amount', 'Bills attached']].concat(exFilt(MOS).map(x => [x.date, x.what, x.purpose, x.to, x.by, x.mode, x.ref, x.note, x.amt, (x.files || []).length]))); },
   ivCsv() { const I = moAll('investor'), R = [['Investor', 'Phone', 'Place', 'Status', 'Agreed', 'Received', 'Balance', 'Payment date', 'Payment', 'How', 'Reference', 'Share / terms', 'Note']]; I.forEach(x => { const P = ivPays(x.id), g = moSum(P); R.push([x.name, x.phone, x.place, IVST[ivSt(x)][0], x.agreed, g, ivSt(x) === 'out' ? '' : Math.max(0, (+x.agreed || 0) - g), '', '', '', '', x.terms, x.note]); P.forEach(p => R.push([x.name, '', '', '', '', '', '', p.date, p.amt, p.mode, p.ref, '', p.note])); }); moCsv('ListOut investors', R); }
 });
 // ---- Codes
