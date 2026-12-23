@@ -18106,7 +18106,14 @@ header.no-print{background:#16213d!important;border-bottom:3px solid #f97316!imp
    ListOut's own search index -> confirm sheet -> Add all. Free for now, with a daily limit per user (set in the Worker).
    Hidden until the Worker address is set: LX_VOICE_URL below, or localStorage lo_voice_url for testing. */
 const LX_VOICE_URL = 'https://listout-voice.sharifmech.workers.dev';
+/* Quick voice (24 Dec 2026, owner: less delay): only the sound is sent (small file, no catalogue); the app reads the text itself and shows
+   the sure items at once; the AI is asked only about the doubtful ones, while the list is already on the screen.
+   Off for everybody until the owner's OK: open the app once with ?voice=fast (or ?voice=old to time the old way; ?voice=off ends the test). */
+const LX_VOICE_FAST = false;
 (function lxVoiceList() {
+ try { const m = /[?&]voice=(fast|old|off)\b/.exec(location.search); if (m) m[1] === 'off' ? localStorage.removeItem('lo_voice_mode') : localStorage.setItem('lo_voice_mode', m[1]); } catch (e) { }
+ const mode = () => { try { return localStorage.getItem('lo_voice_mode') || ''; } catch (e) { return ''; } }, fast = () => mode() ? mode() === 'fast' : LX_VOICE_FAST;
+ let SECS = '';   // shown only in the test
  const url = () => { let u = ''; try { u = localStorage.getItem('lo_voice_url') || ''; } catch (e) { } return (u || LX_VOICE_URL).replace(/\/+$/, ''); };
  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
  let IDX = null, CAT = '', KEYS = '[]';
@@ -18160,9 +18167,10 @@ const LX_VOICE_URL = 'https://listout-voice.sharifmech.workers.dev';
   if (!url()) return;
   if (!navigator.mediaDevices || !window.MediaRecorder) { toast('This phone cannot record here. Please update the browser.'); return; }
   catalogue();
+  const F = fast(); if (F) { token().catch(() => { }); if (!document.getElementById('lx-vl-pre')) { const l = document.createElement('link'); l.id = 'lx-vl-pre'; l.rel = 'preconnect'; l.href = url(); l.crossOrigin = 'anonymous'; document.head.appendChild(l); } }   // sign-in and connection made ready while speaking
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { toast('Allow the microphone to speak your list'); return; }
   const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
-  const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined), chunks = [], t0 = Date.now();
+  const mr = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, F ? { audioBitsPerSecond: 32000 } : {})), chunks = [], t0 = Date.now();
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const w = document.createElement('div'); w.id = 'lx-vl-rec'; w.className = 'modal-backdrop open'; w.style.zIndex = '9500';
   w.innerHTML = `<div class="lx-vl-recbox"><div class="lx-vl-dot"></div><div style="font-weight:900;font-size:18px">Listening…</div>
@@ -18176,16 +18184,16 @@ const LX_VOICE_URL = 'https://listout-voice.sharifmech.workers.dev';
   const stop = ok => { cancelled = !ok; clearInterval(tick); try { mr.state !== 'inactive' && mr.stop(); } catch (e) { } stream.getTracks().forEach(t => t.stop()); };
   w.addEventListener('click', e => { if (e.target.dataset.x) { stop(false); w.remove(); } if (e.target.dataset.s) stop(true); });
   mr.onstop = async () => {
-   if (cancelled) return;
+   if (cancelled) return; const t1 = Date.now();
    const dur = Math.max(1, Math.round((Date.now() - t0) / 1000)), type = (mr.mimeType || mime || 'audio/webm').split(';')[0].trim().toLowerCase();
    const blob = new Blob(chunks, { type });
    w.querySelector('.lx-vl-recbox').innerHTML = '<div class="lx-vl-spin"></div><div style="font-weight:900;font-size:17px;margin-top:10px">Making your list…</div><div style="color:#64748b;font-size:13px">checking every item with ListOut</div>';
    if (dur < 1 || blob.size < 500) { w.remove(); toast('Nothing heard. Hold the phone closer and try again.'); return; }
    const fd = new FormData();
    fd.append('file', blob, 'voice.' + (/mp4|aac/.test(type) ? 'm4a' : 'webm'));
-   fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'listout'); fd.append('cat', CAT); fd.append('keyterms', KEYS);
+   fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'listout'); if (!F) fd.append('cat', CAT); fd.append('keyterms', KEYS);
    try { let j; try { j = await call('/voice', fd, true); } catch (e) { if (!/AI service/i.test(e.message || '')) throw e; fd.delete('cat'); j = await call('/voice', fd, true); }   // heard, but the list maker was down: ListOut reads the words itself
-    w.remove(); show(j, more); }
+    w.remove(); SECS = mode() ? ((Date.now() - t1) / 1000).toFixed(1) + ' s' : ''; F ? showFast(j, more) : show(j, more); }
    catch (e) { w.remove(); fail(e, more); }
   };
   mr.start(500); REC = mr;
@@ -18212,6 +18220,27 @@ const LX_VOICE_URL = 'https://listout-voice.sharifmech.workers.dev';
   let n = 0; r.rows.forEach(x => { if (LOV.need(x)) { autoBrand(x); ROWS.push(x); } else { commit(x); n++; } }); MISS = MISS.concat(r.miss || []);
   if (n) saveCart(); draw(); return r.rows.length;
  }
+ // ---------- quick voice ----------
+ let PEND = [], RUN = 0;
+ function put(rows) { let n = 0; rows.forEach(x => { if (LOV.need(x)) { autoBrand(x); ROWS.push(x); } else { commit(x); n++; } }); if (n) saveCart(); return n; }
+ function showFast(j, more) {
+  if (!more) { ROWS = []; MISS = []; TEXT = ''; ADDED = []; PEND = []; RUN++; }
+  const text = String(j.text || ''), L = LOV.parse(text); TEXT = (TEXT + ' ' + text).trim(); if (j.left != null) LEFT = j.left;
+  const ask = [...L.rows.filter(r => !r.sure).map(r => ({ t: r.txt, row: r })), ...L.miss.map(m => ({ t: m.txt || m.said, miss: m })), ...L.drop.filter(m => m.qty).map(m => ({ t: m.txt || m.said }))];
+  if (!L.rows.length && !ask.length && text.trim().split(/\s+/).length > 1) ask.push({ t: text });
+  put(L.rows.filter(r => r.sure)); draw(); if (ask.length) askAI(ask, L);
+ }
+ async function askAI(ask, L) {
+  const run = RUN, p = { t: ask.map(a => a.t).join(', ') }; PEND.push(p); draw();
+  let r = null; try { const j = await Promise.race([call('/parse', { text: p.t, cat: CAT, app: 'listout' }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15000))]); if ((j.items || []).length) r = LOV.check(j.items, j.unknown, p.t); } catch (e) { }
+  const rows = r ? r.rows : ask.filter(a => a.row).map(a => a.row), miss = r ? r.miss || [] : ask.filter(a => a.miss).map(a => a.miss);   // no answer: the app's own reading, as before
+  rows.forEach(x => { if (!x.brand) x.brand = L.brandFor(x.e); });
+  const open = run === RUN && document.getElementById('lx-vl'); PEND = PEND.filter(x => x !== p);
+  if (open) { put(rows); MISS = MISS.concat(miss); draw(); return; }
+  const ok = rows.filter(x => !LOV.need(x)), no = rows.filter(x => LOV.need(x)); if (run !== RUN && !ok.length) return;   // the voice cart was closed: complete items still come into the list
+  const keep = ADDED; ADDED = []; put(ok); ADDED = keep; const left = no.map(x => x.e.name).concat(miss.map(m => m.said));
+  if (ok.length || left.length) toast((ok.length ? 'Added: ' + ok.map(x => x.e.name).join(', ') : '') + (ok.length && left.length ? ' · ' : '') + (left.length ? 'Please add: ' + left.join(', ') : ''));
+ }
  window.lxVoiceText = t => { catalogue(); return LOV.parse(t).rows.length ? show({ items: [], unknown: [], text: t }) : 0; };
  function sugFor(said) { try { return v47Search(said).filter(x => x.kind === 'item').slice(0, 3); } catch (e) { return []; } }
  function draw() {
@@ -18225,11 +18254,12 @@ const LX_VOICE_URL = 'https://listout-voice.sharifmech.workers.dev';
     <input type="number" inputmode="decimal" min="0" data-k="${k}" data-f="qty" value="${r.qty > 0 ? r.qty : ''}" placeholder="Qty"><span class="u">${esc(r.e.unit || '')}</span><button type="button" class="x" data-del="${k}" aria-label="Remove">✕</button></div></div>`; }).join('');
   const miss = MISS.map((m, k) => { const s = sugFor(m.said);
    return `<div class="lx-vl-miss"><div><b>“${esc(m.said)}”</b>${m.qty ? ' × ' + m.qty : ''} <span class="mu">– not found in ListOut</span><button type="button" class="x" data-mdel="${k}" aria-label="Remove">✕</button></div>${s.length ? `<div class="ch">${s.map((x, n) => `<button type="button" data-m="${k}" data-n="${n}">${esc(x.e.name)}${x.size ? ' ' + esc(x.size) : ''}</button>`).join('')}</div>` : ''}</div>`; }).join('');
-  w.innerHTML = `<div class="lx-vl-box"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;font-weight:900;font-size:17px">🛒 <span>Voice cart</span></div><button type="button" class="x" data-close="1" aria-label="Close">✕</button></div>
+  w.innerHTML = `<div class="lx-vl-box"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;font-weight:900;font-size:17px">🛒 <span>Voice cart</span>${SECS ? ` <small class="mu">⏱ ${SECS}${fast() ? ' · new' : ' · old'}</small>` : ''}</div><button type="button" class="x" data-close="1" aria-label="Close">✕</button></div>
    <details class="lx-vl-heard"><summary><span>What I heard</span> ${LEFT != null ? `<span class="mu">· ${Math.floor(LEFT / 60)} min ${LEFT % 60} s</span>` : ''}</summary><textarea id="lx-vl-text" rows="3">${esc(TEXT)}</textarea><button type="button" class="btn btn-outline" style="width:100%;margin-top:6px" data-re="1">↻ Read this text again</button></details>
    ${rows ? `<div class="lx-vl-h">👉 <span>Pick the size and quantity</span></div>${rows}` : ''}
    ${added ? `<div class="lx-vl-h">✅ <span>Added to your list</span> (${ADDED.length})</div>${added}` : ''}
-   ${!rows && !added ? '<div class="mu" style="margin:10px 0">No ListOut items found in what you said.</div>' : ''}
+   ${PEND.length ? `<div class="mu" id="lx-vl-pend" style="margin:10px 0">⏳ <span>Checking</span>: “${esc(PEND.map(x => x.t).join(', ').slice(0, 90))}”</div>` : ''}
+   ${!rows && !added && !PEND.length ? '<div class="mu" style="margin:10px 0">No ListOut items found in what you said.</div>' : ''}
    ${miss ? `<div class="lx-vl-h">⚠️ <span>Not found – tap the right one</span></div>${miss}` : ''}
    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn btn-outline" style="flex:1" data-more="1">🎙 <span>Speak more</span></button><button type="button" class="btn btn-primary" style="flex:1.3" data-list="1" ${cart.length ? '' : 'disabled'}>📋 <span>See list</span> (${cart.length})</button></div></div>`;
  }
