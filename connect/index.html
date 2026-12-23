@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0700">
+<meta name="lo-build" content="20261223-0940">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6942,6 +6942,8 @@ a plus = Aplus`;
   // the shop's preferred brands for this kind of item (⭐ list first, then "default" lines); the first one is the default
   function prefBrands(it) { const g = groupsOf(it), pb = R.pb || {}; for (const k of g) { const a = (pb[k] || []).concat(DEFB[k] ? [DEFB[k]] : []).filter((x, i, l) => x && l.findIndex(y => sq(y) === sq(x)) === i); if (a.length) return a; } return []; }
   function defaultFor(it) { return prefBrands(it)[0] || ''; }
+  // the default brand of each item group, for ListOut: its templates and menus start with it (23 Dec 2026)
+  window.lcDefBrands = () => { const o = {}; Object.keys(GROUPS).forEach(k => { const b = ((R.pb || {})[k] || [])[0] || DEFB[k]; if (b && /^[a-z]+$/.test(k)) o[k] = String(b).slice(0, 60); }); return o; };
   // a code rule may ask for a brand (brand:havells) or for no brand (nobrand); a rule for one brand wins over a rule for any brand
   const brOk = (c, b) => !c.br || (c.br === '-' ? noBrand(b) : !noBrand(b) && sq(brandAlias(b)) === sq(brandAlias(c.br)));
   const codeFor = (q, b) => { const T = new Set(stoks(q)), L = low(q), ok = CODES.filter(c => c.need.length && c.need.every(w => T.has(w)) && !c.not.some(w => new RegExp('\\b' + reEsc(w) + '\\b').test(L)) && brOk(c, b));
@@ -7395,7 +7397,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   const shopBrands = () => { const m = new Map(); SC.forEach(r => { const b = String(r.brand || '').trim(); if (b && !m.has(sqb(b))) m.set(sqb(b), b); }); return [...m.values()].sort((a, b) => a.localeCompare(b)); };
   async function publish() {
     try {
-      if (inClaude || !shop.code || !SC.length) return; const B = shopBrands().slice(0, 4000), h = B.join('|');   // was 400: a big price list has more, and brands after the first 400 (A–Z) were "not kept" (16 Dec 2026)
+      if (inClaude || !shop.code || !SC.length) return; const B = shopBrands().slice(0, 3950).concat(window.lcDefBrands ? Object.entries(window.lcDefBrands()).map(([k, v]) => '⭐' + k + '=' + v) : []), h = B.join('|');   // was 400: a big price list has more, and brands after the first 400 (A–Z) were "not kept" (16 Dec 2026)
       if (localStorage.getItem('lc_sb_h') === shop.code + h && Date.now() - num(localStorage.getItem('lc_sb_at')) < 7 * 864e5) return;
       const m = await authMods(); if (!m.auth.currentUser) return;
       await m.F.setDoc(m.F.doc(m.db, 'sbrands', shop.code), { b: B, n: shop.name || '', at: m.F.serverTimestamp() });
