@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0810">
+<meta name="lo-build" content="20261223-0815">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6753,10 +6753,10 @@ a plus = Aplus`;
     [/\b(?:half\s*inch|ara\s*inch|arainch|half\s*")/g, ' 1/2" ', 'half inch / ara inch = 1/2"'],
     [/\b(?:one\s*inch|onnu\s*inch)\b/g, ' 1" ', 'one inch = 1"']
   ];
-  const PB_CHAK = { switches: ['Legrand Allzy'], fuses: ['A+'], flex: ['GM'], jb: ['Polycab'], conduit: ['GM'], paneljb: ['Best'], manhole: ['Prince'], multitrap: ['Sharon'], cpvc: ['Supreme'], astm: ['Supreme'], pvc: ['Supreme'], ppr: ['Supreme'], wires: ['RR Kabel'], tape: ['Steelgrip'] };
+  const PB_CHAK = { switches: ['Legrand Allzy'], switchgear: ['Schneider'], fuses: ['A+'], flex: ['GM'], jb: ['Polycab'], conduit: ['GM'], paneljb: ['Best'], manhole: ['Prince'], multitrap: ['Sharon'], cpvc: ['Supreme'], astm: ['Supreme'], pvc: ['Supreme'], ppr: ['Supreme'], wires: ['RR Kabel'], tape: ['Steelgrip'] };
   // 23 Dec 2026 (owner): Chakkingal's default brands – PVC and PPR pipes & fittings Supreme, cables RR Kabel, insulation tape Steelgrip.
   // Rules the shop already saved get these once, only where that item group has no brand yet.
-  const DB23 = { switches: 'Legrand Allzy', pvc: 'Supreme', ppr: 'Supreme', wires: 'RR Kabel', tape: 'Steelgrip', conduit: 'GM', flex: 'GM', jb: 'Polycab', paneljb: 'Best', manhole: 'Prince', multitrap: 'Sharon', cpvc: 'Supreme', astm: 'Supreme' };   // + conduit & flex GM, JB Polycab, LED panel JB Best
+  const DB23 = { switches: 'Legrand Allzy', switchgear: 'Schneider', pvc: 'Supreme', ppr: 'Supreme', wires: 'RR Kabel', tape: 'Steelgrip', conduit: 'GM', flex: 'GM', jb: 'Polycab', paneljb: 'Best', manhole: 'Prince', multitrap: 'Sharon', cpvc: 'Supreme', astm: 'Supreme' };   // + conduit & flex GM, JB Polycab, LED panel JB Best
   const isChak = () => { try { return typeof lcIsChak === 'function' ? lcIsChak() : /chakk?ingal/i.test(String(shop && shop.name || '')); } catch (e) { return false; } };
   // starting rules: brand names are for everyone; series, codes, preferred brands and shop words belong to one shop
   const DEF = () => isChak()
@@ -6908,8 +6908,8 @@ a plus = Aplus`;
     F.setDoc(F.doc(db, 'shops', ACC.code, 'mods', 'prices', 'docs', 'mr_rules'), { k: 'mr', d: JSON.stringify(R), t: F.serverTimestamp(), by: LCFB.uid }).catch(() => { });
   }
   function db23() {   // Chakkingal's 23 Dec default brands, once
-    if (!isChak() || R.auto || num(R.db23) >= 5) return false; const pb = R.pb = R.pb || {};
-    Object.keys(DB23).forEach(k => { if (!(pb[k] || []).length) pb[k] = [DB23[k]]; }); R.db23 = 5; R.at = Date.now(); return true; }
+    if (!isChak() || R.auto || num(R.db23) >= 6) return false; const pb = R.pb = R.pb || {};
+    Object.keys(DB23).forEach(k => { if (!(pb[k] || []).length) pb[k] = [DB23[k]]; }); R.db23 = 6; R.at = Date.now(); return true; }
   function setRules(v, fromCloud) {
     R = Object.assign(DEF(), v); if (!v.auto) R.auto = false; svl('lc_mrules', R); parse(); BR = null;
     if (db23()) { svl('lc_mrules', R); parse(); fromCloud = false; }
