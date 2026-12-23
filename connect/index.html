@@ -6749,10 +6749,10 @@ a plus = Aplus`;
     [/\b(?:half\s*inch|ara\s*inch|arainch|half\s*")/g, ' 1/2" ', 'half inch / ara inch = 1/2"'],
     [/\b(?:one\s*inch|onnu\s*inch)\b/g, ' 1" ', 'one inch = 1"']
   ];
-  const PB_CHAK = { fuses: ['A+'], flex: ['GM'], jb: ['Polycab'], conduit: ['GM'], paneljb: ['Best'], pvc: ['Supreme'], ppr: ['Supreme'], wires: ['RR Kabel'], tape: ['Steelgrip'] };
+  const PB_CHAK = { switches: ['Legrand Allzy'], fuses: ['A+'], flex: ['GM'], jb: ['Polycab'], conduit: ['GM'], paneljb: ['Best'], pvc: ['Supreme'], ppr: ['Supreme'], wires: ['RR Kabel'], tape: ['Steelgrip'] };
   // 23 Dec 2026 (owner): Chakkingal's default brands – PVC and PPR pipes & fittings Supreme, cables RR Kabel, insulation tape Steelgrip.
   // Rules the shop already saved get these once, only where that item group has no brand yet.
-  const DB23 = { pvc: 'Supreme', ppr: 'Supreme', wires: 'RR Kabel', tape: 'Steelgrip', conduit: 'GM', flex: 'GM', jb: 'Polycab', paneljb: 'Best' };   // + conduit & flex GM, JB Polycab, LED panel JB Best
+  const DB23 = { switches: 'Legrand Allzy', pvc: 'Supreme', ppr: 'Supreme', wires: 'RR Kabel', tape: 'Steelgrip', conduit: 'GM', flex: 'GM', jb: 'Polycab', paneljb: 'Best' };   // + conduit & flex GM, JB Polycab, LED panel JB Best
   const isChak = () => { try { return typeof lcIsChak === 'function' ? lcIsChak() : /chakk?ingal/i.test(String(shop && shop.name || '')); } catch (e) { return false; } };
   // starting rules: brand names are for everyone; series, codes, preferred brands and shop words belong to one shop
   const DEF = () => isChak()
