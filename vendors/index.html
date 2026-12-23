@@ -73,8 +73,9 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
    <div class="mu">Your business account works on every phone. Staff: ask the owner for the business code.</div>
    <form id="f-cin">
     <label for="ci-code">Business code <span style="font-weight:400">(owner with email can leave empty)</span></label><input id="ci-code" autocapitalize="characters" maxlength="6" placeholder="6 letters, e.g. K7MQ2D" style="text-transform:uppercase;letter-spacing:2px">
-    <label for="ci-u">Owner: mobile number or email · Staff: username</label><input id="ci-u" autocapitalize="none" autocomplete="username" required>
-    <label for="ci-p">Password</label><input id="ci-p" type="password" autocomplete="current-password" required>
+    <label for="ci-u">Owner: mobile number or email · Staff: username</label><input id="ci-u" name="username" autocapitalize="none" autocomplete="username" required>
+    <label for="ci-p">Password</label><input id="ci-p" name="password" type="password" autocomplete="current-password" required>
+    <label class="tick" style="border:0;color:var(--ink);font-weight:500"><input type="checkbox" id="ci-rem" checked> Remember me on this phone</label>
     <div class="err" id="ci-err"></div>
     <button class="btn bp" style="width:100%;margin-top:4px" id="ci-go">Sign in</button>
    </form>
@@ -718,7 +719,7 @@ function showGate(t, local) {
     ['g-login', 'g-none', 'g-setup'].forEach(id => { $(id).hidden = true; });
     $('gt-in').classList.toggle('on', GT === 'in'); $('gt-new').classList.toggle('on', GT === 'new');
     $('g-cin').hidden = GT !== 'in'; $('g-cnew').hidden = GT !== 'new';
-    const c = ld('lv_cloud_last', null); if (c && !$('ci-code').value) { $('ci-code').value = c.code || ''; $('ci-u').value = c.login || ''; }
+    const c = ld('lv_cloud_last', null); if (c === 0) $('ci-rem').checked = false; if (c && !$('ci-code').value) { $('ci-code').value = c.code || ''; $('ci-u').value = c.login || ''; }
     $('ci-local').hidden = !has; $('ci-local').textContent = has ? 'Open the business saved only on this phone (' + (biz.name || 'no name') + ')' : '';
     const loc = has && S.users.some(u => u.role === 'owner'); $('cn-upw').hidden = !loc; $('cn-up').checked = loc; $('cn-upn').textContent = biz.name || '';
     if (loc && !$('cn-biz').value) { $('cn-biz').value = biz.name || ''; $('cn-ph').value = biz.phone || ''; $('cn-place').value = biz.place || ''; }
@@ -760,9 +761,14 @@ $('b-fresh2').addEventListener('click', () => A.wipe());
 $('gt-in').addEventListener('click', () => showGate('in', false));
 $('ci-local').addEventListener('click', () => showGate('in', true));
 $('cn-demo').addEventListener('click', () => $('b-demo').click());
+// the code and username stay on this phone; the password goes only to the phone's own password store (owner, 23 Dec 2026)
+function credKeep(code, login, pw) {
+  sv('lv_cloud_last', { code, login });
+  try { if (pw && window.PasswordCredential && navigator.credentials) navigator.credentials.store(new PasswordCredential({ id: login, password: pw, name: (biz.name || code) + ' · ListOut Vendors' })).catch(() => { }); } catch (e) { }
+}
 $('f-cin').addEventListener('submit', async ev => {
   ev.preventDefault(); $('ci-err').textContent = ''; const b = $('ci-go'); b.disabled = true; b.textContent = 'Signing in…';
-  try { await cloudSignIn($('ci-code').value, $('ci-u').value, $('ci-p').value); sv('lv_cloud_last', { code: CLOUD.code, login: $('ci-u').value.trim() }); $('ci-p').value = ''; }
+  try { await cloudSignIn($('ci-code').value, $('ci-u').value, $('ci-p').value); if ($('ci-rem').checked) credKeep(CLOUD.code, $('ci-u').value.trim(), $('ci-p').value); else sv('lv_cloud_last', 0); $('ci-p').value = ''; }
   catch (e) { $('ci-err').textContent = authErr(e); try { if (FB && FB.auth.currentUser && !FB.auth.currentUser.isAnonymous && !CLOUD) await FB.Au.signOut(FB.auth); } catch (x) { } }
   b.disabled = false; b.textContent = 'Sign in';
 });
@@ -1906,6 +1912,16 @@ async function saveBlob(name, blob) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 const canSave = () => !!DL || onWeb();
+// what an Excel file looks like, on the phone, before it is downloaded or imported (owner, 23 Dec 2026): one tab per sheet, the first 50 rows
+function xlView(box, sheets) {
+  let i = Math.max(0, sheets.findIndex(x => x.n === 'Products')); const cs = 'padding:6px 8px;border:1px solid var(--line);text-align:left;vertical-align:top;max-width:220px;';
+  const draw = () => { const T = sheets[i].r, w = Math.max(1, ...T.slice(0, 51).map(x => x.length)), at = [...Array(w).keys()];
+    box.innerHTML = `<div class="chips" style="margin-top:10px">${sheets.map((x, j) => `<button type="button" data-xlv="${j}" class="${j === i ? 'on' : ''}" aria-pressed="${j === i}">${esc(x.n)} (${Math.max(0, x.r.length - 1)})</button>`).join('')}</div>
+     <div style="overflow:auto;max-height:55vh;border:1px solid var(--line);border-radius:10px;background:var(--card)" tabindex="0" role="region" aria-label="${esc(sheets[i].n)}"><table style="border-collapse:collapse;font-size:12.5px;white-space:nowrap"><thead><tr>${at.map(c => `<th style="${cs}position:sticky;top:0;background:var(--soft)">${esc((T[0] || [])[c] ?? '')}</th>`).join('')}</tr></thead><tbody>${T.slice(1, 51).map(x => `<tr>${at.map(c => `<td style="${cs}${w < 4 ? 'white-space:normal;max-width:none;min-width:110px' : 'overflow:hidden;text-overflow:ellipsis'}">${esc(x[c] instanceof Date ? iso(x[c]) : x[c] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+     <div class="mu" style="margin-top:4px">${T.length < 2 ? 'Only the headings – nothing filled yet. ' : T.length > 51 ? 'First 50 of ' + (T.length - 1) + ' rows. ' : ''}Slide sideways to see every column.</div>`; };
+  if (!box._on) { box._on = 1; box.addEventListener('click', ev => { const t = ev.target.closest('[data-xlv]'); if (t) { ev.stopPropagation(); box._go(+t.dataset.xlv); } }); } box._go = j => { i = j; draw(); }; draw();
+}
+async function xlSheets(buf) { const X = await xlsxLib(), wb = X.read(buf, { type: 'array', cellDates: true }); return wb.SheetNames.map(n => ({ n, r: X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true }) })); }
 let XI = null;
 async function readXlsx(file) {
   const X = await xlsxLib(), wb = X.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
@@ -2659,9 +2675,11 @@ const A = {
   tplSave() { const name = val('tp-name'); if (!name) { toast('Type the item name'); return; } biz.tpl = myTpl().concat({ sub: val('tp-sub'), name, unit: val('tp-unit'), hsn: val('tp-hsn'), gst: num(val('tp-gst')), sizes: val('tp-sizes').split(',').map(x => x.trim()).filter(Boolean).concat(val('tp-sizes').trim() ? [] : ['']), own: 1 }); putBiz(); closeSheet(); if (QB && QB.draw && stack.length) { QB.sid = val('tp-sub') || QB.sid; QB.draw(); } toast('Template saved'); },
   tplDel(i) { biz.tpl = myTpl().filter((t, j) => j !== +i); putBiz(); closeSheet(); tplSheet(QB && QB.sid); },
   xlSheet() { closeAll(); const b = sheet('Excel template'); b.innerHTML = `<div class="mu">One Excel file for everything: products with all prices (normal, ${esc(levels().map(l => l.name).join(', ') || 'levels')}, list price, MRP, buying cost, supplier and supplier price, schemes, offers, stock), your shops with their price level, and each shop's special rates.</div>
-    <div class="card"><b>1 · Download the template</b><label class="tick" style="border:0"><input type="checkbox" id="xl-cat" ${Object.keys(biz.supply || {}).length ? 'checked' : 'disabled'}> Fill it with items from what I supply${Object.keys(biz.supply || {}).length ? '' : ' (choose in Item catalogue first)'}</label>${canSave() ? '<button class="btn bb" style="width:100%" data-a="xlDown">Download Excel template</button>' : '<div class="mu">Saving files is not available in this view.</div>'}<div class="mu" style="margin-top:6px">Your products and shops already in the app are in it too, so the same file also works as an export.</div></div>
-    <div class="card"><b>2 · Fill it in Excel or Google Sheets, then import</b><label class="btn bp" style="width:100%;margin-top:8px" for="xl-file">Choose filled Excel file</label><input type="file" id="xl-file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><div id="xl-pv"></div></div>`;
-    b.querySelector('#xl-file').addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return; const pv = b.querySelector('#xl-pv'); pv.innerHTML = '<div class="mu">Reading…</div>'; try { await readXlsx(f); pv.innerHTML = xiSummary() + (can('products') ? '<button class="btn bp" style="width:100%" data-a="xiRun">Import now</button>' : '<div class="mu">You need the products right to import.</div>'); } catch (e) { pv.innerHTML = `<div class="mu red">${e && e.message === 'net' ? 'The Excel reader needs internet the first time.' : 'This file could not be read.'}</div>`; } }); },
+    <div class="card"><b>1 · Download the template</b><label class="tick" style="border:0"><input type="checkbox" id="xl-cat" ${Object.keys(biz.supply || {}).length ? 'checked' : 'disabled'}> Fill it with items from what I supply${Object.keys(biz.supply || {}).length ? '' : ' (choose in Item catalogue first)'}</label><button class="btn bo" style="width:100%;margin-bottom:8px" data-a="xlPrev">👁 Preview the template</button><div id="xl-tv" style="margin-bottom:10px"></div>${canSave() ? '<button class="btn bb" style="width:100%" data-a="xlDown">Download Excel template</button>' : '<div class="mu">Saving files is not available in this view.</div>'}<div class="mu" style="margin-top:6px">Your products and shops already in the app are in it too, so the same file also works as an export.</div></div>
+    <div class="card"><b>2 · Fill it in Excel or Google Sheets, then import</b><label class="btn bp" style="width:100%;margin-top:8px" for="xl-file">Choose filled Excel file</label><input type="file" id="xl-file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><div id="xl-pv"></div><div id="xl-fv"></div></div>`;
+    b.querySelector('#xl-cat').addEventListener('change', () => { const e = b.querySelector('#xl-tv'); if (e.innerHTML) { e.innerHTML = ''; A.xlPrev(); } });
+    b.querySelector('#xl-file').addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return; const pv = b.querySelector('#xl-pv'); const fv = b.querySelector('#xl-fv'); fv.innerHTML = ''; pv.innerHTML = '<div class="mu">Reading…</div>'; try { await readXlsx(f); xlView(fv, await xlSheets(await f.arrayBuffer())); pv.innerHTML = xiSummary() + (can('products') ? '<button class="btn bp" style="width:100%" data-a="xiRun">Import now</button>' : '<div class="mu">You need the products right to import.</div>'); } catch (e) { pv.innerHTML = `<div class="mu red">${e && e.message === 'net' ? 'The Excel reader needs internet the first time.' : 'This file could not be read.'}</div>`; } }); },
+  async xlPrev() { const e = q('#xl-tv'); if (!e) return; if (e.innerHTML) { e.innerHTML = ''; return; } e.innerHTML = '<div class="mu">Making the preview…</div>'; try { const bl = await makeTemplate(q('#xl-cat') && q('#xl-cat').checked), sh = await xlSheets(await bl.arrayBuffer()); if (e.isConnected) xlView(e, sh); } catch (x) { e.innerHTML = `<div class="mu red">${x && x.message === 'net' ? 'The preview needs internet the first time.' : 'The preview could not be made.'}</div>`; } },
   async xlDown() { try { toast('Making the Excel file…'); const blob = await makeTemplate(q('#xl-cat') && q('#xl-cat').checked); await saveBlob('ListOut Vendors template ' + today() + '.xlsx', blob); toast('Excel template saved'); } catch (e) { toast(e && e.message === 'net' ? 'The Excel maker needs internet the first time' : 'The file was not saved'); } },
   xiRun() { xiRun(); }, pdfPrices() { ppSheet(); }, priceSearch() { closeAll(); psSheet(); },
   async pwaInstall() { if (!BIP) return; BIP.prompt(); try { await BIP.userChoice; } catch (e) { } BIP = null; render(); },
@@ -3152,12 +3170,12 @@ async function lvLinkShop(code) {
 A.lvScanQR = lvScanQR;
 // adding a shop needs only its shop code or its QR (owner, 23 Dec 2026, 9:58 am); the details come from the shop's own LO Connect
 const lvCodeRow = k => `<div class="row" style="gap:8px;margin-top:10px;align-items:stretch"><input id="lv-code-${k}" data-lvcode="${k}" placeholder="Shop code" aria-label="Shop code" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0;margin:0;text-transform:uppercase;letter-spacing:1px"><button class="btn bp" style="flex:0 0 auto" data-a="lvCodeAdd" data-i="${k}">Add</button><button class="btn bo" style="flex:0 0 auto" data-a="lvScanQR" aria-label="Scan the shop's QR">📷 Scan</button></div>`;
-function lvAddSheet(first) {
-  const b = sheet(first ? 'Connect your shop' : 'Add a shop'); if (first) b.id = 'lv-first';
-  b.innerHTML = `<div class="mu">Type the shop code, or scan the QR on the shop's counter card.${first ? ' Its orders then come straight to this app.' : ''}</div>${lvCodeRow('s')}
-   <div style="margin-top:22px;text-align:center"><button type="button" data-a="${first ? 'back' : 'shopNewForm'}" style="border:0;background:none;color:#64748b;text-decoration:underline;font:inherit;font-size:14px;padding:10px;cursor:pointer">${first ? 'Later' : 'The shop has no LO Connect? Type its details'}</button></div>`;
+function lvAddSheet() {
+  const b = sheet('Add a shop');
+  b.innerHTML = `<div class="mu">Type the shop code, or scan the QR on the shop's counter card. Its orders then come straight to this app.</div>${lvCodeRow('s')}
+   <div style="margin-top:22px;text-align:center"><button type="button" data-a="shopNewForm" style="border:0;background:none;color:#64748b;text-decoration:underline;font:inherit;font-size:14px;padding:10px;cursor:pointer">The shop has no LO Connect? Type its details</button></div>`;
 }
-// at the start: a vendor with no connected shop is asked for the shop code or the QR – once each time the app opens, and a card on Home until then (owner, 23 Dec 2026, 9:58 am)
+// connecting a shop is never forced (owner, 23 Dec 2026, 7:52 pm): no pop-up at the start, only one button on Home until a shop is connected
 const lvNoShop = () => !!(CLOUD && FB && ME && can('shops') && !S.shops.some(x => x.lc));
 // a shop's QR opened this app (…/vendors/#shop=CODE), or the vendor came through the shop's QR and its form: connected once signed in
 { const m = location.hash.match(/[#&]shop=([A-Z0-9]{6})\b/i), K = 'lv_pending_shop'; if (m) { try { localStorage.setItem(K, JSON.stringify({ c: m[1].toUpperCase(), at: Date.now() })); } catch (e) { } history.replaceState(null, '', location.pathname + location.search); }
@@ -3167,11 +3185,7 @@ const lvNoShop = () => !!(CLOUD && FB && ME && can('shops') && !S.shops.some(x =
     if (!(CLOUD && FB && ME && can('shops')) || stack.length || ++n < 3) return;
     if (S.shops.some(s => s.lc === x.c)) { localStorage.removeItem(K); return; }
     busy = true; try { if (await lvLinkShop(x.c) !== false) localStorage.removeItem(K); else { n = -20; } } finally { busy = false; } }, 1500); }
-{ let n = 0, asked = false; setInterval(() => {
-  if (localStorage.getItem('lv_pending_shop') && n < 8) { n++; return; }
-  const o = $('lv-first'); if (!lvNoShop()) { n = 0; if (o && S.shops.some(x => x.lc)) { closeAll(); render(); } return; }
-  if (asked || stack.length || document.hidden || !$('tab-home').offsetParent) return; if (++n < 3) return; asked = true; lvAddSheet(true); }, 1500); }
-{ const _rh = rHome; rHome = function () { const r = _rh.apply(this, arguments); try { if (lvNoShop()) $('tab-home').insertAdjacentHTML('afterbegin', `<div class="card" id="lv-homeconn" style="border:2px solid #f97316;margin-top:10px"><b>🏪 Connect your shop</b><div class="mu">Type the shop code or scan its QR.</div>${lvCodeRow('h')}</div>`); } catch (e) { } return r; }; }
+{ const _rh = rHome; rHome = function () { const r = _rh.apply(this, arguments); try { const q = $('tab-home').querySelector('.qa'); if (q && lvNoShop()) q.insertAdjacentHTML('beforebegin', '<button class="btn bo" id="lv-homeconn" style="width:100%;justify-content:flex-start;margin:0 0 10px" data-a="shopNew">🏪 Connect a shop – shop code or QR (optional)</button>'); } catch (e) { } return r; }; }
 A.lvCodeAdd = async k => {
   const el = $('lv-code-' + k); if (!el) return; const t = el.value.trim(), m = t.match(/[#&?]shop=([A-Z0-9]{6})\b/i), code = (m ? m[1] : t.replace(/[\s-]/g, '')).toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) { toast('The shop code has 6 letters / numbers'); el.focus(); return; }
