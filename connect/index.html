@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0520">
+<meta name="lo-build" content="20261223-0630">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1135,7 +1135,7 @@ function readLV(t) {
     if (inv) { it.bq = num(r[3]); if (!ticked) it.recv = num(r[3]); }
   });
   if (inv) {
-    o.pinv = { no: d.n || '', date: d.d || todayISO(), dn: d.dn || '', t: d.t || null, at: Date.now() };
+    delete o.pinvX; o.pinv = { no: d.n || '', date: d.d || todayISO(), dn: d.dn || '', t: d.t || null, at: Date.now() };
     o.deliv.invoice = d.n || o.deliv.invoice || ''; if (!o.deliv.date) o.deliv.date = d.d || todayISO();
     o.status = o.items.every(x => num(x.recv) >= num(x.qty)) ? 'delivered' : 'partial';
   } else if (del) { o.dn = { no: d.dn || d.n || '', date: d.d || todayISO() }; if (['draft', 'sent', 'confirmed'].includes(o.status)) o.status = 'dispatched'; }
@@ -1151,10 +1151,11 @@ function readLM(t) {
   const m = String(t || '').match(/LM1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
   const d = unb64(m[1]); if (!d || d.k !== 'rcpt') return null;
   const v = supFromCode(d.s || {}), P = v.pays = Array.isArray(v.pays) ? v.pays : [];
+  if (d.m === 'Credit note') { const o = S.o.find(x => x.sid === v.id && d.r && (x.no || 'PO') + '-R' === d.r); if (o) { o.retCn = { no: String(d.n || ''), amt: num(d.a), at: Date.now() }; save('o', o); } }
   const row = { no: String(d.n || ''), date: d.d || todayISO(), amt: num(d.a), mode: d.m || '', ref: d.r || '', pb: num(d.pb), bal: num(d.b), at: Date.now() };
   const i = P.findIndex(x => x.no && x.no === row.no); if (i >= 0) P[i] = row; else P.unshift(row);
   v.pays = P.slice(0, 200); if (!v.balAt || row.date >= v.balAt) { v.bal = row.bal; v.balAt = row.date; } save('v', v);
-  return { v, row, msg: 'Receipt ' + row.no + ' from ' + v.name + ': paid ' + rs(row.amt) + ' · ' + vBal(row.bal) };
+  return { v, row, msg: (row.mode === 'Credit note' ? 'Credit note ' : 'Receipt ') + row.no + ' from ' + v.name + ': ' + (row.mode === 'Credit note' ? 'return credit ' : 'paid ') + rs(row.amt) + ' · ' + vBal(row.bal) };
 }
 function supFromCode(sd) {
   let v = (ph10(sd.p).length === 10 && S.v.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.v.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
@@ -4546,6 +4547,7 @@ A.skExport = async () => {
        <div class="g2" style="margin-top:8px"><button class="btn bo" data-a="grnAll">All arrived</button><a class="btn bg" id="grn-wa" href="${esc(wa(v.phone, grnText(o)))}" target="_blank" rel="noopener" data-a="grnSent">Send goods-received</a></div>
        ${o.grnAt ? `<div class="mu" style="margin-top:6px">Goods-received sent ${esc(new Date(o.grnAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}. The invoice comes next.</div>` : ''}</div>`);
     }
+    if (o.pinvX) H.push(`<div class="card alert"><div class="h" style="color:var(--rd)">✖ ${o.pinvX.t === 'dn' ? 'Delivery note' : 'Purchase invoice'} ${esc(o.pinvX.no)} was cancelled by ${esc(v.name || 'the supplier')}</div><div class="mu">${o.pinvX.tot ? esc(rs(o.pinvX.tot)) + ' · ' : ''}${esc(new Date(o.pinvX.at).toLocaleDateString('en-IN'))}. It is out of your purchase invoices. Received quantities and stock are not changed – correct them if the goods went back.</div></div>`);
     if (o.pinv) {
       const t = o.pinv.t, tot = t ? t.tot : poTotal(o), diff = o.items.filter(it => it.bq != null && num(it.bq) > num(it.recv));
       H.push(`<div class="card" style="border-left:5px solid var(--y)"><div class="row"><div style="flex:1"><div class="h">Purchase invoice ${esc(o.pinv.no)}</div><div class="mu">${esc(v.name || '')} · ${esc(fmtD(o.pinv.date))}${o.pinv.dn ? ' · for ' + esc(o.pinv.dn) : ''}</div></div><div class="h amt">${esc(rs(tot))}</div></div>
@@ -4574,10 +4576,34 @@ A.skExport = async () => {
         const d = unb64(t.slice(4)); const v = d && supFromCode(d.s || {}); if (!v) return;
         v.msgs = (Array.isArray(v.msgs) ? v.msgs : []).concat([{ at: Date.now(), me: false, k: d.k || 'msg', t: String(d.t || '').slice(0, 2000), who: (d.s && d.s.n) || who }]).slice(-200); v.unread = (v.unread || 0) + 1; save('v', v); renderAll();
         if ($('sup-view').classList.contains('open') && editSup === v.id) openSupV(v.id); vNotify(who + ': ' + String(d.t || '').slice(0, 80));
+      } else if (/^LC1:/.test(t)) { const r = readLCv(t); if (!r) return; renderAll(); if (r.o && openPo === r.o.id) renderPo(); vNotify(r.msg);
       } else if (/^LM1:/.test(t)) { const r = readLM(t); if (!r) return; renderAll(); if ($('sup-view').classList.contains('open') && editSup === r.v.id) openSupV(r.v.id); vNotify(who + ': ' + r.msg.replace(' from ' + r.v.name, '')); }
       else { const r = lrApply(t, true); if (r && r.v) vNotify(who + ': ' + r.msg + ' – open Suppliers to order'); }
-    } catch (e) { }
+    } catch (e) { vNotify('A message from ' + who + ' could not be read – ask them to send it again'); }
   };
+  // LC1 (23 Dec 2026): the vendor cancelled an invoice or a delivery note
+  function readLCv(t) {
+    const d = unb64(t.slice(4)); if (!d || d.k !== 'cancel') return null; const v = supFromCode(d.s || {}), inv = d.t !== 'dn', what = (inv ? 'invoice ' : 'delivery note ') + d.no;
+    const o = S.o.find(x => x.sid === v.id && (inv ? x.pinv && x.pinv.no === d.no : x.dn && x.dn.no === d.no)); if (d.b != null) { v.bal = num(d.b); v.balAt = todayISO(); }
+    v.msgs = (Array.isArray(v.msgs) ? v.msgs : []).concat([{ at: Date.now(), me: false, k: 'note', t: '✖ We cancelled ' + what + (d.po ? ' (your order ' + d.po + ')' : '') + '.', who: v.name }]).slice(-200); v.unread = (v.unread || 0) + 1; save('v', v);
+    if (o) { o.pinvX = { no: d.no, t: inv ? 'invoice' : 'dn', at: Date.now(), tot: inv && o.pinv.t ? o.pinv.t.tot : 0 };
+      if (inv) { delete o.pinv; o.items.forEach(it => { delete it.bq; }); if (o.deliv.invoice === d.no) o.deliv.invoice = ''; }
+      else { delete o.dn; o.items.forEach(it => { delete it.dq; }); if (o.status === 'dispatched') o.status = 'confirmed'; }
+      save('o', o); }
+    return { o, msg: v.name + ' cancelled ' + what + (o ? ' for ' + o.no : '') };
+  }
+  // what must reach the vendor even if the internet is off now: kept on this phone and sent again (cancelled orders, returns)
+  const vqL = () => ld('lc_vq', []);
+  let vqOn = 0; async function vqFlush() { if (vqOn || !vqL().length) return; vqOn = 1; try { for (const x of vqL()) { await inboxSend(x.to, x.p); svl('lc_vq', vqL().filter(y => y.id !== x.id)); toast(x.ok); } } catch (e) { } vqOn = 0; }
+  const tellV = (v, p, ok) => { svl('lc_vq', vqL().concat([{ id: uid(), to: v.lc, p: 'LC1:' + b64(Object.assign({ v: 1, d: todayISO(), s: { n: shop.name, p: ph10(shop.phone), c: shop.code || '' } }, p)), ok }]).slice(-50)); vqFlush(); };
+  setInterval(vqFlush, 60000); window.addEventListener('online', vqFlush);
+  // an order already in the vendor's app that we cancel or delete is cancelled there too
+  function tellCancel(o) { const v = getSup(o.sid); if (!o.appAt || o.cxAt || !canApp(v)) return false; o.cxAt = Date.now(); tellV(v, { k: 'cancel', t: o.rate ? 'rfq' : 'po', no: o.no }, v.name + ' is told: ' + o.no + ' is cancelled'); return true; }
+  { const _sv = save; save = function (k, o) { if (k === 'o' && o && o.id) { try { if (o.status === 'cancelled') tellCancel(o); else if (o.cxAt) { delete o.cxAt; } } catch (e) { } } return _sv.apply(this, arguments); }; }
+  { const _rm = remove; remove = function (k, id) { if (k === 'o') { try { const o = getPo(id); if (o && o.status !== 'cancelled' && !o.dn && !o.pinv && !o.items.some(x => num(x.recv) > 0)) tellCancel(o); } catch (e) { } } return _rm.apply(this, arguments); }; }
+  // a purchase return goes into the vendor's app with the same tap that opens WhatsApp
+  window.lcRetApp = o => { const v = o && getSup(o.sid); if (!canApp(v)) return false; const i = o.items.filter(it => num(it.ret) > 0).map(it => [it.name, it.size || '', it.brand || '', num(it.ret), it.unit || 'Nos', it.vid || '', it.price === '' ? '' : num(it.price), it.gst == null ? '' : it.gst]); if (!i.length) return false;
+    const sig = JSON.stringify([i, o.retNote || '']); if (o.retSig === sig) return true; o.retSig = sig; o.retAt = Date.now(); save('o', o); tellV(v, { k: 'ret', no: (o.no || 'PO') + '-R', po: o.no || '', n: o.retNote || '', i }, 'Return is in ' + v.name + '’s app'); return true; };
   async function inboxSend(to, p) {
     const fb = await lcFb(), { F, db } = fb; let by = fb.uid;
     try { const am = await authMods(); if (am.auth && am.auth.currentUser) by = am.auth.currentUser.uid; } catch (e) { }
@@ -5080,23 +5106,20 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       c.innerHTML = `<div class="h">↩️ Return to supplier</div><div class="mu" style="margin-top:4px">Damaged or extra material going back to ${esc(v.name || 'the supplier')}. Enter the quantity going back; stock goes out.</div>
         ${o.items.map((it, i) => `<div class="row" style="margin-top:6px"><div class="mu" style="flex:1">${esc([it.name, it.size, it.brand].filter(Boolean).join(' · '))}</div><input style="flex:0 0 90px" type="number" inputmode="decimal" min="0" data-ret="${i}" value="${esc(it.ret || '')}" placeholder="0" aria-label="Return quantity"></div>`).join('')}
         <label for="pret-note">Reason</label><input id="pret-note" value="${esc(o.retNote || '')}" placeholder="e.g. 2 elbows damaged">
-        ${any ? `<a class="btn bg bb" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(wa(v.phone, pretText(o)))}">💬 Send return to supplier${rt ? ' · ' + esc(rs(rt)) : ''}</a>` : ''}`;
+        ${any ? `<a class="btn bg bb" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(wa(v.phone, pretText(o)))}">💬 Send return to supplier${rt ? ' · ' + esc(rs(rt)) : ''}${window.lcCanApp && window.lcCanApp(v) ? ' (WhatsApp + app)' : ''}</a>` : ''}${o.retCn ? `<div style="margin-top:6px;font-weight:700;color:var(--gr)">✓ Accepted · credit note ${esc(o.retCn.no)} · ${esc(rs(o.retCn.amt))}</div>` : o.retAt ? `<div class="mu" style="margin-top:6px">Sent to their app. Waiting for the credit note.</div>` : ''}`;
+      { const a = c.querySelector('a.bg'); if (a) a.addEventListener('click', () => { try { window.lcRetApp && window.lcRetApp(o); } catch (er) { } setTimeout(renderPo, 400); }); }
       const btn = $('pv-body').querySelector('[data-a="poReceived"]'), host = btn ? btn.closest('.card') : null;
       if (host) host.after(c); else $('pv-body').appendChild(c);
     } catch (er) { }
     return r;
   };
-  function pretCode(o) {
-    return 'LP1:' + b64({ v: 1, k: 'ret', no: (o.no || 'PO') + '-R', po: o.no || '', d: todayISO(), n: o.retNote || '', s: { n: shop.name, p: ph10(shop.phone), g: shop.gstin, a: shop.address || shop.place },
-      i: o.items.filter(it => num(it.ret) > 0).map(it => [it.name, it.size || '', it.brand || '', num(it.ret), it.unit || 'Nos', it.vid || '', it.price === '' ? '' : num(it.price)]) });
-  }
   function pretText(o) {
     const v = getSup(o.sid) || {}, L = ['*PURCHASE RETURN ' + (o.no || '') + '-R*' + (shop.name ? ' – ' + shop.name : '')];
     if (v.name) L.push('To: ' + v.name);
     L.push('Date: ' + fmtD(todayISO()) + (o.deliv && o.deliv.invoice ? ' · Your invoice: ' + o.deliv.invoice : '')); L.push('');
     o.items.filter(it => num(it.ret) > 0).forEach((it, i) => L.push(`${i + 1}. ${[it.name, it.size, bOf(it)].filter(Boolean).join(' ')} – ${num(it.ret)} ${it.unit || ''}${it.price !== '' ? ' @ ' + rs(it.price) : ''}`));
     if (o.retNote) { L.push(''); L.push('Reason: ' + o.retNote); }
-    L.push(''); L.push('Please send a credit note.'); L.push(''); L.push('LO Connect code (suppliers: paste this message in ListOut Vendors):'); L.push(pretCode(o));
+    L.push(''); L.push('Please send a credit note.');
     return L.join('\n');
   }
   function pretStock(o) {

@@ -418,7 +418,7 @@ const isNew = p => p.added && daysSince(p.added) <= 15;
 const low = p => num(p.min) > 0 && num(p.stock) <= num(p.min);
 
 /* ================= documents (orders, quotes, invoices) ================= */
-const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: 'Invoice' };
+const KN = { order: 'Order', quote: 'Quotation', dn: 'Delivery note', invoice: 'Invoice', ret: 'Return' };
 // GST type: regular (adds GST, tax invoice), comp (composition: bill of supply, no GST), none (not registered: no GST)
 const GSTT = { regular: 'Regular GST', comp: 'Composition scheme', none: 'No GST registration' };
 const gstT = () => GSTT[biz.gstType] ? biz.gstType : (biz.gstOn ? 'regular' : 'none');
@@ -490,14 +490,80 @@ function readLP(t) {
   // Request for quotation (owner, 18 Dec 2026): k 'rfq' from LO Connect is a QUOTATION to fill with our rates, kept apart from orders
   const rfq = d.k === 'rfq', kind = rfq ? 'quote' : 'order';
   const dup = S.docs.find(x => x.kind === kind && x.shopId === s.id && d.no && x.poNo === d.no);
-  if (dup) return { o: dup, dup: true, rfq };
-  const o = { id: uid(), kind, no: nextNo(kind), poNo: d.no || '', date: today(), need: d.x || '', shopId: s.id, note: d.n || '', status: rfq ? 'draft' : 'new', src: 'LO Connect', items: [], by: ME.name, ...(rfq ? { rfq: 1 } : {}) };
+  // the shop changed the order and sent it again (23 Dec 2026): the new quantities replace the old ones; a product and rate we already set for a line stay
+  const sigN = JSON.stringify([(d.i || []).map(r => [[r[0], r[1], r[2]].filter(Boolean).join(' '), num(r[3])]), d.x || '', d.n || '']);
+  if (dup) {
+    const sigO = dup.lpSig || JSON.stringify([dup.items.map(it => [it.asked || '', num(it.qty)]), dup.need || '', dup.note || '']);
+    if (sigO === sigN && dup.status !== 'cancelled') return { o: dup, dup: true, rfq };
+    if (dup.status === 'done' || dup.status === 'won') { if (dup.lpSig === sigN) return { o: dup, dup: true, rfq }; dup.lpSig = sigN; put('docs', dup); shopNote(s, '⚠️ Order ' + d.no + ' was changed after we made its delivery note / invoice (' + dup.no + '). They now want:\n' + (d.i || []).map(r => '• ' + [r[0], r[1], r[2]].filter(Boolean).join(' ') + ' – ' + num(r[3]) + ' ' + (r[4] || '')).join('\n')); return { o: dup, late: true, rfq }; }
+    const was = new Map(dup.items.map(it => [it.asked || '', it]));
+    dup.items = (d.i || []).map(r => { const k = [r[0], r[1], r[2]].filter(Boolean).join(' '), w = was.get(k), p = (w && w.pid && get('products', w.pid)) || (r[5] && get('products', r[5])) || matchProduct(r[0], r[1], r[2]);
+      const it = p ? lineFrom(p, num(r[3]), today(), s.id) : { pid: '', name: r[0], size: r[1] || '', brand: r[2] || '', unit: r[4] || 'Nos', qty: num(r[3]), free: 0, rate: w ? w.rate : 0, disc: 0, gst: 18 };
+      if (w && w.pid && !w.auto) { it.rate = w.rate; it.auto = 0; } if (w && num(w.disc)) it.disc = w.disc; it.asked = k; if (!w || num(w.qty) !== num(r[3])) it.chg = w ? num(w.qty) : 'new'; return it; });
+    dup.need = d.x || ''; dup.note = d.n || ''; dup.lpSig = sigN; dup.status = rfq ? 'draft' : 'new'; dup.chgAt = Date.now(); dup.tot = totals(dup).tot; put('docs', dup);
+    return { o: dup, changed: true, rfq };
+  }
+  const o = { id: uid(), kind, no: nextNo(kind), poNo: d.no || '', date: today(), need: d.x || '', shopId: s.id, note: d.n || '', status: rfq ? 'draft' : 'new', src: 'LO Connect', items: [], by: ME.name, lpSig: sigN, ...(rfq ? { rfq: 1 } : {}) };
   (d.i || []).forEach(r => { const p = (r[5] && get('products', r[5])) || matchProduct(r[0], r[1], r[2]); const it = p ? lineFrom(p, num(r[3]), o.date, s.id) : { pid: '', name: r[0], size: r[1] || '', brand: r[2] || '', unit: r[4] || 'Nos', qty: num(r[3]), free: 0, rate: 0, disc: 0, gst: 18 }; it.asked = [r[0], r[1], r[2]].filter(Boolean).join(' '); o.items.push(it); });
   o.tot = totals(o).tot; put('docs', o); return { o, rfq };
 }
+// a notice about a shop's order, kept in Messages with that shop and shown on Home until it is opened
+function shopNote(sh, t) { if (!sh) return; sh.msgs = (Array.isArray(sh.msgs) ? sh.msgs : []).concat([{ at: Date.now(), me: false, k: 'note', t: String(t).slice(0, 2000) }]).slice(-200); sh.unread = (sh.unread || 0) + 1; put('shops', sh); }
+function shopOf(sd) {
+  sd = sd || {}; let sh = (sd.c && S.shops.find(x => x.lc === String(sd.c))) || (ph10(sd.p).length === 10 && S.shops.find(x => ph10(x.phone) === ph10(sd.p))) || (sd.n && S.shops.find(x => x.name.toLowerCase() === String(sd.n).toLowerCase()));
+  if (!sh) { sh = { id: uid(), name: sd.n || 'New shop', phone: ph10(sd.p), place: '', days: 30, added: today() }; put('shops', sh); }
+  if (sd.c && sh.lc !== String(sd.c)) { sh.lc = String(sd.c); put('shops', sh); } return sh;
+}
+/* LC1 (23 Dec 2026): what happens after an order. From the shop: k 'cancel' (order or rate request) and k 'ret' (purchase return).
+   To the shop: k 'cancel' (our invoice or delivery note). */
+// older LO Connect wrote a return as an LP1 order code: read it as a return, never as an order
+const retFix = t => { const m = String(t || '').match(/LP1:([A-Za-z0-9+\/=_-]{8,})/); try { if (m && unb64(m[1]).k === 'ret') return 'LC1:' + m[1]; } catch (e) { } return t; };
+function readLC(t) {
+  const m = String(t || '').match(/LC1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
+  const d = unb64(m[1]), sh = shopOf(d.s);
+  if (d.k === 'cancel') {
+    const o = S.docs.find(x => x.kind === (d.t === 'rfq' ? 'quote' : 'order') && x.shopId === sh.id && d.no && x.poNo === d.no), what = d.t === 'rfq' ? 'rate request' : 'order';
+    if (o && o.status === 'cancelled') return { sh, msg: '' };
+    const late = o && (o.status === 'done' || o.status === 'won'); if (o && !late) { o.status = 'cancelled'; o.cxAt = Date.now(); put('docs', o); }
+    const msg = (late ? '⚠️ ' : '✖ ') + 'They cancelled ' + what + ' ' + d.no + (o ? ' (' + o.no + ')' : '') + (late ? ', but its delivery note / invoice is already made. Stop the delivery or talk to them.' : '.');
+    shopNote(sh, msg); return { sh, msg: sh.name + ': ' + msg.replace(/^. ?/, '') };
+  }
+  if (d.k === 'ret') {
+    const L = (d.i || []).filter(r => num(r[3]) > 0); if (!L.length) return null;
+    let o = S.docs.find(x => x.kind === 'ret' && x.shopId === sh.id && x.poNo === d.no);
+    const sig = JSON.stringify([L.map(r => [r[0], r[1], r[2], num(r[3])]), d.n || '']);
+    if (o && o.lpSig === sig) return { sh, o, msg: '' };
+    if (o && o.status === 'accepted') { shopNote(sh, '⚠️ Return ' + d.no + ' was changed after we accepted it (' + o.no + '). They now say:\n' + L.map(r => '• ' + [r[0], r[1], r[2]].filter(Boolean).join(' ') + ' – ' + num(r[3]) + ' ' + (r[4] || '')).join('\n')); o.lpSig = sig; put('docs', o); return { sh, o, msg: sh.name + ' changed return ' + d.no + ' after it was accepted – see Messages' }; }
+    const inv = S.docs.filter(x => x.kind === 'invoice' && x.shopId === sh.id && x.status !== 'cancelled' && x.poNo === d.po).pop();
+    const items = L.map(r => { const p = (r[5] && get('products', r[5])) || matchProduct(r[0], r[1], r[2]), b = inv && p && inv.items.find(x => x.pid === p.id), n = b ? num(b.qty) + num(b.free) : 0;
+      return { pid: p ? p.id : '', name: r[0], size: r[1] || '', brand: r[2] || '', unit: r[4] || 'Nos', qty: num(r[3]), free: 0, disc: 0, rate: b && n ? r2(lineAmt(b) / n) : num(r[6]), gst: b ? num(b.gst) : r[7] != null && r[7] !== '' ? num(r[7]) : p ? num(p.gst) : 18, back: 1, billed: b ? n : null }; });
+    if (!o) o = { id: uid(), kind: 'ret', no: nextNo('ret'), poNo: d.no, date: today(), shopId: sh.id, src: 'LO Connect', by: ME.name };
+    Object.assign(o, { po: d.po || '', fromInv: inv ? inv.id : '', note: d.n || '', items, status: 'new', lpSig: sig }); if (inv && inv.bt) o.bt = inv.bt; o.tot = totals(o).tot; put('docs', o);
+    return { sh, o, msg: sh.name + ' is sending back ' + L.length + (L.length === 1 ? ' item' : ' items') + ' – open the return to accept it' };
+  }
+  return null;
+}
+function lc1Cancel(d) { return 'LC1:' + b64({ v: 1, k: 'cancel', t: d.kind === 'dn' ? 'dn' : 'invoice', no: d.no, po: d.poNo || '', d: today(), b: shopBal(d.shopId), s: bizCard() }); }
+// a return from a shop: check, then accept – stock in (what can be sold again) and a credit note on its balance
+function retSheet(o) {
+  const sh = get('shops', o.shopId) || {}, inv = get('docs', o.fromInv), done = o.status !== 'new', t = totals(o), b = sheet('Return ' + o.no);
+  b.innerHTML = `<div class="card"><b>${esc(sh.name || '')}</b><div class="mu">${esc(o.poNo || '')} · ${esc(fmtD(o.date))}${inv ? ' · our invoice ' + esc(inv.no) : ''}</div>${o.note ? `<div style="margin-top:6px">Reason: ${esc(o.note)}</div>` : ''}</div>
+   ${o.items.map((it, i) => `<div class="ln"><b>${esc([it.name, it.size, it.brand].filter(Boolean).join(' '))}</b><div class="mu">${num(it.qty)} ${esc(it.unit)} × ${rs(it.rate)}${num(it.gst) && docGt(o) === 'regular' ? ' + GST ' + num(it.gst) + '%' : ''}${it.billed != null && num(it.qty) > num(it.billed) ? ` · <b class="red">we billed only ${num(it.billed)}</b>` : it.billed == null ? ' · <span class="red">not in our invoice – check the rate</span>' : ''}</div>${it.pid ? `<label class="tick"><input type="checkbox" data-rb="${i}" ${it.back ? 'checked' : ''} ${done ? 'disabled' : ''}> Good to sell again – put back in stock</label>` : ''}</div>`).join('')}
+   <div class="tot">${t.tax ? `<div><span>Amount</span><span>${rs(t.sub)}</span></div><div><span>GST</span><span>${rs(t.tax)}</span></div>` : ''}<div class="big"><span>Credit</span><span class="amt">${rs(t.tot)}</span></div></div>
+   ${o.status === 'accepted' ? `<div class="card"><b class="grn">Accepted · credit note ${esc(o.cnNo || '')}</b></div>` : o.status === 'lost' ? '<div class="card"><b class="red">Not accepted</b></div>' : can('invoices') ? `<div class="g2" style="margin-top:12px"><button class="btn bx" id="rt-no">Do not accept</button><button class="btn bp" id="rt-ok">Accept · credit ${rs(t.tot)}</button></div>` : '<div class="mu">Waiting for someone who can make invoices.</div>'}`;
+  b.querySelectorAll('[data-rb]').forEach(x => x.onchange = () => { o.items[+x.dataset.rb].back = x.checked ? 1 : 0; put('docs', o); });
+  const ok = b.querySelector('#rt-ok'), no = b.querySelector('#rt-no');
+  if (ok) ok.onclick = () => { if (o.status !== 'new') return; const pb = shopBal(o.shopId); o.status = 'accepted'; o.cnNo = nextNo('cn'); put('docs', o);
+    o.items.forEach(it => { if (it.pid && it.back) adjStock(it.pid, num(it.qty), 'Return ' + o.no, o.id); });
+    const m = { id: uid(), k: 'in', no: o.cnNo, date: today(), shopId: o.shopId, amt: t.tot, mode: 'Credit note', ref: o.poNo || o.no, note: o.note || '', pb, by: ME.name, cn: { sub: t.sub, tax: t.tax, inter: t.inter ? 1 : 0, round: t.round } }; put('money', m); rcptApp(m);
+    closeSheet(); render(); toast('Return accepted – credit note ' + o.cnNo); };
+  if (no) no.onclick = () => confirmBox('Do not accept this return? The shop is told.', () => { o.status = 'lost'; put('docs', o); const t2 = 'We cannot accept your return ' + (o.poNo || o.no) + '. Please call us about it.'; alsoApp(sh, 'LT1:' + b64({ v: 1, k: 'msg', t: t2, s: { c: CLOUD ? CLOUD.code : '', n: biz.name, p: ph10(biz.phone || '') }, at: Date.now() })); closeSheet(); render(); }, 'Do not accept');
+}
 const bizCard = () => ({ n: biz.name, p: ph10(biz.phone), g: biz.gstin || '', c: CLOUD ? CLOUD.code : '' });
+// the rate the shop really pays: less the line discount, spread over free pieces when goods or a bill go out. No rate on a quotation = not available (null), never ₹0
+function lvRate(it, out) { const q = num(it.qty) + (out ? num(it.free) : 0); if (!out && !num(it.rate)) return null; return (num(it.disc) || (out && num(it.free))) && q ? r2(lineAmt(it) / q) : num(it.rate); }
 function lv1(d) { const o = d.kind === 'order' ? null : get('docs', d.fromOrder), dn = d.dnId && get('docs', d.dnId), inv = d.kind === 'invoice', del = d.kind === 'dn', x = totals(d);
-  return 'LV1:' + b64({ v: 1, k: inv ? 'invoice' : del ? 'delivery' : 'quote', po: d.poNo || (o && o.poNo) || '', n: d.no, dn: del ? d.no : dn ? dn.no : '', d: d.date, s: bizCard(), t: inv ? { sub: x.sub, tax: x.tax, round: x.round, tot: x.tot, igst: x.inter ? 1 : 0 } : undefined, i: d.items.map(it => [it.name, it.size || '', it.brand || '', num(it.qty) + ((inv || del) ? num(it.free) : 0), it.unit || 'Nos', (inv || del) && num(it.free) ? r2(lineAmt(it) / (num(it.qty) + num(it.free))) : num(it.rate), it.pid || '', docGt(d) === 'regular' ? num(it.gst) : 0, it.hsn || '']) }); }
+  return 'LV1:' + b64({ v: 1, k: inv ? 'invoice' : del ? 'delivery' : 'quote', po: d.poNo || (o && o.poNo) || '', n: d.no, dn: del ? d.no : dn ? dn.no : '', d: d.date, s: bizCard(), t: inv ? { sub: x.sub, tax: x.tax, round: x.round, tot: x.tot, igst: x.inter ? 1 : 0 } : undefined, i: d.items.map(it => [it.name, it.size || '', it.brand || '', num(it.qty) + ((inv || del) ? num(it.free) : 0), it.unit || 'Nos', lvRate(it, inv || del), it.pid || '', docGt(d) === 'regular' ? num(it.gst) : 0, it.hsn || '']) }); }
 // LG1: goods-received note from LO Connect for one of our delivery notes
 function readLG(t) {
   const m = String(t || '').match(/LG1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
@@ -795,17 +861,19 @@ function rHome() {
   if (can('notify')) qa.push(['notify', 'bell', 'Notify shops', 'new']); if (can('products')) qa.push(['prodAdd', 'box', 'Add product']); if (can('shops')) qa.push(['shopNew', 'shop', 'Add shop']); qa.push(['tab', 'route', 'Routes', 'shops', 'routes']);
   H.push(`<div class="qa">${qa.slice(0, 8).map(a => `<button data-a="${a[0]}" data-i="${a[3] || ''}"${a[4] ? ` data-s="${a[4]}"` : ''}>${svg(a[1])}${esc(a[2])}</button>`).join('')}</div>`);
   const sale = S.docs.filter(d => d.kind === 'invoice' && d.date === t && d.status !== 'cancelled').reduce((a, d) => a + num(d.tot), 0);
-  const col = S.money.filter(m => m.k === 'in' && m.date === t).reduce((a, m) => a + num(m.amt), 0);
+  const col = S.money.filter(m => m.k === 'in' && m.mode !== 'Credit note' && m.date === t).reduce((a, m) => a + num(m.amt), 0);
   const out = S.shops.reduce((a, s) => a + Math.max(0, shopBal(s.id)), 0), lw = S.products.filter(p => p.active !== false && low(p)).length;
   const st = [];
   if (can('invoices')) st.push(['Sales today', rs(sale), 'sales', 'invoices']); if (can('collect') || can('accounts')) st.push(['Collected today', rs(col), 'money', 'in']);
   if (can('accounts')) st.push(['Due from shops', rs(out), 'money', 'dues']); st.push(['Low stock', lw + (lw === 1 ? ' item' : ' items'), 'prod', 'low']);
   H.push(`<div class="stats">${st.map(s => `<button class="stat" data-a="tab" data-i="${s[2]}" data-s="${s[3]}"><span>${s[0]}</span><b>${s[1]}</b></button>`).join('')}</div>`);
-  const asks = S.shops.filter(x => x.ask);
+  const asks = S.shops.filter(x => x.ask), unr = S.shops.filter(x => num(x.unread) > 0);
+  if (unr.length) H.push(`<div class="sh"><h2>Messages from shops</h2><span class="tag r">${unr.reduce((a, x) => a + num(x.unread), 0)}</span></div>` + unr.map(x => `<div class="card li" data-a="shopOpen" data-i="${x.id}"><div class="m"><b>${esc(x.name)}</b><span class="mu">${esc(String(((x.msgs || []).slice(-1)[0] || {}).t || '').split('\n')[0].slice(0, 110))}</span></div><span class="tag r">${num(x.unread)}</span></div>`).join(''));
   { const pc = can('notify') ? pchgList() : [], up = pc.filter(x => x.pc > 0).length; if (pc.length) H.push(`<div class="card" style="border-left:5px solid var(--o);display:flex;gap:10px;align-items:center"><div style="flex:1"><b>📢 Price changes not told to shops</b><div class="mu">${up ? '⬆️ ' + up + ' up' : ''}${up && pc.length - up ? ' · ' : ''}${pc.length - up ? '⬇️ ' + (pc.length - up) + ' down' : ''}</div></div><button class="btn bp" style="flex:none" data-a="notify" data-i="pchg">Tell shops</button></div>`); }
   if (asks.length && can('notify')) H.push(`<div class="sh"><h2>Asking for your price list</h2><span class="tag">${asks.length}</span></div>` + asks.map(x => `<div class="card li"><div class="m"><b>${esc(x.name)}</b><span class="mu">${esc([x.place, fmtD(x.ask)].filter(Boolean).join(' · '))} · from LO Connect</span></div><button class="btn bp" style="flex:none" data-a="notify" data-i="prices:" data-s="${x.id}">Send price list</button></div>`).join(''));
   const newO = S.docs.filter(d => d.kind === 'order' && d.status === 'new');
   if (can('orders')) { H.push(`<div class="sh"><h2>New orders</h2>${newO.length ? `<span class="tag">${newO.length}</span>` : ''}</div>`); H.push(newO.length ? newO.map(docRow).join('') : '<div class="card empty">No new orders. Orders from LO Connect arrive as a WhatsApp message: tap Paste order.</div>'); }
+  const rts = S.docs.filter(d => d.kind === 'ret' && d.status === 'new'); if (rts.length && can('orders')) H.push(`<div class="sh"><h2>Returns from shops</h2><span class="tag r">${rts.length}</span></div>` + rts.map(docRow).join(''));
   const fresh = S.products.filter(p => p.active !== false && isNew(p));
   if (fresh.length) H.push(`<div class="sh"><h2>New arrivals</h2>${can('notify') ? '<button class="btn bo" style="flex:none" data-a="notify" data-i="new">Tell shops</button>' : ''}</div>` + fresh.slice(0, 4).map(prodRow).join(''));
   $('tab-home').innerHTML = H.join('');
@@ -817,8 +885,8 @@ function invPaid(d) { const od = oldestDue(d.shopId); return !od || od.date > d.
 function docRow(d) {
   const s = get('shops', d.shopId) || {}; let st = d.status;
   if (d.kind === 'invoice' && st !== 'cancelled') st = invPaid(d) ? 'paid' : 'open'; if (d.kind === 'dn' && st === 'open') st = 'dnopen';
-  const sv_ = ST[st] || [st, ''];
-  return `<div class="card li${d.kind === 'order' && d.status === 'new' ? ' ord' : ''}" data-a="docOpen" data-i="${d.id}"><div class="m"><b>${esc(s.name || 'No shop')}</b><span class="mu">${esc(d.no)} · ${esc(fmtD(d.date))} · ${d.items.length} items${d.src ? ' · ' + esc(d.src) : ''}</span></div><div class="r"><b class="amt">${num(d.tot) ? rs(d.tot) : ''}</b><span class="tag ${sv_[1]}">${esc(sv_[0])}</span></div></div>`;
+  const sv_ = d.kind === 'ret' && st === 'lost' ? ['Not accepted', 'r'] : ST[st] || [st, ''];
+  return `<div class="card li${d.kind === 'order' && d.status === 'new' ? ' ord' : ''}" data-a="docOpen" data-i="${d.id}"><div class="m"><b>${esc(s.name || 'No shop')}</b><span class="mu">${esc(d.no)} · ${esc(fmtD(d.date))} · ${d.items.length} items${d.src ? ' · ' + esc(d.src) : ''}${d.kind === 'ret' ? ' · Return' : ''}${d.chgAt && d.status === 'new' ? ' · <b class="red">Changed by the shop</b>' : ''}</span></div><div class="r"><b class="amt">${num(d.tot) ? rs(d.tot) : ''}</b><span class="tag ${sv_[1]}">${esc(sv_[0])}</span></div></div>`;
 }
 function rSales() {
   const segs = [['orders', 'Orders', 'orders'], ['dns', 'Delivery notes', 'dn'], ['invoices', 'Invoices', 'invoices'], ['quotes', 'Quotations', 'quotes']].filter(s => can(s[2]));
@@ -893,7 +961,7 @@ function rMoney() {
   }
   if (seg === 'book') {
     const t = today(), m0 = t.slice(0, 8) + '01';
-    const sum = (from, k, f) => S.money.filter(m => m.k === k && m.date >= from && m.date <= t && (!f || f(m))).reduce((a, m) => a + num(m.amt), 0);
+    const sum = (from, k, f) => S.money.filter(m => m.k === k && m.mode !== 'Credit note' && m.date >= from && m.date <= t && (!f || f(m))).reduce((a, m) => a + num(m.amt), 0);
     const sales = from => S.docs.filter(d => d.kind === 'invoice' && d.status !== 'cancelled' && d.date >= from && d.date <= t).reduce((a, d) => a + num(d.tot), 0);
     const col = (from) => MODES.map(md => [md, sum(from, 'in', m => m.mode === md), sum(from, 'out', m => m.mode === md)]);
     const blk = (lbl, from) => `<div class="card"><h3 style="font-size:18px">${lbl}</h3><table class="stm"><tr><th>Mode</th><th class="n">In</th><th class="n">Out</th></tr>${col(from).map(r => `<tr><td>${r[0]}</td><td class="n grn">${rs(r[1])}</td><td class="n red">${rs(r[2])}</td></tr>`).join('')}<tr><th>Total</th><th class="n">${rs(sum(from, 'in'))}</th><th class="n">${rs(sum(from, 'out'))}</th></tr></table><div class="row" style="margin-top:8px;justify-content:space-between"><span class="mu">Billed (invoices)</span><b class="amt">${rs(sales(from))}</b></div><div class="row" style="justify-content:space-between"><span class="mu">Net cash in hand change</span><b>${rs(sum(from, 'in', m => m.mode === 'Cash') - sum(from, 'out', m => m.mode === 'Cash'))}</b></div></div>`;
@@ -979,7 +1047,7 @@ function optR() {
 function infoR() { const e = q('#de-info'); if (!e) return; const s = get('shops', D.shopId); e.textContent = s ? [s.phone, s.gstin ? 'GSTIN ' + s.gstin : '', can('accounts') ? 'Balance ' + rs(shopBal(s.id)) : ''].filter(Boolean).join(' · ') : ''; }
 function linesR() {
   const ro = D.status === 'cancelled';
-  q('#de-lines').innerHTML = D.items.length ? D.items.map((it, i) => { const p = get('products', it.pid), short = ((D.kind === 'invoice' && !D.dnId) || D.kind === 'dn') && !get('docs', D.id) && p && num(p.stock) < num(it.qty) + num(it.free); return `<div class="ln"><div class="top"><b>${esc([it.name, it.size].filter(Boolean).join(' '))}<span class="mu" style="display:block;font-weight:400">${esc([it.brand, it.unit].filter(Boolean).join(' · '))}${p ? ' · stock ' + num(p.stock) + (it.auto ? ' · ' + baseRate(p, D.shopId).src : '') : ' · not in your products'}${it.asked && !it.pid ? '' : ''}</span>${short ? '<span class="tag r">Short of stock</span>' : ''}${!it.pid && D.kind === 'order' ? `<button class="btn bo" style="min-height:32px;font-size:12.5px;padding:2px 8px;margin-top:4px" data-a="lineMatch" data-i="${i}">Pick product</button>` : ''}</b>${ro ? '' : `<button class="x" data-a="lineDel" data-i="${i}" aria-label="Remove">×</button>`}</div>
+  q('#de-lines').innerHTML = D.items.length ? D.items.map((it, i) => { const p = get('products', it.pid), short = ((D.kind === 'invoice' && !D.dnId) || D.kind === 'dn') && !get('docs', D.id) && p && num(p.stock) < num(it.qty) + num(it.free); return `<div class="ln"><div class="top"><b>${esc([it.name, it.size].filter(Boolean).join(' '))}<span class="mu" style="display:block;font-weight:400">${esc([it.brand, it.unit].filter(Boolean).join(' · '))}${p ? ' · stock ' + num(p.stock) + (it.auto ? ' · ' + baseRate(p, D.shopId).src : '') : ' · not in your products'}${it.asked && !it.pid ? '' : ''}</span>${short ? '<span class="tag r">Short of stock</span>' : ''}${it.chg != null && (D.kind === 'order' || D.rfq) ? `<span class="tag r">${it.chg === 'new' ? 'Added by the shop' : 'Was ' + esc(it.chg)}</span>` : ''}${!it.pid && D.kind === 'order' ? `<button class="btn bo" style="min-height:32px;font-size:12.5px;padding:2px 8px;margin-top:4px" data-a="lineMatch" data-i="${i}">Pick product</button>` : ''}</b>${ro ? '' : `<button class="x" data-a="lineDel" data-i="${i}" aria-label="Remove">×</button>`}</div>
    <div class="f">${D.kind === 'dn' ? `<div><span>Qty</span><input data-l="${i}" data-f="qty" inputmode="decimal" value="${esc(it.qty)}" ${ro ? 'disabled' : ''}></div><div><span>Free</span><input data-l="${i}" data-f="free" inputmode="decimal" value="${esc(it.free || '')}" ${ro ? 'disabled' : ''}></div><div><span>Received</span><input data-l="${i}" data-f="rcv" inputmode="decimal" placeholder="–" value="${esc(it.rcv ?? '')}" ${ro ? 'disabled' : ''}></div><div><span>Rate ₹</span><input data-l="${i}" data-f="rate" inputmode="decimal" value="${esc(it.rate)}" ${ro ? 'disabled' : ''}></div></div>` : `<div><span>Qty</span><input data-l="${i}" data-f="qty" inputmode="decimal" value="${esc(it.qty)}" ${ro ? 'disabled' : ''}></div><div><span>Rate ₹</span><input data-l="${i}" data-f="rate" inputmode="decimal" value="${esc(it.rate)}" ${ro ? 'disabled' : ''}></div><div><span>Disc %</span><input data-l="${i}" data-f="disc" inputmode="decimal" value="${esc(it.disc || '')}" ${ro ? 'disabled' : ''}></div><div><span>Free</span><input data-l="${i}" data-f="free" inputmode="decimal" value="${esc(it.free || '')}" ${ro ? 'disabled' : ''}></div></div>`}
    <div class="row" style="justify-content:space-between;margin-top:4px"><span class="mu">${docGt(D) === 'regular' ? 'GST ' + num(it.gst) + '%' : ''}</span><b class="amt" id="la-${i}">${rs(lineAmt(it))}</b></div></div>`; }).join('') : '<div class="card empty">No items yet. Search below to add.</div>';
 }
@@ -991,7 +1059,7 @@ function resR(s) {
 }
 function actR() {
   const id = D.id, saved = !!get('docs', id), A_ = [], s = get('shops', D.shopId);
-  if (D.status === 'cancelled') { q('#de-act').innerHTML = `<div class="card"><b class="red">This ${KN[D.kind].toLowerCase()} is cancelled.</b> Stock was put back.</div>`; return; }
+  if (D.status === 'cancelled') { q('#de-act').innerHTML = `<div class="card"><b class="red">This ${KN[D.kind].toLowerCase()} is cancelled${D.cxAt ? ' by the shop' : ''}.</b>${D.kind === 'dn' || D.kind === 'invoice' ? ' Stock was put back.' : ''}</div>`; return; }
   if (D.kind === 'dn' && D.status === 'invoiced') { const inv = S.docs.find(x => x.dnId === D.id && x.status !== 'cancelled'); q('#de-act').innerHTML = `<div class="card">Billed in <b>${esc(inv ? inv.no : '')}</b>.</div>${inv ? `<button class="btn bb" style="width:100%" data-a="docOpen" data-i="${inv.id}">Open invoice</button>` : ''}`; return; }
   A_.push(`<button class="btn bp" data-a="docSave">${D.kind === 'invoice' && !D.dnId ? (saved ? 'Save invoice' : 'Save invoice & take stock out') : D.kind === 'dn' && !saved ? 'Save & take stock out' : 'Save'}</button>`);
   if (saved && D.shopId) {
@@ -1098,7 +1166,7 @@ function shopRatesSheet(sid) {
 function stmtRows(sid, from, to) {
   const s = get('shops', sid) || {}, E = [];
   S.docs.forEach(d => { if (d.kind === 'invoice' && d.shopId === sid && d.status !== 'cancelled') E.push({ date: d.date, t: 'Invoice ' + d.no, dr: num(d.tot), cr: 0 }); });
-  S.money.forEach(m => { if (m.k === 'in' && m.shopId === sid) E.push({ date: m.date, t: 'Received ' + m.mode + (m.ref ? ' ' + m.ref : ''), dr: 0, cr: num(m.amt) }); });
+  S.money.forEach(m => { if (m.k === 'in' && m.shopId === sid) E.push({ date: m.date, t: (m.mode === 'Credit note' ? 'Credit note ' + m.no : 'Received ' + m.mode) + (m.ref ? ' ' + m.ref : ''), dr: 0, cr: num(m.amt) }); });
   E.sort((a, b) => a.date.localeCompare(b.date));
   let open = num(s.open); const rows = [];
   E.forEach(e => { if (e.date < from) open += e.dr - e.cr; });
@@ -1126,7 +1194,7 @@ function moneySheet(m) {
   const shops = S.shops.slice().sort((a, b) => a.name.localeCompare(b.name));
   b.innerHTML = `${isIn ? `<label for="me-shop">From shop</label><select id="me-shop"><option value="">Choose shop</option>${shops.map(s => `<option value="${s.id}"${s.id === m.shopId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select><div class="mu" id="me-bal"></div>` : `<label for="me-head">For</label><select id="me-head">${HEADS.map(h => `<option${h === m.head ? ' selected' : ''}>${h}</option>`).join('')}</select><label for="me-party">Paid to</label><input id="me-party" value="${esc(m.party)}" placeholder="Company, person or shop">`}
    <div class="g2"><div><label for="me-amt">Amount ₹</label><input id="me-amt" inputmode="decimal" value="${esc(m.amt)}"></div><div><label for="me-date">Date</label><input id="me-date" type="date" value="${esc(m.date)}"></div></div>
-   <label>Mode</label><div class="days">${MODES.map(md => `<label><input type="radio" name="me-mode" value="${md}"${md === (m.mode || 'Cash') ? ' checked' : ''}><span style="padding:0 12px">${md}</span></label>`).join('')}</div>
+   <label>Mode</label><div class="days">${(m.mode === 'Credit note' ? ['Credit note'] : MODES).map(md => `<label><input type="radio" name="me-mode" value="${md}"${md === (m.mode || 'Cash') ? ' checked' : ''}><span style="padding:0 12px">${md}</span></label>`).join('')}</div>
    <label for="me-ref">UPI / cheque / bank reference</label><input id="me-ref" value="${esc(m.ref)}">
    <label for="me-note">Note</label><input id="me-note" value="${esc(m.note)}">
    <div class="g2" style="margin-top:12px">${get('money', m.id) ? '<button class="btn bx" data-a="moneyDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn ${isIn && !get('money', m.id) ? 'bo' : 'bp'}" data-a="moneySave">Save</button></div>
@@ -1140,8 +1208,8 @@ let MN = null;
 const rcptPrev = m => m.pb != null ? num(m.pb) : r2(shopBal(m.shopId) + (get('money', m.id) ? num(m.amt) : 0));
 const rcptText = m => {
   const s = get('shops', m.shopId) || {}, p = rcptPrev(m), L = [];
-  L.push('*PAYMENT RECEIPT ' + m.no + '* – ' + biz.name); L.push('Date: ' + fmtD(m.date)); L.push('Received from: ' + (s.name || '') + (s.place ? ', ' + s.place : '')); L.push('');
-  L.push('*Amount received: ' + rs(m.amt) + '*'); L.push('Mode: ' + m.mode + (m.ref ? ' · Ref ' + m.ref : '')); if (m.note) L.push('Note: ' + m.note); L.push('');
+  L.push((m.mode === 'Credit note' ? '*CREDIT NOTE ' : '*PAYMENT RECEIPT ') + m.no + '* – ' + biz.name); L.push('Date: ' + fmtD(m.date)); L.push('Received from: ' + (s.name || '') + (s.place ? ', ' + s.place : '')); L.push('');
+  L.push((m.mode === 'Credit note' ? '*Credit for returned goods: ' : '*Amount received: ') + rs(m.amt) + '*'); L.push('Mode: ' + m.mode + (m.ref ? ' · Ref ' + m.ref : '')); if (m.note) L.push('Note: ' + m.note); L.push('');
   const bl = v => v < 0 ? rs(-v) + ' (advance with us)' : rs(v);
   L.push('Previous balance: ' + bl(p)); L.push('Received: ' + rs(m.amt)); L.push('*Balance now: ' + bl(r2(p - num(m.amt))) + '*'); L.push('');
   L.push('Thank you.'); L.push(biz.name + (biz.phone ? ' · ' + biz.phone : ''));
@@ -1514,7 +1582,10 @@ function tallyXml(f, t) {
     if (x.tax) { if (x.inter) E.push(le(ln('igst'), 0, x.tax)); else { const h = r2(x.tax / 2); E.push(le(ln('cgst'), 0, h), le(ln('sgst'), 0, r2(x.tax - h))); } }
     if (x.round) E.push(le(ln('round'), 0, x.round));
     M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="Sales" ACTION="Create" OBJVIEW="Accounting Voucher View"><DATE>${ymd(d.date)}</DATE><VOUCHERTYPENAME>Sales</VOUCHERTYPENAME><VOUCHERNUMBER>${xq(d.no)}</VOUCHERNUMBER><REFERENCE>${xq(d.poNo || '')}</REFERENCE><PARTYLEDGERNAME>${xq(s.name)}</PARTYLEDGERNAME><NARRATION>${xq(d.items.map(it => [it.name, it.size, it.brand].filter(Boolean).join(' ') + ' x ' + num(it.qty)).join('; '))}</NARRATION><PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>${E.join('')}</VOUCHER></TALLYMESSAGE>`); });
-  rc.forEach(m => { const s = get('shops', m.shopId) || { name: 'Shop' }; M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="Receipt" ACTION="Create"><DATE>${ymd(m.date)}</DATE><VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME><VOUCHERNUMBER>${xq(m.no)}</VOUCHERNUMBER><PARTYLEDGERNAME>${xq(s.name)}</PARTYLEDGERNAME><NARRATION>${xq(m.mode + (m.ref ? ' ' + m.ref : '') + (m.note ? ' – ' + m.note : ''))}</NARRATION>${le(s.name, 0, m.amt)}${le(m.mode === 'Cash' ? ln('cash') : ln('bank'), 1, -m.amt)}</VOUCHER></TALLYMESSAGE>`); });
+  rc.forEach(m => { const s = get('shops', m.shopId) || { name: 'Shop' };
+    if (m.mode === 'Credit note') { const c = m.cn || { sub: m.amt, tax: 0 }, E = [le(s.name, 0, m.amt), le(ln('sales'), 1, -c.sub)]; if (c.tax) { if (c.inter) E.push(le(ln('igst'), 1, -c.tax)); else { const h = r2(c.tax / 2); E.push(le(ln('cgst'), 1, -h), le(ln('sgst'), 1, -r2(c.tax - h))); } } const rd = r2(num(m.amt) - c.sub - num(c.tax)); if (rd) E.push(le(ln('round'), rd > 0 ? 1 : 0, -rd));
+      M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="Credit Note" ACTION="Create"><DATE>${ymd(m.date)}</DATE><VOUCHERTYPENAME>Credit Note</VOUCHERTYPENAME><VOUCHERNUMBER>${xq(m.no)}</VOUCHERNUMBER><PARTYLEDGERNAME>${xq(s.name)}</PARTYLEDGERNAME><NARRATION>${xq('Return ' + (m.ref || ''))}</NARRATION>${E.join('')}</VOUCHER></TALLYMESSAGE>`); return; }
+ M.push(`<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER VCHTYPE="Receipt" ACTION="Create"><DATE>${ymd(m.date)}</DATE><VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME><VOUCHERNUMBER>${xq(m.no)}</VOUCHERNUMBER><PARTYLEDGERNAME>${xq(s.name)}</PARTYLEDGERNAME><NARRATION>${xq(m.mode + (m.ref ? ' ' + m.ref : '') + (m.note ? ' – ' + m.note : ''))}</NARRATION>${le(s.name, 0, m.amt)}${le(m.mode === 'Cash' ? ln('cash') : ln('bank'), 1, -m.amt)}</VOUCHER></TALLYMESSAGE>`); });
   return { xml: `<?xml version="1.0" encoding="UTF-8"?>\n<ENVELOPE><HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER><BODY><IMPORTDATA><REQUESTDESC><REPORTNAME>All Masters</REPORTNAME></REQUESTDESC><REQUESTDATA>\n${M.join('\n')}\n</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`, n: inv.length + rc.length };
 }
 const TL0 = { sales: 'Sales', cgst: 'Output CGST', sgst: 'Output SGST', igst: 'Output IGST', round: 'Round Off', cash: 'Cash', bank: 'Bank' };
@@ -2091,7 +2162,7 @@ function listenInbox() {
   }, () => { }));
 }
 function inboxIn(v) {
-  const t = String(v.p || ''), who = v.fn || 'A shop';
+  const t = retFix(String(v.p || '')), who = v.fn || 'A shop';
   try {
     if (/^LT1:/.test(t)) {   // 19 Dec 2026: a message from a shop (rate request, details asked, or any message)
       const d = unb64(t.slice(4)), sd = d.s || {};
@@ -2104,9 +2175,11 @@ function inboxIn(v) {
       return;
     }
     if (/^LQ1:/.test(t)) { const sh = readLQ(t); render(); if (sh) vNotify(sh.name + ' asks for your price list – open the shop and tap Send price list'); return; }
-    if (/^LP1:/.test(t)) { const r = readLP(t); if (!r) return; render(); if (!r.dup) vNotify(r.rfq ? 'Request for quotation ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – check your rates and stock, then send the quotation' : 'New order ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – open it and Accept & confirm'); }
-    else if (/^LG1:/.test(t)) { const dn = readLG(t); render(); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; vNotify(who + ' received ' + dn.no + (sh ? ' – ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : ' in full') + '. Make the invoice.'); }
-  } catch (e) { }
+    if (/^LP1:/.test(t)) { const r = readLP(t); if (!r) return; render(); if (r.late) vNotify(((get('shops', r.o.shopId) || {}).name || who) + ' changed order ' + r.o.poNo + ' after its delivery note was made – see Messages'); else if (r.changed) vNotify(((get('shops', r.o.shopId) || {}).name || who) + ' changed ' + (r.rfq ? 'request ' : 'order ') + r.o.poNo + ' (' + r.o.no + ') – check it again'); else if (!r.dup) vNotify(r.rfq ? 'Request for quotation ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – check your rates and stock, then send the quotation' : 'New order ' + r.o.no + ' from ' + ((get('shops', r.o.shopId) || {}).name || who) + ' – open it and Accept & confirm'); }
+    else if (/^LC1:/.test(t)) { const r = readLC(t); render(); if (r && r.msg) vNotify(r.msg); }
+    else if (/^LG1:/.test(t)) { let dn; try { dn = readLG(t); } catch (e) { if (e && e.message !== 'nodn') throw e;   // its delivery note is not here: keep what they wrote, do not lose it
+        const g = unb64(t.slice(4)), sh = shopOf(g.s); shopNote(sh, '⚠️ They received goods for delivery note ' + (g.dn || '–') + ' (order ' + (g.po || '–') + '), but that delivery note is not here. They got:\n' + (g.i || []).map(r => '• ' + [r[0], r[1], r[2]].filter(Boolean).join(' ') + ' – ' + num(r[3]) + ' ' + (r[4] || '')).join('\n') + (g.n ? '\nNote: ' + g.n : '')); render(); vNotify(sh.name + ' received goods for ' + (g.dn || 'a delivery') + ', which is not here – see Messages'); return; } render(); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; vNotify(who + ' received ' + dn.no + (sh ? ' – ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : ' in full') + '. Make the invoice.'); }
+  } catch (e) { vNotify('A message from ' + who + ' could not be read – ask them to send it again'); }
 }
 async function shopLc(s, force) {
   if (!CLOUD || !FB || !s) return '';
@@ -2121,6 +2194,11 @@ async function shopLc(s, force) {
   } catch (e) { return ''; }
 }
 async function inboxSend(to, p) { const { F, db, auth } = FB; await F.setDoc(F.doc(db, 'inbox', shortId(20)), { to, by: auth.currentUser.uid, p, at: F.serverTimestamp(), fn: biz.name || CLOUD.name || '' }); }
+// what must reach the shop even if the internet is off now: kept on this phone and sent again
+const vqL = () => ld(PFX + 'vq', []);
+async function vqFlush() { if (!CLOUD || !FB || vqFlush.on) return; vqFlush.on = 1; try { for (const x of vqL()) { const sh = get('shops', x.sid); const lc = sh ? await shopLc(sh, true) : ''; if (lc) await inboxSend(lc, x.p); sv(PFX + 'vq', vqL().filter(y => y.id !== x.id)); if (lc) toast(sh.name + ' is told in LO Connect'); } } catch (e) { } vqFlush.on = 0; }
+function tellShop(sh, p) { if (!CLOUD || !sh) return; sv(PFX + 'vq', vqL().concat([{ id: uid(), sid: sh.id, p }]).slice(-50)); vqFlush(); }
+setInterval(vqFlush, 60000); addEventListener('online', vqFlush);
 // a WhatsApp send also delivers the same document into the shop's LO Connect, when it is online
 function alsoApp(sh, code, done) { if (!CLOUD || !FB || !sh || !code) return; shopLc(sh).then(lc => { if (!lc) return; return inboxSend(lc, code).then(() => { if (done) done(); toast('Also delivered to ' + sh.name + ' in LO Connect'); }); }).catch(() => { }); }
 function confirmText(o) {
@@ -2175,7 +2253,7 @@ const A = {
   stockLog(id) { const L = S.stock.filter(x => x.pid === id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60); const b = sheet('Stock history'); b.innerHTML = L.length ? `<table class="stm"><tr><th>Date</th><th>What</th><th class="n">Qty</th></tr>${L.map(x => `<tr><td>${esc(fmtD(x.date))}</td><td>${esc(x.why)}<span class="mu" style="display:block">${esc(x.by)}</span></td><td class="n ${x.q < 0 ? 'red' : 'grn'}">${x.q > 0 ? '+' : ''}${x.q}</td></tr>`).join('')}</table>` : '<div class="empty">No stock moves yet.</div>'; },
   /* docs */
   newDoc(kind, el) { closeAll(); docSheet({ id: uid(), kind, no: '', date: today(), shopId: (el && el.dataset.s) || '', items: [], note: '', status: kind === 'order' ? 'new' : kind === 'quote' ? 'draft' : 'open' }); },
-  docOpen(id) { const d = get('docs', id); if (d) docSheet(d); },
+  docOpen(id) { const d = get('docs', id); if (d) d.kind === 'ret' ? retSheet(d) : docSheet(d); },
   lineAdd(id) { const p = get('products', id); D.items.push(lineFrom(p, 1, D.date, D.shopId)); q('#de-q').value = ''; q('#de-res').innerHTML = ''; linesR(); totR(); q('#de-q').focus(); },
   lineDel(i) { D.items.splice(+i, 1); linesR(); totR(); },
   lineMatch(i) { const it = D.items[+i]; const t = q('#de-q'); t.value = [it.name, it.size].join(' '); resR(t.value); t.scrollIntoView({ block: 'center' }); D._replace = +i; toast('Pick the product for "' + it.name + '"'); },
@@ -2193,11 +2271,11 @@ const A = {
     closeSheet(); docSheet(n); toast('Check the ' + KN[kind].toLowerCase() + ', then Save'); render();
   },
   delivered() { const d = get('docs', D.id); d.delivered = !d.delivered; put('docs', d); D.delivered = d.delivered; actR(); render(); },
-  docCancel() { const k = KN[D.kind].toLowerCase(); confirmBox('Cancel ' + k + ' ' + D.no + '? Its stock goes back' + (D.kind === 'invoice' ? ' and it drops out of the shop balance.' : '.'), () => { const d = get('docs', D.id); d.status = 'cancelled'; postInvoice(d); put('docs', d); if (d.kind === 'invoice' && d.dnId) { const dn = get('docs', d.dnId); if (dn) { dn.status = 'received'; postInvoice(dn); put('docs', dn); } } closeSheet(); render(); toast(KN[d.kind] + ' cancelled'); }, 'Cancel ' + k); },
+  docCancel() { const k = KN[D.kind].toLowerCase(); confirmBox('Cancel ' + k + ' ' + D.no + '? Its stock goes back' + (D.kind === 'invoice' ? ' and it drops out of the shop balance.' : '.'), () => { const d = get('docs', D.id); d.status = 'cancelled'; postInvoice(d); put('docs', d); if (d.kind === 'invoice' && d.dnId) { const dn = get('docs', d.dnId); if (dn) { dn.status = 'received'; postInvoice(dn); put('docs', dn); } } tellShop(get('shops', d.shopId), lc1Cancel(d)); closeSheet(); render(); toast(KN[d.kind] + ' cancelled'); }, 'Cancel ' + k); },
   dnRecv() { const d = get('docs', D.id); d.items.forEach(it => { it.rcv = num(it.qty) + num(it.free); }); d.status = 'received'; d.rcvDate = today(); put('docs', d); closeSheet(); docSheet(d); render(); toast('Marked received – make the invoice'); },
   docDel() { confirmBox('Delete ' + D.no + '?', () => { del('docs', D.id); closeSheet(); render(); }, 'Delete'); },
   pasteOrder() { closeAll(); orderPasteSheet(); },
-  opRead() { try { const tx = val('op-t'); if (/LQ1:/.test(tx)) { const sh = readLQ(tx); closeAll(); render(); shopView(sh); toast(sh.name + ' asks for your price list – tap Send price list'); return; } if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { toast('No LO Connect order code (LP1) in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
+  opRead() { try { const tx = retFix(val('op-t')); if (/LC1:/.test(tx)) { const r = readLC(tx); if (r) { closeAll(); render(); if (r.o) retSheet(r.o); else shopView(r.sh); if (r.msg) toast(r.msg); return; } } if (/LQ1:/.test(tx)) { const sh = readLQ(tx); closeAll(); render(); shopView(sh); toast(sh.name + ' asks for your price list – tap Send price list'); return; } if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { toast('No LO Connect order code (LP1) in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.changed ? 'Order ' + r.o.no + ' changed as the shop sent it' : r.late ? 'Changed after the delivery note – see Messages' : r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
   /* shops */
   shopNew() { shopSheet({ id: uid(), name: '', days: 30 }); },
   shopOpen(id) { const s = get('shops', id); if (s) shopView(s); },
