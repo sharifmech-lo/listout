@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -231,7 +231,7 @@ function news(alert) {
 }
 async function load() {
   const all = async (...p) => (await F.getDocs(F.collection(db, ...p))).docs.map(d => Object.assign({ id: d.id }, d.data()));
-  const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => []), all('ads').catch(() => []), all('adhit').catch(() => [])]);
+  const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), all('adm').catch(() => Object.values(D.adm || {})), all('ads').catch(() => []), all('adhit').catch(() => [])]);
   // LO Connect Lite / Pro (21 Dec 2026): lcPro/{code} = { on, since, by } – only the admin writes it
   // 🎟 line credits (21 Dec 2026): lcUse = one doc per list charged (auto lines n, hand lines free), lcCredit = lines received per shop
   try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(() => []), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
@@ -263,6 +263,7 @@ const filt = (L, f) => !Q ? L : L.filter(x => f(x).toLowerCase().includes(Q.toLo
 function draw() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   const v = $('view'), search = `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search name, phone, place, code" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="reload">Refresh</button>${TAB === 'codes' ? '<button class="btn bn" data-a="newCodes">Add codes</button><button class="btn bo" data-a="csv">Download for Excel</button>' : ''}</div>`;
+  if (TAB === 'money') { v.innerHTML = moView(); return; }
   if (TAB === 'codes') {
     const c = k => D.inv.filter(i => (i.status || 'notgiven') === k).length;
     const L = filt(D.inv, i => [i.id, fmtCode(i.id), i.name, i.person, i.phone, i.place, i.usedName, i.usedBy].join(' '));
@@ -895,6 +896,118 @@ function tmView() {
       <td data-l="Last visit">${last ? esc((last.shop || {}).name || '') + '<div class="mu">' + esc(ago(last.at)) + '</div>' : '<span class="mu">–</span>'}</td></tr>`; }).join('')}</tbody></table></div>`
      : '<div class="card mu">No field staff yet. Tap “Staff codes” and make one code per person.</div>'}`;
 }
+// ---- 💰 Money (owner, 23 Dec 2026, 1:34 pm): expenses of ListOut and of PROWAYZ, kept apart, and the investments received (ListOut only).
+// Kept in adm (admin only, rule already live): kind 'exp' { co, date, amt, what, purpose, to, by, mode, ref, note }, 'investor' { name, phone, place, agreed, date, st, terms, note },
+// 'invpay' { inv, date, amt, mode, ref, note }. Removing one only marks it gone.
+let MOS = 'listout', MOM = '', MOP = '';
+const MOCO = { listout: 'ListOut', prowayz: 'PROWAYZ' };
+const MOPUR = ['Software & AI tools', 'Domain & hosting', 'Play Store / App Store', 'Marketing & ads', 'Printing', 'Salary & wages', 'Travel & fuel', 'Food', 'Phone & internet', 'Office rent', 'Electricity', 'Equipment', 'Legal, CA & registration', 'Bank charges', 'Other'];
+const MOMODE = ['UPI', 'Cash', 'Bank transfer', 'Card', 'Cheque'];
+const IVST = { talk: ['Talking', 'n'], agreed: ['Agreed – not paid', 'y'], part: ['Part received', 'y'], full: ['Fully received', 'g'], out: ['Not going ahead', 'r'] };
+const rs = n => (n < 0 ? '−' : '') + '₹' + Math.abs(+n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const moAmt = t => Math.round((parseFloat(String(t || '').replace(/[₹,\s]/g, '')) || 0) * 100) / 100;
+const moD = d => { const x = new Date(String(d) + 'T00:00:00'); return isNaN(x) ? '' : x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const moMon = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+const moAll = k => Object.values(D.adm || {}).filter(x => x.kind === k && !x.gone);
+const moSum = L => Math.round(L.reduce((n, x) => n + (+x.amt || 0), 0) * 100) / 100;
+const moSort = L => L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.made || 0) - (a.made || 0));
+const exOf = co => moSort(moAll('exp').filter(x => x.co === co));
+const ivPays = id => moSort(moAll('invpay').filter(x => x.inv === id));
+const ivSt = x => { const g = moSum(ivPays(x.id)); return x.st === 'out' ? 'out' : g > 0 ? (g >= (+x.agreed || 0) ? 'full' : 'part') : x.st === 'talk' ? 'talk' : 'agreed'; };
+const moOpt = (L, v) => L.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+const exFilt = co => filt(exOf(co).filter(x => (!MOM || String(x.date).slice(0, 7) === MOM) && (!MOP || x.purpose === MOP)), x => [x.what, x.purpose, x.to, x.by, x.mode, x.ref, x.note, x.amt].join(' '));
+function moView() {
+  const b = (k, l) => `<button class="btn ${MOS === k ? 'bn' : 'bo'}" data-a="moSub" data-i="${k}">${l}</button>`;
+  return `<div class="row" style="margin-bottom:10px;flex-wrap:wrap">${b('listout', '🧾 ListOut')}${b('prowayz', '🏢 PROWAYZ')}${b('inv', '🤝 Investors')}</div>` + (MOS === 'inv' ? ivView() : exView(MOS));
+}
+function exView(co) {
+  const A0 = exOf(co), mon = today().slice(0, 7), ms1 = [...new Set(A0.map(x => String(x.date).slice(0, 7)))].sort().reverse(), pu = [...new Set(A0.map(x => x.purpose).filter(Boolean))].sort(), L = exFilt(co), by = {};
+  L.forEach(x => { const k = x.purpose || 'Other'; by[k] = (by[k] || 0) + (+x.amt || 0); });
+  return `<div class="stats"><div class="stat"><span>${MOCO[co]} – total spent</span><b>${rs(moSum(A0))}</b></div><div class="stat"><span>This month</span><b>${rs(moSum(A0.filter(x => String(x.date).slice(0, 7) === mon)))}</b></div><div class="stat"><span>Shown below</span><b>${rs(moSum(L))}</b></div></div>
+   <button class="btn bp" style="width:100%;margin-bottom:8px" data-a="exOpen" data-i="">＋ Add ${MOCO[co]} expense</button>
+   ${A0.length ? `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><select id="mo-m" style="flex:1;min-width:130px" aria-label="Month"><option value="">All months</option>${ms1.map(m => `<option value="${m}"${m === MOM ? ' selected' : ''}>${moMon(m)}</option>`).join('')}</select><select id="mo-p" style="flex:1;min-width:130px" aria-label="Purpose"><option value="">All purposes</option>${moOpt(pu, MOP)}</select></div>
+   <div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search expense, person, note" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="exCsv">⬇ CSV</button></div>` : ''}
+   ${Object.keys(by).length > 1 ? `<div class="card"><b>By purpose</b>${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="row" style="justify-content:space-between;margin-top:4px"><span>${esc(k)}</span><b>${rs(n)}</b></div>`).join('')}</div>` : ''}
+   ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Expense</th><th>Date</th><th>Purpose</th><th>Paid to</th><th>Paid by</th><th>Amount</th></tr></thead><tbody>${L.map(x => `<tr class="cl" data-a="exOpen" data-i="${esc(x.id)}"><td><b>${esc(x.what)}</b>${x.note ? `<div class="mu">${esc(x.note)}</div>` : ''}</td><td data-l="Date">${moD(x.date)}</td><td data-l="Purpose">${esc(x.purpose || '')}</td><td data-l="Paid to">${esc(x.to || '–')}</td><td data-l="Paid by">${esc([x.by, x.mode].filter(Boolean).join(' · ') || '–')}</td><td data-l="Amount"><b>${rs(x.amt)}</b></td></tr>`).join('')}</tbody></table></div>`
+     : `<div class="card mu">${A0.length ? 'Nothing matches.' : 'No ' + MOCO[co] + ' expenses yet.'}</div>`}`;
+}
+function ivView() {
+  const I = moAll('investor').sort((a, b) => String(a.name).localeCompare(String(b.name))), on = I.filter(x => ivSt(x) !== 'out'), ids = new Set(I.map(x => x.id)), got = moSum(moAll('invpay').filter(p => ids.has(p.inv))), agreed = on.filter(x => ivSt(x) !== 'talk').reduce((n, x) => n + (+x.agreed || 0), 0), due = on.filter(x => ivSt(x) !== 'talk').reduce((n, x) => n + Math.max(0, (+x.agreed || 0) - moSum(ivPays(x.id))), 0), spent = moSum(exOf('listout'));
+  const L = filt(I, x => [x.name, x.phone, x.place, x.terms, x.note, IVST[ivSt(x)][0]].join(' '));
+  return `<div class="stats"><div class="stat"><span>ListOut investment received</span><b class="grn">${rs(got)}</b></div><div class="stat"><span>Agreed</span><b>${rs(agreed)}</b></div><div class="stat"><span>Still to come</span><b>${rs(due)}</b></div><div class="stat"><span>Received − ListOut expenses</span><b>${rs(got - spent)}</b></div></div>
+   <button class="btn bp" style="width:100%;margin-bottom:8px" data-a="ivOpen" data-i="">＋ Add investor</button>
+   ${I.length ? `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search investor" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="ivCsv">⬇ CSV</button></div>` : ''}
+   ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Investor</th><th>Status</th><th>Agreed</th><th>Received</th><th>Balance</th><th>Last payment</th></tr></thead><tbody>${L.map(x => { const P = ivPays(x.id), g = moSum(P), st = IVST[ivSt(x)]; return `<tr class="cl" data-a="ivShow" data-i="${esc(x.id)}"><td><b>${esc(x.name)}</b><div class="mu">${esc([x.phone, x.place].filter(Boolean).join(' · '))}</div></td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Agreed">${rs(x.agreed)}</td><td data-l="Received"><b class="grn">${rs(g)}</b></td><td data-l="Balance">${ivSt(x) === 'out' ? '–' : rs(Math.max(0, (+x.agreed || 0) - g))}</td><td data-l="Last payment">${P[0] ? moD(P[0].date) : '–'}</td></tr>`; }).join('')}</tbody></table></div>`
+     : `<div class="card mu">${I.length ? 'Nothing matches.' : 'No investors yet.'}</div>`}`;
+}
+const moId = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+async function moSave(id, o, el) {
+  if (!navigator.onLine) { toast('No internet – not saved'); return false; } if (el) el.disabled = true;
+  try { await F.setDoc(F.doc(db, 'adm', id), Object.assign({}, o, { at: F.serverTimestamp() }), { merge: true }); D.adm[id] = Object.assign({ id }, D.adm[id] || {}, o); return true; }
+  catch (e) { if (el) el.disabled = false; toast('Not saved: ' + (e.code || e.message)); return false; }
+}
+const moCsv = (name, rows) => { const q = v => { v = String(v == null ? '' : v); return '"' + (/^[=+\-@]/.test(v) && isNaN(v) ? "'" + v : v).replace(/"/g, '""') + '"'; }, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' })); a.download = name + ' ' + today() + '.csv'; a.click(); };
+const moTop = () => [...document.querySelectorAll('.modal')].pop();
+document.addEventListener('change', ev => { const t = ev.target; if (t.id === 'mo-m') { MOM = t.value; draw(); } else if (t.id === 'mo-p') { MOP = t.value; draw(); } });
+Object.assign(A, {
+  moSub(k) { MOS = k; MOM = MOP = Q = ''; draw(); },
+  exOpen(id) {
+    const x = (id && D.adm[id]) || { co: MOS, date: today(), mode: 'UPI' }, pu = MOPUR.concat(x.purpose && !MOPUR.includes(x.purpose) ? [x.purpose] : []), seen = f => [...new Set(moAll('exp').map(y => y[f]).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('');
+    sheet((id ? '' : 'Add ') + MOCO[x.co] + ' expense', `<div class="g2"><div><label for="ex-amt">Amount ₹</label><input id="ex-amt" inputmode="decimal" value="${esc(x.amt || '')}"></div><div><label for="ex-date">Date</label><input id="ex-date" type="date" value="${esc(x.date)}"></div></div>
+      <label for="ex-what">What was it for?</label><input id="ex-what" maxlength="120" value="${esc(x.what || '')}" placeholder="e.g. Visiting cards 500 nos">
+      <label for="ex-pur">Purpose</label><select id="ex-pur"><option value="">Choose</option>${moOpt(pu, x.purpose)}</select>
+      <div class="g2"><div><label for="ex-to">Paid to</label><input id="ex-to" value="${esc(x.to || '')}" placeholder="Shop / person"></div><div><label for="ex-by">Paid by</label><input id="ex-by" list="ex-byl" value="${esc(x.by || '')}" placeholder="Who paid"><datalist id="ex-byl">${seen('by')}</datalist></div></div>
+      <div class="g2"><div><label for="ex-mode">How</label><select id="ex-mode">${moOpt(MOMODE, x.mode)}</select></div><div><label for="ex-ref">Bill / UPI no.</label><input id="ex-ref" value="${esc(x.ref || '')}"></div></div>
+      <label for="ex-note">Note</label><textarea id="ex-note" rows="2">${esc(x.note || '')}</textarea>
+      ${id ? `<label for="ex-co">Kept under</label><select id="ex-co">${Object.keys(MOCO).map(k => `<option value="${k}"${k === x.co ? ' selected' : ''}>${MOCO[k]}</option>`).join('')}</select>` : ''}
+      <button class="btn bp" style="width:100%;margin-top:12px" data-a="exSave" data-i="${esc(id || '')}">Save</button>
+      ${id ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="moDel" data-i="${esc(id)}">Delete</button>` : ''}`);
+  },
+  async exSave(id, el) {
+    const m = moTop(), o = { kind: 'exp', co: (id && val(m, 'ex-co')) || MOS, amt: moAmt(val(m, 'ex-amt')), date: val(m, 'ex-date'), what: val(m, 'ex-what'), purpose: val(m, 'ex-pur'), to: val(m, 'ex-to'), by: val(m, 'ex-by'), mode: val(m, 'ex-mode'), ref: val(m, 'ex-ref'), note: val(m, 'ex-note') };
+    if (!(o.amt > 0)) return toast('Type the amount'); if (!o.date) return toast('Pick the date'); if (!o.what) return toast('Write what it was for'); if (!o.purpose) return toast('Choose the purpose');
+    if (!id) o.made = Date.now(); if (await moSave(id || moId('ex'), o, el)) { m.remove(); draw(); toast('Saved in ' + MOCO[o.co]); }
+  },
+  ivOpen(id) {
+    const x = (id && D.adm[id]) || { date: today(), st: 'agreed' };
+    sheet(id ? 'Change investor' : 'Add investor', `<label for="iv-name">Name</label><input id="iv-name" value="${esc(x.name || '')}">
+      <div class="g2"><div><label for="iv-ph">Phone</label><input id="iv-ph" inputmode="tel" value="${esc(x.phone || '')}"></div><div><label for="iv-place">Place</label><input id="iv-place" value="${esc(x.place || '')}"></div></div>
+      <div class="g2"><div><label for="iv-agr">Agreed amount ₹</label><input id="iv-agr" inputmode="decimal" value="${esc(x.agreed || '')}"></div><div><label for="iv-date">Date</label><input id="iv-date" type="date" value="${esc(x.date || '')}"></div></div>
+      <label for="iv-st">Status</label><select id="iv-st">${[['talk', 'Talking'], ['agreed', 'Agreed'], ['out', 'Not going ahead']].map(([k, l]) => `<option value="${k}"${k === x.st ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="mu" style="margin-top:4px">“Part received” and “Fully received” come by themselves from the payments.</div>
+      <label for="iv-terms">Share / terms</label><input id="iv-terms" value="${esc(x.terms || '')}">
+      <label for="iv-note">Note</label><textarea id="iv-note" rows="2">${esc(x.note || '')}</textarea>
+      <button class="btn bp" style="width:100%;margin-top:12px" data-a="ivSave" data-i="${esc(id || '')}">Save</button>
+      ${id && !ivPays(id).length ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="moDel" data-i="${esc(id)}">Delete</button>` : ''}`);
+  },
+  async ivSave(id, el) {
+    const m = moTop(), o = { kind: 'investor', name: val(m, 'iv-name'), phone: val(m, 'iv-ph'), place: val(m, 'iv-place'), agreed: moAmt(val(m, 'iv-agr')), date: val(m, 'iv-date'), st: val(m, 'iv-st'), terms: val(m, 'iv-terms'), note: val(m, 'iv-note') };
+    if (!o.name) return toast('Type the name'); if (o.st === 'agreed' && !(o.agreed > 0)) return toast('Type the agreed amount'); if (!id) o.made = Date.now(); const k = id || moId('iv');
+    if (await moSave(k, o, el)) { while (moTop()) moTop().remove(); draw(); A.ivShow(k); toast('Saved'); }
+  },
+  ivShow(id) {
+    const x = D.adm[id]; if (!x) return; const P = ivPays(id), g = moSum(P), st = IVST[ivSt(x)], row = (k, v) => v ? `<div class="row" style="justify-content:space-between;margin-top:4px"><span class="mu">${k}</span><b style="text-align:right">${v}</b></div>` : '';
+    sheet(x.name, `<div class="card" style="margin-top:0"><span class="tag ${st[1]}">${st[0]}</span>${row('Agreed', rs(x.agreed))}${row('Received', rs(g))}${ivSt(x) === 'out' ? '' : row('Balance', rs(Math.max(0, (+x.agreed || 0) - g)))}${row('Since', moD(x.date))}${row('Phone', esc(x.phone))}${row('Place', esc(x.place))}${row('Share / terms', esc(x.terms))}${row('Note', esc(x.note))}</div>
+      <button class="btn bp" style="width:100%" data-a="ipOpen" data-i="${esc(id)}|">＋ Payment received</button>
+      <h3 style="margin-top:14px">Payments</h3>${P.map(p => `<div class="card" style="margin:6px 0;cursor:pointer" data-a="ipOpen" data-i="${esc(id)}|${esc(p.id)}"><div class="row" style="justify-content:space-between"><span>${moD(p.date)}</span><b class="grn">${rs(p.amt)}</b></div><div class="mu">${esc([p.mode, p.ref, p.note].filter(Boolean).join(' · '))}</div></div>`).join('') || '<div class="mu">Nothing received yet.</div>'}
+      <button class="btn bo" style="width:100%;margin-top:12px" data-a="ivOpen" data-i="${esc(id)}">Change details</button>`);
+  },
+  ipOpen(a) {
+    const [inv, id] = String(a).split('|'), x = D.adm[inv], p = (id && D.adm[id]) || { date: today(), mode: 'Bank transfer' };
+    sheet((id ? 'Payment from ' : 'Payment received from ') + (x || {}).name, `<div class="g2"><div><label for="ip-amt">Amount ₹</label><input id="ip-amt" inputmode="decimal" value="${esc(p.amt || '')}"></div><div><label for="ip-date">Date received</label><input id="ip-date" type="date" value="${esc(p.date)}"></div></div>
+      <div class="g2"><div><label for="ip-mode">How</label><select id="ip-mode">${moOpt(MOMODE, p.mode)}</select></div><div><label for="ip-ref">Reference no.</label><input id="ip-ref" value="${esc(p.ref || '')}"></div></div>
+      <label for="ip-note">Note</label><input id="ip-note" value="${esc(p.note || '')}">
+      <button class="btn bp" style="width:100%;margin-top:12px" data-a="ipSave" data-i="${esc(a)}">Save</button>${id ? `<button class="btn bo" style="width:100%;margin-top:8px" data-a="moDel" data-i="${esc(id)}">Delete</button>` : ''}`);
+  },
+  async ipSave(a, el) {
+    const [inv, id] = String(a).split('|'), m = moTop(), o = { kind: 'invpay', inv, amt: moAmt(val(m, 'ip-amt')), date: val(m, 'ip-date'), mode: val(m, 'ip-mode'), ref: val(m, 'ip-ref'), note: val(m, 'ip-note') };
+    if (!(o.amt > 0)) return toast('Type the amount'); if (!o.date) return toast('Pick the date'); if (!id) o.made = Date.now();
+    if (await moSave(id || moId('ip'), o, el)) { while (moTop()) moTop().remove(); draw(); A.ivShow(inv); toast('Saved'); }
+  },
+  async moDel(id) { const x = D.adm[id]; if (!x || !confirm('Delete this ' + ({ exp: 'expense', investor: 'investor', invpay: 'payment' })[x.kind] + '?')) return; if (await moSave(id, { gone: true })) { while (moTop()) moTop().remove(); draw(); if (x.kind === 'invpay') A.ivShow(x.inv); toast('Deleted'); } },
+  exCsv() { moCsv(MOCO[MOS] + ' expenses', [['Date', 'What for', 'Purpose', 'Paid to', 'Paid by', 'How', 'Bill / UPI no.', 'Note', 'Amount']].concat(exFilt(MOS).map(x => [x.date, x.what, x.purpose, x.to, x.by, x.mode, x.ref, x.note, x.amt]))); },
+  ivCsv() { const I = moAll('investor'), R = [['Investor', 'Phone', 'Place', 'Status', 'Agreed', 'Received', 'Balance', 'Payment date', 'Payment', 'How', 'Reference', 'Share / terms', 'Note']]; I.forEach(x => { const P = ivPays(x.id), g = moSum(P); R.push([x.name, x.phone, x.place, IVST[ivSt(x)][0], x.agreed, g, ivSt(x) === 'out' ? '' : Math.max(0, (+x.agreed || 0) - g), '', '', '', '', x.terms, x.note]); P.forEach(p => R.push([x.name, '', '', '', '', '', '', p.date, p.amt, p.mode, p.ref, '', p.note])); }); moCsv('ListOut investors', R); }
+});
 // ---- Codes
 function mcView() {
   const A0 = mcAll(), L0 = A0.filter(c => (!MCF || c.kind === MCF) && (!MCS || (MCS === '-' ? !c.fm : c.fm === MCS)));
