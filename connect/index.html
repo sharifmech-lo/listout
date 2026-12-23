@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261223-0800">
+<meta name="lo-build" content="20261223-0805">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -6661,6 +6661,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     wires: /\b(wire|cable|flexible\s*wire|fr\b|frls|hffr)/i,
     conduit: /\bconduit|\bpvc\s*(bend|box)|\bjb\b|junction/i,
     manhole: /\bman\s*-?\s*holes?\b|\b(inspection\s*)?chambers?\b|\brisers?\b/i,   // manhole cover, frame, chamber, riser (23 Dec 2026)
+    multitrap: /\bmulti\s*-?\s*(floor\s*)?traps?\b|\bmft\b/i,   // multi trap (23 Dec 2026)
     cpvc: /\bcpvc\b/i, ppr: /\bppr\b/i, astm: /\bastm\b/i, upvc: /\bupvc\b/i, swr: /\bswr\b/i,
     pvc: /\bpvc\b/i,
     lights: /\b(led|light|lamp|bulb|panel|tube|batten|downlight|cob|strip)\b/i,
@@ -6668,13 +6669,14 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     sanitary: /\b(ewc|iwc|closet|basin|sink|tap|cock|shower|faucet|mixer|flush|urinal|health\s*faucet)\b/i
   };
   const NOT_SW = GROUPS.switchgear;
-  const GLABEL = { switches: 'Switches & sockets', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', tape: 'Insulation tape', flex: 'Flexible conduit', paneljb: 'LED panel JB / box', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', manhole: 'Manhole cover, frame, chamber & riser', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'Sanitary & taps' };
+  const GLABEL = { switches: 'Switches & sockets', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', tape: 'Insulation tape', flex: 'Flexible conduit', paneljb: 'LED panel JB / box', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', manhole: 'Manhole cover, frame, chamber & riser', multitrap: 'Multi trap', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'Sanitary & taps' };
   function groupsOf(it) {
     const t = [it.name, it.size].join(' '), g = [];
     Object.keys(GROUPS).forEach(k => { if (GROUPS[k].test(t)) g.push(k); });
     if (g.includes('switches') && (NOT_SW.test(t) || /\bpipe|elbow|tee\b|cpvc|ppr|upvc|swr/i.test(t))) g.splice(g.indexOf('switches'), 1);
     if (g.includes('pvc') && (g.includes('cpvc') || g.includes('upvc'))) g.splice(g.indexOf('pvc'), 1);
     if (g.includes('tape') && g.includes('pvc')) g.splice(g.indexOf('pvc'), 1);
+    if (g.includes('multitrap')) ['pvc', 'upvc', 'swr', 'cpvc'].forEach(k => { const i = g.indexOf(k); if (i >= 0) g.splice(i, 1); });
     if (g.includes('manhole')) ['pvc', 'upvc', 'swr', 'cpvc'].forEach(k => { const i = g.indexOf(k); if (i >= 0) g.splice(i, 1); });   // a PVC manhole cover is a manhole item
     if (g.includes('paneljb')) ['jb', 'lights', 'conduit', 'switches'].forEach(k => { const i = g.indexOf(k); if (i >= 0) g.splice(i, 1); });   // a panel JB is its own item   // PVC insulation tape is tape, not pipe
     if (g.includes('flex') && g.includes('wires') && !/wire|cable/i.test(t)) g.splice(g.indexOf('wires'), 1);
@@ -6751,10 +6753,10 @@ a plus = Aplus`;
     [/\b(?:half\s*inch|ara\s*inch|arainch|half\s*")/g, ' 1/2" ', 'half inch / ara inch = 1/2"'],
     [/\b(?:one\s*inch|onnu\s*inch)\b/g, ' 1" ', 'one inch = 1"']
   ];
-  const PB_CHAK = { switches: ['Legrand Allzy'], fuses: ['A+'], flex: ['GM'], jb: ['Polycab'], conduit: ['GM'], paneljb: ['Best'], manhole: ['Prince'], pvc: ['Supreme'], ppr: ['Supreme'], wires: ['RR Kabel'], tape: ['Steelgrip'] };
+  const PB_CHAK = { switches: ['Legrand Allzy'], fuses: ['A+'], flex: ['GM'], jb: ['Polycab'], conduit: ['GM'], paneljb: ['Best'], manhole: ['Prince'], multitrap: ['Sharon'], pvc: ['Supreme'], ppr: ['Supreme'], wires: ['RR Kabel'], tape: ['Steelgrip'] };
   // 23 Dec 2026 (owner): Chakkingal's default brands – PVC and PPR pipes & fittings Supreme, cables RR Kabel, insulation tape Steelgrip.
   // Rules the shop already saved get these once, only where that item group has no brand yet.
-  const DB23 = { switches: 'Legrand Allzy', pvc: 'Supreme', ppr: 'Supreme', wires: 'RR Kabel', tape: 'Steelgrip', conduit: 'GM', flex: 'GM', jb: 'Polycab', paneljb: 'Best', manhole: 'Prince' };   // + conduit & flex GM, JB Polycab, LED panel JB Best
+  const DB23 = { switches: 'Legrand Allzy', pvc: 'Supreme', ppr: 'Supreme', wires: 'RR Kabel', tape: 'Steelgrip', conduit: 'GM', flex: 'GM', jb: 'Polycab', paneljb: 'Best', manhole: 'Prince', multitrap: 'Sharon' };   // + conduit & flex GM, JB Polycab, LED panel JB Best
   const isChak = () => { try { return typeof lcIsChak === 'function' ? lcIsChak() : /chakk?ingal/i.test(String(shop && shop.name || '')); } catch (e) { return false; } };
   // starting rules: brand names are for everyone; series, codes, preferred brands and shop words belong to one shop
   const DEF = () => isChak()
@@ -6906,8 +6908,8 @@ a plus = Aplus`;
     F.setDoc(F.doc(db, 'shops', ACC.code, 'mods', 'prices', 'docs', 'mr_rules'), { k: 'mr', d: JSON.stringify(R), t: F.serverTimestamp(), by: LCFB.uid }).catch(() => { });
   }
   function db23() {   // Chakkingal's 23 Dec default brands, once
-    if (!isChak() || R.auto || num(R.db23) >= 3) return false; const pb = R.pb = R.pb || {};
-    Object.keys(DB23).forEach(k => { if (!(pb[k] || []).length) pb[k] = [DB23[k]]; }); R.db23 = 3; R.at = Date.now(); return true; }
+    if (!isChak() || R.auto || num(R.db23) >= 4) return false; const pb = R.pb = R.pb || {};
+    Object.keys(DB23).forEach(k => { if (!(pb[k] || []).length) pb[k] = [DB23[k]]; }); R.db23 = 4; R.at = Date.now(); return true; }
   function setRules(v, fromCloud) {
     R = Object.assign(DEF(), v); if (!v.auto) R.auto = false; svl('lc_mrules', R); parse(); BR = null;
     if (db23()) { svl('lc_mrules', R); parse(); fromCloud = false; }
