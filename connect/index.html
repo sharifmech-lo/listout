@@ -6669,7 +6669,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     sanitary: /\b(ewc|iwc|closet|basin|sink|tap|taps|cock|shower|faucet|mixer|flush|urinal|health\s*faucet|cp|diverter|spout|bib|pillar)\b|\bangle\s*valve|\bconcealed\s*(body|valve|diverter|stop)/i
   };
   const NOT_SW = GROUPS.switchgear;
-  const GLABEL = { switches: 'Switches & sockets', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', tape: 'Insulation tape', flex: 'Flexible conduit', paneljb: 'LED panel JB / box', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', manhole: 'Manhole cover, frame, chamber & riser', multitrap: 'Multi trap', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'Sanitary & taps' };
+  const GLABEL = { switches: 'Switches & sockets', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', tape: 'Insulation tape', flex: 'Flexible conduit', paneljb: 'LED panel JB / box', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', manhole: 'Manhole cover, frame, chamber & riser', multitrap: 'Multi trap', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'CP fittings (Sanitary fittings)' };
   function groupsOf(it) {
     const t = [it.name, it.size].join(' '), g = [];
     Object.keys(GROUPS).forEach(k => { if (GROUPS[k].test(t)) g.push(k); });

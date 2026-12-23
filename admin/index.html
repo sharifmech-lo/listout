@@ -781,7 +781,7 @@ Object.assign(A, {
   // ⭐ Default brands of a shop (23 Dec 2026, owner): the same list as LO Connect's "⭐ Default brands"
   // (shops/{code}/mods/prices/docs/mr_rules, field pb). The first brand of a group is the default.
   async defbOpen(code) {
-    const GL = { switches: 'Switches & sockets', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', tape: 'Insulation tape', flex: 'Flexible conduit', paneljb: 'LED panel JB / box', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', manhole: 'Manhole cover, frame, chamber & riser', multitrap: 'Multi trap', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'Sanitary & taps' };
+    const GL = { switches: 'Switches & sockets', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', tape: 'Insulation tape', flex: 'Flexible conduit', paneljb: 'LED panel JB / box', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', manhole: 'Manhole cover, frame, chamber & riser', multitrap: 'Multi trap', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'CP fittings (Sanitary fittings)' };
     const n = ((D.shops || []).find(x => x.id === code) || {}).name || code, ref = F.doc(db, 'shops', code, 'mods', 'prices', 'docs', 'mr_rules');
     let R = null; try { const d = await F.getDoc(ref); R = d.exists() ? JSON.parse(d.data().d || '{}') : {}; } catch (e) { toast('Could not read: ' + (e.code || e.message) + ' – publish the new Firebase rules'); return; }
     const m = sheet('⭐ Default brands – ' + n, '<div id="db-body"></div>');
