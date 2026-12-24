@@ -401,7 +401,8 @@ nav .dot{background:var(--or);color:#fff;border-radius:99px;font-size:10px;paddi
  <div class="ph"><label for="cm-call">Contact number</label><input id="cm-call" type="tel" autocomplete="tel-national" inputmode="numeric" maxlength="10" placeholder="10 digits"><label class="tick"><input type="checkbox" id="same-cm-phone" data-same="cm-phone" data-call="cm-call" checked> Same number on WhatsApp</label><div id="waw-cm-phone" hidden><label for="cm-phone">WhatsApp number</label><input id="cm-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digits"></div></div>
  <label for="cm-note">Notes</label><input id="cm-note" placeholder="e.g. Pays monthly, gives 2% commission">
  <div id="cm-hist"></div>
- <div class="g2" style="margin-top:12px"><a class="btn bg" id="cm-wa" href="#" target="_blank" rel="noopener">WhatsApp</a><button class="btn bp" data-a="conSave">Save</button></div>
+ <a class="btn bo bb" id="cm-inv" href="#" target="_blank" rel="noopener" style="margin-top:12px;display:none">📲 Invite to ListOut (WhatsApp link)</a>
+  <div class="g2" style="margin-top:8px"><a class="btn bg" id="cm-wa" href="#" target="_blank" rel="noopener">WhatsApp</a><button class="btn bp" data-a="conSave">Save</button></div>
  <div class="g2" style="margin-top:8px"><button class="btn bo" data-a="closeModal" data-i="con-modal">Close</button><button class="btn bo" id="cm-del" style="color:var(--rd)" data-a="conDel">Delete</button></div>
 </div></div>
 
@@ -2266,7 +2267,22 @@ const _supSave6 = A.supSave; A.supSave = function () {
   const rec = id ? getSup(id) : S.v.find(x => !before.has(x.id)); if (rec) { rec.call = call; save('v', rec); renderContacts(); }
 };
 /* electrician contact */
-const _openCon6 = openCon; openCon = function (id) { _openCon6(id); const c = id ? getCon(id) : {}; phSet('cm-phone', 'cm-call', c.phone, c.call); $('cm-wa').href = wa(c.phone || c.call); $('cm-wa').style.display = (c.phone || c.call) ? '' : 'none'; };
+const _openCon6 = openCon; openCon = function (id) { _openCon6(id); const c = id ? getCon(id) : {}; phSet('cm-phone', 'cm-call', c.phone, c.call); $('cm-wa').href = wa(c.phone || c.call); $('cm-wa').style.display = (c.phone || c.call) ? '' : 'none'; lcInvSet(); };
+// 📲 Invite to ListOut (owner, 24 Dec 2026): a WhatsApp message to this electrician / plumber with the shop's join link.
+// They tap the link: ListOut opens (or installs) with this shop saved, and their lists come straight to this inbox. Free – sent from this phone's WhatsApp.
+function lcInvMsg(name) {
+  const code = ((typeof ACC !== 'undefined' && ACC && ACC.code) || shop.code || ''), link = new URL('../#shop=' + code, location.href).href;
+  let ml = false; try { ml = (localStorage.getItem('lc_lang') || '') === 'ml'; } catch (e) { }
+  if (ml) return `നമസ്കാരം ${name || ''},\n\n*${shop.name || 'ഞങ്ങളുടെ ഷോപ്പ്'}*${shop.place ? ', ' + shop.place : ''} – മെറ്റീരിയൽ ലിസ്റ്റ് ഇനി ഫ്രീ *ListOut* ആപ്പിൽ നിന്ന് അയക്കാം. ഐറ്റവും സൈസും കുറച്ച് ടാപ്പിൽ തിരഞ്ഞെടുക്കാം (അല്ലെങ്കിൽ ലിസ്റ്റ് പറഞ്ഞാൽ മതി), നേരെ ഞങ്ങൾക്ക് കിട്ടും. ക്വട്ടേഷനും ഡെലിവറി വിവരവും നിങ്ങളുടെ ഫോണിൽ വരും.\n\nതുടങ്ങാൻ ഈ ലിങ്ക് തുറക്കുക (ഞങ്ങളുടെ ഷോപ്പ് അതിൽ സേവ് ആയിരിക്കും):\n${link}\n\nഷോപ്പ് കോഡ്: ${code}`;
+  return `Hi ${name || ''},\n\nSend your material lists to *${shop.name || 'our shop'}*${shop.place ? ', ' + shop.place : ''} with the free *ListOut* app – choose items and sizes in a few taps (or speak the list), and it comes straight to us. You get the quotation and delivery updates on your phone.\n\nOpen this link to start (our shop is already saved in it):\n${link}\n\nShop code: ${code}`;
+}
+function lcInvSet() {
+  const b = $('cm-inv'); if (!b) return;
+  const ph = ph10($('cm-phone').value || ''), code = ((typeof ACC !== 'undefined' && ACC && ACC.code) || shop.code || '');
+  if (!code) { b.style.display = ''; b.removeAttribute('href'); b.onclick = e => { e.preventDefault(); toast('Put your shop online first (My shop → shop code) – then the invite link works'); }; return; }
+  b.onclick = null; b.style.display = ph.length === 10 ? '' : 'none'; b.href = wa(ph, lcInvMsg($('cm-name').value.trim()));
+}
+document.addEventListener('input', e => { if (e.target && (e.target.id === 'cm-phone' || e.target.id === 'cm-name')) lcInvSet(); });
 const _conSave6 = A.conSave; A.conSave = function () {
   const call = phSync('cm-phone', 'cm-call'); if (call === null) return;
   const before = new Set(S.c.map(x => x.id)), id = editCon; _conSave6.apply(this, arguments);
