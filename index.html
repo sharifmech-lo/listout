@@ -12716,7 +12716,7 @@ V47P.valves = {
  secs: [ { t: 'Valves', rows: [
   { k: 'bv', name: 'Ball Valve', sel: [ { k: 'm', label: 'Material', opts: ['PVC', 'CPVC', 'Brass'] } ], brands: c => V47_VALVE_BR[c.rs.sel.m], defBrandFn: c => V47_VALVE_BR[c.rs.sel.m][0], tiles: ['1/2"', '3/4"', '1"', '1.25"', '1.5"', '2"'], compact: true, out: c => ({ name: `Ball Valve [${c.rs.sel.m}]`, size: c.tile.v, unit: 'Nos' }) },
   { k: 'nrv', name: 'Non-Return Valve (Check Valve)', alias: 'nrv check valve', sel: [ { k: 'm', label: 'Material', opts: ['PVC', 'Brass'] } ], brands: c => V47_VALVE_BR[c.rs.sel.m], defBrandFn: c => V47_VALVE_BR[c.rs.sel.m][0], tiles: ['1/2"', '3/4"', '1"', '1.25"', '1.5"', '2"'], compact: true, out: c => ({ name: `NRV [${c.rs.sel.m}]`, size: c.tile.v, unit: 'Nos' }) },
-  { k: 'fv', name: 'Float Valve (Ball Cock)', alias: 'ball cock tank float', brands: V47_VALVE_BR.PVC, tiles: ['1/2"', '3/4"', '1"', '1.25"', '1.5"'], compact: true },
+  { k: 'fv', name: 'Float Valve (Ball Cock)', alias: 'ball cock tank float', brands: ['Runs', 'Star', 'Supreme', ...V47_VALVE_BR.PVC.filter(b => !/^(Runs|Star|Supreme)$/.test(b))], tiles: ['1/2"', '3/4"', '1"', '1.25"', '1.5"'], compact: true },
   { k: 'gv', name: 'Gate Valve', brands: V47_VALVE_BR.Brass, tiles: ['1/2"', '3/4"', '1"', '1.25"', '1.5"', '2"'], compact: true, out: c => ({ name: 'Gate Valve [Brass]', size: c.tile.v, unit: 'Nos' }) },
   { k: 'ftv', name: 'Foot Valve', brands: V47_VALVE_BR.PVC, tiles: ['1"', '1.25"', '1.5"', '2"'], compact: true },
   { k: 'arv', name: 'Air Release Valve', brands: V47_VALVE_BR.Brass, tiles: ['1/2"', '3/4"'], compact: true }
@@ -13333,7 +13333,7 @@ function v48ValvePanel(M, sizes) {
     row('bv', 'Ball Valve', both),
     row('nrv', 'NRV (Check Valve)', M === 'PVC' || M === 'CPVC' ? both : ['Brass'], { alias: 'non return valve' }),
     row('gv', 'Gate Valve', ['Brass']),
-    row('fv', 'Float Valve (Ball Cock)', M === 'PVC' ? both : ['Brass'], { alias: 'ball cock', tiles: sizes.slice(0, 5) }),
+    row('fv', 'Float Valve (Ball Cock)', M === 'PVC' ? both : ['Brass'], { alias: 'ball cock', tiles: sizes.slice(0, 5), ...(M === 'PVC' ? { brands: c => c.rs.sel.m === 'Brass' ? V47_VALVE_BR.Brass : ['Runs', 'Star', 'Supreme', ...V47_VALVE_BR.PVC.filter(b => !/^(Runs|Star|Supreme)$/.test(b))], defBrandFn: c => c.rs.sel.m === 'Brass' ? V47_VALVE_BR.Brass[0] : 'Runs' } : {}) }),
     ...(M === 'PVC' ? [row('ftv', 'Foot Valve', both)] : []),
     row('arv', 'Air Release Valve', ['Brass'], { tiles: sizes.slice(0, 2) })
    ] },
