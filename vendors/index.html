@@ -1294,7 +1294,16 @@ function stmtSheet(sid) {
     const f = val('st-f') || '2000-01-01', to = val('st-t') || t, R = stmtRows(sid, f, to);
     const txt = [`*Account statement – ${s.name}*`, `${biz.name} · ${fmtD(f)} to ${fmtD(to)}`, '', `Opening balance: ${rs(R.open)}`].concat(R.rows.map(r => `${fmtD(r.date)} ${r.t}  ${r.dr ? rs(r.dr) + ' Dr' : rs(r.cr) + ' Cr'}  → ${rs(r.bal)}`)).concat(['', `*Balance due: ${rs(R.close)}*`, biz.upi ? 'UPI: ' + biz.upi : '']).filter(x => x !== null).join('\n');
     STMT = { s, f, to, R, txt };
-    b.querySelector('#st-b').innerHTML = `<div class="card"><table class="stm"><tr><th>Date</th><th>Details</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th></tr><tr><td></td><td>Opening</td><td></td><td></td><td class="n">${rs(R.open)}</td></tr>${R.rows.map(r => `<tr><td>${esc(fmtD(r.date))}</td><td>${esc(r.t)}</td><td class="n">${r.dr ? rs(r.dr) : ''}</td><td class="n grn">${r.cr ? rs(r.cr) : ''}</td><td class="n">${rs(r.bal)}</td></tr>`).join('')}<tr><th></th><th>Balance due</th><th></th><th></th><th class="n amt">${rs(R.close)}</th></tr></table></div>
+    // whose statement (owner, 25 Dec 2026): this is OUR statement, from our books. When the shop has checked the shared statement, its side is shown
+    // against each line, and what is in the shop's books but not yet with us (payments, discounts, credit notes) is listed with the balance as per the shop.
+    const M = s.stm || {}, DF = M.df || {}, shared = stmOn(s), P_ = Object.keys(DF).filter(k => k.startsWith('P:') && DF[k].st !== 'ok'), pAmt = P_.reduce((a2, k) => a2 + num(DF[k].a), 0);
+    const side = r => { const x = DF[r.k]; if (!x) return shared ? '<span class="grn">✓ same</span>' : ''; const cn = /^M:/.test(r.k) && /credit note/i.test(r.t);
+      return `<span class="${x.st === 'ok' ? 'grn' : 'red'}">${x.st === 'ok' ? '✓ sorted' : cn ? '⚠ Not yet updated at the shop' : '⚠ Shop differs'}</span><div class="mu" style="font-size:11px">${esc(x.t)}${x.a ? ' · ' + rs(x.a) : ''}</div>`; };
+    b.querySelector('#st-b').innerHTML = `<div class="card" style="background:#eef6ff;border-color:#bfdbfe"><b>📒 Our statement – as in ${esc(biz.name || 'our')} books</b><div class="mu" style="font-size:12px">${shared ? 'Shared with ' + esc(s.name) + '. Their checking is in the “Shop’s side” column' + (M.ok ? ' · ✔ they agreed ' + rs(num(M.ok.bal)) + ' on ' + esc(fmtAt(M.ok.at)) : '') + '.' : 'Not shared with the shop yet – share it to see their side here.'}</div></div>
+     <div class="card" style="overflow-x:auto"><table class="stm"><tr><th>Date</th><th>Details</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th>${shared ? '<th>Shop’s side</th>' : ''}</tr><tr><td></td><td>Opening</td><td></td><td></td><td class="n">${rs(R.open)}</td>${shared ? '<td></td>' : ''}</tr>${R.rows.map(r => `<tr><td>${esc(fmtD(r.date))}</td><td>${esc(r.t)}</td><td class="n">${r.dr ? rs(r.dr) : ''}</td><td class="n grn">${r.cr ? rs(r.cr) : ''}</td><td class="n">${rs(r.bal)}</td>${shared ? '<td style="min-width:130px">' + side(r) + '</td>' : ''}</tr>`).join('')}<tr><th></th><th>Balance due</th><th></th><th></th><th class="n amt">${rs(R.close)}</th></tr></table></div>
+     ${P_.length ? `<div class="card" style="border-color:#fca5a5"><b class="red">⚠ In the shop’s books – not yet updated with us (${P_.length})</b><div class="mu" style="font-size:12px">Payments, discounts or credit notes the shop has entered (e.g. a discount agreed with our collection agent) that are not in our books yet. Enter them here, or answer the shop.</div>
+       ${P_.map(k => { const x = DF[k]; return `<div class="ln row" style="gap:8px"><div style="flex:1">${esc(x.t)}<div class="mu" style="font-size:11px">${x.d ? esc(fmtD(x.d)) + ' · ' : ''}${esc(x.by || '')} · <b>Not yet updated (vendor)</b></div></div><b>${x.a ? rs(x.a) : ''}</b></div>`; }).join('')}
+       <div class="row" style="margin-top:6px"><span style="flex:1">Balance in our books</span><b>${rs(R.close)}</b></div><div class="row"><span style="flex:1">Balance as per the shop (if these are taken)</span><b class="red">${rs(r2(R.close - pAmt))}</b></div></div>` : ''}
      <div class="g3"><a class="btn bg" href="${esc(wa(s.phone, txt))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn bo" data-a="copyTxt">Copy</button>${canSave() ? '<button class="btn bo" data-a="stmtPdf">PDF</button>' : ''}</div>`;
   };
   b.addEventListener('change', draw); draw();
@@ -2556,7 +2565,7 @@ async function vqFlush() { if (!CLOUD || !FB || vqFlush.on) return; vqFlush.on =
 function tellShop(sh, p, q) { if (!CLOUD || !sh) return; sv(PFX + 'vq', vqL().concat([{ id: uid(), sid: sh.id, p, ...(q ? { q: 1 } : {}) }]).slice(-50)); vqFlush(); }
 setInterval(vqFlush, 60000); addEventListener('online', vqFlush);
 // a WhatsApp send also delivers the same document into the shop's LO Connect, when it is online
-function alsoApp(sh, code, done) { if (!CLOUD || !FB || !sh || !code) return; if (window.lvIsPro && !window.lvIsPro()) return;   // Lite: nothing goes to the shop's app (25 Dec 2026)
+function alsoApp(sh, code, done) { if (!CLOUD || !FB || !sh || !code) return;   // 25 Dec 2026: the Lite check here stopped every send (the Pro script cannot see CLOUD) – removed until Lite / Pro is fixed
  shopLc(sh).then(lc => { if (!lc) return; return inboxSend(lc, code).then(() => { if (done) done(); toast('Also delivered to ' + sh.name + ' in LO Connect'); }); }).catch(() => { }); }
 function confirmText(o) {
   const sh = get('shops', o.shopId) || {}, t = totals(o), r = get('routes', sh.routeId), L = ['*ORDER CONFIRMED – ' + (o.poNo || o.no) + '*', biz.name + ' has received your order' + (o.poNo ? ' ' + o.poNo : '') + ' (our no. ' + o.no + ').', ''];
@@ -2683,6 +2692,7 @@ const A = {
     if (m.k === 'in') { const old = get('money', m.id); if (!old || old.shopId !== m.shopId) m.pb = shopBal(m.shopId); if (!old) trkVisit(m.shopId, 'collection'); }
     if (!m.no) { m.no = nextNo(m.k); m.by = ME.name; }
     put('money', m); closeSheet(); render();
+    if (m.k === 'in' && m.mode === 'Credit note' && sendWa !== true) rcptApp(m);   // a credit note goes to the shop's LO Connect by itself; the shop accepts it there (owner, 25 Dec 2026)
     if (m.k === 'in' && sendWa === true) { const u = wa((get('shops', m.shopId) || {}).phone, rcptText(m)); if (!window.open(u, '_blank')) location.href = u; toast('Collection saved – receipt opened in WhatsApp'); rcptApp(m); return; }
     if (m.k === 'in') moneySheet(m); toast(m.k === 'in' ? 'Collection saved – send the receipt' : 'Payment saved');
   },
