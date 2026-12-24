@@ -356,10 +356,41 @@ function del(k, id) { S[k] = S[k].filter(x => x.id !== id); sv(PFX + k, S[k]); c
 // Price changes (17 Dec 2026): a change of a product's normal rate is kept here (first old rate, newest rate)
 // until the shops are told with Notify shops → Price change. Going back to the old rate drops it.
 const PCK = () => PFX + 'pchg';
-function pchgNote(p, oldRate) { const o = num(oldRate), n = num(p.rate); if (!(o > 0) || !(n > 0) || o === n) return; const L = ld(PCK(), {}), x = L[p.id];
+function pchgNote(p, oldRate) { const o = num(oldRate), n = num(p.rate); if (!(o > 0) || !(n > 0) || o === n) return; plSnap(p.id, o); const L = ld(PCK(), {}), x = L[p.id];
   if (x) { if (x.o === n) delete L[p.id]; else { x.n = n; x.at = today(); } } else L[p.id] = { o, n, at: today() }; sv(PCK(), L); }
 function pchgList() { const L = ld(PCK(), {}); return Object.keys(L).map(id => Object.assign({ id, p: get('products', id) }, L[id])).filter(x => x.p && x.p.active !== false && num(x.p.rate) > 0).map(x => Object.assign(x, { n: num(x.p.rate), pc: Math.round((num(x.p.rate) - x.o) / x.o * 1000) / 10 })).filter(x => x.n !== x.o); }
 function pchgClear(ids) { const L = ld(PCK(), {}); ids.forEach(id => delete L[id]); sv(PCK(), L); }
+// Price list history (25 Dec 2026): before the first rate change of a day the whole price list is kept as it was,
+// so old and new lists can be compared and downloaded. Keeps the last biz.plKeep lists (default 4) on this phone.
+const PLK = () => PFX + 'plh';
+function plKeep() { return Math.max(1, Math.min(12, num(biz.plKeep) || 4)); }
+function plHist() { return ld(PLK(), []); }
+function plSave(H) { H = H.slice(0, plKeep()); while (H.length) { try { localStorage.setItem(PLK(), JSON.stringify(H)); return; } catch (e) { H = H.slice(0, H.length - 1); } } }
+function plSnap(id, oldRate) { const H = plHist(), t = today(); let s = H[0];
+  if (!s || s.d !== t) { s = { d: t, r: {}, ch: {} }; S.products.forEach(p => { if (num(p.rate) > 0) s.r[p.id] = num(p.rate); }); H.unshift(s); }
+  if (!s.ch[id]) { s.r[id] = num(oldRate); s.ch[id] = 1; } plSave(H); }
+// Compare an old list (r: id → rate) with another one (or today's rates when r2 is missing)
+function plDiff(r1, r2) { const out = []; S.products.forEach(p => { const o = num(r1[p.id]), n = r2 ? num(r2[p.id]) : num(p.rate); if (o > 0 && n > 0 && o !== n) out.push({ id: p.id, p, o, n, pc: Math.round((n - o) / o * 1000) / 10 }); }); return out; }
+// Summary by category (brand when no category): "PVC pipes & fittings: down about 3% (40 items)"
+function pchgSum(L) { const g = {}; L.forEach(x => { const k = x.p.cat || x.p.brand || 'Other'; (g[k] = g[k] || []).push(x.pc); });
+  return Object.keys(g).map(k => { const a = g[k], up = a.filter(v => v > 0).length; return { k, n: a.length, up, dn: a.length - up, av: Math.round(a.reduce((t, v) => t + v, 0) / a.length * 10) / 10, mn: Math.min(...a), mx: Math.max(...a) }; }).sort((x, y) => y.n - x.n); }
+function sumLine(c) { const it = c.n + (c.n === 1 ? ' item' : ' items');
+  if (c.up && c.dn) return '↕️ ' + c.k + ': mixed – ' + c.up + ' up, ' + c.dn + ' down (' + it + ')';
+  return (c.av > 0 ? '⬆️ ' : '⬇️ ') + c.k + ': ' + (c.av > 0 ? 'up' : 'down') + ' about ' + Math.abs(c.av) + '% (' + it + (c.mn !== c.mx ? ', ' + Math.abs(c.av > 0 ? c.mn : c.mx) + '% to ' + Math.abs(c.av > 0 ? c.mx : c.mn) + '%' : '') + ')'; }
+function plName(s) { return 'Rates before ' + fmtD(s.d); }
+function plSheet(sel) { const H = plHist(), b = sheet('Old price lists');
+  if (!H.length) { b.innerHTML = '<div class="card empty">No old price lists yet. The first time you change a rate on a day, the price list as it was before is kept here, so you can compare old and new.</div>' + plKeepHtml(); return; }
+  const i = Math.min(+sel || 0, H.length - 1), s = H[i], nx = i > 0 ? H[i - 1] : null, L = plDiff(s.r, nx ? nx.r : null).sort((x, y) => (x.p.cat || '').localeCompare(y.p.cat || '') || x.pc - y.pc), sm = pchgSum(L);
+  b.innerHTML = `<label for="pl-sel">Compare</label><select id="pl-sel">${H.map((h, j) => `<option value="${j}"${j === i ? ' selected' : ''}>${esc(plName(h))} → ${j ? esc(plName(H[j - 1])) : 'today\'s rates'}</option>`).join('')}</select>
+    <div class="card"><b>${L.length} ${L.length === 1 ? 'rate' : 'rates'} changed</b>${sm.length ? '<div style="margin-top:6px">' + sm.map(c => `<div>${esc(sumLine(c))}</div>`).join('') + '</div>' : ''}</div>
+    <div class="card" style="padding:4px 12px;max-height:340px;overflow:auto">${L.length ? L.slice(0, 400).map(x => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ln,#eee)"><span style="flex:1">${esc(pName(x.p))} <span class="mu">${esc(x.p.brand || '')}</span><span class="mu" style="display:block">${rs(x.o)} → <b>${rs(x.n)}</b>/${esc(x.p.unit || 'Nos')}</span></span><span class="tag ${x.pc > 0 ? 'r' : 'g'}">${x.pc > 0 ? '↑ +' : '↓ '}${x.pc}%</span></div>`).join('') : '<div class="empty">No rate changed.</div>'}</div>
+    <button class="btn bo" style="width:100%" data-a="plCsv" data-i="${i}">⬇ Download old and new rates (Excel / CSV)</button>${plKeepHtml()}`;
+  b.querySelector('#pl-sel').onchange = e => { closeSheet(); plSheet(e.target.value); }; }
+function plKeepHtml() { return `<label for="pl-keep" style="margin-top:12px">Old price lists to keep on this phone</label><select id="pl-keep" onchange="biz.plKeep=+this.value;putBiz();plSave(plHist());toast('Keeping the last '+this.value+' price lists')">${[2, 3, 4, 6, 8, 12].map(n => `<option${n === plKeep() ? ' selected' : ''}>${n}</option>`).join('')}</select><div class="mu">More lists need more phone space.</div>`; }
+function plCsv(i) { const H = plHist(), s = H[+i || 0]; if (!s) return; const nx = +i > 0 ? H[+i - 1] : null, q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const rows = [['Category', 'Brand', 'Item', 'Size', 'Unit', plName(s), nx ? plName(nx) : 'Today ' + fmtD(today()), 'Change %'].map(q).join(',')];
+  S.products.filter(p => num(s.r[p.id]) > 0 || num(p.rate) > 0).sort((a, b) => (a.cat || '').localeCompare(b.cat || '') || (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name)).forEach(p => { const o = num(s.r[p.id]), n = nx ? num(nx.r[p.id]) : num(p.rate); rows.push([p.cat || '', p.brand || '', p.name, p.size || '', p.unit || 'Nos', o || '', n || '', o > 0 && n > 0 && o !== n ? Math.round((n - o) / o * 1000) / 10 : ''].map(q).join(',')); });
+  saveBlob(biz.name + ' price list ' + s.d + ' vs ' + (nx ? nx.d : today()) + '.csv', new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' })).then(() => toast('Saved'), () => toast('Not saved')); }
 function putBiz() { sv(PFX + 'biz', biz); cloudBiz(); rPut('biz_main', Object.assign({ _k: 'biz' }, biz)); }
 function rPut(key, o) { if (COL) COL(key).set(JSON.parse(JSON.stringify(o))).catch(() => { }); }
 function rDel(key) { if (COL) COL(key).delete().catch(() => { }); }
@@ -1023,7 +1054,7 @@ function rProd() {
   if (PF.q) { const w = norm(PF.q).split(' '); L = L.filter(p => { const h = norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')); return w.every(x => h.includes(x)); }); }
   L.sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name));
   const bl = brandList();
-  $('tab-prod').innerHTML = `<button class="btn bo" style="width:100%;justify-content:flex-start;margin:10px 0 0" data-a="priceSearch">🔍 Price search</button><div class="row" style="margin-top:10px"><input type="search" id="p-q" placeholder="Search name, size, brand" value="${esc(PF.q)}" aria-label="Search products"><button class="btn bo" style="flex:none" data-a="brands">Brands</button>${can('stock') ? '<button class="btn bo" style="flex:none" data-a="stockSheet">Stock</button>' : ''}</div>
+  $('tab-prod').innerHTML = `<button class="btn bo" style="width:100%;justify-content:flex-start;margin:10px 0 0" data-a="priceSearch">🔍 Price search</button>${plHist().length ? `<button class="btn bo" style="width:100%;justify-content:flex-start;margin:8px 0 0" data-a="plOpen">🗂 Old price lists (${plHist().length})</button>` : ''}<div class="row" style="margin-top:10px"><input type="search" id="p-q" placeholder="Search name, size, brand" value="${esc(PF.q)}" aria-label="Search products"><button class="btn bo" style="flex:none" data-a="brands">Brands</button>${can('stock') ? '<button class="btn bo" style="flex:none" data-a="stockSheet">Stock</button>' : ''}</div>
    ${(() => { const cs = [...new Set(S.products.map(p => p.cat).filter(Boolean))].sort(); return cs.length > 1 ? `<select id="p-cat" style="margin-top:8px" aria-label="Category"><option value="">All categories</option>${cs.map(c => `<option${PF.cat === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''; })()}
    <div class="chips" style="margin-top:8px"><button class="${!PF.brand && !PF.low ? 'on' : ''}" data-a="pf" data-i="">All ${S.products.length}</button><button class="${PF.low ? 'on' : ''}" data-a="pf" data-i="!low">Low stock</button>${bl.map(b => `<button class="${PF.brand === b ? 'on' : ''}" data-a="pf" data-i="${esc(b)}">${esc(b)}</button>`).join('')}</div>
    ${L.length ? L.slice(0, 300).map(prodRow).join('') : `<div class="card empty">${S.products.length ? 'Nothing matches.' : 'No products yet. Tap + to add your first product.'}</div>`}`;
@@ -1399,11 +1430,12 @@ function ntBody() {
   if (t === 'pchg') { const L = pchgList(); if (!NT.pids) NT.pids = L.map(x => x.id); NT.eff = NT.eff || today();
     const row = x => `<label class="tick"><input type="checkbox" data-np="${x.id}"${NT.pids.includes(x.id) ? ' checked' : ''}><span style="flex:1">${esc(pName(x.p))} <span class="mu">${esc(x.p.brand || '')}</span><span class="mu" style="display:block">${rs(x.o)} → <b>${rs(x.n)}</b>/${esc(x.p.unit || 'Nos')}</span></span><span class="tag ${x.pc > 0 ? 'r' : 'g'}">${x.pc > 0 ? '↑ +' : '↓ '}${x.pc}%</span></label>`;
     const up = L.filter(x => x.pc > 0), dn = L.filter(x => x.pc < 0);
-    e.innerHTML = L.length ? `<label for="nt-eff">New rates from</label><input id="nt-eff" type="date" value="${esc(NT.eff)}">
+    const sm = pchgSum(L.filter(x => NT.pids.includes(x.id)));
+    e.innerHTML = L.length ? `<div class="card"><b>Summary for shops</b>${sm.map(c => `<div>${esc(sumLine(c))}</div>`).join('')}</div><label for="nt-eff">New rates from</label><input id="nt-eff" type="date" value="${esc(NT.eff)}">
       <div class="card" style="padding:4px 12px;max-height:300px;overflow:auto">${up.length ? `<div class="mu" style="margin-top:8px;font-weight:700">⬆️ Price increase (${up.length})</div>${up.map(row).join('')}` : ''}${dn.length ? `<div class="mu" style="margin-top:8px;font-weight:700">⬇️ Price decrease (${dn.length})</div>${dn.map(row).join('')}` : ''}</div>
       <div class="mu">Each shop gets its own rate. In LO Connect the new rates go straight into your price list there.</div>
-      <button class="btn bo" style="width:100%;margin-top:8px" data-a="pchgDone">✓ Shops told – clear these ${NT.pids.length} changes</button>`
-      : '<div class="card empty">No price changes waiting. When you change a product\'s rate (product, Rates sheet or Excel import), it comes here so you can tell your shops.</div>';
+      <button class="btn bo" style="width:100%;margin-top:8px" data-a="pchgDone">✓ Shops told – clear these ${NT.pids.length} changes</button><button class="btn bo" style="width:100%;margin-top:8px" data-a="plOpen">🗂 Old price lists (${plHist().length})</button>`
+      : '<div class="card empty">No price changes waiting. When you change a product\'s rate (product, Rates sheet or Excel import), it comes here so you can tell your shops.</div><button class="btn bo" style="width:100%" data-a="plOpen">🗂 Old price lists (' + plHist().length + ')</button>';
     const ef = q('#nt-eff'); if (ef) ef.onchange = () => { NT.eff = ef.value; ntSend(); };
   }
   else if (t === 'new' || t === 'offer') { const L = ntProducts(); if (!NT.pids) NT.pids = L.map(p => p.id); const all = t === 'new' ? S.products.filter(p => p.active !== false).sort((a, b) => (b.added || '').localeCompare(a.added || '')) : L;
@@ -1421,7 +1453,7 @@ function ntMsg(s) {
   if (t === 'pchg') { const L = pchgList().filter(x => (NT.pids || []).includes(x.id)); if (!L.length) return '';
     const ln = x => { const r = priceFor(x.p, 1, NT.eff || today(), s), b = baseRate(x.p, s); return '• ' + pName(x.p) + (x.p.brand ? ' – ' + x.p.brand : '') + ': ' + (b.src === 'Normal rate' ? rs(x.o) + ' → ' : '') + '*' + rs(r) + '*/' + (x.p.unit || 'Nos') + ' (' + (x.pc > 0 ? '+' : '') + x.pc + '%)'; };
     const up = L.filter(x => x.pc > 0), dn = L.filter(x => x.pc < 0), eff = NT.eff && NT.eff !== today() ? 'from ' + fmtD(NT.eff) : 'from today';
-    return ['*Price change – ' + biz.name + '*', hi, 'Our rates change ' + eff + ':', ...(up.length ? ['', '⬆️ *Price increase*', ...up.map(ln)] : []), ...(dn.length ? ['', '⬇️ *Price decrease*', ...dn.map(ln)] : []), '', up.length && !dn.length ? 'Orders placed before the new rates start are billed at the old rates.' : 'Reply with quantities to order.', '', 'LO Connect code:', lf1('pchg', L.map(x => x.p), s)].join('\n'); }
+    const sm = pchgSum(L); return ['*Price change – ' + biz.name + '*', hi, 'Our rates change ' + eff + '.', '', '*Summary*', ...sm.map(sumLine), ...(up.length ? ['', '⬆️ *Price increase*', ...up.map(ln)] : []), ...(dn.length ? ['', '⬇️ *Price decrease*', ...dn.map(ln)] : []), '', up.length && !dn.length ? 'Orders placed before the new rates start are billed at the old rates.' : 'Reply with quantities to order.', '', 'LO Connect code:', lf1('pchg', L.map(x => x.p), s)].join('\n'); }
   if (t === 'prices') { const L = S.products.filter(p => p.active !== false && (!NT.brand || (p.brand || '').toLowerCase() === NT.brand.toLowerCase())).sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name)); if (!L.length) return ''; const sh = L.slice(0, 25); return ['*Price list – ' + biz.name + '*' + (NT.brand ? ' · ' + NT.brand : ''), 'For ' + s.name + ' · ' + fmtD(today()), '', ...sh.map(p => itemLine(p, s)), ...(L.length > sh.length ? ['…and ' + (L.length - sh.length) + ' more items.'] : []), '', 'Open this message in LO Connect to see all rates and order in a few taps.', '', 'LO Connect code:', lr1(s, L)].join('\n'); }
   let items = t === 'order' ? shopBought(s.id, 12) : (NT.pids || []).map(id => get('products', id)).filter(Boolean);
   if (t === 'order' && !items.length) items = S.products.filter(p => p.active !== false && schemeText(p).length).slice(0, 10);
@@ -2699,6 +2731,7 @@ const A = {
   moneyDel() { confirmBox('Delete ' + MN.no + '?', () => { del('money', MN.id); closeAll(); render(); }, 'Delete'); },
   /* notify */
   notify(i, el) { closeAll(); notifySheet(i || 'new', el && el.dataset.s); },
+  plOpen() { plSheet(0); }, plCsv(i) { plCsv(i); },
   pchgDone() { const ids = (NT && NT.pids) || []; if (!ids.length) return; confirmBox('Clear these ' + ids.length + ' price changes from the list? Do it after the shops are told.', () => { pchgClear(ids); NT.pids = null; ntBody(); render(); toast('Price changes cleared'); }, 'Clear'); },
   orderTeam() { orderTeamSheet(get('docs', D.id)); },
   otWa(i) { const T = ld(PFX + 'team', []), m = T[+i]; const u = wa(m ? m.phone : '', OT.txt()); if (!window.open(u, '_blank')) location.href = u; },
