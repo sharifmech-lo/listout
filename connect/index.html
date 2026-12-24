@@ -9317,8 +9317,10 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
   const $ = id => document.getElementById(id);
   const code = () => { try { const a = window.LC_ACC && window.LC_ACC(); return (a && a.code) || ''; } catch (e) { return ''; } };
   const memo = c => 'lc_pro_' + c;
+  // shops that are always Pro, whatever lcPro says (owner, 24 Dec 2026: Chakkingal Traders gets everything)
+  const ALWAYS = new Set(['V4Q3U4']);
   let PRO = false;
-  try { PRO = !!code() && localStorage.getItem(memo(code())) === '1'; } catch (e) { }
+  try { PRO = !!code() && (ALWAYS.has(code()) || localStorage.getItem(memo(code())) === '1'); } catch (e) { }
   window.LC_PRO = PRO;
   window.lcIsPro = () => PRO;
 
@@ -9390,6 +9392,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
   async function check() {
     const c = code();
     if (!c) { if (PRO) { PRO = false; } apply(); return; }
+    if (ALWAYS.has(c)) { const was = PRO; PRO = true; try { localStorage.setItem(memo(c), '1'); } catch (e) { } apply(); if (!was) try { toast(T('⭐ Your shop is now LO Connect Pro', '⭐ നിങ്ങളുടെ ഷോപ്പ് ഇപ്പോൾ LO Connect Pro ആണ്')); } catch (e) { } return; }
     try {
       const { F, db } = await window.LC_AUTHMODS();
       const d = await F.getDoc(F.doc(db, 'lcPro', c));
