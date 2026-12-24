@@ -18234,10 +18234,16 @@ const LX_VOICE_FAST = false;
   const t = Object.entries(n).sort((a, b) => b[1] - a[1]);
   return t.length && t[0][1] >= 2 && (!t[1] || t[0][1] > t[1][1]) ? t[0][0] : '';   // a clear usual brand only: at least 2 lines and more than any other
  }
- const autoBrand = r => { if (r.brand || r.nb) return; const B = (r.e.brands || []).filter(b => b && b !== '-'); if (!B.length) return; r.brand = custBrand(r, B) || (window.lxSB && lxSB.defIn(r.e.name, B)) || ''; };
+ // ListOut's own defaults when nothing else gives one (owner, 24 Dec 2026): insulation tape = EFAB, Black; PVC pipe = Supreme.
+// Order for the brand: said → the customer's usual → the connected shop's default → these.
+const ITEM_DEF = [{ re: /insulation tape/i, brand: 'EFAB', size: 'Black' }, { re: /^(?!.*\b(cpvc|upvc|conduit|swr|casing)\b).*\bpvc\b.*\bpipe\b/i, brand: 'Supreme' }];
+const itemDef = n => ITEM_DEF.find(d => d.re.test(n || '')) || {};
+const defSize = x => { const d = itemDef(x.e && x.e.name).size; if (!x.size && d && (x.e.sizes || []).includes(d)) x.size = d; };   // a colour not said: Black
+const autoBrand = r => { if (r.brand || r.nb) return; const B = (r.e.brands || []).filter(b => b && b !== '-'); if (!B.length) return; const d = itemDef(r.e.name);
+  r.brand = custBrand(r, B) || (window.lxSB && lxSB.defIn(r.e.name, B)) || (d.brand && B.find(b => b.toLowerCase() === d.brand.toLowerCase())) || ''; };
  function commit(r) {
   autoBrand(r);
-  const S = (r.e.sizes || []).filter(s => s && s !== '-'), size = lxSz(r.size || (S.length === 1 ? S[0] : '-')), ent = { name: LOV.nameOf(r.e, r.size), brand: r.brand || '', size, qty: r.qty, unit: r.e.unit || 'Nos', diagram: '' };
+  const S = (r.e.sizes || []).filter(s => s && s !== '-'), dz = itemDef(r.e.name).size, size = lxSz(r.size || (S.length === 1 ? S[0] : dz && S.includes(dz) ? dz : '-')), ent = { name: LOV.nameOf(r.e, r.size), brand: r.brand || '', size, qty: r.qty, unit: r.e.unit || 'Nos', diagram: '' };
   hasStartedNewList = true; upsertCart({ ...ent }); const o = ADDED.find(a => a.name === ent.name && a.size === ent.size && a.brand === ent.brand); if (o) o.qty += r.qty; else ADDED.push({ name: ent.name, size: ent.size, brand: ent.brand, qty: r.qty, unit: ent.unit });
  }
  function setAdded(k, n) { const a = ADDED[k]; if (!a) return; const i = at(a); if (i >= 0) { const q = Number((cart[i].qty + n - a.qty).toFixed(2)); if (q > 0) cart[i].qty = q; else cart.splice(i, 1); } a.qty = n; if (!(n > 0)) ADDED.splice(k, 1); saveCart(); }
@@ -18245,12 +18251,12 @@ const LX_VOICE_FAST = false;
   if (again) while (ADDED.length) setAdded(0, 0);
   if (!more) { ROWS = []; MISS = []; TEXT = ''; if (!again) ADDED = []; }
   const r = LOV.check(j.items, j.unknown, j.text); TEXT = (TEXT + ' ' + (j.text || '')).trim(); if (j.left != null) LEFT = j.left;
-  let n = 0; r.rows.forEach(x => { if (LOV.need(x)) { autoBrand(x); ROWS.push(x); } else { commit(x); n++; } }); MISS = MISS.concat(r.miss || []);
+  let n = 0; r.rows.forEach(x => { defSize(x); if (LOV.need(x)) { autoBrand(x); ROWS.push(x); } else { commit(x); n++; } }); MISS = MISS.concat(r.miss || []);
   if (n) saveCart(); draw(); return r.rows.length;
  }
  // ---------- quick voice ----------
  let PEND = [], RUN = 0;
- function put(rows) { let n = 0; rows.forEach(x => { if (LOV.need(x)) { autoBrand(x); ROWS.push(x); } else { commit(x); n++; } }); if (n) saveCart(); return n; }
+ function put(rows) { let n = 0; rows.forEach(x => { defSize(x); if (LOV.need(x)) { autoBrand(x); ROWS.push(x); } else { commit(x); n++; } }); if (n) saveCart(); return n; }
  function showFast(j, more) {
   if (!more) { ROWS = []; MISS = []; TEXT = ''; ADDED = []; PEND = []; RUN++; }
   const text = String(j.text || ''), L = LOV.parse(text); TEXT = (TEXT + ' ' + text).trim(); if (j.left != null) LEFT = j.left;
