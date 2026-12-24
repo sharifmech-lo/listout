@@ -4705,14 +4705,31 @@ A.skExport = async () => {
     return null;
   }
   const skM = {};   // vendor's product -> our item, worked out once for each price list
-  async function skRows(v) {
+  async function skRows(v, all) {
     const tag = (v.pl ? v.pl.at : 0) + '|' + (scMeta && scMeta.at || 0) + '|' + SC.length, c = skM[v.id] && skM[v.id].tag === tag ? skM[v.id] : (skM[v.id] = { tag, m: new Map() }), SM = stockMap(), out = [], seen = new Set();
     const add = (k, vid, n, z, b) => { if (!k || seen.has(k)) return; const r = SCX.get(k), q = SM.has(k) ? SM.get(k) : r && r.stk != null && r.stk !== '' ? num(r.stk) : null; if (q == null) return; seen.add(k); out.push([vid || '', n, z || '', b || '', q, r ? U(r.unit) : 'Nos', num(SKL[k]) || 0, k]); };
     S.o.filter(o => o.sid === v.id && !o.rate && o.status !== 'cancelled').forEach(o => o.items.forEach(it => { if (num(it.recv) > 0) add(skKey(it), it.vid, it.name, it.size, it.brand); }));   // what we bought from them
     let n = 0; for (const x of (v.pl && v.pl.i || [])) { let k = c.m.get(x.id); if (k === undefined) { k = SC.length && window.lcStrict ? window.lcStrict([x.name, x.size, x.brand, x.unit]) : ''; c.m.set(x.id, k); if (++n % 25 === 0) await new Promise(ok => setTimeout(ok)); } if (k) add(k, x.id, x.name, x.size, x.brand); }
-    return out.slice(0, 1500);
+    // one item, two vendors (owner, 25 Dec 2026): only the shop's preferred vendor for that item sees its stock
+    return (all ? out : out.filter(r => skOwner(r[7], v) === v.id)).slice(0, 1500);
   }
   window.lcSkRows = skRows;
+  // the preferred vendor of an item among the vendors who see our stock: the one the shop chose (v.skPref[k] = when), else the one we
+  // last received it from, else the one we allowed first. Worked out from synced data only, so every phone gives the same answer.
+  function skOwner(k, v0) {
+    const cand = S.v.filter(u => skOn(u) && (u.id === v0.id || (u.skPref && u.skPref[k]) || S.o.some(o => o.sid === u.id && !o.rate && o.status !== 'cancelled' && o.items.some(it => num(it.recv) > 0 && skKey(it) === k))
+      || (skM[u.id] && [...skM[u.id].m.values()].includes(k))));
+    if (cand.length < 2) return v0.id;
+    const chose = cand.filter(u => u.skPref && u.skPref[k]).sort((a, b) => num(b.skPref[k]) - num(a.skPref[k]));
+    if (chose.length) return chose[0].id;
+    const last = u => Math.max(0, ...S.o.filter(o => o.sid === u.id && !o.rate && o.status !== 'cancelled' && o.items.some(it => num(it.recv) > 0 && skKey(it) === k)).map(o => num(o.grnAt || o.rcvAt || o.at || Date.parse(o.date) || 0)));
+    const byLast = cand.map(u => [u, last(u)]).sort((a, b) => b[1] - a[1]);
+    if (byLast[0][1] > 0) return byLast[0][0].id;
+    return cand.slice().sort((a, b) => num(a.sk.at) - num(b.sk.at))[0].id;
+  }
+  window.lcSkOwner = skOwner;
+  // the shop makes a vendor the preferred one for an item (from "what the vendor sees")
+  window.lcSkPrefer = (vid, k) => { const v = getSup(vid); if (!v || !k) return; v.skPref = Object.assign({}, v.skPref, { [k]: Date.now() }); save('v', v); S.v.forEach(u => { if (u.id !== vid && skOn(u)) { u.sk.sig = ''; } }); v.sk && (v.sk.sig = ''); setTimeout(skPush, 300); };
   let skBusy = 0;
   async function skPush() {
     if (skBusy || inClaude || (ACC && !accCan('stock') && !canDelE())) return; if (scMeta && !SC.length) return;   // this phone does not have the price list yet
@@ -4725,8 +4742,9 @@ A.skExport = async () => {
     confirmBox(TT('Show your stock to ', 'സ്റ്റോക്ക് കാണിക്കണോ: ') + v.name + '?', TT('They will see the exact count and your minimum level of the items they supply you – no rates, no other items. You can stop it any time.', 'അവർ നിങ്ങൾക്ക് തരുന്ന ഐറ്റങ്ങളുടെ കൃത്യമായ എണ്ണവും മിനിമം അളവും മാത്രം കാണും. റേറ്റും മറ്റ് ഐറ്റങ്ങളും കാണില്ല. എപ്പോൾ വേണമെങ്കിലും നിർത്താം.'), TT('Allow', 'അനുവദിക്കുക'), () => { v.sk = { st: 'on', at: Date.now(), to: v.lc, by: (ACC && ACC.name) || shop.name || '' }; save('v', v); skCards(); if (editSup === v.id) openSupV(v.id); toast(TT('Allowed – the stock is being sent', 'അനുവദിച്ചു – സ്റ്റോക്ക് അയക്കുന്നു')); skPush(); }); };
   A.skStop = id => { const v = getSup(id); if (!v || !v.sk) return; if (!canDelE()) { toast(TT('Only the owner or an admin can change this', 'ഓണർക്കോ അഡ്മിനോ മാത്രമേ മാറ്റാനാകൂ')); return; }
     const to = v.sk.to; svl('lc_vq', vqL().filter(y => !(y.sk && y.to === to))); v.sk = { st: 'off', at: Date.now() }; save('v', v); if (to) tellV({ lc: to, name: v.name }, { k: 'sk', on: 0 }, ''); skCards(); if (editSup === v.id) openSupV(v.id); toast(TT(v.name + ' cannot see your stock', v.name + ' ഇനി സ്റ്റോക്ക് കാണില്ല')); };
-  A.skShow = async id => { const v = getSup(id); if (!v) return; const rows = await skRows(v); let m = $('sks-modal'); if (!m) { document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="sks-modal"><div class="sheet"></div></div>'); m = $('sks-modal'); m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }); }
-    m.firstElementChild.innerHTML = `<div class="ttl">📦 ${TT('What ' + esc(v.name) + ' sees', esc(v.name) + ' കാണുന്നത്')}</div><div class="mu">${rows.length} ${TT('items', 'ഐറ്റം')}</div>${rows.slice(0, 300).map(r => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><div style="flex:1">${esc([r[3], r[1], r[2]].filter(Boolean).join(' · '))}<div class="mu">${esc(skName(r[7]))}</div></div><b style="flex:0 0 auto">${esc(r[4])} ${esc(r[5])}${r[6] ? `<div class="mu">min ${esc(r[6])}</div>` : ''}</b></div>`).join('') || `<div class="empty">${TT('None of their items has a stock count here yet.', 'അവരുടെ ഐറ്റങ്ങൾക്ക് ഇവിടെ സ്റ്റോക്ക് എണ്ണം ഇതുവരെ ഇല്ല.')}</div>`}<button class="btn bo bb" style="margin-top:10px" data-a="closeModal" data-i="sks-modal">${TT('Close', 'അടയ്ക്കുക')}</button>`; m.classList.add('open'); };
+  A.skPref = (id, el) => { const k = el && el.dataset.k; if (!k || !canDelE()) { if (!canDelE()) toast(TT('Only the owner or an admin can change this', 'ഓണർക്കോ അഡ്മിനോ മാത്രമേ മാറ്റാനാകൂ')); return; } window.lcSkPrefer(id, k); toast(TT('Preferred vendor for this item changed', 'ഈ ഐറ്റത്തിന്റെ പ്രിഫേർഡ് വെൻഡർ മാറ്റി')); A.skShow(id); };
+  A.skShow = async id => { const v = getSup(id); if (!v) return; const allR = await skRows(v, true), rows = allR.filter(r => skOwner(r[7], v) === v.id), others = allR.filter(r => skOwner(r[7], v) !== v.id); let m = $('sks-modal'); if (!m) { document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="sks-modal"><div class="sheet"></div></div>'); m = $('sks-modal'); m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }); }
+    m.firstElementChild.innerHTML = `<div class="ttl">📦 ${TT('What ' + esc(v.name) + ' sees', esc(v.name) + ' കാണുന്നത്')}</div><div class="mu">${rows.length} ${TT('items', 'ഐറ്റം')}</div>${rows.slice(0, 300).map(r => `<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><div style="flex:1">${esc([r[3], r[1], r[2]].filter(Boolean).join(' · '))}<div class="mu">${esc(skName(r[7]))}</div></div><b style="flex:0 0 auto">${esc(r[4])} ${esc(r[5])}${r[6] ? `<div class="mu">min ${esc(r[6])}</div>` : ''}</b></div>`).join('') || `<div class="empty">${TT('None of their items has a stock count here yet.', 'അവരുടെ ഐറ്റങ്ങൾക്ക് ഇവിടെ സ്റ്റോക്ക് എണ്ണം ഇതുവരെ ഇല്ല.')}</div>`}<button class="btn bo bb" style="margin-top:10px" data-a="closeModal" data-i="sks-modal">${TT('Close', 'അടയ്ക്കുക')}</button>${others.length ? `<div class="h" style="margin-top:12px">${TT('Not shown to ' + esc(v.name) + ' – another vendor is preferred for these', esc(v.name) + '-ന് കാണിക്കില്ല – ഇവയ്ക്ക് മറ്റൊരു വെൻഡർ ആണ് പ്രിഫേർഡ്')} (${others.length})</div>${others.slice(0, 200).map(r => { const o = getSup(skOwner(r[7], v)); return `<div class="row" style="border-top:1px solid var(--line);padding:6px 0;gap:8px"><div style="flex:1">${esc([r[3], r[1], r[2]].filter(Boolean).join(' · '))}<div class="mu">⭐ ${esc(o ? o.name : '')}</div></div>${canDelE() ? `<button class="btn bo" style="flex:0 0 auto;padding:6px 10px" data-a="skPref" data-i="${esc(v.id)}" data-k="${esc(r[7])}">${TT('Prefer ' + esc(v.name), esc(v.name) + ' പ്രിഫേർഡ്')}</button>` : ''}</div>`; }).join('')}` : ''}`; m.classList.add('open'); };
   const skAskHtml = v => `<div class="card alert"><div class="h">📦 ${esc(v.name)} ${TT('asks to see your stock', 'നിങ്ങളുടെ സ്റ്റോക്ക് കാണാൻ ചോദിക്കുന്നു')}</div><div class="mu" style="margin:4px 0 8px">${esc([ph10(v.phone), v.sk.to].filter(Boolean).join(' · '))} · ${TT('only the count of the items they supply you', 'അവർ തരുന്ന ഐറ്റങ്ങളുടെ എണ്ണം മാത്രം')}</div>${canDelE() ? `<div class="g2"><button class="btn bo" data-a="skStop" data-i="${esc(v.id)}">${TT('Do not allow', 'വേണ്ട')}</button><button class="btn bp" data-a="skAllow" data-i="${esc(v.id)}">${TT('Allow', 'അനുവദിക്കുക')}</button></div><button class="btn bo bs bb" style="margin-top:6px" data-a="skShow" data-i="${esc(v.id)}">${TT('See what they will see', 'അവർ എന്ത് കാണും എന്ന് നോക്കുക')}</button>` : `<div class="mu">⏳ ${TT('Waiting for the owner or an admin', 'ഓണറോ അഡ്മിനോ അനുവദിക്കണം')}</div>`}</div>`;
   function skCards() { let b = $('lc-skask'); if (!b) { const h = $('tab-inbox'); if (!h) return; h.insertAdjacentHTML('afterbegin', '<div id="lc-skask"></div>'); b = $('lc-skask'); } b.innerHTML = S.v.filter(v => v.sk && v.sk.st === 'ask').map(skAskHtml).join(''); }
   { const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); try { skCards(); } catch (e) { } return r; }; }
@@ -9521,10 +9539,10 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
   };
 
   /* ---------- party and item pickers ---------- */
-  function partyPick(side, done, bk) {
-    const c = page(side === 'suppliers' ? T('Choose the supplier', 'സപ്ലയറെ തിരഞ്ഞെടുക്കുക') : T('Choose the customer', 'കസ്റ്റമറെ തിരഞ്ഞെടുക്കുക'), `
+  function partyPick(side, done, bk, title) {
+    const c = page(title || (side === 'suppliers' ? T('Choose the supplier', 'സപ്ലയറെ തിരഞ്ഞെടുക്കുക') : T('Choose the customer', 'കസ്റ്റമറെ തിരഞ്ഞെടുക്കുക')), `
       <input id="pp-q" type="search" placeholder="${T('Name or phone', 'പേര് അല്ലെങ്കിൽ ഫോൺ')}" style="margin-bottom:8px">
-      ${side === 'suppliers' ? '' : `<button class="btn bo bb" id="pp-cash" style="margin-bottom:8px">💵 ${T('Cash customer (no name)', 'ക്യാഷ് കസ്റ്റമർ (പേരില്ല)')}</button>`}
+      ${side === 'suppliers' || title ? '' : `<button class="btn bo bb" id="pp-cash" style="margin-bottom:8px">💵 ${T('Cash customer (no name)', 'ക്യാഷ് കസ്റ്റമർ (പേരില്ല)')}</button>`}
       <div id="pp-r" class="mu">${T('Type to search', 'തിരയാൻ ടൈപ്പ് ചെയ്യുക')}</div>`, bk || home);
     const q = $('pp-q'); let tm, seq = 0;
     const run = async () => { const s = q.value.trim(), my = ++seq; if (s.length < 2) return;
@@ -9541,12 +9559,29 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     const cb = $('pp-cash'); if (cb) cb.onclick = () => done(null);
   }
   function itemPick(kind, done, bk) {
+    // filters (owner, 25 Dec 2026): category → sub-category and brand, with or without words; remembered while the bill is open
+    const F_ = itemPick.f || (itemPick.f = { cat: '', sub: '', br: '' });
     const c = page(T('Add an item', 'ഐറ്റം ചേർക്കുക'), `<input id="ip-q" type="search" placeholder="${T('e.g. 1 inch pvc pipe supreme, 2.5 sq wire', 'ഉദാ: 1 inch pvc pipe supreme, 2.5 sq wire')}" style="margin-bottom:8px">
+      <div class="row" style="gap:6px;margin-bottom:6px"><select id="ip-cat" style="flex:1;min-width:0"><option value="">${T('All categories', 'എല്ലാ കാറ്റഗറിയും')}</option></select><select id="ip-sub" style="flex:1;min-width:0" hidden><option value="">${T('All sub-categories', 'എല്ലാ സബ് കാറ്റഗറിയും')}</option></select></div>
+      <div id="ip-br" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px"></div>
       <div id="ip-r" class="mu">${T('Type to search', 'തിരയാൻ ടൈപ്പ് ചെയ്യുക')}</div>`, bk || home);
-    const q = $('ip-q'); let tm, seq = 0;
-    const run = async () => { const s = q.value.trim(), my = ++seq; if (s.length < 2) return;
+    const q = $('ip-q'); let tm, seq = 0, CATS = itemPick.cats || [];
+    const kids = id => CATS.filter(x => String(x.parent_id || '') === String(id || ''));
+    const fillCats = () => { const cs = $('ip-cat'), ss = $('ip-sub'); if (!cs) return;
+      cs.innerHTML = `<option value="">${T('All categories', 'എല്ലാ കാറ്റഗറിയും')}</option>` + kids('').map(x => `<option value="${x.id}" ${String(x.id) === F_.cat ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+      const sub = F_.cat ? kids(F_.cat) : []; ss.hidden = !sub.length;
+      ss.innerHTML = `<option value="">${T('All sub-categories', 'എല്ലാ സബ് കാറ്റഗറിയും')}</option>` + sub.map(x => `<option value="${x.id}" ${String(x.id) === F_.sub ? 'selected' : ''}>${esc(x.name)}</option>`).join(''); };
+    const fillBrands = async () => { const el = $('ip-br'); if (!el) return; let B = [];
+      try { B = (await call('GET', '/api/items/browse-brands' + ((F_.sub || F_.cat) ? '?cat=' + (F_.sub || F_.cat) : ''))) || []; } catch (e) { }
+      el.innerHTML = B.length ? [['', T('All brands', 'എല്ലാ ബ്രാൻഡും')]].concat(B.map(b => [String(b.id), b.name])).map(([id, n]) => `<button type="button" data-br="${id}" class="btn ${F_.br === id ? 'bp' : 'bo'}" style="flex:0 0 auto;padding:6px 10px;white-space:nowrap">${esc(n)}</button>`).join('') : '';
+      el.querySelectorAll('[data-br]').forEach(b => b.onclick = () => { F_.br = b.dataset.br; fillBrands(); run(); }); };
+    if (!CATS.length) call('GET', '/api/categories').then(r => { CATS = itemPick.cats = r || []; fillCats(); }).catch(() => { }); else fillCats();
+    fillBrands();
+    $('ip-cat').onchange = e => { F_.cat = e.target.value; F_.sub = ''; F_.br = ''; fillCats(); fillBrands(); run(); };
+    $('ip-sub').onchange = e => { F_.sub = e.target.value; F_.br = ''; fillBrands(); run(); };
+    const run = async () => { const s = q.value.trim(), my = ++seq, cat = F_.sub || F_.cat, fil = cat || F_.br; if (s.length < 2 && !fil) { $('ip-r').textContent = T('Type to search', 'തിരയാൻ ടൈപ്പ് ചെയ്യുക'); return; }
       $('ip-r').textContent = T('Searching…', 'തിരയുന്നു…');
-      try { const rows = (await load(() => call('GET', '/api/items/search?limit=25&q=' + encodeURIComponent(s)))) || [];
+      try { const rows = (await load(() => call('GET', fil ? '/api/items/browse?limit=80' + (cat ? '&cat=' + cat : '') + (F_.br ? '&brand_id=' + F_.br : '') + (s.length >= 2 ? '&q=' + encodeURIComponent(s) : '') : '/api/items/search?limit=25&q=' + encodeURIComponent(s)))) || [];
         if (my !== seq) return;
         $('ip-r').innerHTML = rows.length ? rows.map((it, i) => `<button data-i="${i}" class="card" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;cursor:pointer">
           <b>${esc(it.label || it.name)}</b><div class="mu" style="font-size:13px">${esc(it.unit || '')} · ${T('rate', 'റേറ്റ്')} ${rs(it.sale_rate)}${it.mrp ? ' · MRP ' + rs(it.mrp) : ''} · ${T('stock', 'സ്റ്റോക്ക്')} ${nq(it.stock)}${it.rack ? ' · 📍' + esc(it.rack) : ''}${kind === 'purchase' && it.last_purchase_rate != null ? ' · ' + T('last buy', 'അവസാന വാങ്ങൽ') + ' ' + rs(it.last_purchase_rate) : ''}</div></button>`).join('')
@@ -9554,35 +9589,56 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
         $('ip-r').querySelectorAll('[data-i]').forEach(b => b.onclick = () => done(rows[b.dataset.i]));
       } catch (e) { $('ip-r').textContent = e.message; } };
     q.oninput = () => { clearTimeout(tm); tm = setTimeout(run, 350); }; q.focus();
+    if (F_.cat || F_.sub || F_.br) run();
   }
 
   /* ---------- new sale bill / quotation / purchase ---------- */
   let D = null;
-  function entry(type) { D = { type, party: undefined, lines: [], pay: 'cash', ref: '' }; partyPick(type === 'purchase' ? 'suppliers' : 'customers', p => { D.party = p; D.pay = p && type !== 'quotation' ? 'credit' : 'cash'; draw(); }, home); }
+  // ordered by / referred by (owner, 25 Dec 2026): the electrician / plumber who ordered; the customer's usual one comes by itself
+  const usualRef = async p => { if (!p || !p.id || D.type === 'purchase') return; try { const r = await call('GET', '/api/parties/' + p.id + '/usual-ref'); if (D && D.party === p && r && r.id && !D.refSet) { D.refBy = r; draw(); } } catch (e) { } };
+  function entry(type) { itemPick.f = null; D = { type, party: undefined, lines: [], pay: 'cash', ref: '', refBy: null, refSet: false, taken: '' }; partyPick(type === 'purchase' ? 'suppliers' : 'customers', p => { D.party = p; D.pay = p && type !== 'quotation' ? 'credit' : 'cash'; draw(); usualRef(p); }, home); }
   function draw() {
     const t = D.type, tot = D.lines.reduce((s, l) => s + Number(l.qty || 0) * Number(l.rate || 0), 0);
     const c = page(tn(t), `
       ${box(`<div class="row" style="align-items:center"><div style="flex:1"><div class="mu" style="font-size:12px">${t === 'purchase' ? T('Supplier', 'സപ്ലയർ') : T('Customer', 'കസ്റ്റമർ')}</div><b>${D.party ? esc(D.party.name) : T('Cash customer', 'ക്യാഷ് കസ്റ്റമർ')}</b></div>
         <button class="btn bo" id="en-p" style="flex:0 0 auto">${T('Change', 'മാറ്റുക')}</button></div>
         ${t === 'sale' || t === 'purchase' ? `<div class="row" style="gap:6px;margin-top:8px">${['cash', 'credit', 'upi', 'bank'].filter(m => D.party || m !== 'credit').map(m => `<button data-pay="${m}" class="btn ${D.pay === m ? 'bp' : 'bo'}" style="flex:1;padding:8px 4px">${{ cash: T('Cash', 'ക്യാഷ്'), credit: T('Credit', 'ക്രെഡിറ്റ്'), upi: 'UPI', bank: T('Bank', 'ബാങ്ക്') }[m]}</button>`).join('')}</div>` : ''}
-        ${t === 'purchase' ? `<input id="en-ref" placeholder="${T("Supplier's bill no.", 'സപ്ലയറുടെ ബിൽ നമ്പർ')}" value="${esc(D.ref)}" style="margin-top:8px">` : ''}`)}
-      ${D.lines.map((l, i) => box(`<div class="row" style="align-items:flex-start"><b style="flex:1">${i + 1}. ${esc(l.label)}</b><button data-del="${i}" style="border:0;background:none;color:#dc2626;font-size:18px">✕</button></div>
-        <div class="row" style="gap:8px;margin-top:6px"><label style="flex:1;margin:0">${T('Qty', 'എണ്ണം')} (${esc(l.unit || '')})<input type="number" inputmode="decimal" data-q="${i}" value="${esc(l.qty)}"></label>
-        <label style="flex:1;margin:0">${T('Rate', 'റേറ്റ്')}<input type="number" inputmode="decimal" data-r="${i}" value="${esc(l.rate)}"></label></div>
-        <div class="mu" style="text-align:right;margin-top:4px" data-amt="${i}">${rs(Number(l.qty || 0) * Number(l.rate || 0))}</div>`, 'padding:10px 12px')).join('')}
-      ${btn('en-add', '+ ' + T('Add item', 'ഐറ്റം ചേർക്കുക'), 'bo', 'margin-bottom:10px')}
-      ${box(`<div class="row"><b style="flex:1">${T('Total (before GST)', 'ആകെ (GST-ന് മുമ്പ്)')}</b><b id="en-tot">${rs(tot)}</b></div><div class="mu" style="font-size:12px">${T('GST, discounts and round-off are worked out by the ERP when it saves.', 'GST, ഡിസ്കൗണ്ട്, റൗണ്ട് ഓഫ് എന്നിവ സേവ് ചെയ്യുമ്പോൾ ERP കണക്കാക്കും.')}</div>`)}
-      ${btn('en-save', '💾 ' + T('Save in the ERP', 'ERP-ൽ സേവ് ചെയ്യുക'))}`, home);
-    $('en-p').onclick = () => partyPick(t === 'purchase' ? 'suppliers' : 'customers', p => { D.party = p; if (!p && D.pay === 'credit') D.pay = 'cash'; draw(); }, draw);
+        ${t === 'purchase' ? `<input id="en-ref" placeholder="${T("Supplier's bill no.", 'സപ്ലയറുടെ ബിൽ നമ്പർ')}" value="${esc(D.ref)}" style="margin-top:8px">` : `<div class="row" style="align-items:center;margin-top:10px;gap:8px"><div style="flex:1"><div class="mu" style="font-size:12px">${T('Ordered by (electrician / plumber)', 'ഓർഡർ ചെയ്തത് (ഇലക്ട്രീഷ്യൻ / പ്ലംബർ)')}</div><b>${D.refBy ? esc(D.refBy.name) : '<span class="mu">' + T('Nobody', 'ആരുമില്ല') + '</span>'}</b>${D.refBy && !D.refSet ? `<div class="mu" style="font-size:12px">${T('usual for this customer', 'ഈ കസ്റ്റമറുടെ സാധാരണ')}</div>` : ''}</div>
+          <button class="btn bo" id="en-rb" style="flex:0 0 auto">${D.refBy ? T('Change', 'മാറ്റുക') : T('Choose', 'തിരഞ്ഞെടുക്കുക')}</button>${D.refBy ? `<button class="btn bo" id="en-rbx" style="flex:0 0 auto" aria-label="${T('Remove', 'മാറ്റുക')}">✕</button>` : ''}</div>
+          <input id="en-tk" placeholder="${T('Material taken by (name)', 'സാധനം കൊണ്ടുപോയത് (പേര്)')}" value="${esc(D.taken || '')}" style="margin-top:8px">`}`)}
+      ${box(`<div class="row" style="gap:6px;align-items:center"><input id="en-q" type="search" enterkeyhint="search" placeholder="${T('+ Add item: type name, size, brand', '+ ഐറ്റം: പേര്, സൈസ്, ബ്രാൻഡ് ടൈപ്പ് ചെയ്യുക')}" style="flex:1;margin:0"><button class="btn bo" id="en-add" style="flex:0 0 auto;padding:8px 10px" title="${T('Browse by category and brand', 'കാറ്റഗറി, ബ്രാൻഡ് വെച്ച് തിരയുക')}">☰ ${T('Filter', 'ഫിൽറ്റർ')}</button></div><div id="en-res"></div>`, 'padding:8px 10px;position:sticky;top:0;z-index:5')}
+      ${D.lines.map((l, i) => [l, i]).reverse().map(([l, i]) => box(`<div class="row" style="align-items:flex-start;gap:6px"><b style="flex:1;font-size:14px;line-height:1.3">${i + 1}. ${esc(l.label)}</b><button data-del="${i}" aria-label="${T('Remove', 'മാറ്റുക')}" style="border:0;background:none;color:#dc2626;font-size:18px;padding:0 2px">✕</button></div>
+        <div class="row" style="gap:6px;margin-top:6px;align-items:flex-end"><label style="flex:0 0 74px;margin:0;font-size:11px">${T('Qty', 'എണ്ണം')} ${esc(l.unit || '')}<input type="number" inputmode="decimal" data-q="${i}" value="${esc(l.qty)}" style="padding:7px 6px;font-size:15px"></label>
+        <label style="flex:0 0 96px;margin:0;font-size:11px">${t === 'purchase' ? T('Rate', 'റേറ്റ്') : T('Rate incl. GST', 'റേറ്റ് GST ഉൾപ്പെടെ')}<input type="number" inputmode="decimal" data-r="${i}" value="${esc(l.rate)}" style="padding:7px 6px;font-size:15px"></label>
+        <div style="flex:1;text-align:right;font-weight:800;padding-bottom:8px" data-amt="${i}">${rs(Number(l.qty || 0) * Number(l.rate || 0))}</div></div>
+        <input data-rm="${i}" value="${esc(l.rm || '')}" placeholder="${T('Remark (optional)', 'റിമാർക്ക് (വേണമെങ്കിൽ)')}" style="margin-top:6px;padding:6px 8px;font-size:13px">`, 'padding:8px 10px')).join('')}<div style="height:70px"></div>
+      <div style="position:sticky;bottom:0;z-index:6;background:var(--bg,#fffaf0);padding:8px 0 calc(env(safe-area-inset-bottom,0px) + 6px);border-top:1.5px solid var(--line,#eadfc4)"><div class="row" style="align-items:center;gap:8px"><div style="flex:1"><div class="mu" style="font-size:11px">${D.lines.length} ${T('items', 'ഐറ്റം')} · ${t === 'purchase' ? T('before GST', 'GST-ന് മുമ്പ്') : T('with GST', 'GST ഉൾപ്പെടെ')}</div><b id="en-tot" style="font-size:20px">${rs(tot)}</b></div>
+        <button class="btn bp" id="en-save" style="flex:0 0 auto;padding:12px 16px">💾 ${T('Save in the ERP', 'ERP-ൽ സേവ്')}</button></div></div>`, home);
+    $('en-p').onclick = () => partyPick(t === 'purchase' ? 'suppliers' : 'customers', p => { D.party = p; if (!p && D.pay === 'credit') D.pay = 'cash'; if (!D.refSet) D.refBy = null; draw(); usualRef(p); }, draw);
+    const rb = $('en-rb'); if (rb) rb.onclick = () => partyPick('customers', p => { D.refBy = p ? { id: p.id, name: p.name } : null; D.refSet = true; draw(); }, draw, T('Ordered by (electrician / plumber)', 'ഓർഡർ ചെയ്തത് (ഇലക്ട്രീഷ്യൻ / പ്ലംബർ)'));
+    const rx = $('en-rbx'); if (rx) rx.onclick = () => { D.refBy = null; D.refSet = true; draw(); };
+    const tk = $('en-tk'); if (tk) tk.oninput = () => D.taken = tk.value;
     c.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { D.pay = b.dataset.pay; draw(); });
     const ref = $('en-ref'); if (ref) ref.oninput = () => D.ref = ref.value;
     const re = () => { const s = D.lines.reduce((a, l) => a + Number(l.qty || 0) * Number(l.rate || 0), 0); $('en-tot').textContent = rs(s); };
     c.querySelectorAll('[data-q]').forEach(x => x.oninput = () => { D.lines[x.dataset.q].qty = x.value; c.querySelector(`[data-amt="${x.dataset.q}"]`).textContent = rs(x.value * D.lines[x.dataset.q].rate); re(); });
     c.querySelectorAll('[data-r]').forEach(x => x.oninput = () => { D.lines[x.dataset.r].rate = x.value; c.querySelector(`[data-amt="${x.dataset.r}"]`).textContent = rs(x.value * D.lines[x.dataset.r].qty); re(); });
     c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { D.lines.splice(b.dataset.del, 1); draw(); });
-    $('en-add').onclick = () => { itemPick(t, it => { D.lines.push({ item_id: it.id, label: it.label || it.name, unit: it.unit, qty: 1,
-      rate: t === 'purchase' ? (it.last_purchase_rate != null ? Number(it.last_purchase_rate) : '') : Number(it.sale_rate || 0) }); draw(); }, draw); };
+    c.querySelectorAll('[data-q],[data-r]').forEach(x => x.onfocus = () => { try { x.select(); } catch (e) { } });   // typing replaces the 1 that is there
+    c.querySelectorAll('[data-rm]').forEach(x => x.oninput = () => { D.lines[x.dataset.rm].rm = x.value; });
+    $('en-add').onclick = () => itemPick(t, it => addIt(it), draw);
     $('en-save').onclick = save;
+    // quick add (owner, 25 Dec 2026): type → pick → the line goes under the field, the qty is ready to type, Enter comes back here for the next
+    const eq = $('en-q'), er = $('en-res'); let qt, qs = 0;
+    const addIt = it => { D.lines.push({ item_id: it.id, label: it.label || it.name, unit: it.unit, qty: 1, gst: Number(it.gst_rate || 0),
+      rate: t === 'purchase' ? (it.last_purchase_rate != null ? Number(it.last_purchase_rate) : '') : Math.round(Number(it.sale_rate || 0) * (1 + Number(it.gst_rate || 0) / 100) * 100) / 100 });
+      draw(); setTimeout(() => { const x = document.querySelector('[data-q="' + (D.lines.length - 1) + '"]'); if (x) { x.focus(); x.select(); } }, 30); };
+    eq.oninput = () => { clearTimeout(qt); const s = eq.value.trim(); if (s.length < 2) { er.innerHTML = ''; return; } qt = setTimeout(async () => { const my = ++qs; er.innerHTML = '<div class="mu" style="padding:6px 2px">' + T('Searching…', 'തിരയുന്നു…') + '</div>';
+      try { const rows = (await call('GET', '/api/items/search?limit=8&q=' + encodeURIComponent(s))) || []; if (my !== qs) return;
+        er.innerHTML = rows.length ? rows.map((it, k) => `<button type="button" data-qi="${k}" style="display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line,#eadfc4);background:none;padding:8px 2px;cursor:pointer"><b style="font-size:14px">${esc(it.label || it.name)}</b><div class="mu" style="font-size:12px">${t === 'purchase' ? '' : rs(Math.round(Number(it.sale_rate || 0) * (1 + Number(it.gst_rate || 0) / 100) * 100) / 100) + ' ' + T('incl. GST', 'GST ഉൾപ്പെടെ') + ' · '}${T('stock', 'സ്റ്റോക്ക്')} ${nq(it.stock)} ${esc(it.unit || '')}</div></button>`).join('') : '<div class="mu" style="padding:6px 2px">' + T('Nothing found – try fewer words', 'ഒന്നും കണ്ടില്ല – കുറച്ച് വാക്കുകൾ') + '</div>';
+        er.querySelectorAll('[data-qi]').forEach(b => b.onclick = () => addIt(rows[b.dataset.qi])); } catch (e) { er.textContent = e.message; } }, 300); };
+    c.querySelectorAll('[data-q],[data-r]').forEach(x => x.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (x.dataset.q != null) { const r = document.querySelector('[data-r="' + x.dataset.q + '"]'); if (r && (r.value === '' || isNaN(Number(r.value)))) { r.focus(); r.select(); return; } } eq.focus(); } }));
+    if (!D.lines.length) setTimeout(() => eq.focus(), 50);
   }
   async function save() {
     const lines = D.lines.filter(l => Number(l.qty) > 0);
@@ -9593,7 +9649,9 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     try {
       const v = await load(() => call('POST', '/api/vouchers/trade', { type: D.type, party_id: D.party ? D.party.id : undefined,
         pay_mode: D.type === 'sale' || D.type === 'purchase' ? D.pay : undefined, ref: D.ref || undefined, source: 'lo-connect',
-        lines: lines.map(l => ({ item_id: l.item_id, qty: Number(l.qty), unit: l.unit || undefined, rate: Number(l.rate) })) }));
+        ...(D.type !== 'purchase' ? { ref_by: D.refBy ? D.refBy.id : null, taken_by: (D.taken || '').trim() || null } : {}),
+        lines: lines.map(l => ({ item_id: l.item_id, qty: Number(l.qty), unit: l.unit || undefined, rate: D.type === 'purchase' ? Number(l.rate) : Math.round(Number(l.rate) / (1 + Number(l.gst || 0) / 100) * 10000) / 10000,
+          ...((l.rm || '').trim() ? { description: l.label + ' – ' + l.rm.trim() } : {}) })) }));
       (v.warnings || []).forEach(w => say(w.message || w));
       D = null; done(v);
     } catch (e) { b.disabled = false; b.textContent = '💾 ' + T('Save in the ERP', 'ERP-ൽ സേവ് ചെയ്യുക'); say(T('Not saved: ', 'സേവ് ആയില്ല: ') + e.message); }
