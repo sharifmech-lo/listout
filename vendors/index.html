@@ -587,6 +587,10 @@ function skSheet(s, seg) {
     const L = f === 'mine' ? S.products.filter(p => p.active !== false && !ids.has(p.id)).map(p => [p.id, p.name, p.size || '', p.brand || '', null, p.unit || 'Nos', 0]) : f === 'low' ? have.filter(skLow(s)) : have;
     const q_ = norm(w).split(' ').filter(Boolean); return L.filter(r => q_.every(x => norm(r[1] + ' ' + r[2] + ' ' + r[3]).includes(x))).sort((a, c) => (skLow(s)(c) && c[4] != null) - (skLow(s)(a) && a[4] != null)); };
   b.innerHTML = `${on ? `<div class="mu">Exact count, as of ${esc(fmtAt(s.sk.at))}. It is updated while the shop has LO Connect open.</div>` : '<div class="mu">The stock count shows here after the shop allows it. You can recommend a minimum stock now.</div>'}
+   <div class="card" style="margin-top:8px;padding:8px 10px"><b style="font-size:14px">📋 Minimum stock template</b><div class="mu" style="font-size:12px">A saved set of items with their minimum – use it for any shop, then change what you like.</div>
+    <div class="row" style="gap:6px;margin-top:6px"><select id="sk2-tp" style="flex:1;min-width:0"><option value="">– choose a template –</option>${(biz.skTpl || []).map((t, i) => `<option value="${i}">${esc(t.n)} (${Object.keys(t.i || {}).length} items)</option>`).join('')}</select><button class="btn bo bs" id="sk2-use" style="flex:0 0 auto">Use</button><button class="btn bo bs" id="sk2-tdel" style="flex:0 0 auto" aria-label="Delete template">🗑</button></div>
+    <button class="btn bp bs" id="sk2-auto" style="width:100%;margin-top:6px">🤖 Suggest from what they bought (last 6 months)</button><div id="sk2-why"></div>
+    <div class="row" style="gap:6px;margin-top:6px"><button class="btn bo bs" id="sk2-tsave" style="flex:1">💾 Save these as a template</button><button class="btn bo bs" id="sk2-xl" style="flex:1">⬇ Excel template</button><label class="btn bo bs" style="flex:1;text-align:center">⬆ Fill from Excel<input type="file" id="sk2-up" accept=".csv,text/csv" hidden></label></div></div>
    <input type="search" id="sk2-q" placeholder="Search item, size, brand" aria-label="Search" style="margin-top:8px"><div class="chips" style="margin-top:8px" id="sk2-f"></div><div id="sk2-l"></div>
    <button class="btn bp" id="sk2-send" style="width:100%;margin-top:10px">Send recommended minimum</button>`;
   const draw = () => { const L = rows(); b.querySelector('#sk2-f').innerHTML = [on && ['all', 'Their stock ' + s.sk.i.length], on && ['low', 'Low ' + s.sk.i.filter(skLow(s)).length], ['mine', on ? 'Our other products' : 'Our products']].filter(Boolean).map(x => `<button class="${f === x[0] ? 'on' : ''}" data-skf="${x[0]}">${x[1]}</button>`).join('');
@@ -594,6 +598,50 @@ function skSheet(s, seg) {
   draw();
   b.addEventListener('input', ev => { const t = ev.target; if (t.id === 'sk2-q') { w = t.value; draw(); } if (t.dataset.skr != null) ed[t.dataset.skr] = t.value.trim(); });
   b.addEventListener('click', ev => { const t = ev.target.closest('[data-skf]'); if (t) { f = t.dataset.skf; draw(); } });
+  // 📋 minimum stock templates (owner, 25 Dec 2026): save the typed minimums as a named set, use a set for any shop, or fill from an Excel (CSV) template
+  // 🤖 minimum stock from what this shop bought from us (owner, 25 Dec 2026). Formula, per item, from our invoices to the shop in the last 180 days:
+  //   daily use d = total qty ÷ 180;  usual gap G = 180 ÷ number of orders (at least 7 days);  delivery time L = biz.leadDays (3)
+  //   minimum = d × (L + G ÷ 2)  – enough for the delivery time and half the usual gap, so the shop never runs out before the next order
+  //   rounded UP to how it is sold: pipes in whole lengths (6 m, CPVC / conduit 3 m, PPR 4 m), boxes / coils / bundles whole, the first quantity slab as a bundle
+  //   when it is near, and Nos to 5s above 10. Items bought only once in 6 months are left out (not regular).
+  const pipeLenV = p => { const n = (p.name + ' ' + (p.size || '')).toUpperCase(); if (!/PIPE/.test(n)) return 0; const m = n.match(/\b(\d+(?:\.\d+)?)\s*M(?:TR)?\b/); if (m && +m[1] >= 2 && +m[1] <= 12) return +m[1]; return /PPR/.test(n) ? 4 : /CPVC|CONDUIT/.test(n) ? 3 : 6; };
+  const roundSell = (p, x) => { const u = String(p.unit || 'Nos'), L = pipeLenV(p);
+    if (L && /^(mtr|m)$/i.test(u)) { const n = Math.max(1, Math.ceil(x / L)); return [n * L, n + ' length' + (n > 1 ? 's' : '') + ' (' + n * L + ' m)']; }
+    if (/length|box|coil|roll|bundle|pkt|set|pair/i.test(u)) { const n = Math.max(1, Math.ceil(x)); return [n, n + ' ' + u]; }
+    const sl = (p.slabs || []).map(z => num(z.min)).filter(v => v > 1).sort((a, b) => a - b)[0];
+    if (sl && x > sl * 0.6 && x <= sl * 3) { const n = Math.ceil(x / sl) * sl; return [n, n + ' ' + u + ' (' + (n / sl) + ' × bundle of ' + sl + ')']; }
+    const n = x > 10 ? Math.ceil(x / 5) * 5 : Math.max(1, Math.ceil(x)); return [n, n + ' ' + u]; };
+  b.querySelector('#sk2-auto').onclick = () => {
+    const since = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10), L = num(biz.leadDays) || 3, use = {};
+    S.docs.filter(d => d.kind === 'invoice' && d.shopId === s.id && d.status !== 'cancelled' && String(d.date || '') >= since).forEach(d => (d.items || []).forEach(it => { if (!it.pid) return;
+      const u = use[it.pid] || (use[it.pid] = { q: 0, days: new Set() }); u.q += num(it.qty) + num(it.free); u.days.add(d.date); }));
+    const rows = []; Object.keys(use).forEach(pid => { const p = get('products', pid), u = use[pid]; if (!p || u.days.size < 2) return;
+      const dly = u.q / 180, G = Math.max(7, 180 / u.days.size), raw = dly * (L + G / 2), [v, txt] = roundSell(p, raw); ed[pid] = String(v); rows.push([pName(p), u.q, u.days.size, Math.round(G), Math.round(raw * 10) / 10, txt]); });
+    if (!rows.length) { toast('Not enough invoices to this shop in the last 6 months (an item needs 2 or more orders)'); return; }
+    f = on ? 'all' : 'mine'; draw();
+    b.querySelector('#sk2-why').innerHTML = `<details style="margin-top:6px" open><summary><b>${rows.length} items suggested</b> – how</summary><div class="mu" style="font-size:12px;margin:4px 0">Minimum = daily use × (delivery ${L} days + half the usual gap), rounded up to how it is sold. Daily use = what they bought in 6 months ÷ 180.</div>
+      <div style="max-height:200px;overflow:auto;font-size:12px">${rows.map(r => `<div style="border-top:1px solid var(--line,#eee);padding:3px 0"><b>${esc(r[0])}</b><br>${r[1]} in 6 months · ${r[2]} orders · every ~${r[3]} days → ${r[4]} → <b>${esc(r[5])}</b></div>`).join('')}</div></details>`;
+    toast(rows.length + ' minimums suggested – check, then send'); };
+  const typed = () => { const o = Object.assign({}, s.skr || {}); Object.keys(ed).forEach(id => { if (num(ed[id]) > 0) o[id] = num(ed[id]); else delete o[id]; }); return o; };
+  b.querySelector('#sk2-use').onclick = () => { const t = (biz.skTpl || [])[b.querySelector('#sk2-tp').value]; if (!t) { toast('Choose a template'); return; } let n = 0;
+    Object.keys(t.i || {}).forEach(id => { if (get('products', id)) { ed[id] = String(t.i[id]); n++; } }); f = on ? 'all' : 'mine'; draw(); toast(n + ' minimums filled from ' + t.n + ' – check, then send'); };
+  b.querySelector('#sk2-tdel').onclick = () => { const i = b.querySelector('#sk2-tp').value; if (i === '') return; const t = biz.skTpl[i]; if (!confirm('Delete the template "' + t.n + '"?')) return; biz.skTpl.splice(i, 1); putBiz(); closeSheet(); skSheet(s, seg); };
+  b.querySelector('#sk2-tsave').onclick = () => { const o = typed(); if (!Object.keys(o).length) { toast('Type a minimum for some items first'); return; }
+    const n = (prompt('Template name (e.g. Small shop – plumbing, New shop – electrical)') || '').trim(); if (!n) return;
+    biz.skTpl = (biz.skTpl || []).filter(t => t.n !== n).concat([{ n, i: o, at: Date.now() }]); putBiz(); toast('Template "' + n + '" saved – ' + Object.keys(o).length + ' items'); closeSheet(); skSheet(s, seg); };
+  const csvQ = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  b.querySelector('#sk2-xl').onclick = () => { const o = typed(), rows = [['Code', 'Item', 'Size', 'Brand', 'Unit', 'Minimum stock']].concat(S.products.filter(p => p.active !== false).map(p => [p.code || p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', o[p.id] || '']));
+    const bl = new Blob(['\uFEFF' + rows.map(r => r.map(csvQ).join(',')).join('\r\n')], { type: 'text/csv' }), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'Minimum stock – ' + (s.name || 'shop') + '.csv'; a.click();
+    toast('Fill the Minimum stock column, then use “Fill from Excel”'); };
+  b.querySelector('#sk2-up').onchange = ev => { const fl = ev.target.files[0]; if (!fl) return; const rd = new FileReader(); rd.onload = () => {
+      const lines = String(rd.result).replace(/^\uFEFF/, '').split(/\r?\n/).filter(x => x.trim()), sp = l => { const out = []; let cur = '', qq = false; for (let k = 0; k < l.length; k++) { const ch = l[k]; if (qq) { if (ch === '"' && l[k + 1] === '"') { cur += '"'; k++; } else if (ch === '"') qq = false; else cur += ch; } else if (ch === '"') qq = true; else if (ch === ',' || ch === '\t' || ch === ';') { out.push(cur.trim()); cur = ''; } else cur += ch; } out.push(cur.trim()); return out; };
+      const head = sp(lines[0] || '').map(h => h.toLowerCase()), ci = k => head.findIndex(h => h.includes(k)), iC = ci('code'), iN = ci('item'), iZ = ci('size'), iB = ci('brand'), iM = head.findIndex(h => h.includes('min'));
+      if (iM < 0) { toast('No “Minimum stock” column in this file'); return; } let n = 0, miss = 0;
+      lines.slice(1).forEach(l => { const r = sp(l), m = num(r[iM]); if (!(m > 0)) return;
+        const p = S.products.find(x => iC >= 0 && r[iC] && (String(x.code || x.id) === r[iC])) || S.products.find(x => norm(x.name) === norm(r[iN] || '') && norm(x.size || '') === norm(iZ >= 0 ? r[iZ] || '' : x.size || '') && (iB < 0 || norm(x.brand || '') === norm(r[iB] || '')));
+        if (p) { ed[p.id] = String(m); n++; } else miss++; });
+      f = on ? 'all' : 'mine'; draw(); toast(n + ' minimums filled' + (miss ? ' · ' + miss + ' rows not matched' : '') + ' – check, then send'); };
+    rd.readAsText(fl); ev.target.value = ''; };
   b.querySelector('#sk2-send').onclick = () => { const R_ = Object.keys(ed).filter(id => num(ed[id]) > 0).map(id => { const r = (on ? s.sk.i : []).find(x => (x[0] || x.slice(1, 4).join('|')) === id), p = get('products', id); return r ? [r[0], r[1], r[2], r[3], r[5], num(ed[id])] : p ? [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', num(ed[id])] : null; }).filter(Boolean);
     if (!R_.length) { toast('Type a minimum for at least one item'); return; } s.skr = Object.assign({}, s.skr); R_.forEach(r => { if (r[0]) s.skr[r[0]] = r[5]; }); s.skrAt = Date.now(); put('shops', s);
     const all = Object.keys(s.skr).map(id => { const r = (on ? s.sk.i : []).find(x => x[0] === id), p = get('products', id); return r ? [r[0], r[1], r[2], r[3], r[5], num(s.skr[id])] : p ? [p.id, p.name, p.size || '', p.brand || '', p.unit || 'Nos', num(s.skr[id])] : null; }).filter(Boolean).concat(R_.filter(r => !r[0]));
