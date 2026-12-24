@@ -236,7 +236,8 @@ async function load() {
   const [inv, shops, users, adm, ads, hits] = await Promise.all([all('invites'), all('shops'), all('appusers').catch(() => []), admNoFiles().catch(() => Object.values(D.adm || {})), all('ads').catch(() => []), all('adhit').catch(() => [])]);
   // LO Connect Lite / Pro (21 Dec 2026): lcPro/{code} = { on, since, by } – only the admin writes it
   // 🎟 line credits (21 Dec 2026): lcUse = one doc per list charged (auto lines n, hand lines free), lcCredit = lines received per shop
-  try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(() => []), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
+  D.useErr = '';   // 24 Dec 2026: a read that fails is shown (it was hidden, so an empty tab looked like "no lists yet")
+  try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(e => { D.useErr = String(e && (e.code || e.message) || e); return []; }), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
   try { D.pro = new Set((await all('lcPro')).filter(x => x.on !== false).map(x => x.id)); } catch (e) { D.pro = D.pro || new Set(); }
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
   // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
@@ -329,7 +330,10 @@ function draw() {
       return { c, name: nm('s_' + c, s.name) || c, pro: (D.pro || new Set()).has(c), lists: LM.length, a: A0(LM), h: sum(LM, 'free'), ch: sum(LM, 'n'), mi: sum(LM, 'miss'), all: pc(A0(L), sum(L, 'free')), got, bal: got - used }; })
       .filter(r => !Q || (r.name + ' ' + r.c).toLowerCase().includes(Q.toLowerCase())).sort((x, y) => y.a + y.h - x.a - x.h);
     const col = p => p >= 90 ? 'grn' : p >= 75 ? '' : 'red';
-    v.innerHTML = `<div class="stats">
+    const erpN = UM.filter(x => /_erp\d+$/.test(x.id)).length;
+    v.innerHTML = `${D.useErr ? `<div class="card" style="border:2px solid #dc2626"><b class="red">⚠ The line counts could not be read: ${esc(D.useErr)}</b><div class="mu">${/permission/i.test(D.useErr) ? 'The Firestore rules with <b>lcUse</b> are not published yet. Firebase console → Firestore → Rules → paste the rules file → Publish. Until then no phone or ERP can save its counts either.' : 'Check the internet and open this tab again.'}</div></div>` : ''}
+     <div class="mu" style="margin:0 0 6px">Counts come when a shop sends its first quotation for a ListOut list – from a LO Connect phone, or (from 24 Dec 2026) from its LO Connect ERP. This month: ${f(UM.length - erpN)} from phones · ${f(erpN)} from ERPs.</div>
+    <div class="stats">
        <div class="stat"><span>🤖 Matched by itself – this month</span><b class="${col(pc(am, hm))}">${am + hm ? pc(am, hm) + '%' : '–'}</b></div>
        <div class="stat"><span>Lines charged – this month</span><b>${f(cm)}</b></div><div class="stat"><span>Taken off for our misses (double)</span><b>${f(mm)}</b></div>
        <div class="stat"><span>Lines free (by hand) – this month</span><b>${f(hm)}</b></div>
