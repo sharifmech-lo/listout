@@ -1288,6 +1288,7 @@ function stmtRows(sid, from, to) {
 function stmtSheet(sid) {
   const s = get('shops', sid); if (!s) return; const t = today(), d0 = new Date(); d0.setMonth(d0.getMonth() - 2); d0.setDate(1);
   const b = sheet('Statement · ' + s.name);
+  { const sh = b.closest('.sheet'); if (sh) { sh.style.height = '100vh'; sh.style.maxHeight = '100vh'; sh.style.maxWidth = '100%'; sh.style.borderRadius = '0'; } }   // the statement uses the whole screen (owner, 25 Dec 2026)
   b.innerHTML = `<div class="g2"><div><label for="st-f">From</label><input type="date" id="st-f" value="${iso(d0)}"></div><div><label for="st-t">To</label><input type="date" id="st-t" value="${t}"></div></div><div id="st-b"></div>`;
   const draw = () => {
     const f = val('st-f') || '2000-01-01', to = val('st-t') || t, R = stmtRows(sid, f, to);
