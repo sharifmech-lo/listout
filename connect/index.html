@@ -2730,7 +2730,7 @@ function hdrCode() {
   h.style.display = 'flex'; h.innerHTML = `<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(nm)}</span><span id="h-code" class="notranslate" style="flex:none;margin-left:.3em">(${esc(c)})</span><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" style="flex:none;margin-left:6px;align-self:center"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm5 0h3v3h-3zm-3 3h3v3h-3zm3 3h3v2h-3zm-5 0h2v2h-2z"/></svg>`;
 }
 { const r0 = renderShop; renderShop = function () { const r = r0.apply(this, arguments); hdrCode(); return r; }; } setInterval(hdrCode, 1500); setTimeout(hdrCode, 0);
-window.LC_ACC = () => ACC; window.LC_CAN = m => accCan(m); window.LC_AUTHMODS = () => authMods();   // for the add-on scripts after the main block (17 Dec 2026; authMods 21 Dec for Lite / Pro)
+window.LC_ACC = () => ACC; window.LC_SHOP = () => shop; window.LC_CAN = m => accCan(m); window.LC_AUTHMODS = () => authMods();   // for the add-on scripts after the main block (17 Dec 2026; authMods 21 Dec for Lite / Pro)
 /* 📱 Mobile number as the owner's login (17 Dec 2026): an owner can sign up and sign in with a 10-digit mobile number
    instead of an email (kept as 91XXXXXXXXXX@phone.lo-connect.app). Staff keep their usernames; the owner resets theirs.
    Forgot password with a mobile login: WhatsApp ListOut, ListOut clears the old password, the owner sets a new one here
@@ -2835,6 +2835,7 @@ async function accStart(code) {
   }
   ACC = Object.assign({ code, uid: fb.uid }, m.data()); svl('lo_acc', { code });
   try { const sd = await F.getDoc(F.doc(db, 'shops', code)); ACC.main = sd.exists() && sd.data().owner === fb.uid; } catch (e) { ACC.main = false; }
+  try { window.lcProCheck && window.lcProCheck(); } catch (e) { }   // 25 Dec 2026: the Pro check ran before sign-in finished, so a Pro shop showed Lite for up to 15 minutes
   svl('lc_can_del', canDelE());
   COL = accCol(fb);
   const mods = myMods(), cols = mods.map(m => F.collection(db, 'shops', code, 'mods', m, 'docs'));
@@ -9322,7 +9323,7 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
   let PRO = false;
   try { PRO = !!code() && (ALWAYS.has(code()) || localStorage.getItem(memo(code())) === '1'); } catch (e) { }
   window.LC_PRO = PRO;
-  window.lcIsPro = () => PRO;
+  window.lcIsPro = () => PRO || ALWAYS.has(code());
 
   // what Lite does not have (tapping one shows the Pro sheet)
   const PRO_TABS = ['orders', 'stock', 'contacts'];
@@ -9338,6 +9339,26 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
 #lc-ed.lt{background:#1c1917;color:#F7CD47}#lc-ed.pro{background:linear-gradient(90deg,#b45309,#f59e0b);color:#fff}
 </style>`);
 
+  // the Pro request (owner, 25 Dec 2026): shop name, place, contact person and number, owner / partner, and the plan chosen
+  const INP = 'width:100%;box-sizing:border-box;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px;font:15px system-ui,sans-serif;background:#fff;color:#0f172a';
+  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const ROLES = [['Owner', 'ഓണർ'], ['Partner', 'പാർട്ണർ'], ['Manager', 'മാനേജർ'], ['Staff', 'സ്റ്റാഫ്']];
+  const PLANS = [['Pro Start', '₹4,000 once – ₹1,500 setup + ₹2,500 credit (12,500 lines), then ₹999 for 5,000', '₹4,000 ഒരിക്കൽ – ₹1,500 സെറ്റപ്പ് + ₹2,500 ക്രെഡിറ്റ് (12,500 ലൈൻ), പിന്നെ ₹999-ന് 5,000'],
+    ['Pro Business', '₹2,999 a month – 20,000 lines, 2 devices', '₹2,999 മാസം – 20,000 ലൈൻ, 2 ഡിവൈസ്'], ['Pro Plus', '₹5,999 a month – 50,000 lines, 3 devices, Tally helper, AI reading', '₹5,999 മാസം – 50,000 ലൈൻ, 3 ഡിവൈസ്, Tally, AI വായന'],
+    ['Pro Max', '₹9,999 a month – 1,00,000 lines, 5 devices, ERP sync, branches', '₹9,999 മാസം – 1,00,000 ലൈൻ, 5 ഡിവൈസ്, ERP, ബ്രാഞ്ചുകൾ'], ['Pro Ultra', '₹14,999 a month – unlimited lines, 8 devices, ERP Plus included', '₹14,999 മാസം – അൺലിമിറ്റഡ് ലൈൻ, 8 ഡിവൈസ്, ERP Plus ഉൾപ്പെടെ'],
+    ['Not sure', 'Please call me and suggest a plan', 'വിളിച്ച് പ്ലാൻ പറഞ്ഞുതരിക']];
+  const who = () => { const a = (window.LC_ACC && window.LC_ACC()) || {}; const ph = String(a.login || '').replace(/\D/g, '').slice(-10);
+    return { name: a.name || '', phone: /^[6-9]\d{9}$/.test(ph) ? ph : String((window.LC_SHOP && (LC_SHOP() || {}).phone) || '').replace(/\D/g, '').slice(-10), role: a.main ? 'Owner' : a.role === 'owner' ? 'Partner' : a.role === 'manager' ? 'Manager' : a.code ? 'Staff' : 'Owner' }; };
+  function ask(w) {
+    const v = id => (w.querySelector('#' + id).value || '').trim(), err = w.querySelector('#lp-err');
+    const shopN = v('lp-shop'), place = v('lp-place'), name = v('lp-name'), ph = v('lp-ph').replace(/\D/g, '').slice(-10), role = v('lp-role');
+    const pi = +((w.querySelector('input[name="lp-plan"]:checked') || {}).value || 0), p = PLANS[pi]; err.textContent = '';
+    if (!shopN || !place || !name) { err.textContent = T('Fill the shop name, place and contact person', 'ഷോപ്പിന്റെ പേര്, സ്ഥലം, ആളുടെ പേര് എന്നിവ എഴുതുക'); return; }
+    if (!/^[6-9]\d{9}$/.test(ph)) { err.textContent = T('Give a 10-digit mobile number', '10 അക്ക മൊബൈൽ നമ്പർ കൊടുക്കുക'); return; }
+    const msg = ['I want LO Connect Pro for my shop', '', '*Shop:* ' + shopN + (code() ? ' (code ' + code() + ')' : ''), '*Place:* ' + place,
+      '*Contact person:* ' + name + ' – ' + role, '*Phone:* ' + ph, '*Plan:* ' + p[0] + (pi < 5 ? ' – ' + p[1] + ' + GST' : ' – ' + p[1])].join('\n');
+    window.open('https://wa.me/917012282360?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  }
   function sheet() {
     const w = document.createElement('div');
     w.className = 'notranslate';
@@ -9345,16 +9366,26 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     const pro = [T('Buy: orders and RFQs to suppliers', 'Buy: സപ്ലയർമാർക്ക് ഓർഡറും RFQ-യും'), T('Stock, counts and godowns', 'സ്റ്റോക്ക്, കൗണ്ട്, ഗോഡൗൺ'),
       T('Cash bill, GST invoice, returns', 'ക്യാഷ് ബിൽ, GST ഇൻവോയ്സ്, റിട്ടേൺ'), T('Suppliers, customers and electricians', 'സപ്ലയർമാർ, കസ്റ്റമർമാർ, ഇലക്ട്രീഷ്യൻമാർ'),
       T('Staff logins, attendance, reports', 'സ്റ്റാഫ് ലോഗിൻ, ഹാജർ, റിപ്പോർട്ട്'), T('LO Connect ERP work on the phone', 'ഫോണിൽ LO Connect ERP ജോലികൾ')];
-    w.innerHTML = `<div style="background:#fff;color:#0f172a;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 16px)">
+    w.innerHTML = `<div style="background:#fff;color:#0f172a;width:100%;max-width:520px;max-height:92vh;overflow:auto;box-sizing:border-box;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 16px)">
       ${PRO ? `<b style="font-size:18px">⭐ LO Connect Pro</b><div style="margin-top:8px;color:#334155">${T('This shop has LO Connect Pro – every feature is on.', 'ഈ ഷോപ്പിന് LO Connect Pro ഉണ്ട് – എല്ലാ ഫീച്ചറുകളും ഓൺ ആണ്.')}</div>` :
       `<b style="font-size:18px">LO Connect Lite (LT)</b>
       <div style="margin-top:8px;line-height:1.5;color:#334155">${T('Lite: receive lists, answer them with a quotation, and load your price list from Excel.', 'Lite: ലിസ്റ്റ് സ്വീകരിക്കാം, ക്വട്ടേഷനായി മറുപടി അയക്കാം, Excel-ൽ നിന്ന് വിലവിവരം ചേർക്കാം.')}</div>
       <div style="margin-top:12px;font-weight:800">⭐ ${T('With LO Connect Pro you also get:', 'LO Connect Pro-ൽ ഇവയും കിട്ടും:')}</div>
       <ul style="margin:6px 0 0;padding-left:20px;line-height:1.6;color:#334155">${pro.map(x => '<li>' + x + '</li>').join('')}</ul>
-      <a href="https://wa.me/917012282360?text=${encodeURIComponent('I want LO Connect Pro for my shop' + (code() ? ' (code ' + code() + ')' : ''))}" target="_blank" rel="noopener"
-        style="display:block;text-align:center;margin-top:14px;border-radius:12px;background:#16a34a;color:#fff;font:800 15px system-ui,sans-serif;padding:13px;text-decoration:none">🟢 ${T('Ask for Pro on WhatsApp', 'Pro-ന് WhatsApp-ൽ ചോദിക്കുക')}</a>`}
+      <div style="margin-top:14px;font-weight:800">${T('Your details', 'നിങ്ങളുടെ വിവരങ്ങൾ')}</div>
+      <div style="display:grid;gap:8px;margin-top:6px">
+        <input id="lp-shop" placeholder="${T('Shop name', 'ഷോപ്പിന്റെ പേര്')}" value="${esc((window.LC_SHOP && (LC_SHOP() || {}).name) || '')}" style="${INP}">
+        <input id="lp-place" placeholder="${T('Place', 'സ്ഥലം')}" value="${esc((window.LC_SHOP && (LC_SHOP() || {}).place) || '')}" style="${INP}">
+        <input id="lp-name" placeholder="${T('Contact person name', 'ബന്ധപ്പെടേണ്ട ആളുടെ പേര്')}" value="${esc(who().name)}" style="${INP}">
+        <input id="lp-ph" inputmode="tel" placeholder="${T('Contact number', 'ഫോൺ നമ്പർ')}" value="${esc(who().phone)}" style="${INP}">
+        <select id="lp-role" style="${INP}">${ROLES.map(r => `<option value="${r[0]}" ${r[0] === who().role ? 'selected' : ''}>${T(r[0], r[1])}</option>`).join('')}</select>
+      </div>
+      <div style="margin-top:12px;font-weight:800">${T('Plan', 'പ്ലാൻ')} <span style="font-weight:400;color:#64748b;font-size:12px">${T('(+ GST 18 %)', '(+ GST 18 %)')}</span></div>
+      <div style="display:grid;gap:6px;margin-top:6px">${PLANS.map((p, i) => `<label style="display:flex;gap:8px;align-items:flex-start;border:1.5px solid #e2e8f0;border-radius:10px;padding:8px 10px;cursor:pointer"><input type="radio" name="lp-plan" value="${i}" ${i === 1 ? 'checked' : ''} style="width:18px;height:18px;min-height:0;flex:none;margin:2px 0 0;padding:0"><span style="text-align:left;font-weight:400;flex:1"><b>${esc(p[0])}</b><br><span style="color:#64748b;font-size:13px">${T(p[1], p[2])}</span></span></label>`).join('')}</div>
+      <div id="lp-err" style="color:#dc2626;font-size:13px;margin-top:8px"></div>
+      <button type="button" id="lp-go" style="display:block;width:100%;text-align:center;margin-top:10px;border:0;border-radius:12px;background:#16a34a;color:#fff;font:800 15px system-ui,sans-serif;padding:13px">🟢 ${T('Ask for Pro on WhatsApp', 'Pro-ന് WhatsApp-ൽ ചോദിക്കുക')}</button>`}
       <button type="button" style="width:100%;margin-top:10px;border:1.5px solid #e2e8f0;border-radius:12px;background:#fff;color:#0f172a;font:700 15px system-ui,sans-serif;padding:12px">${T('Close', 'അടയ്ക്കുക')}</button></div>`;
-    w.onclick = e => { if (e.target === w || e.target.tagName === 'BUTTON') w.remove(); };
+    w.onclick = e => { if (e.target.id === 'lp-go') return ask(w); if (e.target === w || e.target.tagName === 'BUTTON') w.remove(); };
     document.body.appendChild(w);
   }
   window.lcProSheet = sheet;
