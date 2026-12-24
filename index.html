@@ -18206,7 +18206,18 @@ const LX_VOICE_FAST = false;
  const at = a => cart.findIndex(c => c.name === a.name && c.size === a.size && c.brand === a.brand);
  function saveCart() { try { updateCartUI(); renderInlineCardLists(); if (cart.length) autoSaveListSnapshot(); syncFlowVisibility(); v47NavSync(); } catch (e) { } }
  // no brand said: the brand of the pipe in this list, or the default of the chosen shop
- const autoBrand = r => { if (r.brand || r.nb) return; const B = (r.e.brands || []).filter(b => b && b !== '-'); if (B.length && window.lxSB) r.brand = lxSB.defIn(r.e.name, B) || ''; };
+ // 24 Dec 2026 (owner): no brand said → 1. the brand this customer took before (this list, then his earlier lists: the same item, then the same kind of item);
+ // 2. the connected shop's default brand (Chakkingal: Supreme for PVC, PPR, CPVC). A brand said in the voice always wins.
+ const kindOf = name => { const L = (LOV.data.items || []); const e = L.find(x => x.name === name) || L.filter(x => String(name).startsWith(x.name)).sort((a, b) => b.name.length - a.name.length)[0]; return e && e.group || ''; };
+ function custBrand(r, B) {
+  const c = (lxListMeta().cust || '').trim().toLowerCase(); let saved = []; try { saved = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]') || []; } catch (e) { }
+  const lists = [cart].concat(c ? saved.filter(x => x && x.title !== window._activeSavedListTitle && String((x.meta || {}).cust || '').trim().toLowerCase() === c).sort((a, b) => (b.ts || 0) - (a.ts || 0)).map(x => x.items || []) : []);
+  const ok = x => x && x.brand && B.includes(x.brand), name = r.e.name, g = r.e.group;
+  for (const L of lists) { const x = L.find(x => ok(x) && String(x.name).startsWith(name)); if (x) return x.brand; }
+  if (g) for (const L of lists) { const x = L.find(x => ok(x) && kindOf(x.name) === g); if (x) return x.brand; }
+  return '';
+ }
+ const autoBrand = r => { if (r.brand || r.nb) return; const B = (r.e.brands || []).filter(b => b && b !== '-'); if (!B.length) return; r.brand = custBrand(r, B) || (window.lxSB && lxSB.defIn(r.e.name, B)) || ''; };
  function commit(r) {
   autoBrand(r);
   const S = (r.e.sizes || []).filter(s => s && s !== '-'), size = lxSz(r.size || (S.length === 1 ? S[0] : '-')), ent = { name: LOV.nameOf(r.e, r.size), brand: r.brand || '', size, qty: r.qty, unit: r.e.unit || 'Nos', diagram: '' };
