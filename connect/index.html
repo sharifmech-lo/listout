@@ -950,7 +950,7 @@ function renderEnq() {
    <button class="btn bd bs" data-a="refill">Auto-fill rates</button>
    <button class="btn bo bs ai-only" data-a="aiMatch" ${SAMPLE ? '' : 'disabled'}>AI match</button>
    <button class="btn bo bs" data-a="itemNew">Add item</button></div>
-   ${noStock ? `<button class="btn bo bb bs" style="margin-top:8px" data-a="orderMissing">Order ${noStock} no-stock item(s) from a supplier</button>` : ''}
+   ${noStock ? `<button class="btn bo bb bs" style="margin-top:8px" data-a="orderMissing">Order ${noStock} no-stock item(s) from their vendors</button>` : ''}${e.items.length ? `<button class="btn bo bb bs" style="margin-top:8px" data-a="orderAll">✂️ Whole list → purchase orders, one per vendor</button>` : ''}
    <div class="mu" style="margin-top:8px">${unp ? `<b style="color:var(--rd)">${unp} item(s) need a rate.</b>` : 'All rates filled.'} Rates come from your price list; change any of them.</div></div>` +
   e.items.map((it, i) => `
   <div class="card" style="${it.avail ? '' : 'opacity:.6'}">
@@ -1129,6 +1129,7 @@ function readLV(t) {
     if (!it) { it = Object.assign(row, { price: '', recv: '' }); if (d.k === 'quote' && o.rate) it.qx = 1; o.items.push(it); }
     if (r[6]) it.vid = r[6];
     if (d.k === 'quote') { it.qb = r[2] || ''; it.qq = num(r[3]); it.ns = r[5] === null ? 1 : 0; }   // for ⚖️ Compare supplier rates
+    if (d.k === 'quote' && !o.rate) { if (r[9] != null && r[9] !== '') it.vq = num(r[9]); else delete it.vq; }   // what the vendor has of it (owner, 25 Dec 2026)
     if (r[5] != null && r[5] !== '') it.price = num(r[5]);
     if (r[7] != null && r[7] !== '') it.gst = num(r[7]);
     if (r[8]) it.hsn = String(r[8]);
@@ -1144,7 +1145,7 @@ function readLV(t) {
   else if (['draft', 'sent'].includes(o.status)) o.status = 'confirmed';
   let costs = 0;
   o.items.forEach(it => { if (it.price === '') return; const p = bestMatch(it); if (p) { p.cost = num(it.price); p.sid = v.id; save('p', p); costs++; } });
-  save('o', o); return { o, costs, k: d.k };
+  save('o', o); return { o, costs, k: d.k, miss: o.items.filter(x => x.vq != null && num(x.vq) < num(x.qty)).length };
 }
 // LM1: a payment receipt from a supplier on ListOut Vendors. Kept on the supplier with their balance after it.
 const vBal = n => num(n) < 0 ? rs(-num(n)) + ' advance paid' : rs(n) + ' to pay';
@@ -4625,7 +4626,7 @@ A.skExport = async () => {
     try {
       if (/^LV1:/.test(t)) {
         const r = readLV(t); if (!r) return; renderAll(); if (openPo === r.o.id) renderPo();
-        vNotify(who + ': ' + (r.k === 'invoice' ? 'invoice ' + (r.o.pinv && r.o.pinv.no || '') + ' for ' + r.o.no : r.k === 'delivery' ? 'goods on the way for ' + r.o.no + ' – tick them when they arrive' : 'confirmed ' + r.o.no + ' with rates'));
+        vNotify(who + ': ' + (r.k === 'invoice' ? 'invoice ' + (r.o.pinv && r.o.pinv.no || '') + ' for ' + r.o.no : r.k === 'delivery' ? 'goods on the way for ' + r.o.no + ' – tick them when they arrive' : 'confirmed ' + r.o.no + ' with rates') + (r.miss ? ' – ' + r.miss + ' item(s) not available, order them from another vendor' : ''));
       } else if (/^LT1:/.test(t)) {   // 19 Dec 2026: a message from a vendor (reply to a rate request or a question)
         const d = unb64(t.slice(4)); const v = d && supFromCode(d.s || {}); if (!v) return;
         v.msgs = (Array.isArray(v.msgs) ? v.msgs : []).concat([{ at: Date.now(), me: false, k: d.k || 'msg', t: String(d.t || '').slice(0, 2000), who: (d.s && d.s.n) || who }]).slice(-200); v.unread = (v.unread || 0) + 1; save('v', v); renderAll();
@@ -4783,6 +4784,71 @@ A.skExport = async () => {
   // a rate request goes by itself into ListOut Vendors when the supplier is on it (18 Dec 2026); others get WhatsApp
   window.lcRfqApp = o => { const v = o && getSup(o.sid); if (!canApp(v)) return false; const sig = JSON.stringify(o.items.map(x => [x.name, x.size, x.qty]));
     if (o.appSig === sig) return true; o.appSig = sig; inboxSend(v.lc, lp1(o)).then(() => { o.appAt = Date.now(); if (o.status === 'draft') o.status = 'sent'; save('o', o); try { if (openId) renderEnq(); } catch (e) { } }).catch(() => { o.appSig = ''; }); return true; };
+  // ✂️ one list → one purchase order per vendor (owner, 25 Dec 2026). Each item goes to its preferred vendor: the one whose rate
+  // we keep for it, else the one we last ordered it from, else one whose price list has it. The shop checks and moves items, then
+  // Send all: into ListOut Vendors for vendors on it, and WhatsApp to each vendor (a phone opens one WhatsApp chat per tap).
+  const SPL = { items: [], note: '', ex: '', made: [], wa: {} };
+  function prefSup(it, ex) {
+    const ok = id => !!(id && id !== ex && getSup(id)), p = bestMatch(it), k = skKey(it);
+    if (p && ok(p.sid)) return p.sid;
+    const h = S.o.filter(o => o.sid !== ex && !o.rate && o.status !== 'cancelled' && o.items.some(x => skKey(x) === k)).sort((a, b) => num(b.created) - num(a.created));
+    if (h[0] && ok(h[0].sid)) return h[0].sid;
+    const pl = S.v.find(v => v.id !== ex && v.pl && (v.pl.i || []).some(x => skKey({ name: x.name, size: x.size, brand: x.brand }) === k));
+    return pl ? pl.id : '';
+  }
+  function splitOpen(items, note, ex) {
+    if (!items.length) { toast('No items to order'); return; }
+    SPL.items = items.map(x => Object.assign({}, x, { sid: prefSup(x, ex) })); SPL.note = note || ''; SPL.ex = ex || ''; SPL.made = []; SPL.wa = {}; splitR();
+  }
+  function splitR() {
+    let m = $('spl-modal'); if (!m) { document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="spl-modal"><div class="sheet"></div></div>'); m = $('spl-modal'); m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+      m.addEventListener('change', e => { const t = e.target.closest('[data-spl]'); if (t) { SPL.items[+t.dataset.spl].sid = t.value; splitR(); } }); }
+    const sh = m.firstElementChild, vs = S.v.slice().sort((a, b) => a.name.localeCompare(b.name));
+    if (SPL.made.length) {
+      const L = SPL.made.map(getPo).filter(Boolean), apps = L.filter(o => canApp(getSup(o.sid))), left = L.filter(o => !SPL.wa[o.id]);
+      sh.innerHTML = `<div class="ttl">✂️ ${L.length} purchase order${L.length === 1 ? '' : 's'} made</div><div class="mu">${apps.length ? apps.length + ' vendor' + (apps.length === 1 ? ' is' : 's are') + ' on ListOut Vendors: Send all puts the order in their app. ' : ''}Every vendor also gets WhatsApp – one tap each.</div>
+        <button class="btn bp bb" style="margin-top:10px" data-a="splSend">📤 Send all${left.length ? ' (opens WhatsApp for ' + esc((getSup(left[0].sid) || {}).name || '') + ')' : ''}</button>
+        ${L.map(o => { const v = getSup(o.sid) || {}; return `<div class="card" style="margin-top:8px"><div class="row" style="gap:8px;align-items:center"><div style="flex:1"><b>${esc(v.name || 'Vendor')}</b><div class="mu">${esc(o.no)} · ${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${o.appAt ? '✓ in their app' : canApp(v) ? 'on ListOut Vendors' : 'WhatsApp only'}${SPL.wa[o.id] ? ' · ✓ WhatsApp opened' : ''}</div></div>
+          <a class="btn bg bs" style="flex:0 0 auto" href="${esc(wa(v.phone, poText(o)))}" target="_blank" rel="noopener" data-a="splWa" data-i="${esc(o.id)}">WhatsApp</a><button class="btn bo bs" style="flex:0 0 auto" data-a="splOpen" data-i="${esc(o.id)}">Open</button></div></div>`; }).join('')}
+        <button class="btn bo bb" style="margin-top:10px" data-a="closeModal" data-i="spl-modal">Done</button>`;
+    } else {
+      const G = new Map(); SPL.items.forEach((it, i) => { const k = it.sid || ''; if (!G.has(k)) G.set(k, []); G.get(k).push(i); });
+      const keys = [...G.keys()].sort((a, b) => (a === 'x') - (b === 'x') || (a === '') - (b === '') || ((getSup(a) || {}).name || '').localeCompare((getSup(b) || {}).name || ''));
+      const nPo = keys.filter(k => k && k !== 'x').length, none = (G.get('') || []).length;
+      const opt = it => `<option value="">– choose vendor –</option>${vs.map(v => `<option value="${esc(v.id)}"${it.sid === v.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}<option value="x"${it.sid === 'x' ? ' selected' : ''}>Leave out</option>`;
+      sh.innerHTML = `<div class="ttl">✂️ ${SPL.items.length} item${SPL.items.length === 1 ? '' : 's'} → ${nPo} purchase order${nPo === 1 ? '' : 's'}</div><div class="mu">Each item goes to its usual vendor. Change the vendor of any item, then make the orders.${SPL.ex ? ' ' + esc((getSup(SPL.ex) || {}).name || '') + ' is left out here.' : ''}</div>
+        ${keys.map(k => { const v = getSup(k); return `<div class="card" style="margin-top:8px${k === '' ? ';border-color:var(--rd)' : ''}"><b>${k === 'x' ? 'Left out' : k === '' ? '⚠️ No usual vendor yet – choose one' : esc(v.name) + (canApp(v) ? ' <span class="mu">· on ListOut Vendors</span>' : '')}</b>
+          ${G.get(k).map(i => { const it = SPL.items[i]; return `<div class="row" style="gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0"><div style="flex:1">${esc([it.name, it.size, bOf(it)].filter(Boolean).join(' '))}<div class="mu">${esc(num(it.qty) + ' ' + (it.unit || 'Nos'))}</div></div><select data-spl="${i}" style="flex:0 0 46%;max-width:46%" aria-label="Vendor for ${esc(it.name)}">${opt(it)}</select></div>`; }).join('')}</div>`; }).join('')}
+        ${!vs.length ? '<div class="card">Add your vendors under Suppliers first.</div>' : ''}
+        <div class="g2" style="margin-top:10px"><button class="btn bo" data-a="closeModal" data-i="spl-modal">Cancel</button><button class="btn bp" data-a="splMake"${nPo ? '' : ' disabled'}>Make ${nPo} order${nPo === 1 ? '' : 's'}${none ? ' (' + none + ' left out)' : ''}</button></div>`;
+    }
+    m.classList.add('open');
+  }
+  window.lcSplitOpen = splitOpen;
+  const enqItems = (e, all) => e.items.filter(i => all || !i.avail).map(i => { const p = bestMatch(i); return { name: i.name, size: i.size, brand: i.brand, qty: i.qty, unit: i.unit, price: p && p.cost ? p.cost : '', recv: '' }; });
+  const enqNote = e => 'For ' + (e.customer || e.quoteNo || 'customer order');
+  A.orderMissing = () => { const e = getEnq(openId); if (e) splitOpen(enqItems(e, false), enqNote(e), ''); };
+  A.orderAll = () => { const e = getEnq(openId); if (e) splitOpen(enqItems(e, true), enqNote(e), ''); };
+  A.splMake = () => {
+    const G = new Map(); SPL.items.forEach(it => { if (!it.sid || it.sid === 'x') return; if (!G.has(it.sid)) G.set(it.sid, []); G.get(it.sid).push({ name: it.name, size: it.size || '', brand: it.brand || '', qty: num(it.qty), unit: it.unit || 'Nos', price: it.price === undefined ? '' : it.price, recv: '' }); });
+    SPL.made = [...G].map(([sid, items]) => { const o = newPo(sid, items); o.note = SPL.note; save('o', o); return o.id; });
+    renderOrders(); splitR(); toast(SPL.made.length + ' purchase order(s) made – check and send');
+  };
+  A.splWa = id => { const o = getPo(id); if (!o) return; SPL.wa[id] = 1; if (o.status === 'draft') { o.status = 'sent'; save('o', o); } const v = getSup(o.sid); if (canApp(v) && !o.appAt) inboxSend(v.lc, lp1(o)).then(() => { o.appAt = Date.now(); save('o', o); splitR(); }).catch(() => { }); renderOrders(); setTimeout(splitR, 50); };
+  A.splOpen = id => { $('spl-modal').classList.remove('open'); openPoV(id); };
+  A.splSend = async (_, btn) => {
+    const L = SPL.made.map(getPo).filter(Boolean), first = L.find(o => !SPL.wa[o.id]);
+    if (first) { const v = getSup(first.sid) || {}; window.open(wa(v.phone, poText(first)), '_blank'); SPL.wa[first.id] = 1; if (first.status === 'draft') first.status = 'sent'; save('o', first); }
+    if (btn) btn.disabled = true; let n = 0, bad = 0;
+    for (const o of L) { const v = getSup(o.sid); if (!canApp(v) || o.appAt) continue; try { await inboxSend(v.lc, lp1(o)); o.appAt = Date.now(); if (o.status === 'draft') o.status = 'sent'; save('o', o); n++; } catch (e) { bad++; } }
+    renderOrders(); splitR(); toast((n ? n + ' order(s) put in the vendors’ app. ' : '') + (bad ? bad + ' not sent – check the internet. ' : '') + (L.some(o => !SPL.wa[o.id]) ? 'Tap WhatsApp for the next vendor.' : 'All sent.'));
+  };
+  // a vendor says some items are not available: order them from another vendor straight away
+  const _renderPo = renderPo;
+  renderPo = function () { _renderPo.apply(this, arguments); const o = getPo(openPo); if (!o) return; const miss = o.items.filter(x => x.vq != null && num(x.vq) < num(x.qty)); if (!miss.length) return; const v = getSup(o.sid) || {};
+    $('pv-body').insertAdjacentHTML('afterbegin', `<div class="card alert"><div class="h">⚠️ ${esc(v.name || 'The vendor')} cannot supply ${miss.length} item${miss.length === 1 ? '' : 's'}</div>${miss.map(x => `<div class="mu">${esc([x.name, x.size, bOf(x)].filter(Boolean).join(' '))}: ${num(x.vq) ? 'only ' + num(x.vq) + ' of ' + num(x.qty) : 'not available'}</div>`).join('')}<button class="btn bp bb bs" style="margin-top:8px" data-a="poAlt" data-i="${esc(o.id)}">Order ${miss.length === 1 ? 'it' : 'them'} from another vendor</button></div>`); };
+  A.poAlt = id => { const o = getPo(id); if (!o) return; const v = getSup(o.sid) || {};
+    splitOpen(o.items.filter(x => x.vq != null && num(x.vq) < num(x.qty)).map(x => ({ name: x.name, size: x.size || '', brand: bOf(x) || x.brand || '', qty: num(x.qty) - num(x.vq), unit: x.unit || 'Nos', price: '', recv: '' })), 'Not available with ' + (v.name || 'vendor') + ' (' + o.no + ')', o.sid); };
   A.poSendApp = async (_, btn) => { const o = getPo(openPo), v = getSup(o.sid); if (!canApp(v)) return; try { if (btn) btn.disabled = true; await inboxSend(v.lc, lp1(o)); if (['draft'].includes(o.status)) o.status = 'sent'; o.appAt = Date.now(); save('o', o); renderPo(); renderOrders(); toast('Order sent to ' + v.name + ' in the app'); } catch (e) { toast('Not sent – check the internet'); if (btn) btn.disabled = false; } };
   A.grnSendApp = async (_, btn) => { const o = getPo(openPo), v = getSup(o.sid); if (!canApp(v)) return; try { if (btn) btn.disabled = true; await inboxSend(v.lc, lg1(o)); o.grnAt = Date.now(); save('o', o); renderPo(); toast('Goods received sent to ' + v.name); } catch (e) { toast('Not sent – check the internet'); if (btn) btn.disabled = false; } };
   // WhatsApp stays the way to talk; when the vendor is on ListOut Vendors the same tap also puts it in their app
@@ -9362,7 +9428,7 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
 
   // what Lite does not have (tapping one shows the Pro sheet)
   const PRO_TABS = ['orders', 'stock', 'contacts'];
-  const PRO_ACTS = new Set(['bill', 'openPo', 'poFor', 'poNew', 'poDup', 'plOrder', 'tlOrder', 'orderMissing', 'lcRfqOrder', 'pkMake', 'pkPack', 'pkPrint',
+  const PRO_ACTS = new Set(['bill', 'openPo', 'poFor', 'poNew', 'poDup', 'plOrder', 'tlOrder', 'orderMissing', 'orderAll', 'poAlt', 'lcRfqOrder', 'pkMake', 'pkPack', 'pkPrint',
     'cGo', 'watch', 'punch', 'erpOpen', 'erpLinkSave', 'skIn', 'skAdj', 'skCount', 'skExport', 'poReceived', 'grnAll', 'grnSent', 'openSup', 'pickSup', 'pickNewSup',
     'itemNewPo', 'itemEditPo', 'lcVendCheck', 'lcVendCsv', 'expCSV', 'tlSync', 'lvSync', 'flSync', 'peOpen', 'peLed', 'accAddUser', 'accCreate']);
 
