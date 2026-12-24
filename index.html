@@ -18102,7 +18102,7 @@ header.no-print{background:#16213d!important;border-bottom:3px solid #f97316!imp
 })();
 </script>
 <script>
-/* 🎙 Speak your list (voice AI): record up to 30 s -> Worker (Sarvam speech-to-text + Claude) -> items checked against
+/* 🎙 Speak your list (voice AI): record up to 3 minutes (LOV.record, in parts of up to 28 s) -> Worker (Sarvam speech-to-text + Claude) -> items checked against
    ListOut's own search index -> confirm sheet -> Add all. Free for now, with a daily limit per user (set in the Worker).
    Hidden until the Worker address is set: LX_VOICE_URL below, or localStorage lo_voice_url for testing. */
 const LX_VOICE_URL = 'https://listout-voice.sharifmech.workers.dev';
@@ -18162,41 +18162,37 @@ const LX_VOICE_FAST = false;
   document.body.appendChild(w);
  }
  // ---------- recording ----------
- let REC = null;
+ let LOST = '';   // part of a long recording could not be read
  async function rec(more) {
   if (!url()) return;
   if (!navigator.mediaDevices || !window.MediaRecorder) { toast('This phone cannot record here. Please update the browser.'); return; }
   catalogue();
   const F = fast(); if (F) { token().catch(() => { }); if (!document.getElementById('lx-vl-pre')) { const l = document.createElement('link'); l.id = 'lx-vl-pre'; l.rel = 'preconnect'; l.href = url(); l.crossOrigin = 'anonymous'; document.head.appendChild(l); } }   // sign-in and connection made ready while speaking
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { toast('Allow the microphone to speak your list'); return; }
-  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
-  const mr = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, F ? { audioBitsPerSecond: 32000 } : {})), chunks = [], t0 = Date.now();
-  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   const w = document.createElement('div'); w.id = 'lx-vl-rec'; w.className = 'modal-backdrop open'; w.style.zIndex = '9500';
   w.innerHTML = `<div class="lx-vl-recbox"><div class="lx-vl-dot"></div><div style="font-weight:900;font-size:18px">Listening…</div>
    <div style="color:#64748b;font-size:13px;margin:4px 0 2px">Say item, size, brand and how many. e.g. “Finolex 1.5 sq wire 3 coil, 6A socket 10”</div>
    <div id="lx-vl-t" style="font:900 30px system-ui;margin:8px 0">0:00</div>
    <div style="display:flex;gap:8px"><button type="button" class="btn btn-outline" style="flex:1" data-x="1">Cancel</button><button type="button" class="btn btn-primary" style="flex:2;font-size:17px" data-s="1">■ Done</button></div>
-   <div style="font-size:11.5px;color:#94a3b8;margin-top:6px">Up to 30 seconds at a time</div></div>`;
+   <div style="font-size:11.5px;color:#94a3b8;margin-top:6px">Up to 3 minutes at a time</div></div>`;
   document.body.appendChild(w);
-  const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); const el = document.getElementById('lx-vl-t'); if (el) el.textContent = '0:' + String(s).padStart(2, '0'); if (s >= 30) stop(true); }, 250);
-  let cancelled = false;
-  const stop = ok => { cancelled = !ok; clearInterval(tick); try { mr.state !== 'inactive' && mr.stop(); } catch (e) { } stream.getTracks().forEach(t => t.stop()); };
-  w.addEventListener('click', e => { if (e.target.dataset.x) { stop(false); w.remove(); } if (e.target.dataset.s) stop(true); });
-  mr.onstop = async () => {
-   if (cancelled) return; const t1 = Date.now();
-   const dur = Math.max(1, Math.round((Date.now() - t0) / 1000)), type = (mr.mimeType || mime || 'audio/webm').split(';')[0].trim().toLowerCase();
-   const blob = new Blob(chunks, { type });
-   w.querySelector('.lx-vl-recbox').innerHTML = '<div class="lx-vl-spin"></div><div style="font-weight:900;font-size:17px;margin-top:10px">Making your list…</div><div style="color:#64748b;font-size:13px">checking every item with ListOut</div>';
-   if (dur < 1 || blob.size < 500) { w.remove(); toast('Nothing heard. Hold the phone closer and try again.'); return; }
-   const fd = new FormData();
-   fd.append('file', blob, 'voice.' + (/mp4|aac/.test(type) ? 'm4a' : 'webm'));
-   fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'listout'); if (!F) fd.append('cat', CAT); fd.append('keyterms', KEYS);
-   try { let j; try { j = await call('/voice', fd, true); } catch (e) { if (!/AI service/i.test(e.message || '')) throw e; fd.delete('cat'); j = await call('/voice', fd, true); }   // heard, but the list maker was down: ListOut reads the words itself
-    w.remove(); SECS = mode() ? ((Date.now() - t1) / 1000).toFixed(1) + ' s' : ''; F ? showFast(j, more) : show(j, more); }
-   catch (e) { w.remove(); fail(e, more); }
-  };
-  mr.start(500); REC = mr;
+  const P = [], form = (p, cat) => { const fd = new FormData(); fd.append('file', p.blob, 'voice.' + (/mp4|aac/.test(p.type) ? 'm4a' : 'webm')); fd.append('dur', String(p.dur)); fd.append('app', 'listout'); if (cat) fd.append('cat', CAT); fd.append('keyterms', KEYS); return fd; };
+  const words = p => call('/voice', form(p, false), true); let dead = false, t1 = 0;
+  const R = LOV.record(stream, { bits: F ? 32000 : 0,
+   onTick: s => { const el = document.getElementById('lx-vl-t'); if (el) el.textContent = LOV.clock(s); if (s >= LOV.MAX_SEC) busy(); },
+   onPart: async (blob, dur, type, k, last) => {
+    if (dead) return; const p = { blob, dur, type, k };
+    if (blob.size >= 500) { P.push(p); if (!last || k > 0) { p.job = words(p); p.job.catch(() => { }); } }   // a long recording: each part is read while the next one is spoken
+    if (!last) return;
+    if (!P.length) { w.remove(); toast('Nothing heard. Hold the phone closer and try again.'); return; }
+    try { let j;
+     if (P.length === 1 && !P[0].job) { try { j = await call('/voice', form(p, !F), true); } catch (e) { if (!/AI service/i.test(e.message || '')) throw e; j = await words(p); } }   // heard, but the list maker was down: ListOut reads the words itself
+     else { j = await LOV.readParts(P, words); if (!F && j.text) try { const x = await LOV.readText(j.text, t => call('/parse', { text: t, cat: CAT, app: 'listout' })); j = Object.assign(x, { text: j.text, lost: j.lost, why: j.why }); } catch (e) { } }
+     w.remove(); SECS = mode() ? ((Date.now() - t1) / 1000).toFixed(1) + ' s' : ''; LOST = j.lost ? (j.why || 'The voice service did not answer') : ''; F ? showFast(j, more) : show(j, more); }
+    catch (e) { w.remove(); fail(e, more); }
+   } });
+  const busy = () => { if (t1) return; t1 = Date.now(); w.querySelector('.lx-vl-recbox').innerHTML = '<div class="lx-vl-spin"></div><div style="font-weight:900;font-size:17px;margin-top:10px">Making your list…</div><div style="color:#64748b;font-size:13px">checking every item with ListOut</div>'; };
+  w.addEventListener('click', e => { if (e.target.dataset.x) { dead = true; R.stop(false); w.remove(); } if (e.target.dataset.s) { busy(); R.stop(true); } });
  }
  window.lxVoiceRec = rec;
 
@@ -18256,6 +18252,7 @@ const LX_VOICE_FAST = false;
    return `<div class="lx-vl-miss"><div><b>“${esc(m.said)}”</b>${m.qty ? ' × ' + m.qty : ''} <span class="mu">– not found in ListOut</span><button type="button" class="x" data-mdel="${k}" aria-label="Remove">✕</button></div>${s.length ? `<div class="ch">${s.map((x, n) => `<button type="button" data-m="${k}" data-n="${n}">${esc(x.e.name)}${x.size ? ' ' + esc(x.size) : ''}</button>`).join('')}</div>` : ''}</div>`; }).join('');
   w.innerHTML = `<div class="lx-vl-box"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;font-weight:900;font-size:17px">🛒 <span>Voice cart</span>${SECS ? ` <small class="mu">⏱ ${SECS}${fast() ? ' · new' : ' · old'}</small>` : ''}</div><button type="button" class="x" data-close="1" aria-label="Close">✕</button></div>
    <details class="lx-vl-heard"><summary><span>What I heard</span> ${LEFT != null ? `<span class="mu">· ${Math.floor(LEFT / 60)} min ${LEFT % 60} s</span>` : ''}</summary><textarea id="lx-vl-text" rows="3">${esc(TEXT)}</textarea><button type="button" class="btn btn-outline" style="width:100%;margin-top:6px" data-re="1">↻ Read this text again</button></details>
+   ${LOST ? `<div class="lx-vl-miss" id="lx-vl-lost">⚠️ <b>A part of what you said was not read.</b> <span>Please check the list and say the missing items again.</span><div class="mu">${esc(LOST)}</div></div>` : ''}
    ${rows ? `<div class="lx-vl-h">👉 <span>Pick the size and quantity</span></div>${rows}` : ''}
    ${added ? `<div class="lx-vl-h">✅ <span>Added to your list</span> (${ADDED.length})</div>${added}` : ''}
    ${PEND.length ? `<div class="mu" id="lx-vl-pend" style="margin:10px 0">⏳ <span>Checking</span>: “${esc(PEND.map(x => x.t).join(', ').slice(0, 90))}”</div>` : ''}

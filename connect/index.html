@@ -8674,10 +8674,13 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
     if (draft && $('draft-view').classList.contains('open')) { draft.items = draft.items.filter(x => x.name).concat(L.map(x => ({ ...x, unit: normUnit(x.unit) }))); renderDraft(); const b = $('dv-body'); b.scrollIntoView && $('draft-view').scrollTo(0, 1e6); } else openDraft({ items: L }, 'voice');
     const n = L.filter(x => x.note).length; toast(L.length + ' items' + (n ? ' · fill the size / quantity in the red ones' : ''));
   }
-  async function send(blob, type, dur) {
+  const tok = async () => { const { auth } = await authMods(); if (!auth.currentUser) throw new Error('Sign in to your shop account to use voice.'); return auth.currentUser.getIdToken(); };
+  async function parse(text) { const r = await fetch(URL_ + '/parse', { method: 'POST', headers: { Authorization: 'Bearer ' + await tok(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text, cat: LOV.cat(), app: 'shop' }) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.msg || 'Voice service error ' + r.status); return j; }
+  async function send(blob, type, dur, plain) {
     const { auth } = await authMods(); if (!auth.currentUser) throw new Error('Sign in to your shop account to use voice.'); const tk = await auth.currentUser.getIdToken();
     const go = async cat => { const fd = new FormData(); fd.append('file', blob, 'voice.' + (/mp4|aac/.test(type) ? 'm4a' : 'webm')); fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'shop'); fd.append('keyterms', KEYS); if (cat) fd.append('cat', LOV.cat());
       const r = await fetch(URL_ + '/voice', { method: 'POST', headers: { Authorization: 'Bearer ' + tk }, body: fd }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.msg || 'Voice service error ' + r.status); return j; };
+    if (plain) return go(0);   // one part of a long recording: only the words
     try { return await go(1); } catch (e) { if (/AI service/i.test(e.message)) return go(0); throw e; }
   }
   function fail(m) {
@@ -8695,14 +8698,15 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
     try { await ready(); } catch (e) { return fail(e.message); }
     if (!navigator.mediaDevices || !window.MediaRecorder) return fail('This phone cannot record here. Please update the browser.');
     let sm; try { sm = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return fail('Allow the microphone for LO Connect, then try again.'); }
-    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '', mr = new MediaRecorder(sm, mime ? { mimeType: mime } : undefined), ch = [], t0 = Date.now(); let ok = true;
-    mr.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
     const o = box('<div class="dot"></div><b style="font-size:18px">Listening…</b><p>PVC pipe 1 inch 4 length, elbow 1 inch 10…<br>മലയാളമോ ഇംഗ്ലീഷോ കലർത്തി പറയാം</p><div class="t" id="lcv-t">0:00</div><div class="r"><button class="btn bo" data-v="x">Cancel</button><button class="btn bp" data-v="d">■ Done</button></div>');
-    const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), e = $('lcv-t'); if (e) e.textContent = '0:' + pad(s); if (s >= 30) stop(true); }, 250), stop = k => { ok = k; clearInterval(tick); if (mr.state !== 'inactive') mr.stop(); sm.getTracks().forEach(t => t.stop()); };
-    o.onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v === 'x') { stop(false); shut(); } if (v === 'd') stop(true); };
-    mr.onstop = async () => { if (!ok) return; const type = (mr.mimeType || mime || 'audio/webm').split(';')[0].trim().toLowerCase(), blob = new Blob(ch, { type }), dur = Math.max(1, Math.round((Date.now() - t0) / 1000)); if (blob.size < 500) { shut(); toast('Nothing heard. Hold the phone closer and try again.'); return; }
-      box('<div class="spin"></div><b style="font-size:17px">Making the list…</b>'); try { const j = await send(blob, type, dur); shut(); put(LOV.check(j.items, j.unknown, j.text)); } catch (e) { fail(e.message); } };
-    mr.start(500);
+    const P = [], words = p => send(p.blob, p.type, p.dur, 1); let dead = false, on = true;
+    const busy = () => { if (!on) return; on = false; box('<div class="spin"></div><b style="font-size:17px">Making the list…</b>'); };
+    const R = LOV.record(sm, { onTick: s => { const e = $('lcv-t'); if (e) e.textContent = LOV.clock(s); if (s >= LOV.MAX_SEC) busy(); },   // up to 3 minutes, read in parts while speaking
+      onPart: async (blob, dur, type, k, last) => { if (dead) return; const p = { blob, dur, type, k }; if (blob.size >= 500) { P.push(p); if (!last || k > 0) { p.job = words(p); p.job.catch(() => { }); } } if (!last) return;
+        if (!P.length) { shut(); toast('Nothing heard. Hold the phone closer and try again.'); return; }
+        try { let j; if (P.length === 1 && !P[0].job) j = await send(blob, type, dur); else { j = await LOV.readParts(P, words); if (j.text) try { j = Object.assign(await LOV.readText(j.text, parse), { text: j.text, lost: j.lost }); } catch (e) { } }
+          shut(); put(LOV.check(j.items, j.unknown, j.text)); if (j.lost) alert('A part of what was said was not read. Please check the list and say the missing items again.'); } catch (e) { fail(e.message); } } });
+    o.onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (!on) return; if (v === 'x') { dead = true; R.stop(false); shut(); } if (v === 'd') { busy(); R.stop(true); } };
   }
   window.lcVoiceRec = rec; window.lcVoiceText = async t => { await ready(); put(LOV.parse(t)); };
   // the buttons: beside the search in Lists, the Voice tile in Add list, and "Speak more" while checking the list
