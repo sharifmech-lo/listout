@@ -18206,16 +18206,19 @@ const LX_VOICE_FAST = false;
  const at = a => cart.findIndex(c => c.name === a.name && c.size === a.size && c.brand === a.brand);
  function saveCart() { try { updateCartUI(); renderInlineCardLists(); if (cart.length) autoSaveListSnapshot(); syncFlowVisibility(); v47NavSync(); } catch (e) { } }
  // no brand said: the brand of the pipe in this list, or the default of the chosen shop
- // 24 Dec 2026 (owner): no brand said → 1. the brand this customer took before (this list, then his earlier lists: the same item, then the same kind of item);
+ // 24 Dec 2026 (owner): no brand said → 1. the customer's usual brand for that kind of item (most of his lines; a one-off change does not count);
  // 2. the connected shop's default brand (Chakkingal: Supreme for PVC, PPR, CPVC). A brand said in the voice always wins.
- const kindOf = name => { const L = (LOV.data.items || []); const e = L.find(x => x.name === name) || L.filter(x => String(name).startsWith(x.name)).sort((a, b) => b.name.length - a.name.length)[0]; return e && e.group || ''; };
+ // the customer's usual brand for this kind of item: the brand most of his lines of that kind carry (this list and his earlier lists), not a one-time change.
+ // Pipes and fittings of one material count together (PVC pipe and PVC elbow, as the catalogue's pipes & fittings brand).
+ const kindKey = (name, group) => { const m = /conduit/i.test(name) ? null : String(name).match(/\b(CPVC|PPR|UPVC|ASTM|SWR|PVC)\b/i); return m ? 'pf:' + m[1].toLowerCase() : 'g:' + (group || ''); };
+ const groupOf = name => { const L = (LOV.data.items || []); const e = L.find(x => x.name === name) || L.filter(x => String(name).startsWith(x.name)).sort((a, b) => b.name.length - a.name.length)[0]; return e && e.group || ''; };
  function custBrand(r, B) {
   const c = (lxListMeta().cust || '').trim().toLowerCase(); let saved = []; try { saved = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]') || []; } catch (e) { }
-  const lists = [cart].concat(c ? saved.filter(x => x && x.title !== window._activeSavedListTitle && String((x.meta || {}).cust || '').trim().toLowerCase() === c).sort((a, b) => (b.ts || 0) - (a.ts || 0)).map(x => x.items || []) : []);
-  const ok = x => x && x.brand && B.includes(x.brand), name = r.e.name, g = r.e.group;
-  for (const L of lists) { const x = L.find(x => ok(x) && String(x.name).startsWith(name)); if (x) return x.brand; }
-  if (g) for (const L of lists) { const x = L.find(x => ok(x) && kindOf(x.name) === g); if (x) return x.brand; }
-  return '';
+  const lines = cart.concat(c ? saved.filter(x => x && x.title !== window._activeSavedListTitle && String((x.meta || {}).cust || '').trim().toLowerCase() === c).flatMap(x => x.items || []) : []);
+  const k = kindKey(r.e.name, r.e.group), n = {};
+  lines.forEach(x => { if (x && x.brand && B.includes(x.brand) && kindKey(x.name, groupOf(x.name)) === k) n[x.brand] = (n[x.brand] || 0) + 1; });
+  const t = Object.entries(n).sort((a, b) => b[1] - a[1]);
+  return t.length && t[0][1] >= 2 && (!t[1] || t[0][1] > t[1][1]) ? t[0][0] : '';   // a clear usual brand only: at least 2 lines and more than any other
  }
  const autoBrand = r => { if (r.brand || r.nb) return; const B = (r.e.brands || []).filter(b => b && b !== '-'); if (!B.length) return; r.brand = custBrand(r, B) || (window.lxSB && lxSB.defIn(r.e.name, B)) || ''; };
  function commit(r) {

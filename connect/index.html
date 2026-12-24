@@ -8668,15 +8668,15 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
   document.head.appendChild(st);
   const box = h => { let o = $('lcv'); if (!o) { o = document.createElement('div'); o.id = 'lcv'; document.body.appendChild(o); } o.innerHTML = '<div>' + h + '</div>'; return o; }, shut = () => { const o = $('lcv'); if (o) o.remove(); };
   const row = x => ({ name: LOV.nameOf(x.e, x.size), size: x.size || ((x.e.sizes || []).filter(s => s && s !== '-').length === 1 ? x.e.sizes[0] : ''), brand: x.brand || '', qty: x.qty || 0, unit: x.e.unit || 'Nos', note: LOV.need(x) ? '?' : '' });
-  // 24 Dec 2026 (owner): a line with no brand said gets the brand this customer took before (the same item, then the same kind of item, newest list first),
+  // 24 Dec 2026 (owner): a line with no brand said gets the customer's usual brand for that kind of item (most of his lines; pipes and fittings of one material together; a one-off change does not count),
   // else the shop's default brand for that kind of item (⭐ Preferred brands; Chakkingal: Supreme for PVC, PPR, CPVC). A brand said in the voice wins.
   function autoBrand(x, e) {
     if (x.brand) return; const B = (e.brands || []).filter(b => b && b !== '-'), M = window.lcMap, cust = String((draft && $('draft-view').classList.contains('open') && draft.customer) || '').trim().toLowerCase();
     const same = b => !B.length || B.some(y => y.toLowerCase() === String(b).toLowerCase());
-    if (cust) { const E = S.e.filter(q => q && !q.del && String(q.customer || '').trim().toLowerCase() === cust).sort((a, b) => (b.received || 0) - (a.received || 0)), its = E.flatMap(q => q.items || []).filter(i => i.brand && same(i.brand));
-      let h = its.find(i => String(i.name).toLowerCase().startsWith(e.name.toLowerCase()));
-      if (!h && M) { const g = M.groupsOf({ name: x.name, size: x.size, brand: '' }); h = its.find(i => M.groupsOf(i).some(k => g.includes(k))); }
-      if (h) { x.brand = h.brand; return; } }
+    const kind = it => { const m = /conduit/i.test(it.name) ? null : String(it.name).match(/\b(CPVC|PPR|UPVC|ASTM|SWR|PVC)\b/i); return m ? 'pf:' + m[1].toLowerCase() : 'g:' + ((M && M.groupsOf({ name: it.name, size: it.size || '', brand: '' })[0]) || ''); };
+    if (cust) { const k = kind(x), n = {};
+      S.e.filter(q => q && !q.del && String(q.customer || '').trim().toLowerCase() === cust).flatMap(q => q.items || []).forEach(i => { if (i.brand && same(i.brand) && kind(i) === k) { const b = String(i.brand).trim(); n[b] = (n[b] || 0) + 1; } });
+      const t = Object.entries(n).sort((a, b) => b[1] - a[1]); if (t.length && t[0][1] >= 2 && (!t[1] || t[0][1] > t[1][1])) { x.brand = t[0][0]; return; } }   // his usual brand: at least 2 lines and more than any other
     if (M) { const d = M.defaultFor({ name: x.name, size: x.size, brand: '' }); if (d) x.brand = d; }
   }
   function put(r) {
