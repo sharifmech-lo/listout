@@ -2441,27 +2441,32 @@ function shortFromHash() {
   history.replaceState(null, '', location.pathname + location.search);
   // a list QR scanned by someone without an LO Connect shop on this phone (17 Dec 2026): say what it is and how to get LO Connect
   let signed = false; try { signed = !!(ACC || (ld('lo_acc', null) || {}).code); } catch (e) { signed = !!(ld('lo_acc', null) || {}).code; }
-  if (!signed && !(shop && shop.name)) { try { sessionStorage.setItem('lc_pending_e', m[1]); } catch (e) { } return lcNoShopCard(m[1]); }
+  if (!signed && !(shop && shop.name)) { return lcNoShopCard(m[1]); }
   lcOpenCode(m[1]);
 }
 const LC_SUPPORT = '7012282360';
-function lcNoShopCard(id) {
-  const o = document.createElement('div'); o.id = 'lc-noshop';
+function lcNoShopCard(id) {   // 26 Dec 2026 (owner, 3:54 am): the shop can open the list, make its free account and install from here
+  const TT = (en, ml) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? ml : en; } catch (e) { return en; } };
+  const o = document.createElement('div'); o.id = 'lc-noshop'; o.className = 'notranslate';
   o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,20,48,.65);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Inter,system-ui,sans-serif';
-  const code = String(id).slice(0, 4) + '-' + String(id).slice(4), wa = encodeURIComponent('Hello, I want LO Connect for my shop (list code ' + code + ').');
+  const code = String(id).slice(0, 4) + '-' + String(id).slice(4), bt = 'width:100%;margin-top:9px;border-radius:12px;padding:13px;font-weight:800;font-size:16px;line-height:1.35;';
+  try { localStorage.setItem('lc_pending_e', JSON.stringify({ id, at: Date.now() })); } catch (e) { }
+  if (window.lcRefFromList) lcRefFromList(id);
   o.innerHTML = `<div style="width:100%;max-width:440px;background:#fff;border-radius:20px;padding:22px 18px;color:#13204a">
-    <div style="font-size:34px">📋</div><b style="font-size:20px">This is a ListOut material list</b>
-    <div style="margin-top:6px;color:#5a6788;font-size:15px">List code <b>${code}</b>. Shops open lists like this in <b>LO Connect</b> – every item, ready for a quotation.</div>
-    <div id="lc-ns-b"><button type="button" id="lc-ns-dl" style="width:100%;margin-top:16px;background:#f5c84b;color:#13204a;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:16px">⬇ Download LO Connect</button>
-    <button type="button" id="lc-ns-in" style="width:100%;margin-top:8px;background:#fff;color:#13204a;border:1.5px solid #c9d1e3;border-radius:12px;padding:12px;font-weight:700;font-size:15px">I have LO Connect – sign in</button></div></div>`;
+    <div style="font-size:34px">📋</div><b style="font-size:20px">${TT('This is a ListOut material list', 'ഇത് ListOut മെറ്റീരിയൽ ലിസ്റ്റ് ആണ്')}</b>
+    <div style="margin-top:6px;color:#5a6788;font-size:15px;line-height:1.5">${TT('List code', 'ലിസ്റ്റ് കോഡ്')} <b>${code}</b>. ${TT('Open it here with every item, ready for a quotation.', 'എല്ലാ ഐറ്റവും സഹിതം ഇവിടെ തുറന്ന് ക്വട്ടേഷൻ കൊടുക്കാം.')}</div>
+    <button type="button" data-n="new" style="${bt}margin-top:16px;background:#f5c84b;color:#13204a;border:0">🏪 ${TT('Make my free shop account and open the list', 'ഫ്രീ ഷോപ്പ് അക്കൗണ്ട് ഉണ്ടാക്കി ലിസ്റ്റ് തുറക്കുക')}</button>
+    <button type="button" data-n="in" style="${bt}background:#fff;color:#13204a;border:1.5px solid #c9d1e3">${TT('I have LO Connect: sign in', 'LO Connect ഉണ്ട്: സൈൻ ഇൻ')}</button>
+    <button type="button" data-n="see" style="${bt}background:#fff;color:#13204a;border:1.5px solid #c9d1e3">👁 ${TT('Only see the list now', 'ഇപ്പോൾ ലിസ്റ്റ് മാത്രം കാണുക')}</button>
+    <button type="button" data-n="inst" style="${bt}background:#fff;color:#13204a;border:1.5px solid #c9d1e3">📲 ${TT('Install LO Connect on this phone', 'LO Connect ഈ ഫോണിൽ ഇൻസ്റ്റാൾ ചെയ്യുക')}</button>
+    <a href="../?e=${encodeURIComponent(id)}" style="display:block;text-align:center;margin-top:12px;color:#5a6788;font-size:14.5px;padding:8px">${TT('I am an electrician / plumber: open in ListOut', 'ഞാൻ ഇലക്ട്രീഷ്യൻ / പ്ലംബർ: ListOut-ൽ തുറക്കുക')}</a></div>`;
   document.body.appendChild(o);
-  o.querySelector('#lc-ns-dl').onclick = () => { o.querySelector('#lc-ns-b').innerHTML = `<div style="margin-top:16px;padding:12px;border-radius:12px;background:#fff7e6;border:1.5px solid #f5c84b;font-size:15px"><b>LO Connect is not available for download right now.</b><br>Please contact <b>${LC_SUPPORT}</b>.</div>
-      <div style="display:flex;gap:8px;margin-top:10px"><a href="tel:+91${LC_SUPPORT}" style="flex:1;text-align:center;background:#13204a;color:#fff;border-radius:12px;padding:12px;font-weight:800;text-decoration:none">📞 Call</a><a href="https://wa.me/91${LC_SUPPORT}?text=${wa}" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#16a34a;color:#fff;border-radius:12px;padding:12px;font-weight:800;text-decoration:none">WhatsApp</a></div>
-      <button type="button" onclick="this.closest('#lc-noshop').remove()" style="width:100%;margin-top:8px;background:#fff;border:0;color:#5a6788;padding:8px">Close</button>`; };
-  o.querySelector('#lc-ns-in').onclick = () => o.remove();
+  o.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; const n = b.dataset.n;
+    if (n === 'inst') { const g = document.querySelector('.lo-inst .go'); if (g) g.click(); else toast(TT('Browser menu (⋮) → Install app / Add to Home screen', 'ബ്രൗസറിലെ ⋮ മെനു → Install app / Add to Home screen')); return; }
+    o.remove(); if (n === 'new') A.accCreate(); else if (n === 'in') A.accSignIn(); else { svl('lo_gate_skip', 1); gateHide(); lcOpenCode(id); } });
 }
 // after signing in, the list that was scanned opens
-setInterval(() => { try { const p = sessionStorage.getItem('lc_pending_e'); if (p && typeof ACC !== 'undefined' && ACC && ACC.code) { sessionStorage.removeItem('lc_pending_e'); lcOpenCode(p); } } catch (e) { } }, 3000);
+setInterval(() => { try { const p = ld('lc_pending_e', null); if (!p) return; if (Date.now() - p.at > 7 * 864e5) { localStorage.removeItem('lc_pending_e'); return; } if (ACC && ACC.code) { localStorage.removeItem('lc_pending_e'); lcOpenCode(p.id); } } catch (e) { } }, 3000);   // kept 7 days, so it also opens after the app is installed
 // 🔳 list code / QR (17 Dec 2026): type the code from a ListOut list, or scan its QR with the camera (or a photo of it)
 (function () {
   let JQ = null; const loadJQ = () => JQ || (JQ = new Promise((res, rej) => { if (window.jsQR) return res(); const s = document.createElement('script'); s.src = '../lib/jsQR.js'; s.onload = res; s.onerror = () => { JQ = null; rej(); }; document.head.appendChild(s); }));

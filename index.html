@@ -14976,7 +14976,7 @@ const lxCodeFmt = c => String(c || '').slice(0, 4) + '-' + String(c || '').slice
 async function lxStampPrep() {
   try { await Promise.race([lxFb(), new Promise((_, r) => setTimeout(r, 4000))]); await lxLoadQR(); } catch (e) { return null; }
   const id = lxShortLink('e', lcPayload()); if (!id) return null;
-  const q = window.qrcode(0, 'M'); q.addData(LX_CONNECT_URL + '#e=' + id); q.make();
+  const q = window.qrcode(0, 'M'); q.addData(LX_CONNECT_URL.replace(/connect\/$/, 'j/') + '#e=' + id);   // 26 Dec 2026: a shop opens it in LO Connect, an electrician in ListOut q.make();
   return { id, q };
 }
 // PDF: a white box with the QR and the code in the top-right corner of every page (inside the dark header band)
@@ -14988,7 +14988,7 @@ function lxStampPdfOps(W, H) {
   o += ' f Q\n';
   // the code in words, under the footer line
   o += mini ? `q 0.06 0.09 0.16 rg BT /F2 7 Tf ${W - 112} 12 Td (List code: ${lxCodeFmt(st.id)}) Tj ET Q\n`
-    : `q 0.06 0.09 0.16 rg BT /F2 8 Tf 36 14 Td (List code: ${lxCodeFmt(st.id)}  -  shop: scan the QR or type this code in LO Connect) Tj ET Q\n`;
+    : `q 0.06 0.09 0.16 rg BT /F2 8 Tf 36 14 Td (List code: ${lxCodeFmt(st.id)}  -  scan the QR to open this list: shop in LO Connect, electrician in ListOut) Tj ET Q\n`;
   return o;
 }
 { const _wm = pdfWatermark; pdfWatermark = function (W, H, WMID) { return _wm.apply(this, arguments) + lxStampPdfOps(W, H); }; }
@@ -15005,8 +15005,8 @@ function lxStampCanvas(cv) {
   const tx = qx + qs + Math.round(12 * k); g.fillStyle = '#13204a';
   g.font = `800 ${Math.round(19 * k)}px Inter, Arial, sans-serif`; g.fillText('List code: ' + lxCodeFmt(st.id), tx, qy + Math.round(23 * k));
   g.font = `600 ${Math.round(12 * k)}px Inter, Arial, sans-serif`; g.fillStyle = '#5a6788';
-  g.fillText('Shop: scan this QR or type the code in LO Connect', tx, qy + Math.round(42 * k));
-  g.fillText('to open the full list with every item.', tx, qy + Math.round(58 * k));
+  g.fillText('Scan to open this list with every item.', tx, qy + Math.round(42 * k));
+  g.fillText('Shop: LO Connect · Electrician / plumber: ListOut', tx, qy + Math.round(58 * k));
   return o;
 }
 { const _cp = canvasesToPdfBlob; canvasesToPdfBlob = function (cvs, PW) { if (LX_STAMP && cvs && cvs.length) { cvs = cvs.slice(); cvs[cvs.length - 1] = lxStampCanvas(cvs[cvs.length - 1]); } return _cp.call(this, cvs, PW); }; }

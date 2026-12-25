@@ -5,9 +5,16 @@
 main{width:100%;max-width:440px;margin:0 auto}h1{font-size:40px;color:#F97316;text-align:center}#by{text-align:center;font-size:19px;color:#FDBA74;margin-top:6px}.t{text-align:center;font-size:20px;line-height:1.5;margin:14px 0 22px;font-weight:600}
 a{display:block;background:#fff;color:#0F172A;text-decoration:none;border-radius:18px;padding:18px 20px;margin-top:14px;border:3px solid #F97316}a b{display:block;font-size:22px;line-height:1.35}a span{display:block;font-size:16px;line-height:1.5;color:#475569;margin-top:4px}
 a:focus-visible{outline:4px solid #FDBA74;outline-offset:3px}p.f{text-align:center;color:#94a3b8;font-size:14px;margin-top:20px}</style></head><body><main>
-<h1>ListOut</h1><p id="by"></p><p class="t">ക്വട്ടേഷനും ഇൻവോയ്സും പെട്ടെന്ന്.<br>നിങ്ങൾ ആരാണ്?</p>
-<a id="el" href="../"><b>👷 ഇലക്ട്രീഷ്യൻ / പ്ലംബർ</b><span>പറഞ്ഞാൽ മതി, മെറ്റീരിയൽ ലിസ്റ്റ് റെഡി. ഫ്രീയായി ചേരാം.<br>Electrician / plumber</span></a>
-<a id="sh" href="../connect/"><b>🏪 എനിക്ക് ഷോപ്പുണ്ട്</b><span>ഇലക്ട്രീഷ്യന്മാരുടെ ലിസ്റ്റ് നേരെ നിങ്ങൾക്ക്. ഫ്രീയായി തുടങ്ങാം.<br>I have a shop</span></a>
+<h1>ListOut</h1><p id="by"></p><p class="t" id="t">ക്വട്ടേഷനും ഇൻവോയ്സും പെട്ടെന്ന്.<br>നിങ്ങൾ ആരാണ്?</p>
+<a id="el" href="../"><b>👷 ഇലക്ട്രീഷ്യൻ / പ്ലംബർ</b><span id="els">പറഞ്ഞാൽ മതി, മെറ്റീരിയൽ ലിസ്റ്റ് റെഡി. ഫ്രീയായി ചേരാം.<br>Electrician / plumber</span></a>
+<a id="sh" href="../connect/"><b>🏪 എനിക്ക് ഷോപ്പുണ്ട്</b><span id="shs">ഇലക്ട്രീഷ്യന്മാരുടെ ലിസ്റ്റ് നേരെ നിങ്ങൾക്ക്. ഫ്രീയായി തുടങ്ങാം.<br>I have a shop</span></a>
 <p class="f">Powered by ListOut</p></main>
-<script>(function(){var q=new URLSearchParams(location.search),r=q.get('ref')||'',n=(q.get('n')||'').slice(0,30);if(!/^[A-Za-z0-9]{20,40}$/.test(r))return;
+<script>(function(){var $=function(i){return document.getElementById(i)},m=(location.hash+'&'+location.search.slice(1)).match(/(?:^|[#&?])e=([A-Za-z0-9]{6,12})(?:&|$)/);
+if(m){var c=m[1].toUpperCase(),el='../?e='+c,sh='../connect/#e='+c,g=function(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},hasS=!!((g('lo_acc')||{}).code||(g('so_shop')||{}).name),hasE=!!localStorage.getItem('lo_acct');
+// this phone already uses one of the two apps: open the list there at once
+if(hasS!==hasE&&!/stay/.test(location.search)){location.replace(hasS?sh:el);return}
+$('by').textContent='ലിസ്റ്റ് കോഡ് '+c.slice(0,4)+'-'+c.slice(4);$('t').innerHTML='ഇതൊരു മെറ്റീരിയൽ ലിസ്റ്റ് ആണ്.<br>ഏതിൽ തുറക്കണം?';
+$('els').innerHTML='ListOut-ൽ തുറന്ന് എന്റെ ലിസ്റ്റുകളിൽ ചേർക്കാം.<br>Open in ListOut';$('shs').innerHTML='LO Connect-ൽ തുറന്ന് ക്വട്ടേഷൻ കൊടുക്കാം. ആപ്പ് ഇല്ലെങ്കിൽ അവിടെ നിന്ന് ഇൻസ്റ്റാൾ ചെയ്യാം.<br>Open in LO Connect';
+$('el').href=el;$('sh').href=sh;$('el').parentNode.insertBefore($('sh'),$('el'));return}
+var q=new URLSearchParams(location.search),r=q.get('ref')||'',n=(q.get('n')||'').slice(0,30);if(!/^[A-Za-z0-9]{20,40}$/.test(r))return;
 if(n)document.getElementById('by').textContent=n+' ക്ഷണിച്ചതാണ്';var s='?ref='+r+(n?'&n='+encodeURIComponent(n):'');document.getElementById('el').href='../'+s;document.getElementById('sh').href='../connect/'+s;})();</script></body></html>
