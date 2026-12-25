@@ -3025,7 +3025,7 @@ A.accCreate = () => accForm('Create shop account', `<div class="mu" style="margi
 }, 'Create');
 A.accAddUser = () => accForm('Add a login', `<label for="au-n">Name</label><input id="au-n">
   <div class="g2"><div><label for="au-u">Username</label><input id="au-u" autocapitalize="none" placeholder="e.g. ravi"></div><div><label for="au-p">Password (6+)</label><input id="au-p" type="text" autocomplete="off"></div></div>
-  <label for="au-r">Role</label><select id="au-r"><option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Admin – almost every right</option><option value="owner">Partner (owner)</option></select>${permBoxes(['sales'])}
+  <label for="au-r">Role</label><select id="au-r"><option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Admin – almost every right</option><option value="owner">Partner (owner)</option></select>${permBoxes(['sales', 'quote'])}
   <div class="mu" style="margin-top:6px">They sign in with shop code <b>${esc(ACC.code)}</b>, this username and password.</div>`, async () => {
   const n = $('au-n').value.trim(), u = $('au-u').value.trim().toLowerCase(), p = $('au-p').value, perms = Array.from(document.querySelectorAll('.acc-m:checked')).map(x => x.value).concat(['r2']);
   if (!n || !/^[a-z0-9._-]{3,30}$/.test(u)) { toast('Enter a name and a username (letters and numbers)'); return false; }
