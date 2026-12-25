@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -238,6 +238,7 @@ async function load() {
   // 🎟 line credits (21 Dec 2026): lcUse = one doc per list charged (auto lines n, hand lines free), lcCredit = lines received per shop
   D.useErr = '';   // 24 Dec 2026: a read that fails is shown (it was hidden, so an empty tab looked like "no lists yet")
   try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(e => { D.useErr = String(e && (e.code || e.message) || e); return []; }), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
+  D.bizErr = ''; try { D.biz = await all('lcBiz'); } catch (e) { D.biz = D.biz || []; D.bizErr = String(e && (e.code || e.message) || e); }
   try { const lp = await all('lcPro'); D.lcp = Object.fromEntries(lp.map(x => [x.id, x])); D.pro = new Set(lp.filter(x => x.on !== false).map(x => x.id)); D.max = new Set(lp.filter(x => x.on !== false && x.tier === 'max').map(x => x.id)); } catch (e) { D.pro = D.pro || new Set(); D.max = D.max || new Set(); }
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
   // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
@@ -267,6 +268,7 @@ function draw() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   const v = $('view'), search = `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search name, phone, place, code" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="reload">Refresh</button>${TAB === 'codes' ? '<button class="btn bn" data-a="newCodes">Add codes</button><button class="btn bo" data-a="csv">Download for Excel</button>' : ''}</div>`;
   if (TAB === 'money') { v.innerHTML = moView(); return; }
+  if (TAB === 'biz') { v.innerHTML = bizView(search); return; }
   if (TAB === 'codes') {
     const c = k => D.inv.filter(i => (i.status || 'notgiven') === k).length;
     const L = filt(D.inv, i => [i.id, fmtCode(i.id), i.name, i.person, i.phone, i.place, i.usedName, i.usedBy].join(' '));
@@ -711,6 +713,9 @@ const A = {
       e.innerHTML = L.length ? L.map(x => `<div>${esc(x.dev)} · ${esc(x.name)} · ${esc(ago(x.at))}</div>`).join('') : 'No device counted yet'; }).catch(e => { const x = md.querySelector('#dv-list'); if (x) x.textContent = 'Could not read the devices: ' + (e.code || e.message) + ' – publish the devs rule'; });
   },
   devPick(n) { const m = [...document.querySelectorAll('.modal')].pop(); m.querySelector('#dv-n').value = n; },
+  async bizDev() { const h = document.getElementById('bz-dev'); h.innerHTML = '<div class="mu">Loading…</div>'; let err = '';
+    const L = await Promise.all(D.shops.filter(s => !s.vendor).map(async s => { try { const q = await F.getDocs(F.collection(db, 'shops', s.id, 'devs')), n = q.docs.map(d => d.data()).filter(x => Date.now() - x.at < 30 * 864e5).length, p = (D.lcp || {})[s.id] || {}, max = s.id === 'V4Q3U4' && !p.dev ? 0 : p.dev || ((D.pro || new Set()).has(s.id) ? 2 : 1); return { s, n, max }; } catch (e) { err = e.code || e.message; return null; } }));
+    h.innerHTML = err ? `<div class="red">Could not read the devices: ${esc(err)} – publish the devs rule</div>` : `<div class="tw"><table class="stack"><thead><tr><th>Shop</th><th>In use</th><th>Plan allows</th></tr></thead><tbody>${L.filter(x => x && x.n).sort((a, b) => b.n - a.n).map(x => `<tr><td data-l="Shop"><b>${esc(nm('s_' + x.s.id, x.s.name))}</b></td><td data-l="In use"><b class="${x.max && x.n > x.max ? 'red' : ''}">${x.n}</b></td><td data-l="Plan allows">${x.max || 'no limit'}</td></tr>`).join('') || '<tr><td colspan="3" class="mu">No device counted yet</td></tr>'}</tbody></table></div>`; },
   // devices a shop may use (25 Dec 2026): lcPro/{code}.dev; a Lite shop with its own number is kept as { on: false, dev }
   async devSave(id) { const m = [...document.querySelectorAll('.modal')].pop(), n = Math.floor(Number(m.querySelector('#dv-n').value) || 0), pro = (D.pro || new Set()).has(id);
     if (n < 0 || n > 50) return toast('Give a number from 1 to 50');
@@ -936,6 +941,35 @@ const ivPays = id => moSort(moAll('invpay').filter(x => x.inv === id));
 const ivSt = x => { const g = moSum(ivPays(x.id)); return x.st === 'out' ? 'out' : g > 0 ? (g >= (+x.agreed || 0) ? 'full' : 'part') : x.st === 'talk' ? 'talk' : 'agreed'; };
 const moOpt = (L, v) => L.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
 const exFilt = co => filt(exOf(co).filter(x => (!MOM || String(x.date).slice(0, 7) === MOM) && (!MOP || x.purpose === MOP)), x => [x.what, x.purpose, x.to, x.by, x.mode, x.ref, x.note, x.amt].join(' '));
+/* 📈 Business (owner, 25 Dec 2026): the total business done through ListOut, and with it the lines, points, returns, staff work and
+   devices. From lcBiz/{shop}_{month}, written by each shop's ERP or LO Connect: counts and totals before GST, never a customer or an item. */
+const BIZ_RATE = { quote: 0.2, bill: 0.3, el: 4, staff: 1, perRs: 10 };   // ₹ a line; points a line; points for ₹1 (owner, 25 Dec 2026)
+let bizM = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7);
+function bizSum(L) { const o = { lists: 0, ll: 0, retl: 0 }; ['quote', 'order', 'bill', 'ret'].forEach(k => { o[k] = { n: 0, l: 0, amt: 0 }; });
+  L.forEach(x => { o.lists += +(x.lists || {}).n || 0; o.ll += +(x.lists || {}).l || 0; o.retl += +(x.retl || {}).n || 0; ['quote', 'order', 'bill', 'ret'].forEach(k => { const y = x[k] || {}; o[k].n += +y.n || 0; o[k].l += +y.l || 0; o[k].amt += +y.amt || 0; }); });
+  o.elL = L.reduce((a, x) => a + (x.el || []).reduce((b, y) => b + (+y.l || 0), 0), 0); o.stL = L.reduce((a, x) => a + (x.staff || []).reduce((b, y) => b + (+y.l || 0) + (+y.r || 0), 0), 0);
+  o.inc = o.quote.l * BIZ_RATE.quote + o.bill.l * BIZ_RATE.bill; o.elP = o.elL * BIZ_RATE.el; o.stP = o.stL * BIZ_RATE.staff; o.cost = (o.elP + o.stP) / BIZ_RATE.perRs; o.net = o.bill.amt - o.ret.amt; return o; }
+function bizView(search) {
+  const f = n => Math.round(Number(n || 0)).toLocaleString('en-IN'), R = n => '₹' + f(n), all = D.biz || [], months = [...new Set([bizM, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7), ...all.map(x => x.m)])].filter(Boolean).sort().reverse();
+  const L = all.filter(x => x.m === bizM), T = bizSum(L), pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–', st = (l, v, c) => `<div class="stat"><span>${l}</span><b class="${c || ''}">${v}</b></div>`;
+  const name = c => nm('s_' + c, ((D.shops || []).find(x => x.id === c) || {}).name) || c, hit = t => !Q || t.toLowerCase().includes(Q.toLowerCase());
+  const shops = L.map(x => ({ c: x.code, name: name(x.code), src: x.src, at: x.at, ...bizSum([x]) })).filter(x => hit(x.name + ' ' + x.c)).sort((a, b) => b.net - a.net);
+  const E = {}; L.forEach(x => (x.el || []).forEach(y => { const z = E[y.p] = E[y.p] || { p: y.p, n: y.n, l: 0, s: 0 }; z.l += +y.l || 0; z.s++; })); const el = Object.values(E).filter(x => hit((x.n || '') + ' ' + x.p)).sort((a, b) => b.l - a.l).slice(0, 100);
+  const staff = L.flatMap(x => (x.staff || []).map(y => ({ ...y, s: name(x.code) }))).filter(x => hit(x.n + ' ' + x.s)).sort((a, b) => (b.l + b.r) - (a.l + a.r)).slice(0, 100);
+  const tb = (h, rows, none) => `<div class="tw"><table class="stack"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td data-l="${h[i]}">${x}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${h.length}" class="mu">${none}</td></tr>`}</tbody></table></div>`;
+  return `${D.bizErr ? `<div class="card" style="border:2px solid #dc2626"><b class="red">⚠ The business totals could not be read: ${esc(D.bizErr)}</b><div class="mu">Publish the Firestore rules with <b>lcBiz</b>. Until then no shop can send its totals either.</div></div>` : ''}
+   <div class="row" style="margin-bottom:8px;gap:8px;align-items:center"><label for="bz-m" style="margin:0">Month</label><select id="bz-m" style="width:auto">${months.map(x => `<option ${x === bizM ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+   <div class="stats">${st('💼 Total business (bills − returns)', R(T.net), 'grn')}${st('Bills', f(T.bill.n) + ' · ' + R(T.bill.amt))}${st('Returns taken back', f(T.ret.n) + ' · ' + R(T.ret.amt), T.ret.n ? 'red' : '')}${st('Orders', f(T.order.n) + ' · ' + R(T.order.amt))}
+    ${st('Lists received', f(T.lists) + ' · ' + f(T.ll) + ' lines')}${st('Quotations', f(T.quote.n) + ' · ' + f(T.quote.l) + ' lines')}${st('Lines billed', f(T.bill.l))}${st('Shops with business', f(shops.filter(x => x.bill.n).length))}
+    ${st('Our line income (worked out)', R(T.inc))}${st('Electricians’ points', f(T.elP) + ' · ' + R(T.elP / BIZ_RATE.perRs))}${st('Shop staff points', f(T.stP) + ' · ' + R(T.stP / BIZ_RATE.perRs))}${st('Left after points', R(T.inc - T.cost), T.inc - T.cost < 0 ? 'red' : 'grn')}</div>
+   <div class="card mu">Only what came through ListOut lists, before GST; a shop's other sales are not here. Line income = quotation lines × 20 paise + billed lines × 30 paise (nothing is charged in the trial; purchase lines, minimums, free credits and misses are not in it). Points: electrician 40 paise, shop staff 10 paise a billed line; nothing is paid out from here.</div>${search}
+   <h3 style="margin:14px 0 6px">Shops</h3>${tb(['Shop', 'Business', 'Bills', 'Returns', 'Orders', 'Lists', 'Quotation lines', 'Billed lines', 'Line income', 'Sent'], shops.map(x => [`<b>${esc(x.name)}</b><div class="mu code">${esc(x.c)}</div>`, `<b>${R(x.net)}</b>`, f(x.bill.n), f(x.ret.n), f(x.order.n), f(x.lists), f(x.quote.l), f(x.bill.l), R(x.inc), `${x.src === 'erp' ? 'ERP' : 'LO Connect'}<div class="mu">${esc(ago(x.at))}</div>`]), 'No shop has sent this month’s totals yet')}
+   <h3 style="margin:14px 0 6px">Electricians and plumbers</h3>${tb(['Name', 'Phone', 'Shops', 'Billed lines', 'Points', 'Worth'], el.map(x => [esc(x.n || ''), esc(x.p), f(x.s), f(x.l), f(x.l * BIZ_RATE.el), R(x.l * BIZ_RATE.el / BIZ_RATE.perRs)]), 'Nothing billed from their lists this month')}
+   <h3 style="margin:14px 0 6px">Shop staff</h3>${tb(['Name', 'Shop', 'Billed lines', 'Return lines', 'Points', 'Worth'], staff.map(x => [esc(x.n), esc(x.s), f(x.l), f(x.r), f((x.l + x.r) * BIZ_RATE.staff), R((x.l + x.r) * BIZ_RATE.staff / BIZ_RATE.perRs)]), 'No list or return entered by shop staff this month')}
+   <h3 style="margin:14px 0 6px">Month by month</h3>${tb(['Month', 'Business', 'Bills', 'Orders', 'Lists', 'Billed lines', 'Line income', 'Points'], months.slice(0, 12).map(m => { const x = bizSum(all.filter(y => y.m === m)); return [`<b>${esc(m)}</b>`, R(x.net), f(x.bill.n), f(x.order.n), f(x.lists), f(x.bill.l), R(x.inc), R(x.cost)]; }), '')}
+   <h3 style="margin:14px 0 6px">Devices in use</h3><div id="bz-dev"><button class="btn bo" data-a="bizDev">Show devices of every shop</button></div>`;
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'bz-m') { bizM = e.target.value; draw(); } });
 function moView() {
   const b = (k, l) => `<button class="btn ${MOS === k ? 'bn' : 'bo'}" data-a="moSub" data-i="${k}">${l}</button>`;
   return `<div class="row" style="margin-bottom:10px;flex-wrap:wrap">${b('listout', '🧾 ListOut')}${b('prowayz', '🏢 PROWAYZ')}${b('inv', '🤝 Investors')}</div>` + (MOS === 'inv' ? ivView() : exView(MOS));
