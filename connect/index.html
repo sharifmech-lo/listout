@@ -4003,6 +4003,7 @@ nav button#nv-contacts,nav button#nv-prices{display:none!important}
     const row = (a, i, t, sub) => `<button class="mrow" data-a="${a}" ${i ? `data-i="${i}"` : ''}><span><b>${t}</b><small>${sub}</small></span><i>›</i></button>`;
     const nPl = (typeof SC !== 'undefined' && SC.length) ? SC.length.toLocaleString('en-IN') + ' items' : T('Load your price list', 'വിലവിവരം ചേർക്കുക');
     sec.innerHTML = `<div class="card" style="padding:4px 12px">
+      ${shop.info && shop.info.inshop === false ? '' : row('inshop', '', T('🔄 Switch to ListOut', '🔄 ListOut-ലേക്ക് മാറുക'), T('Make a list, quotation request or return for a customer or electrician', 'കസ്റ്റമർക്കോ ഇലക്ട്രീഷ്യനോ വേണ്ടി ലിസ്റ്റ്, ക്വട്ടേഷൻ, റിട്ടേൺ ഉണ്ടാക്കാം'))}
       ${row('cGo', 'su', T('Suppliers', 'സപ്ലയർമാർ'), (S.v || []).length + T(' · order days, brands, price lists', ' · ഓർഡർ ദിവസം, ബ്രാൻഡ്, വിലവിവരം'))}
       ${row('cGo', 'el', T('Customers and electricians', 'കസ്റ്റമർമാരും ഇലക്ട്രീഷ്യൻമാരും'), String((S.c || []).length))}
       ${window.LC_ERP_LINKED ? row('punch', '', T('📍 Attendance – punch in / out', '📍 ഹാജർ – പഞ്ച് ഇൻ / ഔട്ട്'), T('At the shop, with this phone\'s GPS', 'ഷോപ്പിൽ വെച്ച്, ഫോണിന്റെ GPS വഴി')) : ''}
@@ -7946,13 +7947,37 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     if (c._h !== h) { c._h = h; c.innerHTML = h; }
   }
   document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'inshop-on') { shop.info = Object.assign({}, shop.info || {}, { inshop: ev.target.checked }); putShop(); tile(); toast(ev.target.checked ? 'Staff can use the list window' : 'List window switched off'); } });
+  // who the list is for (owner, 25 Dec 2026): the electrician / plumber and the customer, picked from the shop's contacts or typed
+  const T = (en, m) => (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en;
+  function who(go) {
+    const w = document.createElement('div'); w.id = 'inshop-who'; w.className = 'notranslate'; w.style.cssText = 'position:fixed;inset:0;z-index:9001;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center';
+    const pool = { e: S.c.concat((typeof PROS !== 'undefined' ? PROS : []).filter(p => !S.c.some(c => ph10(c.phone || c.call) === ph10(p.wa || p.phone)))), c: S.u }, pick = { e: null, c: null };
+    const box = (k, t, ph) => `<label for="iw-${k}" style="font-weight:800">${t}</label><input id="iw-${k}" data-iw="${k}" autocomplete="off" placeholder="${ph}"><div id="iw-l-${k}"></div>`;
+    w.innerHTML = `<div style="background:#fff;color:#0f172a;width:100%;max-width:520px;max-height:92dvh;overflow:auto;box-sizing:border-box;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 16px)"><b style="font-size:18px">🔄 ${T('Switch to ListOut', 'ListOut-ലേക്ക് മാറുക')}</b>
+      <div class="mu" style="margin:4px 0 10px">${T('Whose list is it? You can leave these empty.', 'ആരുടെ ലിസ്റ്റാണ്? ഇത് ഒഴിച്ചിടാം.')}</div>
+      ${box('e', '⚡ ' + T('Electrician / plumber', 'ഇലക്ട്രീഷ്യൻ / പ്ലംബർ'), T('Name or phone', 'പേര് അല്ലെങ്കിൽ ഫോൺ'))}${box('c', '👤 ' + T('Customer', 'കസ്റ്റമർ'), T('Name or phone', 'പേര് അല്ലെങ്കിൽ ഫോൺ'))}
+      <button type="button" class="btn bp bb" id="iw-go" style="margin-top:14px">${T('Open ListOut', 'ListOut തുറക്കുക')}</button><button type="button" class="btn bo bb" id="iw-x" style="margin-top:8px">${T('Cancel', 'വേണ്ട')}</button></div>`;
+    document.body.appendChild(w);
+    const list = k => { const v = w.querySelector('#iw-' + k).value.trim().toLowerCase(), L = w.querySelector('#iw-l-' + k);
+      const m = pick[k] || !v ? [] : pool[k].filter(x => String(x.name || '').toLowerCase().includes(v) || (/\d{3}/.test(v) && String(x.phone || x.call || x.wa || '').includes(v.replace(/\D/g, '')))).slice(0, 6);
+      L.innerHTML = m.map(x => `<button type="button" class="sug" data-iwp="${k}" data-i="${pool[k].indexOf(x)}" style="text-align:left"><b>${esc(x.name || '')}</b> <span class="mu">${esc([ph10(x.phone || x.call || x.wa), x.place].filter(Boolean).join(' · '))}</span></button>`).join(''); };
+    w.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.iw; if (k) { pick[k] = null; list(k); } });
+    w.addEventListener('click', ev => {
+      const p = ev.target.closest('[data-iwp]'); if (p) { const k = p.dataset.iwp; pick[k] = pool[k][+p.dataset.i]; w.querySelector('#iw-' + k).value = pick[k].name || ''; list(k); return; }
+      if (ev.target === w || ev.target.id === 'iw-x') return w.remove();
+      if (ev.target.id === 'iw-go') { const r = {}; ['e', 'c'].forEach(k => { const v = w.querySelector('#iw-' + k).value.trim(), x = pick[k], num10 = /^[\d+\s-]{10,}$/.test(v); r[k] = x ? x.name || '' : v; r[k + 'p'] = x ? ph10(x.phone || x.call || x.wa) : num10 ? ph10(v) : ''; }); w.remove(); go(r); } });
+  }
   function open() {
     if (inClaude) { toast('Open LO Connect from its link (not inside Claude) to use this'); return; }
     if (!shop.code) { toast('Put the shop online first (My shop → sign in) – lists go to the shop\'s Inbox'); return; }
-    try { localStorage.setItem('lo_inshop', JSON.stringify({ code: shop.code, shop: shop.name || '', phone: shop.phone || '', place: shop.place || '', name: (ACC && (ACC.name || ACC.login)) || 'Shop staff', at: Date.now() })); } catch (e) { }
+    if (!on() && !(ACC && ACC.main)) { toast(T('The owner has switched this off', 'ഓണർ ഇത് ഓഫ് ചെയ്തിരിക്കുന്നു')); return; }
+    who(start);
+  }
+  function start(W) {
+    try { localStorage.setItem('lo_inshop', JSON.stringify({ c: W.c, cp: W.cp, e: W.e, ep: W.ep, code: shop.code, shop: shop.name || '', phone: shop.phone || '', place: shop.place || '', name: (ACC && (ACC.name || ACC.login)) || 'Shop staff', at: Date.now() })); } catch (e) { }
     const o = document.createElement('div'); o.id = 'inshop-ov';
     o.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9000;background:#fff;display:flex;flex-direction:column;overflow:hidden';
-    o.innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--y,#f5c518);color:#1f2937"><b style="flex:1;font-size:14px;line-height:1.25">🏪 List for ${esc(shop.name || 'the shop')}<br><span style="font-weight:500;font-size:12.5px">Send it (order, quotation request or return) – it comes to this shop's Inbox</span></b><button type="button" class="btn bd bs" id="inshop-x" style="flex:none;width:auto;min-width:0">✕ Close</button></div>
+    o.innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--y,#f5c518);color:#1f2937"><b style="flex:1;font-size:14px;line-height:1.25"><span class="notranslate">🧾 ListOut · ${esc([W.e && '⚡ ' + W.e, W.c && '👤 ' + W.c].filter(Boolean).join(' · ') || shop.name || 'the shop')}</span><br><span style="font-weight:500;font-size:12.5px">Send it (order, quotation request or return) – it comes to this shop's Inbox</span></b><button type="button" class="btn bd bs notranslate" id="inshop-x" style="flex:none;width:auto;min-width:0">↩ LO Connect</button></div>
       <iframe src="../?inshop=1" title="ListOut list maker" style="flex:1;border:0;width:100%"></iframe>`;
     document.body.appendChild(o);
     o.querySelector('#inshop-x').onclick = () => o.remove();

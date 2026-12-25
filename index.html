@@ -2880,6 +2880,9 @@ if (window.LX_INSHOP) {
   if (!localStorage.getItem('lo_user_name')) localStorage.setItem('lo_user_name', s.name || 'Shop staff');
   let x = all.find(a => a.lc === s.code); if (!x) { x = { id: 'sh_' + Date.now(), name: s.shop || ('Shop ' + s.code), phone: String(s.phone || '').replace(/\D/g, '').slice(-10), place: s.place || '', type: 'Electrical' }; all.push(x); }
   x.lc = s.code; x.lcAt = Date.now(); x.staff = true; localStorage.setItem('lo_shops', JSON.stringify(all)); if (x.phone) localStorage.setItem('lo_last_shop', x.phone);
+  // the customer chosen in LO Connect goes into the list's customer boxes (an empty choice clears the last one)
+  const fill = () => { const n = document.getElementById('cust-name'), p = document.getElementById('cust-phone'); if (n) n.value = s.c || ''; if (p) p.value = s.cp || ''; try { syncTopCustomerBanner(); } catch (e) { } };
+  if ('c' in s) window.addEventListener('load', () => setTimeout(fill, 600));
  } catch (e) { }
 }
 function lxUid() { return ''; }   // 20 Dec 2026 (owner): no ID shown any more
@@ -14506,7 +14509,11 @@ function lcB64(o) { const b = new TextEncoder().encode(JSON.stringify(o)); let s
 function lcUnB64(c) { c = String(c).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/=]/g, ''); while (c.length % 4) c += '='; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c), ch => ch.charCodeAt(0)))); }
 function lcOn() { return localStorage.getItem('lo_lc_link') !== '0'; }
 function lcPayload() {
- const o = lcPayload0(); if (window.LX_INSHOP) { o.f = (window.LX_INSHOP.name || 'Shop staff') + ' · staff'; o.p = ''; }
+ const o = lcPayload0(); if (window.LX_INSHOP) { const S = window.LX_INSHOP, who = S.name || 'Shop staff', sel = S.e || S.c;
+  // the shop's account is the electrician's when one was picked, else the customer's own: bills and returns are found under that name
+  o.f = sel || who + ' · staff'; o.p = S.e ? S.ep || '' : S.c ? S.cp || '' : ''; if (!o.c && S.c) { o.c = S.c; o.cp = S.cp || ''; }
+  // entered by the shop's staff (owner, 25 Dec 2026): no points for the electrician; the staff member who made it is named
+  o.st = { n: who }; if (sel) o.n = ['Entered at the shop by ' + who, o.n].filter(Boolean).join(' · '); }
  if (o.k === 'return') { const r = window._v50Ret || {}; o.r = { c: r.c || '', cp: r.cp || '', e: r.e || '', ep: r.ep || '', b: r.b || '' };
   if (!o.c && r.c) { o.c = r.c; o.cp = r.cp || ''; }
   const w = lxRetWords(r); if (w) o.n = [w, o.n].filter(Boolean).join(' · '); }
@@ -16376,6 +16383,7 @@ function lxStatusB(s) {
   const r = window._v50Ret = window._v50Ret || {};
   if (r.e == null && !window.LX_INSHOP) { r.e = localStorage.getItem('lo_user_name') || ''; r.ep = (localStorage.getItem('lo_user_phone') || '').replace(/\D/g, '').slice(-10); }
   if (r.c == null) { r.c = (document.getElementById('cust-name') || {}).value || ''; r.cp = (document.getElementById('cust-phone') || {}).value || ''; }
+  if (window.LX_INSHOP && r.e == null) { r.e = LX_INSHOP.e || ''; r.ep = LX_INSHOP.ep || ''; }
   const f = (id, k, ph, t) => `<input id="${id}" data-rt="${k}" value="${esc(r[k] || '')}" placeholder="${ph}" ${t ? 'inputmode="tel"' : ''} style="width:100%;box-sizing:border-box;border:1.5px solid #fecaca;border-radius:10px;padding:9px;font-size:14.5px;margin:3px 0 6px">`;
   return `<div style="border:1.5px solid #fca5a5;background:#fef2f2;border-radius:12px;padding:10px;margin-top:8px"><div style="font-weight:900;color:#b91c1c;margin-bottom:4px">↩️ Whose return is this?</div>
    <div style="font-size:12px;font-weight:800;color:#7f1d1d">Customer – the return is credited to this customer</div>${f('rt-c', 'c', 'Customer name')}${f('rt-cp', 'cp', 'Customer phone', 1)}
@@ -19456,7 +19464,7 @@ try { Object.assign(LX_ML_UI, { '➕ Add a fitting': '➕ ഫിറ്റിങ�
   const hand = sent.filter(l => { const it = l.items || []; return it.length && it.filter(x => x.src).length < it.length / 2; });
   const items = sent.reduce((a, l) => a + (l.items || []).length, 0);
   const sug = J('lo_my_sug', []), ok = new Set(J('lo_my_sug_ok', [])), okN = sug.filter(x => ok.has(x.id)).length;
-  const joined = J('lo_joined_shop', null), wel = joined ? (items >= 1000 ? 100 : 0) : 0;
+  const joined = J('lo_joined_shop', null), wel = joined && !window.LX_INSHOP ? (items >= 1000 ? 100 : 0) : 0;   // no joining bonus for lists made by a shop's staff
   const pts = hand.length + sug.length + okN * 10 + wel;
   return { sentN: sent.length, handN: hand.length, items, sugN: sug.length, okN, joined, wel, pts };
  }
