@@ -4365,9 +4365,10 @@ window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState,
 })();
    // used by the screen tests
 /* ---------- the phone punches in by itself (owner, 25 Dec 2026) ----------
-   When a staff member opens LO Connect at the shop, the punch in is made without a tap: the first of the day, and after the lunch
-   break. The ERP says whether one is wanted now (auto_in) and checks the 20 m circle; away from the shop nothing is kept.
-   Punch out stays with the finger machine or one tap: a web app is asleep in the pocket and cannot see the staff leave. */
+   While LO Connect is open, the punch in is made at the shop without a tap: the first of the day, and after the lunch break.
+   Seen away from the shop at lunch time or after duty = punch out, from when the phone last saw them there; going out and coming
+   back in duty time is a delivery. The ERP decides all of it and keeps only times, never the place. A web app is asleep while
+   closed, so a day the phone saw nothing stays with the finger machine or one tap. */
 (function () {
   const T = (en, m) => (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en;
   let at = 0, busy = false;
@@ -4376,10 +4377,10 @@ window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState,
     if (busy || document.hidden || !ACC || !window.LC_ERP_LINKED || !ERP.online || !navigator.geolocation || Date.now() - at < 10 * 60000) return;
     busy = true; at = Date.now();
     try {
-      const d = await erpCall('GET', '/api/me/day'); if (d.status >= 300 || !d.json || !d.json.staff || !d.json.auto_in) return;
+      const d = await erpCall('GET', '/api/me/day'); if (d.status >= 300 || !d.json || !d.json.staff || !(d.json.auto_in || d.json.auto_watch)) return;
       let b = null; for (let i = 0; i < 3; i++) { const g = await read(); if (!b || g.accuracy < b.accuracy) b = g; if (b.accuracy <= 15) break; }
       const r = await erpCall('POST', '/api/me/punch', Object.assign({ auto: true }, b));
-      if (r.status < 300 && r.json && r.json.ok) toast('✓ ' + T('Punched in by itself', 'തനിയെ പഞ്ച് ഇൻ ചെയ്തു') + ' ' + String(r.json.at).slice(11, 16));
+      if (r.status < 300 && r.json && r.json.ok) toast('✓ ' + (r.json.kind === 'out' ? T('Punched out by itself', 'തനിയെ പഞ്ച് ഔട്ട് ചെയ്തു') : T('Punched in by itself', 'തനിയെ പഞ്ച് ഇൻ ചെയ്തു')) + ' ' + String(r.json.at).slice(11, 16));
     } catch (e) { } finally { busy = false; }
   }
   window.lcAutoPunch = f => { if (f) at = 0; return auto(); };
@@ -7974,7 +7975,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     who(start);
   }
   function start(W) {
-    try { localStorage.setItem('lo_inshop', JSON.stringify({ c: W.c, cp: W.cp, e: W.e, ep: W.ep, code: shop.code, shop: shop.name || '', phone: shop.phone || '', place: shop.place || '', name: (ACC && (ACC.name || ACC.login)) || 'Shop staff', at: Date.now() })); } catch (e) { }
+    try { localStorage.setItem('lo_inshop', JSON.stringify({ c: W.c, cp: W.cp, e: W.e, ep: W.ep, u: (ACC && ACC.uid) || '', code: shop.code, shop: shop.name || '', phone: shop.phone || '', place: shop.place || '', name: (ACC && (ACC.name || ACC.login)) || 'Shop staff', at: Date.now() })); } catch (e) { }
     const o = document.createElement('div'); o.id = 'inshop-ov';
     o.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9000;background:#fff;display:flex;flex-direction:column;overflow:hidden';
     o.innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--y,#f5c518);color:#1f2937"><b style="flex:1;font-size:14px;line-height:1.25"><span class="notranslate">🧾 ListOut · ${esc([W.e && '⚡ ' + W.e, W.c && '👤 ' + W.c].filter(Boolean).join(' · ') || shop.name || 'the shop')}</span><br><span style="font-weight:500;font-size:12.5px">Send it (order, quotation request or return) – it comes to this shop's Inbox</span></b><button type="button" class="btn bd bs notranslate" id="inshop-x" style="flex:none;width:auto;min-width:0">↩ LO Connect</button></div>

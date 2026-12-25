@@ -14513,7 +14513,7 @@ function lcPayload() {
   // the shop's account is the electrician's when one was picked, else the customer's own: bills and returns are found under that name
   o.f = sel || who + ' · staff'; o.p = S.e ? S.ep || '' : S.c ? S.cp || '' : ''; if (!o.c && S.c) { o.c = S.c; o.cp = S.cp || ''; }
   // entered by the shop's staff (owner, 25 Dec 2026): no points for the electrician; the staff member who made it is named
-  o.st = { n: who }; if (sel) o.n = ['Entered at the shop by ' + who, o.n].filter(Boolean).join(' · '); }
+  o.st = { n: who, u: S.u || '' }; if (sel) o.n = ['Entered at the shop by ' + who, o.n].filter(Boolean).join(' · '); }
  if (o.k === 'return') { const r = window._v50Ret || {}; o.r = { c: r.c || '', cp: r.cp || '', e: r.e || '', ep: r.ep || '', b: r.b || '' };
   if (!o.c && r.c) { o.c = r.c; o.cp = r.cp || ''; }
   const w = lxRetWords(r); if (w) o.n = [w, o.n].filter(Boolean).join(' · '); }
