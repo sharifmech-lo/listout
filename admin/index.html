@@ -238,6 +238,7 @@ async function load() {
   // 🎟 line credits (21 Dec 2026): lcUse = one doc per list charged (auto lines n, hand lines free), lcCredit = lines received per shop
   D.useErr = '';   // 24 Dec 2026: a read that fails is shown (it was hidden, so an empty tab looked like "no lists yet")
   try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(e => { D.useErr = String(e && (e.code || e.message) || e); return []; }), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
+  D.ptErr = ''; try { D.pt = await all('ptreq'); } catch (e) { D.pt = D.pt || []; D.ptErr = String(e && (e.code || e.message) || e); }   // new members and who brought them (26 Dec 2026)
   D.bizErr = ''; try { D.biz = await all('lcBiz'); } catch (e) { D.biz = D.biz || []; D.bizErr = String(e && (e.code || e.message) || e); }
   try { const lp = await all('lcPro'); D.lcp = Object.fromEntries(lp.map(x => [x.id, x])); D.pro = new Set(lp.filter(x => x.on !== false).map(x => x.id)); D.max = new Set(lp.filter(x => x.on !== false && x.tier === 'max').map(x => x.id)); } catch (e) { D.pro = D.pro || new Set(); D.max = D.max || new Set(); }
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
@@ -713,6 +714,8 @@ const A = {
       e.innerHTML = L.length ? L.map(x => `<div>${esc(x.dev)} · ${esc(x.name)} · ${esc(ago(x.at))}</div>`).join('') : 'No device counted yet'; }).catch(e => { const x = md.querySelector('#dv-list'); if (x) x.textContent = 'Could not read the devices: ' + (e.code || e.message) + ' – publish the devs rule'; });
   },
   devPick(n) { const m = [...document.querySelectorAll('.modal')].pop(); m.querySelector('#dv-n').value = n; },
+  ptOk(i) { if (confirm('Approve this member? 2,000 welcome points to him and 200 to the one who brought him.')) ptSet(i, true); },
+  ptNo(i) { if (confirm('Refuse this member? No points are given.')) ptSet(i, false); },
   async bizDev() { const h = document.getElementById('bz-dev'); h.innerHTML = '<div class="mu">Loading…</div>'; let err = '';
     const L = await Promise.all(D.shops.filter(s => !s.vendor).map(async s => { try { const q = await F.getDocs(F.collection(db, 'shops', s.id, 'devs')), n = q.docs.map(d => d.data()).filter(x => Date.now() - x.at < 30 * 864e5).length, p = (D.lcp || {})[s.id] || {}, max = s.id === 'V4Q3U4' && !p.dev ? 0 : p.dev || ((D.pro || new Set()).has(s.id) ? 2 : 1); return { s, n, max }; } catch (e) { err = e.code || e.message; return null; } }));
     h.innerHTML = err ? `<div class="red">Could not read the devices: ${esc(err)} – publish the devs rule</div>` : `<div class="tw"><table class="stack"><thead><tr><th>Shop</th><th>In use</th><th>Plan allows</th></tr></thead><tbody>${L.filter(x => x && x.n).sort((a, b) => b.n - a.n).map(x => `<tr><td data-l="Shop"><b>${esc(nm('s_' + x.s.id, x.s.name))}</b></td><td data-l="In use"><b class="${x.max && x.n > x.max ? 'red' : ''}">${x.n}</b></td><td data-l="Plan allows">${x.max || 'no limit'}</td></tr>`).join('') || '<tr><td colspan="3" class="mu">No device counted yet</td></tr>'}</tbody></table></div>`; },
@@ -949,6 +952,17 @@ function bizSum(L) { const o = { lists: 0, ll: 0, retl: 0 }; ['quote', 'order', 
   L.forEach(x => { o.lists += +(x.lists || {}).n || 0; o.ll += +(x.lists || {}).l || 0; o.retl += +(x.retl || {}).n || 0; ['quote', 'order', 'bill', 'ret'].forEach(k => { const y = x[k] || {}; o[k].n += +y.n || 0; o[k].l += +y.l || 0; o[k].amt += +y.amt || 0; }); });
   o.elL = L.reduce((a, x) => a + (x.el || []).reduce((b, y) => b + (+y.l || 0), 0), 0); o.stL = L.reduce((a, x) => a + (x.staff || []).reduce((b, y) => b + (+y.l || 0) + (+y.r || 0), 0), 0);
   o.inc = o.quote.l * BIZ_RATE.quote + o.bill.l * BIZ_RATE.bill; o.elP = o.elL * BIZ_RATE.el; o.stP = o.stL * BIZ_RATE.staff; o.cost = (o.elP + o.stP) / BIZ_RATE.perRs; o.net = o.bill.amt - o.ret.amt; return o; }
+// 🤝 New members and referrals (owner, 26 Dec 2026): ptreq/{uid} = { by: who brought him, n, b1: shop|bill, l1: lines }. Approving gives him the
+// 2,000 welcome points and 200 points to the one who brought him; the phones read ok. Check the bill with the shop's figures first.
+function ptView(tb, f) {
+  const U = Object.fromEntries((D.users || []).map(u => [u.id, u])), who = id => { const u = U[id]; return u ? `${esc(u.name || '')}<div class="mu">${esc(u.phone || '')}</div>` : id ? `<span class="mu">${esc(id.slice(0, 8))}…</span>` : '–'; };
+  const L = (D.pt || []).slice().sort((a, b) => (a.ok != null) - (b.ok != null) || !!b.b1 - !!a.b1 || ms(b.at) - ms(a.at)), sent = new Set((D.biz || []).flatMap(x => (x.el || []).map(y => x.code + '|' + String(y.p || '').slice(-10))));
+  const n = {}; L.forEach(x => { if (x.by && x.ok === true) n[x.by] = (n[x.by] || 0) + 1; });
+  return `<h3 style="margin:14px 0 6px">New members and referrals</h3>${D.ptErr ? `<div class="card" style="border:2px solid #dc2626"><b class="red">⚠ Could not be read: ${esc(D.ptErr)}</b><div class="mu">Publish the Firestore rules with <b>ptreq</b>.</div></div>` : ''}
+   <div class="card mu">${f(L.length)} in the list · ${f(L.filter(x => x.by).length)} brought by a friend · ${f(L.filter(x => x.b1 && x.ok == null).length)} to check. Approve = 2,000 welcome points to the member and 200 to the one who brought him. The bill comes from the member's own phone: “shop agrees” means the shop's own monthly figures show billed lines for his number.</div>
+   ${tb(['Member', 'Brought by', 'First bill', 'Check', ''], L.slice(0, 300).map(x => { const p = String((U[x.id] || {}).phone || '').slice(-10), c = String(x.b1 || '').split('|'); return [who(x.id) + (U[x.id] ? '' : esc(x.n || '')), who(x.by) + (n[x.by] ? `<div class="mu">${n[x.by]} approved</div>` : ''), x.b1 ? `${esc(c[1] || '')}<div class="mu">${esc(nm('s_' + c[0], ((D.shops || []).find(s => s.id === c[0]) || {}).name) || c[0])} · ${f(x.l1)} lines</div>` : '<span class="mu">not yet</span>', !x.b1 ? '' : sent.has(c[0] + '|' + p) ? '<span class="grn">✓ shop agrees</span>' : '<span class="red">shop’s figures do not show it</span>', x.ok === true ? '<b class="grn">Approved</b>' : x.ok === false ? '<b class="red">Refused</b>' : x.b1 ? `<button class="btn bn" data-a="ptOk" data-i="${esc(x.id)}">Approve</button> <button class="btn bo" data-a="ptNo" data-i="${esc(x.id)}">Refuse</button>` : '']; }), 'Nobody yet')}`;
+}
+async function ptSet(id, ok) { try { await F.updateDoc(F.doc(db, 'ptreq', id), { ok, okAt: F.serverTimestamp() }); const x = (D.pt || []).find(y => y.id === id); if (x) x.ok = ok; draw(); } catch (e) { alert('Not saved: ' + (e.code || e.message)); } }
 function bizView(search) {
   const f = n => Math.round(Number(n || 0)).toLocaleString('en-IN'), R = n => '₹' + f(n), all = D.biz || [], months = [...new Set([bizM, new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7), ...all.map(x => x.m)])].filter(Boolean).sort().reverse();
   const L = all.filter(x => x.m === bizM), T = bizSum(L), pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–', st = (l, v, c) => `<div class="stat"><span>${l}</span><b class="${c || ''}">${v}</b></div>`;
@@ -967,6 +981,7 @@ function bizView(search) {
    <h3 style="margin:14px 0 6px">Electricians and plumbers</h3>${tb(['Name', 'Phone', 'Shops', 'Billed lines', 'Points', 'Worth'], el.map(x => [esc(x.n || ''), esc(x.p), f(x.s), f(x.l), f(x.l * BIZ_RATE.el), R(x.l * BIZ_RATE.el / BIZ_RATE.perRs)]), 'Nothing billed from their lists this month')}
    <h3 style="margin:14px 0 6px">Shop staff</h3>${tb(['Name', 'Shop', 'Billed lines', 'Return lines', 'Points', 'Worth'], staff.map(x => [esc(x.n), esc(x.s), f(x.l), f(x.r), f((x.l + x.r) * BIZ_RATE.staff), R((x.l + x.r) * BIZ_RATE.staff / BIZ_RATE.perRs)]), 'No list or return entered by shop staff this month')}
    <h3 style="margin:14px 0 6px">Month by month</h3>${tb(['Month', 'Business', 'Bills', 'Orders', 'Lists', 'Billed lines', 'Line income', 'Points'], months.slice(0, 12).map(m => { const x = bizSum(all.filter(y => y.m === m)); return [`<b>${esc(m)}</b>`, R(x.net), f(x.bill.n), f(x.order.n), f(x.lists), f(x.bill.l), R(x.inc), R(x.cost)]; }), '')}
+   ${ptView(tb, f)}
    <h3 style="margin:14px 0 6px">Devices in use</h3><div id="bz-dev"><button class="btn bo" data-a="bizDev">Show devices of every shop</button></div>`;
 }
 document.addEventListener('change', e => { if (e.target && e.target.id === 'bz-m') { bizM = e.target.value; draw(); } });
