@@ -6570,9 +6570,19 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       lastDoc = null; const r = await _bp.apply(this, arguments);
       try { if (lastDoc && e.bills && e.bills.length) { const b = e.bills.find(x => x.no === lastDoc.no) || e.bills[e.bills.length - 1];
         b.doc = { bt: lastDoc.title, dt: lastDoc.date, to: lastDoc.to || [], rows: (lastDoc.rows || []).map(x => ({ d: x.d, qty: x.qty, rate: x.rate, gst: x.gst, amt: x.amt, label: x.label || '' })), tl: (lastDoc.totals || []).map(t => [t[0], t[1], t[2] ? 1 : 0]), note: lastDoc.note || '' };
-        save('e', e); renderSum(); } } catch (er) { }
+        save('e', e); renderSum(); sendPts(e, b); } } catch (er) { }
       return r;
   }; }
+  // ⭐ the electrician's points (owner, 25 Dec 2026): ListOut is told how many lines were billed, never a rate or amount. A shop with the ERP
+  // tells it from the ERP. Lists the shop's own staff made give the electrician none.
+  async function sendPts(e, b) {
+    if (!LCFB || !e.lxBy || window.LC_ERP_LINKED || /Entered at the shop by/.test(e.listNote || '') || /estimat|proforma/i.test((b.k || '') + ' ' + (b.doc.bt || ''))) return;
+    const l = b.doc.rows.filter(x => !/not in stock/i.test(x.label || '')).length; if (!l || b.pts === l) return;
+    try { const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code; if (!code) return;
+      await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify({ kd: 'pts', sh: shop.name || '', cd: code, q: b.no, d: e.docNo || '', l, r: /return|credit note/i.test(b.k + ' ' + (b.doc.bt || '')) ? 1 : 0 }), by: uid, at: F.serverTimestamp() });
+      await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() });
+      b.pts = l; save('e', e); } catch (er) { }
+  }
   async function sendBill(e, no) {
     const b = (e.bills || []).find(x => x.no === no); if (!b || !b.doc) { toast('Make the bill again, then send'); return; }
     if (!LCFB || !e.lxBy) { toast('This list did not come from the ListOut app'); return; }
@@ -8326,7 +8336,7 @@ function lcBizMonth(m) {
     const b1 = bills.filter(b => ret === /return/i.test(b.k + ' ' + ((b.doc && b.doc.bt) || ''))).map(b => tOf(b.at)).sort((a, b) => a - b)[0]; if (!inM(b1)) return;
     add(ret ? r.ret : r.bill, l, amt);
     if (by) { const k = by.trim().slice(0, 60), x = staff[k] = staff[k] || { n: k, l: 0, r: 0 }; x[ret ? 'r' : 'l'] += l; }
-    else if (!ret) { const p = ph10(e.fromPhone || ''); if (p) { const x = el[p] = el[p] || { p, n: String(e.from || '').slice(0, 60), l: 0 }; x.l += l; } }
+    else { const p = ph10(e.fromPhone || ''); if (p) { const x = el[p] = el[p] || { p, n: String(e.from || '').slice(0, 60), l: 0 }; x.l += ret ? -l : l; } }
   });
   r.staff = Object.values(staff).slice(0, 100); r.el = Object.values(el).sort((a, b) => b.l - a.l).slice(0, 500); return r;
 }
