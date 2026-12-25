@@ -6577,7 +6577,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   // tells it from the ERP. Lists the shop's own staff made give the electrician none.
   async function sendPts(e, b) {
     if (!LCFB || !e.lxBy || window.LC_ERP_LINKED || /Entered at the shop by/.test(e.listNote || '') || /estimat|proforma/i.test((b.k || '') + ' ' + (b.doc.bt || ''))) return;
-    const l = b.doc.rows.filter(x => !/not in stock/i.test(x.label || '')).length; if (!l || b.pts === l) return;
+    const l = b.doc.rows.filter(x => !/not in stock/i.test(x.label || '') && !/^(transport|unloading) charges/i.test(x.d || '')).length; if (!l || b.pts === l) return;
     try { const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code; if (!code) return;
       await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify({ kd: 'pts', sh: shop.name || '', cd: code, q: b.no, d: e.docNo || '', l, r: /return|credit note/i.test(b.k + ' ' + (b.doc.bt || '')) ? 1 : 0 }), by: uid, at: F.serverTimestamp() });
       await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() });
@@ -9084,6 +9084,52 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
   const keep = () => { if (!on) return; const V = new Set(cards().map(c => c.dataset.i)); [...SEL].forEach(id => { if (!V.has(id)) SEL.delete(id); }); paint(); };
   $('e-search').addEventListener('input', () => setTimeout(keep, 0)); $('filters').addEventListener('click', () => setTimeout(keep, 0));
   try { paint(); } catch (e) { }
+})();
+
+/* LO Connect – transport, unloading and "rate valid till" on a quotation (all construction, step 5; 25 Dec 2026).
+   Cement, steel, sand and metal are compared fairly only when the material, transport and unloading are shown separately.
+   Transport and unloading are two lines of the quotation itself (qty 1), so every total, PDF, WhatsApp text and bill already has them;
+   lines named here earn no points and are left out of price matching. The date goes with the terms and to ListOut (vt). */
+(function () {
+ const T = 'Transport charges', U = 'Unloading charges', isChg = it => !!it && (it.name === T || it.name === U);
+ const chg = (e, n) => (e.items || []).find(it => it.name === n);
+ const fmt = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v.split('-').reverse().join('/') : '';
+ const ml = () => { try { return document.documentElement.lang === 'ml' || (localStorage.getItem('lc_lang') || localStorage.getItem('lo_lang') || '') === 'ml'; } catch (e) { return false; } };
+ // building materials, or the list itself asks for these to be separate
+ const bulky = e => /transport and unloading separately/i.test(e.listNote || '') || (e.items || []).some(it => /^(cement|tmt steel|m-sand|p-sand|river sand|metal \(aggregate\)|solid concrete block|hollow concrete block|laterite|brick|aac block)/i.test(it.name || '') && !/solvent/i.test(it.name));
+ function setChg(e, name, v) {
+  const a = Math.max(0, num(v)), it = chg(e, name);
+  if (!a) { if (it) e.items.splice(e.items.indexOf(it), 1); return; }
+  if (it) { it.price = a; it.avail = true; return; }
+  const row = { name, size: '', brand: '', qty: 1, unit: 'Nos', price: a, gst: '', avail: true, matched: null, note: '', manual: true, svc: 1 };
+  const u = chg(e, U); if (name === T && u) e.items.splice(e.items.indexOf(u), 0, row); else e.items.push(row);   // transport first, then unloading
+ }
+ { const _a = autoFill; autoFill = function (e) { const c = (e.items || []).filter(isChg); if (!c.length) return _a.apply(this, arguments); e.items = e.items.filter(it => !isChg(it)); try { return _a.apply(this, arguments); } finally { e.items = [...e.items, ...c]; } }; }
+ { const _n = noteFor; noteFor = function (e) { const t = _n.apply(this, arguments), d = e && enqKind(e) !== 'order' && fmt(e.valid); return d ? ['Rates valid till ' + d, t].filter(Boolean).join('\n') : t; }; }
+ { const _p = lcqPayload; lcqPayload = function (e) { const o = _p.apply(this, arguments); if (e.valid && enqKind(e) !== 'order') o.vt = e.valid; return o; }; }
+
+ const OPEN = new Set();
+ function card() {
+  const e = getEnq(openId), k = document.getElementById('e-kind'), at = k && k.closest('.card'); if (!e || !at || enqKind(e) === 'return') return;
+  const old = document.getElementById('lch'); if (old) old.remove();
+  const t = chg(e, T), u = chg(e, U), any = t || u || e.valid, M = ml(), L = (en, m) => M ? m : en;
+  const d = document.createElement('details'); d.className = 'card'; d.id = 'lch'; d.open = OPEN.has(e.id) || (bulky(e) && !OPEN.has('x' + e.id));
+  d.innerHTML = `<summary style="cursor:pointer;font-weight:800;min-height:32px">🚚 ${L('Transport, unloading, rate validity', 'വണ്ടിക്കൂലി, ഇറക്കുകൂലി, റേറ്റ് കാലാവധി')}${any ? ` <span class="mu" style="font-weight:600">${esc([t && rs(t.price), u && rs(u.price), fmt(e.valid)].filter(Boolean).join(' · '))}</span>` : ''}</summary>
+   <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="lch-t">${L('Transport Rs.', 'വണ്ടിക്കൂലി Rs.')}</label><input id="lch-t" type="number" inputmode="decimal" min="0" value="${esc(t ? t.price : '')}" placeholder="0"></div>
+   <div><label style="margin-top:0" for="lch-u">${L('Unloading Rs.', 'ഇറക്കുകൂലി Rs.')}</label><input id="lch-u" type="number" inputmode="decimal" min="0" value="${esc(u ? u.price : '')}" placeholder="0"></div></div>
+   ${enqKind(e) === 'order' ? '' : `<label for="lch-v">${L('Rates valid till', 'ഈ റേറ്റ് എന്നുവരെ')}</label><input id="lch-v" type="date" value="${esc(e.valid || '')}">`}
+   <div class="mu" style="margin-top:6px">${L('Shown as separate lines on the quotation. A discount on the total covers these lines too.', 'ക്വട്ടേഷനിൽ വേറെ വരികളായി കാണിക്കും. ആകെ തുകയിലെ ഡിസ്കൗണ്ട് ഇവയ്ക്കും ബാധകമാണ്.')}</div>`;
+  d.addEventListener('toggle', () => { if (d.open) { OPEN.add(e.id); OPEN.delete('x' + e.id); } else { OPEN.delete(e.id); OPEN.add('x' + e.id); } });
+  at.after(d);
+  e.items.forEach((it, i) => { if (!isChg(it)) return; const r = document.getElementById('r' + i), c = r && r.closest('.card'); if (c) c.style.display = 'none'; });   // changed in this card, not twice
+ }
+ // plain change events of the page (data-c) do not know these boxes
+ document.addEventListener('change', ev => {
+  const id = ev.target && ev.target.id; if (!/^lch-[tuv]$/.test(id || '')) return; ev.stopPropagation(); const e = getEnq(openId); if (!e) return;
+  OPEN.add(e.id); if (id === 'lch-v') e.valid = ev.target.value; else setChg(e, id === 'lch-t' ? T : U, ev.target.value);
+  save('e', e); const y = $('enq-view').scrollTop; setTimeout(() => { if (openId !== e.id) return; const a = document.activeElement && document.activeElement.id; renderEnq(); renderEnqs(); $('enq-view').scrollTop = y; const f = /^lch-/.test(a || '') && document.getElementById(a); if (f) f.focus({ preventScroll: true }); }, 150);
+ }, true);
+ { const _r = renderEnq; renderEnq = function () { const r = _r.apply(this, arguments); try { card(); } catch (er) { console.warn(er); } return r; }; }
 })();
 }
 

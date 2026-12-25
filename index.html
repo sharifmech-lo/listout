@@ -14598,6 +14598,7 @@ function lcQuoteShow(q) {
  const rows = (q.i || []).map((r, k) => `<tr><td style="padding:5px 4px;border-bottom:1px solid #eee;">${k + 1}. ${esc(r[0])}${r[1] ? ' [' + esc(r[1]) + ']' : ''}${r[2] ? ' <span style="color:#64748b">(' + esc(r[2]) + ')</span>' : ''}<div style="color:#64748b;font-size:12px;">${esc(r[3])} ${esc(r[4])}${r[5] === null ? ' · not in stock' : r[5] === '' ? ' · rate to confirm' : ' × ' + rs(r[5])}</div></td><td style="text-align:right;font-weight:800;padding:5px 4px;border-bottom:1px solid #eee;white-space:nowrap;">${r[5] === null || r[5] === '' ? '—' : rs(r[5] * r[3])}</td></tr>`).join('');
  w.innerHTML = `<div class="bx" style="max-height:88vh;overflow:auto;"><div style="font-size:16px;font-weight:900;">🧾 Quotation from ${esc(q.sh || 'shop')}</div>
   <div style="color:#64748b;font-size:13px;margin:2px 0 8px;">${esc([q.q, q.c, q.dt].filter(Boolean).join(' · '))}${q.sp ? ' · 📞 ' + esc(q.sp) : ''}</div>
+  ${/^\d{4}-\d\d-\d\d$/.test(q.vt || '') ? (o => `<div style="font-size:13px;font-weight:800;border-radius:10px;padding:7px 10px;margin:0 0 8px;${o ? 'background:#fef2f2;color:#991b1b' : 'background:#f0fdf4;color:#166534'}">${o ? 'These rates were valid till' : 'Rates valid till'} ${q.vt.split('-').reverse().join('/')}${o ? ' – ask the shop again' : ''}</div>`)(new Date(q.vt + 'T23:59:59') < new Date()) : ''}
   <table style="width:100%;border-collapse:collapse;font-size:13.5px;">${rows}</table>
   ${q.ds ? `<div style="display:flex;justify-content:space-between;font-size:14px;margin-top:10px;"><span>Total</span><span>${rs(q.sub)}</span></div><div style="display:flex;justify-content:space-between;font-size:14px;"><span>${esc(q.dl || 'Discount')}</span><span>− ${rs(q.ds)}</span></div>` : ''}
   <div style="display:flex;justify-content:space-between;font-size:17px;font-weight:900;margin:${q.ds ? '4px' : '10px'} 0 10px;"><span>Net Total</span><span style="color:#ea580c;">${rs(q.t)}</span></div>
@@ -14615,7 +14616,7 @@ function lxPtsAdd(q) {   // -> how many new lines were added
   const L = JSON.parse(localStorage.getItem('lo_pts') || '{}'), sh = q.cd || String(q.sp || '').replace(/\D/g, '').slice(-10) || q.sh || '', k = sh + '|' + q.q; if (!q.q || !sh) return 0;
   let l, ret;
   if (q.kd === 'pts') { l = Math.max(0, Math.round(Number(q.l) || 0)); ret = !!q.r; }
-  else if (q.kd === 'bill') { if (/estimat|proforma/i.test(q.bt || '') || L[k]) return 0; ret = /return|credit note/i.test(q.bt || ''); l = (q.rows || []).filter(x => !/not in stock/i.test(x.label || '')).length; }
+  else if (q.kd === 'bill') { if (/estimat|proforma/i.test(q.bt || '') || L[k]) return 0; ret = /return|credit note/i.test(q.bt || ''); l = (q.rows || []).filter(x => !/not in stock/i.test(x.label || '') && !/^(transport|unloading) charges/i.test(x.d || '')).length; }
   else return 0;
   const old = L[k] ? L[k].l : 0; if (L[k] && old === l) return 0;
   L[k] = { l, sh: q.sh || (L[k] || {}).sh || '', at: (L[k] || {}).at || Date.now() }; if (ret) L[k].r = 1;
@@ -20717,7 +20718,11 @@ window.LOADS_CFG = {
   if (b.qty && qty && Math.abs(b.qty - qty) > 1e-6) d.push('Qty: ' + qty + ' ' + (r[4] || ''));
   return { st: d.length ? 'diff' : 'ok', r, rate: +rate, qty, amt: (+rate) * qty, d };
  }
+ // transport and unloading are not items of the list: they get rows of their own under the total (25 Dec 2026)
+ const CHG = /^(transport|unloading) charges$/i, vtTxt = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v.split('-').reverse().join('/') : '', vtOld = v => !!vtTxt(v) && new Date(v + 'T23:59:59') < new Date();
+ const chgOf = (q, w) => (q.ch || []).filter(r => new RegExp('^' + w, 'i').test(r[0])).reduce((a, r) => a + (+r[5] || 0) * (+r[3] || 1), 0);
  function build(Q) {
+  Q = Q.map(q => Object.assign({}, q, { i: q.i.filter(r => !CHG.test(r[0] || '')), ch: q.i.filter(r => CHG.test(r[0] || '')), sub: q.sub || q.i.reduce((a, r) => a + ((+r[5] || 0) * (+r[3] || 0)), 0) }));
   const base = baseLines(Q), B = base.lines;
   const cols = Q.map(q => { const p = pair(B, q); const C = B.map((b, k) => cell(b, p.map[k] >= 0 ? q.i[p.map[k]] : null));
    const n = { ok: 0, diff: 0, nostock: 0, confirm: 0, none: 0 }; C.forEach(c => n[c.st]++);
@@ -20731,6 +20736,8 @@ window.LOADS_CFG = {
   const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
   const head = ['#', 'Asked', 'Brand', 'Size', 'Qty', 'Unit', ...R.cols.flatMap(c => [c.q.sh + ' rate', c.q.sh + ' amount', c.q.sh + ' note'])];
   const rows = R.B.map((b, k) => [k + 1, b.name, b.brand, b.size, b.qty, b.unit, ...R.cols.flatMap(c => { const x = c.C[k]; return x.st === 'none' ? ['', '', 'Not quoted'] : x.st === 'nostock' ? ['', '', 'Not in stock'] : x.st === 'confirm' ? ['', '', 'Rate to confirm'] : [x.rate, x.amt, x.st === 'ok' ? 'Match' : x.d.join('; ')]; })]);
+  if (R.cols.some(c => c.q.ch.length)) ['Transport', 'Unloading'].forEach(k => rows.push(['', k + ' (in the total)', '', '', '', '', ...R.cols.flatMap(c => ['', chgOf(c.q, k) || '', ''])]));
+  if (R.cols.some(c => c.q.vt)) rows.push(['', 'Rates valid till', '', '', '', '', ...R.cols.flatMap(c => ['', vtTxt(c.q.vt), ''])]);
   rows.push([], ['', 'Net total', '', '', '', '', ...R.cols.flatMap(c => ['', c.net, c.full ? '100% match' : c.n.ok + '/' + R.B.length + ' match'])]);
   return '\ufeff' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
  }
@@ -20757,15 +20764,18 @@ window.LOADS_CFG = {
    w.querySelector('.bx').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div style="font-size:16px;font-weight:900">⚖️ Compare quotations${PRO}</div><button type="button" class="btn btn-sm btn-outline" data-x="0">Close</button></div>
     <div style="font-size:12.5px;color:#64748b;margin:4px 0 8px">${R.base.from === 'list' ? 'Your list: <b>' + esc(R.base.title) + '</b>' : 'The list was not found on this phone – compared with ' + esc(Q[0].sh || 'the first quotation') + '\'s lines'} · ${nB} lines · ${Q.length} shops</div>
     <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px">${order.map(i => card(R.cols[i])).join('')}</div>
-    <div style="background:#f8fafc;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:12.5px;line-height:1.5">${fullC ? `✅ Lowest with every line as asked: <b>${esc(fullC.q.sh)} – ${rs(fullC.net)}</b><br>` : '⚠️ No quotation matches your list 100% – check the orange lines.<br>'}🟢 Green = lowest rate for that line, as asked. 🟠 Orange = not what you asked. Each line at its lowest rate as asked: <b>${rs(R.mix)}</b> (before discounts).</div>
+    <div style="background:#f8fafc;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:12.5px;line-height:1.5">${fullC ? `✅ Lowest with every line as asked: <b>${esc(fullC.q.sh)} – ${rs(fullC.net)}</b><br>` : '⚠️ No quotation matches your list 100% – check the orange lines.<br>'}🟢 Green = lowest rate for that line, as asked. 🟠 Orange = not what you asked. Each line at its lowest rate as asked: <b>${rs(R.mix)}</b> (before discounts, transport and unloading).</div>
+    ${(() => { const some = R.cols.some(c => c.q.ch.length), no = some ? R.cols.filter(c => !c.q.ch.length).map(c => c.q.sh || 'Shop') : [], old = R.cols.filter(c => vtOld(c.q.vt)).map(c => c.q.sh || 'Shop'); return no.length || old.length ? `<div style="background:#fff7ed;color:#9a3412;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:12.5px;font-weight:700;line-height:1.5">${[no.length ? '⚠️ ' + esc(no.join(', ')) + ': transport and unloading not given – ask before you compare the totals.' : '', old.length ? '⚠️ ' + esc(old.join(', ')) + ': the date for these rates is over – ask for new rates.' : ''].filter(Boolean).join('<br>')}</div>` : ''; })()}
     <button type="button" data-only style="border:1.5px solid ${only ? '#ea580c' : '#cbd5e1'};background:${only ? '#fff7ed' : '#fff'};color:${only ? '#9a3412' : '#334155'};border-radius:99px;padding:6px 12px;font-weight:800;font-size:12.5px;margin:2px 0 8px">${only ? '☑' : '☐'} Show only lines with a difference</button>
     <div style="overflow:auto;max-height:52vh;border:1px solid #e2e8f0;border-radius:12px">
     <table style="border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:${160 + Q.length * 130}px;width:100%">
      <thead><tr><th class="h s">Asked</th>${order.map(i => `<th class="h">${esc(R.cols[i].q.sh || 'Shop')}${R.cols[i].full ? '<div style="color:#15803d;font-size:11px">✅ 100% match</div>' : ''}</th>`).join('')}</tr></thead>
      <tbody>${rowsIdx.map(k => { const b = R.B[k]; return `<tr><td class="c s"><b>${k + 1}. ${esc(b.name)}</b><div style="font-size:11px;color:#64748b">${esc([b.brand, b.size, (b.qty || '') + ' ' + (b.unit || '')].filter(x => String(x).trim()).join(' · '))}</div></td>${order.map(i => td(R.cols[i].C[k], k)).join('')}</tr>`; }).join('') || `<tr><td class="c s" colspan="${Q.length + 1}">Every line is as asked in every quotation.</td></tr>`}
       <tr><td class="c s"><b>Total</b></td>${order.map(i => `<td class="c"><b>${rs(R.cols[i].sub)}</b></td>`).join('')}</tr>
+      ${R.cols.some(c => c.q.ch.length) ? ['Transport', 'Unloading'].map(k => `<tr><td class="c s">${k} <span style="color:#64748b;font-size:11px">(in the total)</span></td>${order.map(i => { const v = chgOf(R.cols[i].q, k); return `<td class="c">${v ? rs(v) : '<span style="color:#9a3412">Not given</span>'}</td>`; }).join('')}</tr>`).join('') : ''}
       <tr><td class="c s">Discount</td>${order.map(i => `<td class="c">${R.cols[i].q.ds ? '− ' + rs(R.cols[i].q.ds) : '–'}</td>`).join('')}</tr>
       <tr><td class="c s"><b>Net total</b></td>${order.map(i => `<td class="c"><b style="color:#ea580c">${rs(R.cols[i].net)}</b></td>`).join('')}</tr>
+      ${R.cols.some(c => vtTxt(c.q.vt)) ? `<tr><td class="c s">Rates valid till</td>${order.map(i => { const v = R.cols[i].q.vt; return `<td class="c" style="${vtOld(v) ? 'color:#b91c1c;font-weight:800' : ''}">${vtTxt(v) ? vtTxt(v) + (vtOld(v) ? ' – over' : '') : '–'}</td>`; }).join('')}</tr>` : ''}
       ${R.cols.some(c => c.extra.length) ? `<tr><td class="c s">Extra lines from the shop</td>${order.map(i => `<td class="c" style="font-size:11px">${R.cols[i].extra.map(r => esc(r[0]) + (r[5] ? ' ' + rs(r[5]) : '')).join('<br>') || '–'}</td>`).join('')}</tr>` : ''}
      </tbody></table></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button type="button" class="btn btn-outline" data-x="csv">⬇ Excel (CSV)</button><button type="button" class="btn btn-outline" data-x="wa">💬 Share summary</button></div>`;
