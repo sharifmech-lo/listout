@@ -8174,6 +8174,75 @@ function lcPlanAlert() {
 }
 { const _rs = renderShop; renderShop = function () { _rs.apply(this, arguments); try { lcPlanCard(); } catch (e) { } }; }
 setTimeout(() => { try { lcPlanCard(); } catch (e) { } lcPlanAlert(); lcDevCount(); }, 2500); setInterval(lcPlanAlert, 30 * 60000);
+/* ===== Devices per plan (owner, 25 Dec 2026): a shop's plan has a set number of devices signed in to its account.
+   shops/{code}/devs/{device id} = { uid, name, dev, first, at }. The limit: lcPro/{code}.dev (set in LO Admin), else Lite 1, Pro 2.
+   A device not used for 30 days gives its place back. A device the owner removes is signed out. If the list cannot be read
+   (no internet, rule not published) nobody is stopped. The shop's ERP is not counted. */
+const LC_DEV_DEF = { lite: 1, pro: 2 }, LC_DEV_FREE = new Set(['V4Q3U4']);
+let LCD = null, lcdAt = 0;
+const lcdT = (en, m) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en; } catch (e) { return m; } };
+function lcdId() { let i = ''; try { i = localStorage.getItem('lc_dev_id') || ''; if (!i) { i = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('lc_dev_id', i); } } catch (e) { } return i; }
+const lcdCanManage = () => !!ACC && (ACC.main || accCan('logins'));
+async function lcdOut() {   // removed by the owner: sign out and take the shop's data off this device
+  try { localStorage.removeItem('lc_dev_reg'); } catch (e) { }
+  try { const { Au, auth } = await authMods(); if (_accUnsub) _accUnsub(); await Au.signOut(auth); } catch (e) { }
+  Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+  location.reload();
+}
+async function lcdCheck(force) {
+  if (!ACC || !ACC.code) return; if (!force && Date.now() - lcdAt < 10 * 60000) return; lcdAt = Date.now();
+  const code = ACC.code, me = lcdId(); if (!me) return;
+  try {
+    const { F, db } = await authMods(), col = F.collection(db, 'shops', code, 'devs');
+    const [p, q] = await Promise.all([F.getDoc(F.doc(db, 'lcPro', code)), F.getDocs(col)]);
+    const pd = p.exists() ? p.data() : null, pro = !!pd && pd.on !== false, free = LC_DEV_FREE.has(code);
+    const max = free ? Infinity : (pd && num(pd.dev) > 0 ? num(pd.dev) : pro ? LC_DEV_DEF.pro : LC_DEV_DEF.lite);
+    const lim = Date.now() - 30 * 864e5, L = q.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => num(x.at) >= lim).sort((a, b) => num(a.first) - num(b.first) || (a.id < b.id ? -1 : 1));
+    const mine = L.findIndex(x => x.id === me), was = localStorage.getItem('lc_dev_reg') === code, known = q.docs.some(d => d.id === me);
+    if (was && !known) { toast(lcdT('This device was removed from the shop account', 'ഈ ഡിവൈസ് ഷോപ്പ് അക്കൗണ്ടിൽ നിന്ന് നീക്കി')); return setTimeout(lcdOut, 1500); }
+    const ok = mine >= 0 ? mine < max : L.length < max;
+    if (ok) {
+      const old = mine >= 0 ? L[mine] : null, now = Date.now();
+      if (!old || now - num(old.at) > 6 * 3600e3 || old.uid !== ACC.uid) { const v = { uid: ACC.uid, name: ACC.name || '', dev: devName(), first: old ? num(old.first) : now, at: now }; await F.setDoc(F.doc(db, 'shops', code, 'devs', me), v); if (old) Object.assign(old, v); else L.push(Object.assign({ id: me }, v)); }
+      localStorage.setItem('lc_dev_reg', code);
+    }
+    LCD = { L, max, ok, pro, me }; lcdBlock(); lcdCard();
+  } catch (e) { }
+}
+function lcdRows() {
+  return LCD.L.map(x => `<div style="display:flex;gap:8px;align-items:center;border-top:1px solid #e2e8f0;padding:8px 0"><div style="flex:1;min-width:0"><b>${esc(x.dev || 'Device')}</b>${x.id === LCD.me ? ' <span style="color:#15803d;font-weight:800">' + lcdT('this device', 'ഈ ഡിവൈസ്') + '</span>' : ''}<div style="color:#64748b;font-size:13px">${esc(x.name || '')} · ${esc(ago(num(x.at)))}</div></div>${lcdCanManage() && x.id !== LCD.me ? `<button type="button" data-lcd="${esc(x.id)}" style="border:1.5px solid #fca5a5;border-radius:10px;background:#fff;color:#b91c1c;font:700 14px system-ui,sans-serif;padding:9px 12px">${lcdT('Remove', 'നീക്കുക')}</button>` : ''}</div>`).join('');
+}
+function lcdBlock() {
+  let w = $('lcd-block'); if (!LCD || LCD.ok) { if (w) w.remove(); return; }
+  if (!w) { w = document.createElement('div'); w.id = 'lcd-block'; w.className = 'notranslate'; w.style.cssText = 'position:fixed;inset:0;z-index:99980;background:#f8fafc;color:#0f172a;overflow:auto;padding:24px 16px;font:15px/1.5 system-ui,-apple-system,sans-serif'; document.body.appendChild(w); }
+  const btn = 'display:block;width:100%;box-sizing:border-box;text-align:center;margin-top:10px;border-radius:12px;font:800 15px system-ui,sans-serif;padding:13px;';
+  w.innerHTML = `<div style="max-width:480px;margin:0 auto"><b style="font-size:20px">📱 ${lcdT('Device limit reached', 'ഡിവൈസ് പരിധി കഴിഞ്ഞു')}</b>
+    <p>${lcdT(`This shop's plan allows ${LCD.max} device${LCD.max > 1 ? 's' : ''}, and they are in use.`, `ഈ ഷോപ്പിന്റെ പ്ലാനിൽ ${LCD.max} ഡിവൈസ് ഉപയോഗിക്കാം. അത് ഇപ്പോൾ ഉപയോഗത്തിലാണ്.`)} ${lcdCanManage() ? lcdT('Remove one below to use this device, or ask for more.', 'ഈ ഡിവൈസ് ഉപയോഗിക്കാൻ താഴെ ഒന്ന് നീക്കുക, അല്ലെങ്കിൽ കൂടുതൽ ഡിവൈസ് ചോദിക്കുക.') : lcdT('Ask the shop owner to remove a device or take a bigger plan.', 'ഒരു ഡിവൈസ് നീക്കാനോ വലിയ പ്ലാൻ എടുക്കാനോ ഓണറോട് പറയുക.')}</p>
+    ${lcdRows()}
+    <button type="button" data-lcd="_more" style="${btn}border:0;background:#16a34a;color:#fff">${lcdT('Ask for more devices on WhatsApp', 'കൂടുതൽ ഡിവൈസിന് WhatsApp-ൽ ചോദിക്കുക')}</button>
+    <button type="button" data-lcd="_again" style="${btn}border:1.5px solid #cbd5e1;background:#fff;color:#0f172a">${lcdT('Check again', 'വീണ്ടും നോക്കുക')}</button>
+    <button type="button" data-lcd="_out" style="${btn}border:1.5px solid #cbd5e1;background:#fff;color:#0f172a">${lcdT('Sign out', 'സൈൻ ഔട്ട്')}</button></div>`;
+}
+function lcdCard() {
+  const tab = $('tab-shop'); if (!tab || !LCD || !ACC) return; let c = $('lcd-card');
+  if (!c) { c = document.createElement('div'); c.className = 'card notranslate'; c.id = 'lcd-card'; const l = $('lc-plan'); if (l) l.after(c); else tab.prepend(c); }
+  c.innerHTML = `<div class="h">📱 ${lcdT('Devices', 'ഡിവൈസുകൾ')}: ${LCD.L.length}${LCD.max === Infinity ? '' : ' / ' + LCD.max}</div>
+    <div class="mu">${LCD.max === Infinity ? lcdT('No device limit for this shop.', 'ഈ ഷോപ്പിന് ഡിവൈസ് പരിധിയില്ല.') : lcdT(`${LCD.pro ? 'Pro' : 'Lite'}: ${LCD.max} device${LCD.max > 1 ? 's' : ''} in your plan. A device not used for 30 days is not counted.`, `${LCD.pro ? 'Pro' : 'Lite'}: നിങ്ങളുടെ പ്ലാനിൽ ${LCD.max} ഡിവൈസ്. 30 ദിവസം ഉപയോഗിക്കാത്തത് എണ്ണില്ല.`)}</div>${lcdRows()}`;
+}
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest && ev.target.closest('[data-lcd]'); if (!b) return; const i = b.dataset.lcd;
+  if (i === '_again') return lcdCheck(true);
+  if (i === '_out') return lcdOut();
+  if (i === '_more') return void window.open('https://wa.me/917012282360?text=' + encodeURIComponent(`I want more devices in LO Connect\n\n*Shop:* ${shop.name || ''} (code ${ACC ? ACC.code : ''})\n*Now:* ${LCD ? LCD.max : ''} device(s)`), '_blank', 'noopener');
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = lcdT('Tap again to remove', 'നീക്കാൻ വീണ്ടും തൊടുക'); return; }
+  b.disabled = true;
+  try { const { F, db } = await authMods(); await F.deleteDoc(F.doc(db, 'shops', ACC.code, 'devs', i)); toast(lcdT('Device removed', 'ഡിവൈസ് നീക്കി')); } catch (e) { toast(lcdT('Could not remove the device', 'ഡിവൈസ് നീക്കാൻ കഴിഞ്ഞില്ല')); }
+  lcdCheck(true);
+});
+{ const _as = accStart; accStart = async function () { const r = await _as.apply(this, arguments); if (r) lcdCheck(true); return r; }; }
+{ const _rs = renderShop; renderShop = function () { _rs.apply(this, arguments); try { lcdCard(); } catch (e) { } }; }
+setTimeout(() => lcdCheck(), 4000); setInterval(() => { if (document.visibilityState === 'visible') lcdCheck(); }, 11 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) lcdCheck(); });
 // ===== 16 Dec 2026 (owner): interaction with each electrician / plumber – 6-month chart, change, and what to do about it =====
 const LCI = { f: '' };
 function lciMonths() { const out = [], d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); for (let i = 5; i >= 0; i--) { const a = new Date(d.getFullYear(), d.getMonth() - i, 1), b = new Date(d.getFullYear(), d.getMonth() - i + 1, 1); out.push({ a: +a, b: +b, l: a.toLocaleDateString('en-IN', { month: 'short' }) }); } return out; }
@@ -9460,7 +9529,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
   const INP = 'width:100%;box-sizing:border-box;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px;font:15px system-ui,sans-serif;background:#fff;color:#0f172a';
   const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const ROLES = [['Owner', 'ഓണർ'], ['Partner', 'പാർട്ണർ'], ['Manager', 'മാനേജർ'], ['Staff', 'സ്റ്റാഫ്']];
-  const PLANS = [['Pro Start', '₹7,500 once – ₹5,000 setup (up to 5,000 items) + ₹2,500 credit (12,500 lines), then ₹999 for 5,000. First 100 shops: setup ₹2,999, so ₹5,499', '₹7,500 ഒരിക്കൽ – ₹5,000 സെറ്റപ്പ് (5,000 ഐറ്റം വരെ) + ₹2,500 ക്രെഡിറ്റ് (12,500 ലൈൻ), പിന്നെ ₹999-ന് 5,000. ആദ്യ 100 ഷോപ്പിന് സെറ്റപ്പ് ₹2,999, ആകെ ₹5,499'],
+  const PLANS = [['Pro Start', '₹7,500 once – ₹5,000 setup (up to 5,000 items) + ₹2,500 credit (12,500 lines), 2 devices, then ₹999 for 5,000. First 100 shops: setup ₹2,999, so ₹5,499', '₹7,500 ഒരിക്കൽ – ₹5,000 സെറ്റപ്പ് (5,000 ഐറ്റം വരെ) + ₹2,500 ക്രെഡിറ്റ് (12,500 ലൈൻ), 2 ഡിവൈസ്, പിന്നെ ₹999-ന് 5,000. ആദ്യ 100 ഷോപ്പിന് സെറ്റപ്പ് ₹2,999, ആകെ ₹5,499'],
     ['Pro Business', '₹2,999 a month – 20,000 lines, 2 devices', '₹2,999 മാസം – 20,000 ലൈൻ, 2 ഡിവൈസ്'], ['Pro Plus', '₹5,999 a month – 50,000 lines, 3 devices, Tally helper, AI reading', '₹5,999 മാസം – 50,000 ലൈൻ, 3 ഡിവൈസ്, Tally, AI വായന'],
     ['Pro Max', '₹9,999 a month – 1,00,000 lines, 5 devices, ERP sync, branches', '₹9,999 മാസം – 1,00,000 ലൈൻ, 5 ഡിവൈസ്, ERP, ബ്രാഞ്ചുകൾ'], ['Pro Ultra', '₹14,999 a month – unlimited lines, 8 devices, ERP Plus included', '₹14,999 മാസം – അൺലിമിറ്റഡ് ലൈൻ, 8 ഡിവൈസ്, ERP Plus ഉൾപ്പെടെ'],
     ['Not sure', 'Please call me and suggest a plan', 'വിളിച്ച് പ്ലാൻ പറഞ്ഞുതരിക']];
@@ -9486,7 +9555,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     w.innerHTML = `<div style="background:#fff;color:#0f172a;width:100%;max-width:520px;max-height:92vh;overflow:auto;box-sizing:border-box;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 16px)">
       ${PRO ? `<b style="font-size:18px">⭐ LO Connect Pro</b><div style="margin-top:8px;color:#334155">${T('This shop has LO Connect Pro – every feature is on.', 'ഈ ഷോപ്പിന് LO Connect Pro ഉണ്ട് – എല്ലാ ഫീച്ചറുകളും ഓൺ ആണ്.')}</div>` :
       `<b style="font-size:18px">LO Connect Lite (LT)</b>
-      <div style="margin-top:8px;line-height:1.5;color:#334155">${T('Lite: receive lists, answer them with a quotation, and load your price list from Excel.', 'Lite: ലിസ്റ്റ് സ്വീകരിക്കാം, ക്വട്ടേഷനായി മറുപടി അയക്കാം, Excel-ൽ നിന്ന് വിലവിവരം ചേർക്കാം.')}</div>
+      <div style="margin-top:8px;line-height:1.5;color:#334155">${T('Lite: receive lists, answer them with a quotation, and load your price list from Excel. 1 device.', 'Lite: ലിസ്റ്റ് സ്വീകരിക്കാം, ക്വട്ടേഷനായി മറുപടി അയക്കാം, Excel-ൽ നിന്ന് വിലവിവരം ചേർക്കാം. 1 ഡിവൈസ്.')}</div>
       <div style="margin-top:12px;font-weight:800">⭐ ${T('With LO Connect Pro you also get:', 'LO Connect Pro-ൽ ഇവയും കിട്ടും:')}</div>
       <ul style="margin:6px 0 0;padding-left:20px;line-height:1.6;color:#334155">${pro.map(x => '<li>' + x + '</li>').join('')}</ul>
       <div style="margin-top:14px;font-weight:800">${T('Your details', 'നിങ്ങളുടെ വിവരങ്ങൾ')}</div>

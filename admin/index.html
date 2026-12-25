@@ -238,7 +238,7 @@ async function load() {
   // 🎟 line credits (21 Dec 2026): lcUse = one doc per list charged (auto lines n, hand lines free), lcCredit = lines received per shop
   D.useErr = '';   // 24 Dec 2026: a read that fails is shown (it was hidden, so an empty tab looked like "no lists yet")
   try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(e => { D.useErr = String(e && (e.code || e.message) || e); return []; }), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
-  try { const lp = await all('lcPro'); D.pro = new Set(lp.filter(x => x.on !== false).map(x => x.id)); D.max = new Set(lp.filter(x => x.on !== false && x.tier === 'max').map(x => x.id)); } catch (e) { D.pro = D.pro || new Set(); D.max = D.max || new Set(); }
+  try { const lp = await all('lcPro'); D.lcp = Object.fromEntries(lp.map(x => [x.id, x])); D.pro = new Set(lp.filter(x => x.on !== false).map(x => x.id)); D.max = new Set(lp.filter(x => x.on !== false && x.tier === 'max').map(x => x.id)); } catch (e) { D.pro = D.pro || new Set(); D.max = D.max || new Set(); }
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
   // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
   try { const [st, pub, ld, gr] = await Promise.all([all('promanStats'), all('promanPublic').catch(() => []), all('promanLeads').catch(() => []), all('promanGrants').catch(() => [])]); D.pm = st.sort((x, y) => (y.last || 0) - (x.last || 0)); D.pmPub = pub; D.pmLeads = ld; D.pmGr = gr; } catch (e) { D.pm = D.pm || []; D.pmPub = D.pmPub || []; D.pmLeads = D.pmLeads || []; }
@@ -702,10 +702,19 @@ const A = {
     closeTop(); const s = D.shops.find(x => x.id === id), m = D.mem[id] || [], se = D.seen[id] || [];
     const md = sheet(s.name || id, `<div class="mu"><span class="code">${esc(id)}</span> · ${esc([s.place, s.phone].filter(Boolean).join(' · '))} · made ${esc(when(s.at))}${s.inv ? ' · access code <span class="code">' + esc(fmtCode(s.inv.id)) + '</span>' : ''}</div>
       <h3 style="margin:14px 0 6px">Logins</h3><div class="tw"><table><thead><tr><th>Name</th><th>User ID</th><th>Role</th><th>Last used</th></tr></thead><tbody>${m.map(x => { const z = se.find(y => y.id === x.id); return `<tr><td>${esc(x.name)}${x.active === false ? ' <span class="tag r">off</span>' : ''}</td><td>${esc(String(x.login || '').replace(/@.*lo-connect\.app$/, ''))}</td><td>${esc(x.id === s.owner ? 'Owner' : x.role || '')}</td><td>${z ? esc(ago(z.at)) + '<div class="mu">' + esc(String(z.dev || '').slice(0, 40)) + '</div>' : '<span class="mu">not yet</span>'}</td></tr>`; }).join('') || '<tr><td colspan="4" class="mu">No logins (used on one device without an account)</td></tr>'}</tbody></table></div>
+      ${TAB === 'shops' ? `<h3 style="margin:14px 0 6px">Devices</h3><div id="dv-list" class="mu">Loading…</div>
+      <label for="dv-n">Devices allowed (empty = the plan's own: Lite 1, Pro 2)</label><div class="row" style="gap:6px;flex-wrap:wrap"><input id="dv-n" type="number" inputmode="numeric" min="1" max="50" style="flex:1;min-width:90px" value="${esc((((D.lcp || {})[id]) || {}).dev || '')}">${[['Business', 2], ['Plus', 3], ['Max', 5], ['Ultra', 8]].map(x => `<button class="btn bo bs" type="button" data-a="devPick" data-i="${x[1]}">${x[0]} ${x[1]}</button>`).join('')}<button class="btn bp bs" data-a="devSave" data-i="${esc(id)}">Save devices</button></div>` : ''}
       <h3 style="margin:14px 0 6px">Your name and note</h3>${noteForm('s_' + id, s.name)}
       <label for="n-type">Kind</label><select id="n-type"><option value="">${s.kind === 'vendor' ? 'ListOut Vendors' : 'Automatic'}</option><option value="vendor"${(D.adm['s_' + id] || {}).type === 'vendor' ? ' selected' : ''}>ListOut Vendors</option><option value="shop"${(D.adm['s_' + id] || {}).type === 'shop' ? ' selected' : ''}>LO Connect shop</option></select>
       <button class="btn bp" style="width:100%;margin-top:12px" data-a="bizSave" data-i="${esc(id)}">Save</button>`);
+    if (TAB === 'shops') F.getDocs(F.collection(db, 'shops', id, 'devs')).then(q => { const e = md.querySelector('#dv-list'); if (!e) return; const L = q.docs.map(d => d.data()).sort((a, b) => b.at - a.at);
+      e.innerHTML = L.length ? L.map(x => `<div>${esc(x.dev)} · ${esc(x.name)} · ${esc(ago(x.at))}</div>`).join('') : 'No device counted yet'; }).catch(e => { const x = md.querySelector('#dv-list'); if (x) x.textContent = 'Could not read the devices: ' + (e.code || e.message) + ' – publish the devs rule'; });
   },
+  devPick(n) { const m = [...document.querySelectorAll('.modal')].pop(); m.querySelector('#dv-n').value = n; },
+  // devices a shop may use (25 Dec 2026): lcPro/{code}.dev; a Lite shop with its own number is kept as { on: false, dev }
+  async devSave(id) { const m = [...document.querySelectorAll('.modal')].pop(), n = Math.floor(Number(m.querySelector('#dv-n').value) || 0), pro = (D.pro || new Set()).has(id);
+    if (n < 0 || n > 50) return toast('Give a number from 1 to 50');
+    try { await F.setDoc(F.doc(db, 'lcPro', id), pro ? { dev: n } : { on: false, dev: n }, { merge: true }); D.lcp = D.lcp || {}; D.lcp[id] = Object.assign({}, D.lcp[id], { dev: n }); toast(n ? n + ' devices allowed' : "Back to the plan's own number"); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
   async bizSave(id) { const m = [...document.querySelectorAll('.modal')].pop(); await saveNote(m, 's_' + id, { type: val(m, 'n-type') }); const s = D.shops.find(x => x.id === id), t = val(m, 'n-type'); if (t) s.vendor = t === 'vendor'; closeTop(); draw(); toast('Saved'); },
   userOpen(id) { const u = D.users.find(x => x.id === id); sheet(u.name || 'User', `<div class="mu">${esc([u.app, u.trade, u.phone || u.login, u.place].filter(Boolean).join(' · '))}${u.biz ? ' · ' + esc(u.biz) + ' <span class="code">' + esc(u.code) + '</span>' : ''}<br>First ${esc(when(u.first))} · last ${esc(when(u.last))}</div>${noteForm('u_' + id, u.name)}<button class="btn bp" style="width:100%;margin-top:12px" data-a="userSave" data-i="${esc(id)}">Save</button>`); },
   async userSave(id) { const m = [...document.querySelectorAll('.modal')].pop(); await saveNote(m, 'u_' + id); closeTop(); draw(); toast('Saved'); }
@@ -790,7 +799,7 @@ Object.assign(A, {
     const app = TAB === 'vendors' ? 'ListOut Vendors' : 'LO Connect', label = { lite: 'Lite', pro: 'Pro', max: 'Pro Max' }[want];
     if (!confirm((want === 'lite' ? 'Move ' + n + ' back to ' + app + ' Lite?' : 'Make ' + n + ' ' + app + ' ' + label + '?'))) return;
     try { if (want !== 'lite') await F.setDoc(F.doc(db, 'lcPro', code), want === 'max' ? { on: true, tier: 'max', since: Date.now(), by: 'admin' } : { on: true, since: Date.now(), by: 'admin' }); else await F.deleteDoc(F.doc(db, 'lcPro', code));
-      D.max = D.max || new Set(); if (want === 'lite') { D.pro.delete(code); D.max.delete(code); } else { D.pro.add(code); if (want === 'max') D.max.add(code); else D.max.delete(code); }
+      D.max = D.max || new Set(); if (want === 'lite') { D.pro.delete(code); D.max.delete(code); } else { D.pro.add(code); if (D.lcp) delete D.lcp[code]; if (want === 'max') D.max.add(code); else D.max.delete(code); }
       draw(); toast((want === 'lite' ? '' : '⭐ ') + n + ' is ' + app + ' ' + label); }
     catch (e) { toast('Not saved: ' + (e.code || e.message) + ' – publish the lcPro rule'); } },
   // 🎟 add line credit when a payment / receipt comes in (21 Dec 2026). Only the admin (later our payment server) writes lcCredit.
