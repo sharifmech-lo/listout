@@ -8245,7 +8245,8 @@ setTimeout(() => { try { lcPlanCard(); } catch (e) { } lcPlanAlert(); lcDevCount
    shops/{code}/devs/{device id} = { uid, name, dev, first, at }. The limit: lcPro/{code}.dev (set in LO Admin), else Lite 1, Pro 2.
    A device not used for 30 days gives its place back. A device the owner removes is signed out. If the list cannot be read
    (no internet, rule not published) nobody is stopped. The shop's ERP is not counted. */
-const LC_DEV_DEF = { lite: 1, pro: 2 }, LC_DEV_FREE = new Set(['V4Q3U4']);
+// Until the trial ends (31 Jan 2027) devices are counted and shown, nobody is stopped: the app promises that nothing changes in the trial.
+const LC_DEV_DEF = { lite: 1, pro: 2 }, LC_DEV_FREE = new Set(['V4Q3U4']), LC_DEV_FROM = Date.parse('2027-02-01T00:00:00+05:30');
 let LCD = null, lcdAt = 0;
 const lcdT = (en, m) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en; } catch (e) { return m; } };
 function lcdId() { let i = ''; try { i = localStorage.getItem('lc_dev_id') || ''; if (!i) { i = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('lc_dev_id', i); } } catch (e) { } return i; }
@@ -8267,7 +8268,7 @@ async function lcdCheck(force) {
     const lim = Date.now() - 30 * 864e5, L = q.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => num(x.at) >= lim).sort((a, b) => num(a.first) - num(b.first) || (a.id < b.id ? -1 : 1));
     const mine = L.findIndex(x => x.id === me), was = localStorage.getItem('lc_dev_reg') === code, known = q.docs.some(d => d.id === me);
     if (was && !known) { toast(lcdT('This device was removed from the shop account', 'ഈ ഡിവൈസ് ഷോപ്പ് അക്കൗണ്ടിൽ നിന്ന് നീക്കി')); return setTimeout(lcdOut, 1500); }
-    const ok = mine >= 0 ? mine < max : L.length < max;
+    const fits = mine >= 0 ? mine < max : L.length < max, ok = fits || Date.now() < LC_DEV_FROM;
     if (ok) {
       const old = mine >= 0 ? L[mine] : null, now = Date.now();
       if (!old || now - num(old.at) > 6 * 3600e3 || old.uid !== ACC.uid) { const v = { uid: ACC.uid, name: ACC.name || '', dev: devName(), first: old ? num(old.first) : now, at: now }; await F.setDoc(F.doc(db, 'shops', code, 'devs', me), v); if (old) Object.assign(old, v); else L.push(Object.assign({ id: me }, v)); }
@@ -8294,7 +8295,7 @@ function lcdCard() {
   const tab = $('tab-shop'); if (!tab || !LCD || !ACC) return; let c = $('lcd-card');
   if (!c) { c = document.createElement('div'); c.className = 'card notranslate'; c.id = 'lcd-card'; const l = $('lc-plan'); if (l) l.after(c); else tab.prepend(c); }
   c.innerHTML = `<div class="h">📱 ${lcdT('Devices', 'ഡിവൈസുകൾ')}: ${LCD.L.length}${LCD.max === Infinity ? '' : ' / ' + LCD.max}</div>
-    <div class="mu">${LCD.max === Infinity ? lcdT('No device limit for this shop.', 'ഈ ഷോപ്പിന് ഡിവൈസ് പരിധിയില്ല.') : lcdT(`${LCD.pro ? 'Pro' : 'Lite'}: ${LCD.max} device${LCD.max > 1 ? 's' : ''} in your plan. A device not used for 30 days is not counted.`, `${LCD.pro ? 'Pro' : 'Lite'}: നിങ്ങളുടെ പ്ലാനിൽ ${LCD.max} ഡിവൈസ്. 30 ദിവസം ഉപയോഗിക്കാത്തത് എണ്ണില്ല.`)}</div>${lcdRows()}`;
+    <div class="mu">${LCD.max === Infinity ? lcdT('No device limit for this shop.', 'ഈ ഷോപ്പിന് ഡിവൈസ് പരിധിയില്ല.') : lcdT(`${LCD.pro ? 'Pro' : 'Lite'}: ${LCD.max} device${LCD.max > 1 ? 's' : ''} in your plan. A device not used for 30 days is not counted.`, `${LCD.pro ? 'Pro' : 'Lite'}: നിങ്ങളുടെ പ്ലാനിൽ ${LCD.max} ഡിവൈസ്. 30 ദിവസം ഉപയോഗിക്കാത്തത് എണ്ണില്ല.`)}${LCD.L.length > LCD.max && Date.now() < LC_DEV_FROM ? '<br><b style="color:#b45309">' + lcdT('More devices than your plan. From 1 February 2027 only ' + LCD.max + ' can be used.', 'പ്ലാനിലുള്ളതിലും കൂടുതൽ ഡിവൈസ് ഉണ്ട്. 2027 ഫെബ്രുവരി 1 മുതൽ ' + LCD.max + ' എണ്ണം മാത്രം ഉപയോഗിക്കാം.') + '</b>' : ''}</div>${lcdRows()}`;
 }
 document.addEventListener('click', async ev => {
   const b = ev.target.closest && ev.target.closest('[data-lcd]'); if (!b) return; const i = b.dataset.lcd;
@@ -8310,6 +8311,32 @@ document.addEventListener('click', async ev => {
 { const _rs = renderShop; renderShop = function () { _rs.apply(this, arguments); try { lcdCard(); } catch (e) { } }; }
 setTimeout(() => lcdCheck(), 4000); setInterval(() => { if (document.visibilityState === 'visible') lcdCheck(); }, 11 * 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) lcdCheck(); });
+/* 📈 The month's business through ListOut, for LO Admin (owner, 25 Dec 2026): counts and totals only, no customer, item or rate, and
+   nothing of the shop's other sales. lcBiz/{code}_{yyyy-mm}. A shop with the LO Connect ERP sends it from the ERP instead. */
+function lcBizMonth(m) {
+  const tOf = v => typeof v === 'number' ? v : v ? Date.parse(v) || 0 : 0, inM = t => t && new Date(t + 330 * 60000).toISOString().slice(0, 7) === m;
+  const Z = () => ({ n: 0, l: 0, amt: 0 }), r = { m, lists: { n: 0, l: 0 }, retl: { n: 0, l: 0 }, quote: Z(), order: Z(), bill: Z(), ret: Z() }, staff = {}, el = {};
+  const add = (o, l, a) => { o.n++; o.l += l; if (a != null) o.amt = Math.round((o.amt + a) * 100) / 100; };
+  S.e.forEach(e => { if (!(e.lxBy || e.src === 'listout' || e.from)) return;
+    const ret = enqKind(e) === 'return', it = e.items || [], n = it.length, l = it.filter(x => x.avail).length; let c = { sub: 0, disc: 0 }; try { c = calc(e); } catch (x) { } const amt = c.sub - c.disc;
+    const by = (/Entered at the shop by ([^·|]+)/.exec(e.listNote || '') || [])[1], bills = (e.bills || []).filter(b => !/estimat|proforma/i.test(b.k + ' ' + ((b.doc && b.doc.bt) || '')));
+    if (inM(tOf(e.received) || tOf(e.created))) add(ret ? r.retl : r.lists, n);
+    if (!ret && inM(tOf(e.quotedAt))) add(r.quote, l, amt);
+    if (!ret && (e.status === 'confirmed' || enqKind(e) === 'order') && e.status !== 'lost' && inM(tOf(e.orderAt) || tOf(e.convAt) || tOf(e.received))) add(r.order, l, amt);
+    const b1 = bills.filter(b => ret === /return/i.test(b.k + ' ' + ((b.doc && b.doc.bt) || ''))).map(b => tOf(b.at)).sort((a, b) => a - b)[0]; if (!inM(b1)) return;
+    add(ret ? r.ret : r.bill, l, amt);
+    if (by) { const k = by.trim().slice(0, 60), x = staff[k] = staff[k] || { n: k, l: 0, r: 0 }; x[ret ? 'r' : 'l'] += l; }
+    else if (!ret) { const p = ph10(e.fromPhone || ''); if (p) { const x = el[p] = el[p] || { p, n: String(e.from || '').slice(0, 60), l: 0 }; x.l += l; } }
+  });
+  r.staff = Object.values(staff).slice(0, 100); r.el = Object.values(el).sort((a, b) => b.l - a.l).slice(0, 500); return r;
+}
+async function lcBizSend() {
+  if (!ACC || !ACC.code || !accCan('sales') || window.LC_ERP_LINKED || document.hidden) return;
+  try { const { F, db } = await authMods(), code = ACC.code, now = new Date(Date.now() + 330 * 60000), m = now.toISOString().slice(0, 7), p = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+    for (const x of [m, p]) { const d = lcBizMonth(x), j = JSON.stringify(d), k = 'lc_biz_' + code + '_' + x; if (localStorage.getItem(k) === j || (!d.lists.n && !d.bill.n && !d.retl.n)) continue;
+      await F.setDoc(F.doc(db, 'lcBiz', code + '_' + x), Object.assign({ code, src: 'app', by: ACC.uid, at: Date.now() }, d)); localStorage.setItem(k, j); } } catch (e) { }
+}
+setTimeout(lcBizSend, 45000); setInterval(lcBizSend, 30 * 60000);
 // ===== 16 Dec 2026 (owner): interaction with each electrician / plumber – 6-month chart, change, and what to do about it =====
 const LCI = { f: '' };
 function lciMonths() { const out = [], d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); for (let i = 5; i >= 0; i--) { const a = new Date(d.getFullYear(), d.getMonth() - i, 1), b = new Date(d.getFullYear(), d.getMonth() - i + 1, 1); out.push({ a: +a, b: +b, l: a.toLocaleDateString('en-IN', { month: 'short' }) }); } return out; }
