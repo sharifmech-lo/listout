@@ -2441,27 +2441,32 @@ function shortFromHash() {
   history.replaceState(null, '', location.pathname + location.search);
   // a list QR scanned by someone without an LO Connect shop on this phone (17 Dec 2026): say what it is and how to get LO Connect
   let signed = false; try { signed = !!(ACC || (ld('lo_acc', null) || {}).code); } catch (e) { signed = !!(ld('lo_acc', null) || {}).code; }
-  if (!signed && !(shop && shop.name)) { try { sessionStorage.setItem('lc_pending_e', m[1]); } catch (e) { } return lcNoShopCard(m[1]); }
+  if (!signed && !(shop && shop.name)) { return lcNoShopCard(m[1]); }
   lcOpenCode(m[1]);
 }
 const LC_SUPPORT = '7012282360';
-function lcNoShopCard(id) {
-  const o = document.createElement('div'); o.id = 'lc-noshop';
+function lcNoShopCard(id) {   // 26 Dec 2026 (owner, 3:54 am): the shop can open the list, make its free account and install from here
+  const TT = (en, ml) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? ml : en; } catch (e) { return en; } };
+  const o = document.createElement('div'); o.id = 'lc-noshop'; o.className = 'notranslate';
   o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,20,48,.65);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Inter,system-ui,sans-serif';
-  const code = String(id).slice(0, 4) + '-' + String(id).slice(4), wa = encodeURIComponent('Hello, I want LO Connect for my shop (list code ' + code + ').');
+  const code = String(id).slice(0, 4) + '-' + String(id).slice(4), bt = 'width:100%;margin-top:9px;border-radius:12px;padding:13px;font-weight:800;font-size:16px;line-height:1.35;';
+  try { localStorage.setItem('lc_pending_e', JSON.stringify({ id, at: Date.now() })); } catch (e) { }
+  if (window.lcRefFromList) lcRefFromList(id);
   o.innerHTML = `<div style="width:100%;max-width:440px;background:#fff;border-radius:20px;padding:22px 18px;color:#13204a">
-    <div style="font-size:34px">📋</div><b style="font-size:20px">This is a ListOut material list</b>
-    <div style="margin-top:6px;color:#5a6788;font-size:15px">List code <b>${code}</b>. Shops open lists like this in <b>LO Connect</b> – every item, ready for a quotation.</div>
-    <div id="lc-ns-b"><button type="button" id="lc-ns-dl" style="width:100%;margin-top:16px;background:#f5c84b;color:#13204a;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:16px">⬇ Download LO Connect</button>
-    <button type="button" id="lc-ns-in" style="width:100%;margin-top:8px;background:#fff;color:#13204a;border:1.5px solid #c9d1e3;border-radius:12px;padding:12px;font-weight:700;font-size:15px">I have LO Connect – sign in</button></div></div>`;
+    <div style="font-size:34px">📋</div><b style="font-size:20px">${TT('This is a ListOut material list', 'ഇത് ListOut മെറ്റീരിയൽ ലിസ്റ്റ് ആണ്')}</b>
+    <div style="margin-top:6px;color:#5a6788;font-size:15px;line-height:1.5">${TT('List code', 'ലിസ്റ്റ് കോഡ്')} <b>${code}</b>. ${TT('Open it here with every item, ready for a quotation.', 'എല്ലാ ഐറ്റവും സഹിതം ഇവിടെ തുറന്ന് ക്വട്ടേഷൻ കൊടുക്കാം.')}</div>
+    <button type="button" data-n="new" style="${bt}margin-top:16px;background:#f5c84b;color:#13204a;border:0">🏪 ${TT('Make my free shop account and open the list', 'ഫ്രീ ഷോപ്പ് അക്കൗണ്ട് ഉണ്ടാക്കി ലിസ്റ്റ് തുറക്കുക')}</button>
+    <button type="button" data-n="in" style="${bt}background:#fff;color:#13204a;border:1.5px solid #c9d1e3">${TT('I have LO Connect: sign in', 'LO Connect ഉണ്ട്: സൈൻ ഇൻ')}</button>
+    <button type="button" data-n="see" style="${bt}background:#fff;color:#13204a;border:1.5px solid #c9d1e3">👁 ${TT('Only see the list now', 'ഇപ്പോൾ ലിസ്റ്റ് മാത്രം കാണുക')}</button>
+    <button type="button" data-n="inst" style="${bt}background:#fff;color:#13204a;border:1.5px solid #c9d1e3">📲 ${TT('Install LO Connect on this phone', 'LO Connect ഈ ഫോണിൽ ഇൻസ്റ്റാൾ ചെയ്യുക')}</button>
+    <a href="../?e=${encodeURIComponent(id)}" style="display:block;text-align:center;margin-top:12px;color:#5a6788;font-size:14.5px;padding:8px">${TT('I am an electrician / plumber: open in ListOut', 'ഞാൻ ഇലക്ട്രീഷ്യൻ / പ്ലംബർ: ListOut-ൽ തുറക്കുക')}</a></div>`;
   document.body.appendChild(o);
-  o.querySelector('#lc-ns-dl').onclick = () => { o.querySelector('#lc-ns-b').innerHTML = `<div style="margin-top:16px;padding:12px;border-radius:12px;background:#fff7e6;border:1.5px solid #f5c84b;font-size:15px"><b>LO Connect is not available for download right now.</b><br>Please contact <b>${LC_SUPPORT}</b>.</div>
-      <div style="display:flex;gap:8px;margin-top:10px"><a href="tel:+91${LC_SUPPORT}" style="flex:1;text-align:center;background:#13204a;color:#fff;border-radius:12px;padding:12px;font-weight:800;text-decoration:none">📞 Call</a><a href="https://wa.me/91${LC_SUPPORT}?text=${wa}" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#16a34a;color:#fff;border-radius:12px;padding:12px;font-weight:800;text-decoration:none">WhatsApp</a></div>
-      <button type="button" onclick="this.closest('#lc-noshop').remove()" style="width:100%;margin-top:8px;background:#fff;border:0;color:#5a6788;padding:8px">Close</button>`; };
-  o.querySelector('#lc-ns-in').onclick = () => o.remove();
+  o.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; const n = b.dataset.n;
+    if (n === 'inst') { const g = document.querySelector('.lo-inst .go'); if (g) g.click(); else toast(TT('Browser menu (⋮) → Install app / Add to Home screen', 'ബ്രൗസറിലെ ⋮ മെനു → Install app / Add to Home screen')); return; }
+    o.remove(); if (n === 'new') A.accCreate(); else if (n === 'in') A.accSignIn(); else { svl('lo_gate_skip', 1); gateHide(); lcOpenCode(id); } });
 }
 // after signing in, the list that was scanned opens
-setInterval(() => { try { const p = sessionStorage.getItem('lc_pending_e'); if (p && typeof ACC !== 'undefined' && ACC && ACC.code) { sessionStorage.removeItem('lc_pending_e'); lcOpenCode(p); } } catch (e) { } }, 3000);
+setInterval(() => { try { const p = ld('lc_pending_e', null); if (!p) return; if (Date.now() - p.at > 7 * 864e5) { localStorage.removeItem('lc_pending_e'); return; } if (ACC && ACC.code) { localStorage.removeItem('lc_pending_e'); lcOpenCode(p.id); } } catch (e) { } }, 3000);   // kept 7 days, so it also opens after the app is installed
 // 🔳 list code / QR (17 Dec 2026): type the code from a ListOut list, or scan its QR with the camera (or a photo of it)
 (function () {
   let JQ = null; const loadJQ = () => JQ || (JQ = new Promise((res, rej) => { if (window.jsQR) return res(); const s = document.createElement('script'); s.src = '../lib/jsQR.js'; s.onload = res; s.onerror = () => { JQ = null; rej(); }; document.head.appendChild(s); }));
@@ -5210,6 +5215,18 @@ A.skExport = async () => {
       CR.at = 0; credit();
     } catch (er) { }
   }
+  // the order (owner, 26 Dec 2026, 4:20 and 4:25 am): a quoted line = 1 credit (20 paise); when it is billed only half a credit more, so a
+  // sold line costs 30 paise in all. A sale without a quotation is charged the quotation part here too: 1.5 a line. Never more lines
+  // than were charged in the quotation part (our misses and lines matched by hand stay free). Estimates and returns are not a sale.
+  window.lcSoldCharge = async function (e, b) {
+    if (!e || !b || b.chs || !(e.lxBy || e.src === 'listout' || e.from) || /estimat|proforma|return|credit note/i.test((b.k || '') + ' ' + ((b.doc || {}).bt || ''))) return;
+    if (!e.chg) await chargeOnce(e);
+    const l = ((b.doc || {}).rows || []).filter(x => !/not in stock/i.test(x.label || '') && !/^(transport|unloading) charges/i.test(x.d || '')).length, left = Math.max(0, num((e.chg || {}).n) - num(e.sold)), q = Math.min(l, left), n = Math.round(q / 2);
+    b.chs = n || -1; e.sold = num(e.sold) + q; save('e', e); if (!n) return;
+    try { const code = (ACC && ACC.code) || ''; if (!code || !LCFB) return; const { F, db } = LCFB;
+      const id = (code + '_' + String(e.qid || e.id || e.quoteNo)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 56) + '_sold' + String(b.no || '').replace(/[^A-Za-z0-9]/g, '').slice(-14);
+      await F.setDoc(F.doc(db, 'lcUse', id), { code, n, a: 0, free: 0, miss: 0, list: String(e.quoteNo || ''), by: LCFB.uid, m: new Date().toISOString().slice(0, 7), at: F.serverTimestamp() }); CR.at = 0; credit(); } catch (er) { }
+  };
   const _mq = markQuoted;
   markQuoted = function (e) { const first = e && !e.chg; const r = _mq.apply(this, arguments); if (first) chargeOnce(e); return r; };
   // the shop's credit: received (written by the admin / our server) − lines charged, and this month's free Lite lines
@@ -5235,7 +5252,7 @@ A.skExport = async () => {
         <div class="mu">${T('Received', 'ലഭിച്ചത്')} ${fmt(CR.got)} · ${T('used', 'ഉപയോഗിച്ചത്')} ${fmt(CR.used)}</div>`
       : `<div style="margin:6px 0;font-size:20px;font-weight:900">${fmt(Math.max(0, 1000 - CR.month))} <span style="font-size:13px;font-weight:700" class="mu">${T('of 1,000 free lines left this month', 'ഈ മാസത്തെ 1,000 ഫ്രീ ലൈനിൽ ബാക്കി')}</span></div>`}
       <div class="mu">${T('This month', 'ഈ മാസം')}: ${fmt(CR.month)} ${T('lines charged', 'ലൈൻ ചാർജ്')}${CR.auto + CR.hand ? ` · ${pct}% ${T('matched by itself', 'തനിയെ മാച്ച് ആയി')}` : ''}</div>
-      <div class="mu" style="font-size:12px;margin-top:4px">${T('Only lines our system matched by itself are charged. A line you had to match by hand is free; when our system found nothing or picked the wrong item, one more line is taken off (double). A list is charged once, when its first quotation goes out.', 'നമ്മുടെ സിസ്റ്റം തനിയെ മാച്ച് ചെയ്ത വരികൾക്ക് മാത്രം ചാർജ്. കൈകൊണ്ട് മാച്ച് ചെയ്ത വരി ഫ്രീ; സിസ്റ്റം ഒന്നും കണ്ടില്ലെങ്കിലോ തെറ്റായ ഐറ്റം എടുത്താലോ ഒരു ലൈൻ കൂടി കുറയ്ക്കും (ഡബിൾ). ഒരു ലിസ്റ്റിന് ആദ്യ ക്വട്ടേഷൻ അയക്കുമ്പോൾ ഒരിക്കൽ മാത്രം.')}</div>
+      <div class="mu" style="font-size:12px;margin-top:4px">${T('Only lines our system matched by itself are charged. A line you had to match by hand is free; when our system found nothing or picked the wrong item, one more line is taken off (double). A list is charged once, when its first quotation goes out: 1 credit (20 paise) a line. If you get the order, only half a credit more for each line billed, 30 paise in all for a sold line.', 'നമ്മുടെ സിസ്റ്റം തനിയെ മാച്ച് ചെയ്ത വരികൾക്ക് മാത്രം ചാർജ്. കൈകൊണ്ട് മാച്ച് ചെയ്ത വരി ഫ്രീ; സിസ്റ്റം ഒന്നും കണ്ടില്ലെങ്കിലോ തെറ്റായ ഐറ്റം എടുത്താലോ ഒരു ലൈൻ കൂടി കുറയ്ക്കും (ഡബിൾ). ഒരു ലിസ്റ്റിന് ആദ്യ ക്വട്ടേഷൻ അയക്കുമ്പോൾ ഒരിക്കൽ മാത്രം. ക്വട്ടേഷൻ അയക്കുമ്പോൾ ഒരു ലൈനിന് 1 ക്രെഡിറ്റ് (20 പൈസ). ഓർഡർ കിട്ടി ബില്ലാക്കിയാൽ ആ ലൈനിന് അര ക്രെഡിറ്റ് കൂടി: ആകെ 30 പൈസ മാത്രം.')}</div>
       <div class="mu" style="font-size:12px;margin-top:4px">🧪 ${T('Trial: counted and shown, nothing is taken till 31 March 2027.', 'ട്രയൽ: എണ്ണി കാണിക്കുന്നു, 31 മാർച്ച് 2027 വരെ ഒന്നും കുറയ്ക്കില്ല.')}</div>`;
   }
   // on a list: what this list costs (and how many lines were free)
@@ -6570,7 +6587,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       lastDoc = null; const r = await _bp.apply(this, arguments);
       try { if (lastDoc && e.bills && e.bills.length) { const b = e.bills.find(x => x.no === lastDoc.no) || e.bills[e.bills.length - 1];
         b.doc = { bt: lastDoc.title, dt: lastDoc.date, to: lastDoc.to || [], rows: (lastDoc.rows || []).map(x => ({ d: x.d, qty: x.qty, rate: x.rate, gst: x.gst, amt: x.amt, label: x.label || '' })), tl: (lastDoc.totals || []).map(t => [t[0], t[1], t[2] ? 1 : 0]), note: lastDoc.note || '' };
-        save('e', e); renderSum(); sendPts(e, b); } } catch (er) { }
+        save('e', e); renderSum(); sendPts(e, b); if (window.lcSoldCharge) lcSoldCharge(e, b); } } catch (er) { }
       return r;
   }; }
   // ⭐ the electrician's points (owner, 25 Dec 2026): ListOut is told how many lines were billed, never a rate or amount. A shop with the ERP
@@ -6579,14 +6596,14 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     if (!LCFB || !e.lxBy || window.LC_ERP_LINKED || /Entered at the shop by/.test(e.listNote || '') || /estimat|proforma/i.test((b.k || '') + ' ' + (b.doc.bt || ''))) return;
     const l = b.doc.rows.filter(x => !/not in stock/i.test(x.label || '') && !/^(transport|unloading) charges/i.test(x.d || '')).length; if (!l || b.pts === l) return;
     try { const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code; if (!code) return;
-      await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify({ kd: 'pts', sh: shop.name || '', cd: code, q: b.no, d: e.docNo || '', l, r: /return|credit note/i.test(b.k + ' ' + (b.doc.bt || '')) ? 1 : 0 }), by: uid, at: F.serverTimestamp() });
+      await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify({ kd: 'pts', ...(window.lcIsPro && lcIsPro() ? {} : { z: 1 }), sh: shop.name || '', cd: code, q: b.no, d: e.docNo || '', l, r: /return|credit note/i.test(b.k + ' ' + (b.doc.bt || '')) ? 1 : 0 }), by: uid, at: F.serverTimestamp() });
       await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() });
       b.pts = l; save('e', e); } catch (er) { }
   }
   async function sendBill(e, no) {
     const b = (e.bills || []).find(x => x.no === no); if (!b || !b.doc) { toast('Make the bill again, then send'); return; }
     if (!LCFB || !e.lxBy) { toast('This list did not come from the ListOut app'); return; }
-    const pay = Object.assign({ kd: 'bill', bk: b.k, sh: shop.name, sp: ph10(shop.phone), cd: (ACC && ACC.code) || shop.code || '', lg: shop.logo || '', ad: String(shop.address || shop.place || '').slice(0, 160), gs: shop.gstin || '', q: no, c: e.customer, d: e.docNo, t: b.total }, b.doc);
+    const pay = Object.assign({ kd: 'bill', ...(window.lcIsPro && lcIsPro() ? {} : { z: 1 }), bk: b.k, sh: shop.name, sp: ph10(shop.phone), cd: (ACC && ACC.code) || shop.code || '', lg: shop.logo || '', ad: String(shop.address || shop.place || '').slice(0, 160), gs: shop.gstin || '', q: no, c: e.customer, d: e.docNo, t: b.total }, b.doc);
     try {
       const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code;
       await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify(pay), by: uid, at: F.serverTimestamp() });
@@ -8268,7 +8285,7 @@ function lcPlanCard() {
         <div style="flex:1;min-width:0"><b>${esc(q.n)}</b>${k === d.id ? ' <span class="badge b-l">Your plan</span>' : ''}<div class="mu" style="font-size:12px">${q.lines === Infinity ? 'Unlimited lines' : f(q.lines) + ' lines'} · ${q.dev} device${q.dev > 1 ? 's' : ''}</div></div>
         <div style="text-align:right"><s class="mu" style="font-size:12px">₹${f(q.rs)}</s><br><b style="color:#15803d">₹${f(o)}</b><span class="mu" style="font-size:11px">${k === 'payg' ? ' pack' : ' / month'}</span>
           <div style="font-size:11px;color:#b45309">+ GST 18% ₹${f(gst(o))}</div><div style="font-size:11.5px"><b>Total ₹${f(o + gst(o))}</b></div>${k === 'payg' ? '' : `<div style="font-size:11.5px;margin-top:4px;border-top:1px dashed var(--line);padding-top:3px">📅 Full year: <b>₹${f(q.rs * 10)}</b> + GST</div><div style="font-size:11px;color:#15803d;font-weight:800">🎁 12 months for the price of 10</div>`}</div></div>`; }).join('')}
-    <div style="font-size:12.5px;margin-top:8px;line-height:1.5">📅 Pay for a year – 2 months free.<br>↪️ 25% of the lines you did not use this month move to next month.<br>📥 Lists keep coming even when lines run out – add credits only to make the quotation.<br>🤝 Bring 10 new electricians in your first month – one more month at the offer price.</div>
+    <div style="font-size:12.5px;margin-top:8px;line-height:1.5">🎟 <b>1 credit = 1 line you quote (20 paise). If you get the order, half a credit more: 30 paise in all for a sold line.</b> Lines matched by hand are free.<br>📅 Pay for a year – 2 months free.<br>↪️ 25% of the lines you did not use this month move to next month.<br>📥 Lists keep coming even when lines run out – add credits only to make the quotation.<br>🤝 Bring 10 new electricians in your first month – one more month at the offer price.</div>
     <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fffbeb;border:1px solid #fcd34d;font-size:12.5px"><b>🧾 GST extra (18%)</b> – all prices above are without GST. GST is added on the bill, and you get a GST invoice with your GSTIN, so you can claim it back.<br><b>Setup, once (+ GST), by the items in your price list:</b> up to 5,000 – ₹5,000 · up to 10,000 – ₹7,500 · up to 20,000 – ₹12,000 · each extra 10,000 – ₹4,000. First 100 shops, up to 5,000 items: ₹2,999.</div>
     <div class="mu" style="font-size:11.5px;margin-top:6px">Welcome offer price for up to 3 months, chosen when you start.</div></div>`;
   if (link) loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').then(() => { const q = $('lc-qr'); if (q && window.QRCode && !q.firstChild) new QRCode(q, { text: link, width: 180, height: 180 }); }).catch(() => { });
@@ -9721,7 +9738,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
   const INP = 'width:100%;box-sizing:border-box;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px;font:15px system-ui,sans-serif;background:#fff;color:#0f172a';
   const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const ROLES = [['Owner', 'ഓണർ'], ['Partner', 'പാർട്ണർ'], ['Manager', 'മാനേജർ'], ['Staff', 'സ്റ്റാഫ്']];
-  const PLANS = [['Pro Start', '₹7,500 once – ₹5,000 setup (up to 5,000 items) + ₹2,500 credit (12,500 lines), 2 devices, then ₹999 for 5,000. First 100 shops: setup ₹2,999, so ₹5,499', '₹7,500 ഒരിക്കൽ – ₹5,000 സെറ്റപ്പ് (5,000 ഐറ്റം വരെ) + ₹2,500 ക്രെഡിറ്റ് (12,500 ലൈൻ), 2 ഡിവൈസ്, പിന്നെ ₹999-ന് 5,000. ആദ്യ 100 ഷോപ്പിന് സെറ്റപ്പ് ₹2,999, ആകെ ₹5,499'],
+  const PLANS = [['Pro Start', '₹2,500 prepaid, no monthly fee: 12,500 line credits, 2 devices, then ₹999 for 5,000. Setup once, separate: ₹5,000 (up to 5,000 items); first 100 shops ₹2,999', '₹2,500 പ്രീപെയ്ഡ്, മാസവാടക ഇല്ല: 12,500 ലൈൻ ക്രെഡിറ്റ്, 2 ഡിവൈസ്, പിന്നെ ₹999-ന് 5,000. സെറ്റപ്പ് വേറെ, ഒരിക്കൽ മാത്രം: ₹5,000 (5,000 ഐറ്റം വരെ); ആദ്യ 100 ഷോപ്പിന് ₹2,999'],
     ['Pro Business', '₹2,999 a month – 20,000 lines, 2 devices', '₹2,999 മാസം – 20,000 ലൈൻ, 2 ഡിവൈസ്'], ['Pro Plus', '₹5,999 a month – 50,000 lines, 3 devices, Tally helper, AI reading', '₹5,999 മാസം – 50,000 ലൈൻ, 3 ഡിവൈസ്, Tally, AI വായന'],
     ['Pro Max', '₹9,999 a month – 1,00,000 lines, 5 devices, ERP sync, branches', '₹9,999 മാസം – 1,00,000 ലൈൻ, 5 ഡിവൈസ്, ERP, ബ്രാഞ്ചുകൾ'], ['Pro Ultra', '₹14,999 a month – unlimited lines, 8 devices, ERP Plus included', '₹14,999 മാസം – അൺലിമിറ്റഡ് ലൈൻ, 8 ഡിവൈസ്, ERP Plus ഉൾപ്പെടെ'],
     ['Not sure', 'Please call me and suggest a plan', 'വിളിച്ച് പ്ലാൻ പറഞ്ഞുതരിക']];
@@ -10256,5 +10273,6 @@ body>header .hbtn,body>header .in>button{background:#2b3040!important;color:#f1f
 .full header .btn.bo{background:#2b3040!important;color:#f1f5f9!important;border-color:#454c61!important}
 @media print{header{background:#fff!important;color:#000!important}}</style>
 <script src="../lib/voice-search.js" defer></script>
+<script src="../lib/shopref.js"></script>
 </body>
 </html>
