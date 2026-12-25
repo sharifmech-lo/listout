@@ -7595,6 +7595,48 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   setTimeout(load, 7000); setInterval(load, 20 * 60000);
 })();
 
+/* 📍 "Where can I buy?" (owner, 25 Dec 2026): ListOut users search an item or brand and see the nearest shops that keep it.
+   Only after the shop's main owner says yes (shop.wtb = 'on'). sdir/CODE then holds the shop's card, its location and the item names and
+   sizes of the price list – never a rate, cost, stock or quantity. Saying no deletes it. Written again when the list changes, at most every 6 hours. */
+(function () {
+  if (inClaude) return;
+  const T = (en, m) => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en; } catch (e) { return en; } };
+  let IW = null, said = '';
+  const words = () => window.LOIW ? Promise.resolve(window.LOIW) : IW || (IW = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../lib/item-words.js'; s.onload = () => ok(window.LOIW); s.onerror = () => { IW = null; s.remove(); no(new Error('net')); }; document.head.appendChild(s); }));
+  const main = () => !!(ACC && ACC.main && ACC.code), hash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + t.length; };
+  async function publish(force) {
+    if (!main() || shop.wtb !== 'on') return '';
+    if (!SC.length) return said = T('Add your price list first – then ListOut users can find your items.', 'ആദ്യം വിലപ്പട്ടിക ചേർക്കുക – എന്നാലേ ListOut-ൽ ഐറ്റങ്ങൾ കാണൂ.');
+    try {
+      const I = await words(), info = shop.info || {}, p = I.ll(info.loc); if (!p) return said = T('Set the shop location above ("I\'m at the shop") and Save.', 'മുകളിൽ ഷോപ്പിന്റെ ലൊക്കേഷൻ നൽകി ("I\'m at the shop") Save ചെയ്യുക.');
+      const k = I.pack(SC, 600000), d = { name: String(shop.name || '').slice(0, 100), place: String(shop.place || '').slice(0, 100), phone: ph10(shop.phone || shop.call) || '', loc: p.lat.toFixed(6) + ',' + p.lng.toFixed(6), gc: I.cell(p.lat, p.lng), hours: String(info.hours || '').slice(0, 120), off: (info.off || []).join(','), items: k.t, n: k.n };
+      const h = ACC.code + hash(JSON.stringify(d)), at = num(localStorage.getItem('lc_wtb_at')); if (localStorage.getItem('lc_wtb_h') === h) return said = T('✓ Shown in ListOut', '✓ ListOut-ൽ കാണിക്കുന്നുണ്ട്') + ' (' + k.n + ')'; if (!force && Date.now() - at < 6 * 36e5) return '';
+      const m = await authMods(); if (!m.auth.currentUser) return ''; await m.F.setDoc(m.F.doc(m.db, 'sdir', ACC.code), Object.assign(d, { at: m.F.serverTimestamp() }));
+      localStorage.setItem('lc_wtb_h', h); localStorage.setItem('lc_wtb_at', Date.now()); return said = T('✓ Shown in ListOut', '✓ ListOut-ൽ കാണിക്കുന്നുണ്ട്') + ' (' + k.n + ')';
+    } catch (e) { return said = /permission/i.test(String(e && (e.code || e.message))) ? T('Saved here. It shows in ListOut once ListOut turns this on.', 'ഇവിടെ സേവ് ചെയ്തു. ListOut ഇത് ഓൺ ചെയ്താൽ കാണിച്ചുതുടങ്ങും.') : T('Not sent – check the internet', 'അയച്ചില്ല – ഇന്റർനെറ്റ് നോക്കുക'); }
+  }
+  async function set(on) {
+    if (!main()) return; shop.wtb = on ? 'on' : 'off'; putShop(); said = '…'; draw();
+    if (on) { await publish(true); draw(); if (said) toast(said); return; }
+    localStorage.removeItem('lc_wtb_h'); try { const m = await authMods(); await m.F.deleteDoc(m.F.doc(m.db, 'sdir', ACC.code)); said = T('Not shown in ListOut', 'ListOut-ൽ കാണിക്കുന്നില്ല'); } catch (e) { said = /permission/i.test(String(e && e.code)) ? '' : T('Could not remove it – check the internet and tap again', 'മാറ്റാനായില്ല – ഇന്റർനെറ്റ് നോക്കി വീണ്ടും അമർത്തുക'); }
+    draw();
+  }
+  function draw() {
+    const c = $('info-card'); let o = $('wtb-row');
+    if (c && main()) { if (!o) { o = document.createElement('div'); o.id = 'wtb-row'; o.style.cssText = 'margin-top:12px;border-top:1px solid var(--line);padding-top:10px'; c.appendChild(o); }
+      const h = `<label class="tick" style="margin:0"><input type="checkbox" id="wtb-on" ${shop.wtb === 'on' ? 'checked' : ''}> <b>📍 ${T('Show my shop in “Where can I buy?”', '"എവിടെ കിട്ടും?" സെർച്ചിൽ എന്റെ ഷോപ്പ് കാണിക്കുക')}</b></label><div class="mu" style="font-size:12.5px">${T('Electricians and plumbers near you find your shop by item or brand. They see item names and sizes, your place, location and number – never rates or stock.', 'അടുത്തുള്ള ഇലക്ട്രീഷ്യന്മാരും പ്ലംബർമാരും ഐറ്റമോ ബ്രാൻഡോ തിരയുമ്പോൾ നിങ്ങളുടെ ഷോപ്പ് കാണും. ഐറ്റത്തിന്റെ പേര്, സൈസ്, സ്ഥലം, ലൊക്കേഷൻ, നമ്പർ മാത്രം – വിലയോ സ്റ്റോക്കോ കാണിക്കില്ല.')}</div><div class="mu" style="font-size:12.5px;font-weight:700">${esc(said)}</div>${shop.wtb === 'on' && shop.info && shop.info.locAuto ? `<div class="mu" style="font-size:12.5px;color:var(--rd)">${T('The location was taken where you signed in. At the shop, tap “I\'m at the shop” and Save, so the distance is right.', 'സൈൻ ഇൻ ചെയ്ത സ്ഥലത്തെ ലൊക്കേഷനാണ് ഉള്ളത്. ഷോപ്പിൽ നിൽക്കുമ്പോൾ “I\'m at the shop” അമർത്തി Save ചെയ്യുക, എന്നാൽ ദൂരം ശരിയാകും.')}</div>` : ''}`;
+      if (o._h !== h) { o._h = h; o.innerHTML = h; } }
+    let a = $('wtb-ask'); const want = main() && !shop.wtb && SC.length && num(localStorage.getItem('lc_wtb_later')) < Date.now(), tab = $('tab-inbox');
+    if (!want) { if (a) a.remove(); return; } if (a || !tab) return;
+    a = document.createElement('div'); a.id = 'wtb-ask'; a.className = 'card'; a.innerHTML = `<div class="h">📍 ${T('Let nearby electricians find your shop?', 'അടുത്തുള്ള ഇലക്ട്രീഷ്യന്മാർക്ക് നിങ്ങളുടെ ഷോപ്പ് കാണിക്കട്ടെ?')}</div><div class="mu">${T('When someone in ListOut searches an item you keep, your shop shows with its distance. They see item names and sizes, place, location and number – never rates or stock.', 'നിങ്ങളുടെ കയ്യിലുള്ള ഐറ്റം ListOut-ൽ ആരെങ്കിലും തിരഞ്ഞാൽ, നിങ്ങളുടെ ഷോപ്പും ദൂരവും കാണിക്കും. ഐറ്റത്തിന്റെ പേര്, സൈസ്, സ്ഥലം, ലൊക്കേഷൻ, നമ്പർ മാത്രം – വിലയോ സ്റ്റോക്കോ ഇല്ല.')}</div><div class="g2" style="margin-top:8px"><button type="button" class="btn bo" data-wtb="later">${T('Later', 'പിന്നീട്')}</button><button type="button" class="btn bp" data-wtb="on">${T('Yes, show', 'കാണിക്കുക')}</button></div>`; tab.prepend(a);
+  }
+  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'wtb-on') set(ev.target.checked); });
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-wtb]'); if (b) { if (b.dataset.wtb === 'on') set(true); else { localStorage.setItem('lc_wtb_later', Date.now() + 7 * 864e5); draw(); } } if (ev.target && ev.target.id === 'si-save') setTimeout(() => publish(true).then(draw), 600); });
+  { const _r = renderAll; renderAll = function () { const r = _r.apply(this, arguments); try { draw(); } catch (e) { } return r; }; }
+  const tick = () => publish().then(draw).catch(() => { }); setTimeout(tick, 12000); setInterval(tick, 30 * 60000);
+  window.lcWtb = { publish, set, draw };
+})();
+
 /* Brands (16 Dec 2026):
    1. The shop's brands (from its price list) go to sbrands/CODE, so ListOut can tell the electrician before sending which brands this shop does not keep.
    2. 🔁 Brand check before the quotation: the shop proposes its brands for lines it does not keep (Havells → Polycab …) and asks the
