@@ -87,7 +87,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
    <h2 style="font-size:22px">New business account</h2>
    <div class="mu">You become the owner. Your staff sign in on their own phones with your business code. No access code is needed.</div>
    <form id="f-cnew">
-    <!-- 23 Dec 2026 (owner): no access code needed; a code from ListOut (vendor form) only fills the details -->
+    <!-- 23 Dec 2026 (owner): no access code needed; a code from ListOut (supplier form) only fills the details -->
     <details id="cn-invd" style="margin:4px 0 8px"><summary class="mu" style="cursor:pointer">I have a code from ListOut (optional)</summary><input id="cn-inv" aria-label="Code from ListOut" autocapitalize="characters" autocomplete="off" placeholder="LV-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:1px"></details>
     <label for="cn-biz">Business name</label><input id="cn-biz" required placeholder="e.g. Bright Line Electrical Agencies">
     <div class="g2"><div><label for="cn-ph">WhatsApp number</label><input id="cn-ph" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 digits"></div><div><label for="cn-place">Place</label><input id="cn-place"></div></div>
@@ -727,7 +727,7 @@ function readLG(t) {
   dn.items.forEach(it => { const r = (g.i || []).find(r => (r[5] && r[5] === it.pid) || (norm(r[0]) === norm(it.name) && norm(r[1]) === norm(it.size))); it.rcv = r ? num(r[3]) : 0; });
   if (dn.status === 'open') dn.status = 'received'; dn.rcvDate = g.d || today(); dn.rcvNote = g.n || ''; put('docs', dn); return dn;
 }
-// LQ1: a shop in LO Connect asks for our price list (from Find vendors)
+// LQ1: a shop in LO Connect asks for our price list (from Find suppliers)
 function readLQ(t) {
   const m = String(t || '').match(/LQ1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
   const q = unb64(m[1]), sd = q.s || {};
@@ -888,10 +888,10 @@ $('f-cnew').addEventListener('submit', async ev => {
   catch (e) { $('cn-err').textContent = authErr(e); }
   b.disabled = false; b.textContent = 'Create business account';
 });
-/* Vendor details form (vendors/join, 16 Dec 2026): when the admin made this access code from a vendor's form,
+/* Supplier details form (vendors/join, 16 Dec 2026): when the admin made this access code from a supplier's form,
    the new-business form fills itself, and the products, brands and GST number go into the new business. */
 let VREG = null;
-// #lv=CODE (17 Dec 2026): the vendor form's done screen opens the app with the code – New business, code filled
+// #lv=CODE (17 Dec 2026): the supplier form's done screen opens the app with the code – New business, code filled
 // Also when the app is opened from its icon (no #lv): the code this phone's form showed, or the code the admin
 // tied to this phone's form later, comes in by itself – New business opens with the code and the details filled.
 async function lvPendingCode() {
@@ -907,7 +907,7 @@ setTimeout(async () => { try {
   $('cn-inv').value = code; $('cn-inv').dispatchEvent(new Event('change', { bubbles: true })); if (location.hash) history.replaceState(null, '', location.pathname);
   toast('Your code ' + code.slice(0, 2) + '-' + code.slice(2, 6) + '-' + code.slice(6) + ' is filled in – set your email and password');
 } catch (e) { } }, 1200);
-// 📝 a business made from a vendor form sent with "basic details" only: a reminder on Home at each opening of the app (17 Dec 2026)
+// 📝 a business made from a supplier form sent with "basic details" only: a reminder on Home at each opening of the app (17 Dec 2026)
 let VRS = null;
 async function vregCheck() {
   try {
@@ -934,7 +934,7 @@ async function vregLook() {
     VREG = r.data(); VREG._id = vid; VREG._code = n; const b = VREG.biz || {}, pp = (VREG.people || [])[VREG.pri || 0] || (VREG.people || [])[0] || {};
     const set = (id, v) => { const e = $(id); if (e && !e.value && v) e.value = v; };
     set('cn-biz', b.name); set('cn-ph', b.phone || pp.phone); set('cn-place', b.place); set('cn-name', pp.name); set('cn-em', ph10(pp.phone || b.phone) || pp.email || b.email);
-    toast('Details filled from your vendor form – check them');
+    toast('Details filled from your supplier form – check them');
   } catch (e) { }
 }
 function vregApply(v) {
@@ -1352,7 +1352,7 @@ function stmtSheet(sid) {
     b.querySelector('#st-b').innerHTML = `<div class="card" style="background:#eef6ff;border-color:#bfdbfe"><b>📒 Our statement – as in ${esc(biz.name || 'our')} books</b><div class="mu" style="font-size:12px">${shared ? 'Shared with ' + esc(s.name) + '. Their checking is in the “Shop’s side” column' + (M.ok ? ' · ✔ they agreed ' + rs(num(M.ok.bal)) + ' on ' + esc(fmtAt(M.ok.at)) : '') + '.' : 'Not shared with the shop yet – share it to see their side here.'}</div></div>
      <div class="card" style="overflow-x:auto"><table class="stm"><tr><th>Date</th><th>Details</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th>${shared ? '<th>Shop’s side</th>' : ''}</tr><tr><td></td><td>Opening</td><td></td><td></td><td class="n">${rs(R.open)}</td>${shared ? '<td></td>' : ''}</tr>${R.rows.map(r => `<tr><td>${esc(fmtD(r.date))}</td><td>${esc(r.t)}</td><td class="n">${r.dr ? rs(r.dr) : ''}</td><td class="n grn">${r.cr ? rs(r.cr) : ''}</td><td class="n">${rs(r.bal)}</td>${shared ? '<td style="min-width:130px">' + side(r) + '</td>' : ''}</tr>`).join('')}<tr><th></th><th>Balance due</th><th></th><th></th><th class="n amt">${rs(R.close)}</th></tr></table></div>
      ${P_.length ? `<div class="card" style="border-color:#fca5a5"><b class="red">⚠ In the shop’s books – not yet updated with us (${P_.length})</b><div class="mu" style="font-size:12px">Payments, discounts or credit notes the shop has entered (e.g. a discount agreed with our collection agent) that are not in our books yet. Enter them here, or answer the shop.</div>
-       ${P_.map(k => { const x = DF[k]; return `<div class="ln row" style="gap:8px"><div style="flex:1">${esc(x.t)}<div class="mu" style="font-size:11px">${x.d ? esc(fmtD(x.d)) + ' · ' : ''}${esc(x.by || '')} · <b>Not yet updated (vendor)</b></div></div><b>${x.a ? rs(x.a) : ''}</b></div>`; }).join('')}
+       ${P_.map(k => { const x = DF[k]; return `<div class="ln row" style="gap:8px"><div style="flex:1">${esc(x.t)}<div class="mu" style="font-size:11px">${x.d ? esc(fmtD(x.d)) + ' · ' : ''}${esc(x.by || '')} · <b>Not yet updated (supplier)</b></div></div><b>${x.a ? rs(x.a) : ''}</b></div>`; }).join('')}
        <div class="row" style="margin-top:6px"><span style="flex:1">Balance in our books</span><b>${rs(R.close)}</b></div><div class="row"><span style="flex:1">Balance as per the shop (if these are taken)</span><b class="red">${rs(r2(R.close - pAmt))}</b></div></div>` : ''}
      <div class="g3"><a class="btn bg" href="${esc(wa(s.phone, txt))}" target="_blank" rel="noopener">WhatsApp</a><button class="btn bo" data-a="copyTxt">Copy</button>${canSave() ? '<button class="btn bo" data-a="stmtPdf">PDF</button>' : ''}</div>`;
   };
@@ -1651,7 +1651,7 @@ function bizSheet() {
    <div class="g2"><div><label for="bz-gst">GSTIN</label><input id="bz-gst" maxlength="15" value="${esc(biz.gstin)}"></div><div><label for="bz-upi">UPI ID</label><input id="bz-upi" value="${esc(biz.upi)}"></div></div>
    <label for="bz-gt">GST on bills</label><select id="bz-gt">${Object.keys(GSTT).map(k => `<option value="${k}"${gstT() === k ? ' selected' : ''}>${GSTT[k]}</option>`).join('')}</select>
    <div class="mu" id="bz-gtn"></div>
-   ${CLOUD && ME.role === 'owner' ? `<label class="tick"><input type="checkbox" id="bz-dir" ${biz.listed !== false ? 'checked' : ''}> Show my business in LO Connect "Find vendors": shops see my name, place, WhatsApp number, item groups and brands (never rates), and can ask for my price list</label>` : ''}
+   ${CLOUD && ME.role === 'owner' ? `<label class="tick"><input type="checkbox" id="bz-dir" ${biz.listed !== false ? 'checked' : ''}> Show my business in LO Connect "Find suppliers": shops see my name, place, WhatsApp number, item groups and brands (never rates), and can ask for my price list</label>` : ''}
    <label>Price levels (rate groups for shops)</label><div id="bz-lv">${levels().map(l => `<div class="row" style="margin-top:6px"><input data-lvn="${l.id}" value="${esc(l.name)}" style="flex:1" aria-label="Price level name"></div>`).join('')}</div><button class="btn bo" style="width:100%;margin-top:6px" data-a="lvAdd">Add price level</button><div class="mu">Clear a name to remove that level.</div>
    <label>Number prefixes and next numbers</label>${['invoice', 'quote', 'order', 'in', 'out'].map(k => `<div class="row" style="margin-top:6px"><span class="mu" style="width:96px">${{ invoice: 'Invoice', quote: 'Quotation', order: 'Order', in: 'Receipt', out: 'Payment' }[k]}</span><input data-pre="${k}" value="${esc(biz.pre[k])}" style="flex:1" aria-label="Prefix"><input data-nx="${k}" inputmode="numeric" value="${esc(biz.next[k])}" style="flex:1" aria-label="Next number"></div>`).join('')}
    <label for="bz-terms">Terms on bills</label><textarea id="bz-terms">${esc(biz.terms)}</textarea>
@@ -1895,7 +1895,7 @@ const CAT = [
  ] }
 ];
 const SUBS = {}; CAT.forEach(c => c.subs.forEach(x => { x.grp = c.n; SUBS[x.id] = x; }));
-const myTpl = () => biz.tpl || [];              // the vendor's own item templates
+const myTpl = () => biz.tpl || [];              // the supplier's own item templates
 function subItems(sid) { return (SUBS[sid] ? SUBS[sid].items.map(i => ({ name: i[0], unit: i[1], sizes: i[2], hsn: i[3] || SUBS[sid].hsn, gst: 18 })) : []).concat(myTpl().filter(t => t.sub === sid)); }
 function supplyBrands(sid) { const s = (biz.supply || {})[sid]; return s && s.length ? s : (SUBS[sid] ? SUBS[sid].brands : []); }
 
@@ -2421,13 +2421,13 @@ function cloudDel(k, id) {
   if (MODK[k]) D_(mref(MODK[k], k + '_' + id));
 }
 function cloudImg(key, data) { if (!CLOUD || !FB) return; const mod = /^shop_/.test(key) ? 'crm' : 'prices'; if (mod === 'prices' && !can('products')) return; if (data) cw(mod, 'img_' + key, 'img', data); else FB.F.deleteDoc(mref(mod, 'img_' + key)).catch(() => { }); }
-// Find vendors in LO Connect: a public card in vdir/CODE, only while the owner says so
+// Find suppliers in LO Connect: a public card in vdir/CODE, only while the owner says so
 function vdirSync() {
   const on = biz.listed !== false;   // listed unless the owner untick it
   if (!CLOUD || !FB || !ME || ME.role !== 'owner' || (!on && !biz.wasListed)) return;
   const sup = biz.supply || {}, groups = Object.keys(sup).map(id => SUBS[id] ? SUBS[id].n : '').filter(Boolean), brands = [...new Set(Object.keys(sup).flatMap(id => supplyBrands(id)).concat(brandList()))].slice(0, 40);
   const d = on ? { on: true, name: biz.name || CLOUD.name || '', place: biz.place || '', phone: ph10(biz.phone), groups: groups.slice(0, 30), brands, at: FB.F.serverTimestamp() } : { on: false, at: FB.F.serverTimestamp() };
-  FB.F.setDoc(FB.F.doc(FB.db, 'vdir', CLOUD.code), d).then(() => { if (biz.wasListed !== on) { biz.wasListed = on; putBiz(); } }).catch(e => { if (on && biz.wasListed !== undefined) toast(/permission/.test(String(e && e.code)) ? 'Find vendors needs the new Firebase rules – ask ListOut' : 'Not listed yet – check the internet'); });
+  FB.F.setDoc(FB.F.doc(FB.db, 'vdir', CLOUD.code), d).then(() => { if (biz.wasListed !== on) { biz.wasListed = on; putBiz(); } }).catch(e => { if (on && biz.wasListed !== undefined) toast(/permission/.test(String(e && e.code)) ? 'Find suppliers needs the new Firebase rules – ask ListOut' : 'Not listed yet – check the internet'); });
 }
 function cloudBiz() { if (!CLOUD || !FB || !can('settings')) return; const b = Object.assign({}, biz); delete b.next; cw('shop', 'biz', 'biz', b); }
 function cloudNext(kind) { const n = Math.max(num(CNT[kind]), num(biz.next[kind]) - 1, 0) + 1; CNT[kind] = n; sv(PFX + 'cnt', CNT); if (FB) cw('sales', 'counters', 'counters', CNT); return (biz.pre[kind] || kind.toUpperCase()) + '-' + n; }
@@ -2479,7 +2479,7 @@ async function cloudStart(code, quiet) {
   F.setDoc(F.doc(db, 'appusers', me), { app: 'vendors', name: ME.name, login: ME.login, role: ME.role, code, biz: CLOUD.name || biz.name || '', last: F.serverTimestamp(), v: 1 }, { merge: true }).catch(() => { });
   await cloudListen();
   if (!quiet) showApp(); else render();
-  if (ME.role === 'owner' && biz.listed !== false && !biz.wasListed) setTimeout(vdirSync, 2500);   // Find vendors: on by default
+  if (ME.role === 'owner' && biz.listed !== false && !biz.wasListed) setTimeout(vdirSync, 2500);   // Find suppliers: on by default
   return true;
 }
 async function cloudSignIn(code, u, p) {
@@ -3296,7 +3296,7 @@ function lvAddSheet() {
 }
 // connecting a shop is never forced (owner, 23 Dec 2026, 7:52 pm): no pop-up at the start, only one button on Home until a shop is connected
 const lvNoShop = () => !!(CLOUD && FB && ME && can('shops') && !S.shops.some(x => x.lc));
-// a shop's QR opened this app (…/vendors/#shop=CODE), or the vendor came through the shop's QR and its form: connected once signed in
+// a shop's QR opened this app (…/vendors/#shop=CODE), or the supplier came through the shop's QR and its form: connected once signed in
 { const m = location.hash.match(/[#&]shop=([A-Z0-9]{6})\b/i), K = 'lv_pending_shop'; if (m) { try { localStorage.setItem(K, JSON.stringify({ c: m[1].toUpperCase(), at: Date.now() })); } catch (e) { } history.replaceState(null, '', location.pathname + location.search); }
   let n = 0, busy = false; setInterval(async () => {
     let x = null; try { x = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { } if (!x || busy) return;
@@ -3510,10 +3510,10 @@ window.LOADS_CFG = {
 })();
 </script>
 <script>
-/* ⭐ ListOut Vendors Lite / Pro (owner, 25 Dec 2026, 2:34 am). Pro has what works between the vendor and its shops:
+/* ⭐ ListOut Vendors Lite / Pro (owner, 25 Dec 2026, 2:34 am). Pro has what works between the supplier and its shops:
    seeing a shop's stock of our items, recommending stock and minimum stock, the shared account statement, taking a shop's
    order straight in the app and turning it into a delivery note / invoice, and sending documents to the shop's LO Connect.
-   Lite: orders come as PDF (WhatsApp); the vendor's own products, prices, quotations and bills still work.
+   Lite: orders come as PDF (WhatsApp); the supplier's own products, prices, quotations and bills still work.
    Pro is turned on by the ListOut admin in lcPro/{business code} (the same switch as LO Connect shops). */
 (function () {
   const code = () => { try { return (typeof CLOUD !== 'undefined' && CLOUD && CLOUD.code) || ''; } catch (e) { return ''; } };
