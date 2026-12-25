@@ -3209,6 +3209,25 @@ let _pubT = null;
 { const _ps = putShop; putShop = function () { const r = _ps.apply(this, arguments); clearTimeout(_pubT); _pubT = setTimeout(publishCard, 1500); return r; }; }
 { const _nn = notifyNew; notifyNew = function () { const r = _nn.apply(this, arguments); setTimeout(() => loadPros(true), 1500); return r; }; }
 { const _as = accStart; accStart = async function () { const r = await _as.apply(this, arguments); if (r) { seenPing(); loadPros(true); publishCard(); } return r; }; }
+/* Quotations for every staff login (owner, 25 Dec 2026): a new login starts with it ticked, and one tap gives it to the logins made
+   before. Everything else (prices, costs, orders, bills …) stays as the owner ticked it. */
+const quoteMissing = m => m && m.active !== false && m.role !== 'owner' && !['sales', 'quote'].every(k => permsR2(m.perms).includes(k));
+const quoteAdd = m => [...new Set(permsR2(m.perms).concat(['sales', 'quote', 'r2']))];
+A.quoteAll = async () => {
+  try { const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members')); let n = 0;
+    for (const d of q.docs) { if (d.id === ACC.uid || !quoteMissing(d.data())) continue; await F.setDoc(F.doc(db, 'shops', ACC.code, 'members', d.id), Object.assign({}, d.data(), { perms: quoteAdd(d.data()) })); n++; }
+    toast(lcdT(n + ' logins can now make quotations', n + ' ലോഗിനുകൾക്ക് ഇനി ക്വട്ടേഷൻ ഉണ്ടാക്കാം')); accListStaff();
+  } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
+};
+{ const _ls = accListStaff; accListStaff = async function () {
+  await _ls.apply(this, arguments);
+  try {
+    const el = $('acct-staff'); if (!el || !lcdCanManage()) return;
+    const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'shops', ACC.code, 'members')), sd = await F.getDoc(F.doc(db, 'shops', ACC.code)), own = sd.exists() ? sd.data().owner : '';
+    const n = q.docs.filter(d => d.id !== own && d.id !== ACC.uid && quoteMissing(d.data())).length;
+    if (n && !$('quote-all')) el.insertAdjacentHTML('afterbegin', `<div id="quote-all" class="notranslate" style="border:1.5px solid #86efac;background:#f0fdf4;border-radius:12px;padding:10px;margin-bottom:10px"><b>${lcdT(n + ' staff logins cannot make quotations', n + ' സ്റ്റാഫ് ലോഗിനുകൾക്ക് ക്വട്ടേഷൻ ഉണ്ടാക്കാൻ കഴിയില്ല')}</b><button class="btn bp bb" data-a="quoteAll" style="margin-top:8px">${lcdT('Allow quotations for all staff', 'എല്ലാ സ്റ്റാഫിനും ക്വട്ടേഷൻ അനുവദിക്കുക')}</button></div>`);
+  } catch (e) { }
+}; }
 { const _ls = accListStaff; accListStaff = async function () {
   await _ls.apply(this, arguments);
   try {
@@ -4344,6 +4363,28 @@ window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState,
   };
 })();
    // used by the screen tests
+/* ---------- the phone punches in by itself (owner, 25 Dec 2026) ----------
+   When a staff member opens LO Connect at the shop, the punch in is made without a tap: the first of the day, and after the lunch
+   break. The ERP says whether one is wanted now (auto_in) and checks the 20 m circle; away from the shop nothing is kept.
+   Punch out stays with the finger machine or one tap: a web app is asleep in the pocket and cannot see the staff leave. */
+(function () {
+  const T = (en, m) => (localStorage.getItem('lo_lang') || 'ml') === 'ml' ? m : en;
+  let at = 0, busy = false;
+  const read = () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }), no, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
+  async function auto() {
+    if (busy || document.hidden || !ACC || !window.LC_ERP_LINKED || !ERP.online || !navigator.geolocation || Date.now() - at < 10 * 60000) return;
+    busy = true; at = Date.now();
+    try {
+      const d = await erpCall('GET', '/api/me/day'); if (d.status >= 300 || !d.json || !d.json.staff || !d.json.auto_in) return;
+      let b = null; for (let i = 0; i < 3; i++) { const g = await read(); if (!b || g.accuracy < b.accuracy) b = g; if (b.accuracy <= 15) break; }
+      const r = await erpCall('POST', '/api/me/punch', Object.assign({ auto: true }, b));
+      if (r.status < 300 && r.json && r.json.ok) toast('✓ ' + T('Punched in by itself', 'തനിയെ പഞ്ച് ഇൻ ചെയ്തു') + ' ' + String(r.json.at).slice(11, 16));
+    } catch (e) { } finally { busy = false; }
+  }
+  window.lcAutoPunch = f => { if (f) at = 0; return auto(); };
+  setInterval(auto, 60000); setTimeout(auto, 9000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(auto, 1500); });
+})();
 
 /* ---------- quick jump on a long list (owner, 15 Dec 2026): ⬆ top, ⬇ bottom, at the middle of the right edge (no Rate & discount button – it covered the inputs) ---------- */
 (function () {
@@ -8196,7 +8237,7 @@ async function lcdCheck(force) {
     const { F, db } = await authMods(), col = F.collection(db, 'shops', code, 'devs');
     const [p, q] = await Promise.all([F.getDoc(F.doc(db, 'lcPro', code)), F.getDocs(col)]);
     const pd = p.exists() ? p.data() : null, pro = !!pd && pd.on !== false, free = LC_DEV_FREE.has(code);
-    const max = free ? Infinity : (pd && num(pd.dev) > 0 ? num(pd.dev) : pro ? LC_DEV_DEF.pro : LC_DEV_DEF.lite);
+    const max = (pd && num(pd.dev) > 0 ? num(pd.dev) : free ? Infinity : pro ? LC_DEV_DEF.pro : LC_DEV_DEF.lite);
     const lim = Date.now() - 30 * 864e5, L = q.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => num(x.at) >= lim).sort((a, b) => num(a.first) - num(b.first) || (a.id < b.id ? -1 : 1));
     const mine = L.findIndex(x => x.id === me), was = localStorage.getItem('lc_dev_reg') === code, known = q.docs.some(d => d.id === me);
     if (was && !known) { toast(lcdT('This device was removed from the shop account', 'ഈ ഡിവൈസ് ഷോപ്പ് അക്കൗണ്ടിൽ നിന്ന് നീക്കി')); return setTimeout(lcdOut, 1500); }
