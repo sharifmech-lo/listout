@@ -120,7 +120,7 @@ const WILL = ['Yes – start now', 'Try free first', 'Maybe later', 'Not interes
 // The three kinds of code the team gives out (17 Dec 2026)
 const KIND = {
   LO: { name: 'ListOut', who: 'Electrician / plumber', col: 'lxinv', fmt: id => id.replace(/^(LO)(\w{4})(\w{4})$/, '$1-$2-$3') },
-  LV: { name: 'ListOut Vendors', who: 'Distributor / vendor', col: 'invites', fmt: id => id.replace(/^(LV)(\w{4})(\w{4})$/, '$1-$2-$3') },
+  LV: { name: 'ListOut Vendors', who: 'Distributor / supplier', col: 'invites', fmt: id => id.replace(/^(LV)(\w{4})(\w{4})$/, '$1-$2-$3') },
   LC: { name: 'LO Connect', who: 'Shop', col: 'shopinv', fmt: id => id }
 };
 const ST = { notgiven: ['Not given', 'n'], given: ['Given', 'y'], used: ['In use', 'ok'], stopped: ['Stopped', 'r'] };
@@ -133,7 +133,7 @@ function codeMsg(c) {
   return `Hello ${nm},\nYour LO Connect shop ID${c.name ? ' for *' + c.name + '*' : ''}: *${f}*\n\nOpen this link on your phone, check the details, add your email and a password:\n${BASE}connect/#inv=${f}\n\nElectricians' lists will then come straight to your shop.\n– ${ME.name}, ListOut`;
 }
 
-// Categories and brands the shop sells (17 Dec 2026): the same list as the vendor form; staff add what is missing.
+// Categories and brands the shop sells (17 Dec 2026): the same list as the supplier form; staff add what is missing.
 const CAT = [["Electrical",[["Wires & cables",["Polycab","Finolex","Havells","RR Kabel","KEI","V-Guard","Anchor","Great White"]],["Switches & sockets",["Anchor","Legrand","Havells","Schneider","GM","Great White","Goldmedal","L&T"]],["Switchgear & DBs",["Havells","Legrand","Schneider","L&T","ABB","Siemens","Hager","Indo Asian"]],["Lighting",["Philips","Havells","Syska","Wipro","Crompton","Bajaj","Surya","Orient"]],["Fans",["Havells","Crompton","Orient","Usha","Bajaj","Atomberg","V-Guard","Polycab"]],["Conduits & accessories",["Precision","AKG","Finolex","Polycab","Supreme","Sudhakar"]],["Earthing & accessories",["Polycab","Havells","Anchor","Steelgrip","3M","Dowells"]]]],["Plumbing",[["CPVC pipes & fittings",["Astral","Ashirvad","Supreme","Finolex","Prince","Ajay","Kisan"]],["uPVC pipes & fittings",["Astral","Supreme","Finolex","Prince","Ashirvad"]],["SWR & drainage",["Supreme","Astral","Finolex","Prince","Ashirvad"]],["PVC pressure pipes",["Finolex","Supreme","Kisan","Prince","Ori-Plast"]],["GI pipes & fittings",["Tata","Jindal","Apollo","Surya"]],["Valves",["Zoloto","Sant","Leader","Astral","Ashirvad"]],["Water tanks",["Sintex","Supreme","Vectus","Plasto","Penguin"]],["Pumps",["Crompton","Kirloskar","CRI","Texmo","V-Guard","Lubi","Havells"]],["Plumbing accessories",["Astral","Ashirvad","Pidilite","Unik"]]]],["Sanitary",[["Sanitary fittings (taps, CP fittings)",["Jaquar","Hindware","Parryware","Cera","Essco","Kohler","Johnson"]],["Sanitary ware (WC, basins, urinals)",["Hindware","Parryware","Cera","Jaquar","Kohler","Johnson","Somany","Neycer"]]]],["Hardware",[["Wood cutting blades",["Golden Bullet","Bosch","Cobra","Makita","DeWalt","Taparia"]],["Metal cutting blades",["UV","Golden Bullet","Norton","Bosch","Cumi","DeWalt"]],["Concrete cutting blades",["Omibia","Dadson","Golden Bullet","Norton","Bosch","Makita"]],["Screws",["Local","Nettlefolds","Ebco","Hettich","Hilti","Fischer"]],["Wall plugs",["Local","Fischer","Hilti","Ebco"]],["Fasteners & anchors",["Fischer","Hilti","Unbrako","Nettlefolds","Generic"]],["Hand tools",["Taparia","Stanley","Bosch","Jhalani","Pye"]],["Power tools",["Bosch","Makita","DeWalt","Stanley","Dongcheng","Black+Decker"]],["Adhesives & sealants",["Pidilite","Anabond","Araldite","3M","Dr. Fixit"]],["Door & furniture fittings",["Godrej","Hettich","Ebco","Dorset","Europa","Link"]]]]];
 const XK = 'fm_xcat';   // categories / brands this phone added before, offered again on the next shops
 const xGet = () => { try { return JSON.parse(localStorage.getItem(XK) || '[]'); } catch (e) { return []; } };
@@ -204,7 +204,7 @@ function home() {
 
 /* ---------- Route (17 Dec 2026): the admin plans the day's shops; the staff mark each one ---------- */
 const stopSt = s => s.st || (s.v ? 'done' : '');
-// 📁 Resources (owner, 18 Dec 2026): the marketing team's documents – rewards, plans, how vendors connect, scripts.
+// 📁 Resources (owner, 18 Dec 2026): the marketing team's documents – rewards, plans, how suppliers connect, scripts.
 // They live in Firestore (fres), not in this page, so only signed-in staff can read them. The admin adds them in LO Admin → 📁 Resources.
 let RES = null, RESF = '';
 async function resView(h) {
