@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Shop details – LO Connect</title>
+<meta name="theme-color" content="#13213f">
+<link rel="icon" type="image/png" href="../../icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Shop questionnaire for LO Connect (owner, 25 Dec 2026). Saved to sreg/{id}; bill photos in sreg/{id}/f. Read in LO Admin → 🏪 Shop forms. -->
+<style>
+:root{--n:#13213f;--o:#F26A21;--b:#1E44B0;--bg:#F3F5FA;--ink:#131a2e;--mu:#56617a;--line:#e1e6f1;--gr:#15803d;--rd:#c62828}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Noto Sans Malayalam",system-ui,sans-serif}
+h1,h2,h3{font-family:Outfit,Inter,"Noto Sans Malayalam",sans-serif;margin:0;line-height:1.25}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{width:100%;font-size:16px;min-height:46px;padding:9px 11px;border:1.5px solid #c9d1e3;border-radius:10px;background:#fff}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #9db4f5;outline-offset:1px}
+label,.lb{display:block;font-size:14.5px;font-weight:600;margin:16px 0 6px}.op{font-weight:500;color:var(--mu);font-size:13px}
+header{background:var(--n);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;gap:12px;align-items:center}
+header img{width:38px;height:38px;border-radius:10px;background:#fff}header h1{font-size:19px}header .s{font-size:13px;color:#d5def5}
+#lang{margin-left:auto;flex:none;background:#fff;color:var(--n);border:0;border-radius:99px;min-height:40px;padding:6px 14px;font-weight:700;font-size:14px;cursor:pointer}
+.pg{background:var(--n);padding:0 16px 12px;color:#d5def5;font-size:13px}.pg .t{display:flex;gap:5px;margin-bottom:6px}.pg i{flex:1;height:5px;border-radius:9px;background:#3b4a6d}.pg i.on{background:var(--o)}
+main{max-width:640px;margin:0 auto;padding:14px 14px 120px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}.card h2{font-size:20px}.card h3{font-size:17px}
+.mu{color:var(--mu);font-size:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid #c9d1e3;background:#fff;border-radius:99px;min-height:42px;padding:6px 14px;font-weight:600;font-size:14.5px;cursor:pointer;text-align:left}
+.chip.on{background:var(--b);border-color:var(--b);color:#fff}.chip.add{border-style:dashed;color:var(--b)}
+.sub{background:#f6f8fd;border-radius:12px;padding:2px 12px 14px;margin-top:10px}
+.grp{border:1.5px solid var(--line);border-radius:12px;margin-top:8px}.grp.on{border-color:var(--b)}
+.grp>button{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:10px 12px;background:none;border:0;font-weight:700;text-align:left;cursor:pointer}.grp>button span:last-child{margin-left:auto;color:var(--mu);font-weight:600;font-size:13px;flex:none}
+.grp .bd{padding:0 12px 14px}.md{margin-top:12px}.md b{display:block;font-size:14px;margin-bottom:6px}
+.fl{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}.fl img{width:46px;height:46px;object-fit:cover;border-radius:6px}.fl span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fl button{border:0;background:none;min-width:44px;min-height:44px;font-size:18px;cursor:pointer}
+.up{display:flex;align-items:center;justify-content:center;min-height:54px;border:2px dashed #9fb0d8;border-radius:12px;font-weight:700;color:var(--b);cursor:pointer;margin:12px 0 0}
+.ok{display:flex;gap:10px;align-items:flex-start;font-weight:500}.ok input{width:24px;height:24px;min-height:0;flex:none}
+.err{color:var(--rd);font-weight:600;font-size:14px;margin-top:6px}input.bad{border-color:var(--rd)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.bar>div{display:flex;gap:10px;max-width:612px;margin:0 auto}
+.btn{flex:1;display:flex;align-items:center;justify-content:center;min-height:50px;border:1.5px solid #c9d1e3;border-radius:12px;background:#fff;font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink);padding:6px 14px}.btn.p{flex:2;background:#c94e0c;border-color:#c94e0c;color:#fff}.btn:disabled{opacity:.55}
+@media(max-width:360px){.g2.st{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><img src="../../icons/icon-192.png" alt=""><div><h1>LO Connect</h1><div class="s" id="h-sub"></div></div><button type="button" id="lang"></button></header>
+<div class="pg" id="pg"></div>
+<main id="main"></main>
+<div class="bar" id="bar"><div><button type="button" class="btn" id="back"></button><button type="button" class="btn p" id="next"></button></div></div>
+<script type="module">
+/* sectors → item groups → brands → models: the same lists as the vendor form (vendors/join) */
+const CAT = [{"id":"el","n":"Electrical","ml":"ഇലക്ട്രിക്കൽ","s":[{"id":"el-wire","n":"Wires & cables","b":["Polycab","Finolex","Havells","RR Kabel","KEI","V-Guard","Anchor","Great White","GEFTEN","Luker","Apar"]},{"id":"el-sw","n":"Modular switches","b":["Anchor","Legrand","Schneider","Havells","GM","Polycab","Panasonic","Great White","Goldmedal","Elleys","L&T / LK","Wipro","Simon","Hager","ABB","Crabtree","Indo Asian"],"m":{"Anchor":["Roma Classic","Roma Plus","Roma Urban","Penta","Penta Modular Zen","Ziva","Woods","Vision","Regent"],"Legrand":["Allzy","Myrius","Myrius Next Gen","Arteor","Arteor Advance","Lyncus","Mylinc","Britzy","Living Now"],"Schneider":["Livia","Opale","ZENcelo","Unica Pure","AvatarOn","Ulti","Neo","Miluz Lara","Clipsal X"],"Havells":["Coral","Fabio","Fabio Art","Oro","Carbon"],"Crabtree":["Athena","Verona","Signia","Murano","Magnus","Apogee (smart)"],"GM":["G9 Viva","Zurico","GX","FourFive","Zenova","Ziano","Zicono","Touch","i-Touch"],"Polycab":["Levana","Etira"],"Panasonic":["Akina"],"Great White":["Trivo"],"Goldmedal":["Air","Curve","Grazia"],"Elleys":["E Square","Gamma"],"L&T / LK":["Englaze","Entice","enGem","enCurve"],"Wipro":["Northwest Convex","Venia","Platia","Artisa","Nowa"],"ABB":["IVIE"],"Indo Asian":["Glint"]}},{"id":"el-sg","n":"Switchgear & DBs","b":["Havells","Legrand","Schneider","L&T / LK","ABB","Siemens","Hager","Indo Asian","GM","Goldmedal","Polycab","Anchor","C&S Electric","Standard","Eaton","Crompton"],"m":{"Schneider":["Acti9","Easy9"],"Legrand":["DX3","Ekinox"],"L&T / LK":["Exora"],"ABB":["S200","SH200"],"Siemens":["Betagard"]}},{"id":"el-light","n":"Lighting","b":["Philips","Havells","Syska","Wipro","Crompton","Bajaj","Surya","Orient","GM","Goldmedal","Polycab","Anchor","L&T / LK","Eveready","Halonix","Osram"]},{"id":"el-fan","n":"Fans","b":["Havells","Crompton","Orient","Usha","Bajaj","Atomberg","V-Guard","Polycab","Anchor","Luminous","Khaitan","Superfan","Goldmedal"]},{"id":"el-cond","n":"Conduits & accessories","b":["Precision","AKG","Finolex","Polycab","Supreme","Sudhakar","GM","Goldmedal","Anchor"]},{"id":"el-acc","n":"Earthing & accessories","b":["Polycab","Havells","Anchor","Steelgrip","3M","Dowells","GM","Goldmedal"]}]},{"id":"pl","n":"Plumbing","ml":"പ്ലംബിങ്","s":[{"id":"pl-cpvc","n":"CPVC pipes & fittings","b":["Astral","Ashirvad","Supreme","Finolex","Prince","Ajay","Kisan"]},{"id":"pl-upvc","n":"uPVC pipes & fittings","b":["Astral","Supreme","Finolex","Prince","Ashirvad"]},{"id":"pl-swr","n":"SWR & drainage","b":["Supreme","Astral","Finolex","Prince","Ashirvad"]},{"id":"pl-pvc","n":"PVC pressure pipes","b":["Finolex","Supreme","Kisan","Prince","Ori-Plast"]},{"id":"pl-gi","n":"GI pipes & fittings","b":["Tata","Jindal","Apollo","Surya"]},{"id":"pl-valve","n":"Valves","b":["Zoloto","Sant","Leader","Astral","Ashirvad","Runs","Star","Supreme"]},{"id":"pl-tank","n":"Water tanks","b":["Sintex","Supreme","Vectus","Plasto","Penguin"]},{"id":"pl-pump","n":"Pumps","b":["Crompton","Kirloskar","CRI","Texmo","V-Guard","Lubi","Havells"]},{"id":"pl-acc","n":"Plumbing accessories","b":["Astral","Ashirvad","Pidilite","Unik","Watertec","Star","Sharon","Supreme","Hycount","Shinewell"]}]},{"id":"sn","n":"Sanitary","ml":"സാനിറ്ററി","s":[{"id":"pl-tap","n":"Sanitary fittings (taps, CP fittings)","b":["Jaquar","Hindware","Parryware","Cera","Essco","Kohler","Johnson"]},{"id":"sn-ware","n":"Sanitary ware (WC, basins, urinals)","b":["Hindware","Parryware","Cera","Jaquar","Kohler","Johnson","Somany","Neycer"]}]},{"id":"hw","n":"Hardware & tools","ml":"ഹാർഡ്‌വെയർ & ടൂൾസ്","s":[{"id":"hw-hand","n":"Hand tools","b":["Taparia","Stanley","Bosch","Jhalani","Pye"]},{"id":"hw-power","n":"Power tools","b":["Bosch","Makita","DeWalt","Stanley","Dongcheng","Black+Decker"]},{"id":"hw-drill","n":"Drill bits","b":["Bosch","Makita","DeWalt","Hilti","Addison","Taparia","Golden Bullet"]},{"id":"hw-bits","n":"Screwdriver & router bits","b":["Bosch","Makita","DeWalt","Taparia","Stanley"]},{"id":"hw-bwood","n":"Wood cutting blades","b":["Golden Bullet","Bosch","Cobra","Makita","DeWalt","Taparia"]},{"id":"hw-bmetal","n":"Metal cutting blades","b":["UV","Golden Bullet","Norton","Bosch","Cumi","DeWalt"]},{"id":"hw-bconc","n":"Concrete cutting blades","b":["Omibia","Dadson","Golden Bullet","Norton","Bosch","Makita"]},{"id":"hw-screw","n":"Screws","b":["Local","Nettlefolds","Ebco","Hettich","Hilti","Fischer"]},{"id":"hw-plug","n":"Wall plugs","b":["Local","Fischer","Hilti","Ebco"]},{"id":"hw-fix","n":"Fasteners & anchors","b":["Fischer","Hilti","Unbrako","Nettlefolds","Generic"]},{"id":"hw-door","n":"Door & furniture fittings","b":["Godrej","Hettich","Ebco","Dorset","Europa","Link"]},{"id":"hw-adh","n":"Adhesives & sealants","b":["Pidilite","Anabond","Araldite","3M","Dr. Fixit"]}]}];
+const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
+const FB = 'https://www.gstatic.com/firebasejs/12.19.0/';
+const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ph10 = v => { let d = String(v || '').replace(/\D/g, ''); if (d.length > 10 && d.startsWith('91')) d = d.slice(2); if (d.length === 11 && d[0] === '0') d = d.slice(1); return d.slice(0, 10); };
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
+
+/* software shops use (tap one): name, who makes it (filled in, can be changed) */
+const SW = [['Tally', 'Tally Solutions'], ['SincA', 'Screl Info'], ['Adia', ''], ['Busy', 'Busy Infotech'], ['Marg ERP', 'Marg ERP'], ['Vyapar', 'Vyapar'], ['Zoho Books', 'Zoho'], ['GoFrugal', 'GoFrugal'], ['myBillBook', 'FloBiz'], ['Swipe', 'Swipe'], ['GimBooks', 'GimBooks'], ['Miracle', ''], ['EasyBiz', ''], ['Giddh', ''], ['Odoo', 'Odoo'], ['ERPNext', 'Frappe'], ['SAP Business One', 'SAP']];
+const NOSW = ['Excel', 'Handwritten bills'];
+const DIST = ['Kasaragod', 'Kannur', 'Wayanad', 'Kozhikode', 'Malappuram', 'Palakkad', 'Thrissur', 'Ernakulam', 'Idukki', 'Kottayam', 'Alappuzha', 'Pathanamthitta', 'Kollam', 'Thiruvananthapuram', 'Outside Kerala'];
+
+/* a link can choose the language (&l=ml); else the one used last on this phone; else English */
+let LANG = ['en', 'ml'].includes(qs.get('l')) ? qs.get('l') : (LS.get('sj_lang') === 'ml' ? 'ml' : 'en');
+const t = (en, ml) => LANG === 'ml' ? ml : en;
+const NEW = () => ({ shop: { name: '', place: '', dist: '', gst: '', gstin: '', lang: LANG, staff: '', type: 'sole', typeo: '', partners: '' }, who: { name: '', role: '', phone: '', same: true, wa: '', dec: '', dname: '', dphone: '' }, will: '',
+  sw: { name: '', other: '', maker: '', dealer: '', ph: '', years: '', dev: '', init: '', year: '', oth: '', othw: '' }, brands: {}, otherb: '', time: { q: '', p: '' }, notes: '' });
+let S = NEW(), STEP = 0, FILES = [], OPEN = '', SEC = '', ERR = '', OK = false, DONE = false, BUSY = false, DOCID = LS.get('sreg_id') || '';
+const merge = (a, b) => { for (const k in b || {}) if (k in a) { if (a[k] && typeof a[k] === 'object' && k !== 'brands') merge(a[k], b[k]); else if (b[k] != null) a[k] = b[k]; } return a; };
+try { const d = JSON.parse(LS.get('sj_draft') || 'null'); if (d) merge(S, d); } catch (e) { }
+const keep = () => LS.set('sj_draft', JSON.stringify(S));
+const get = p => p.split('.').reduce((o, k) => o[k], S), put = (p, v) => { const a = p.split('.'), k = a.pop(); a.reduce((o, x) => o[x], S)[k] = v; keep(); };
+
+/* GSTIN: form and check digit (catches typing mistakes); works offline */
+function gstOk(g) { if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(g)) return false; const C = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let s = 0; for (let i = 0; i < 14; i++) { const x = C.indexOf(g[i]) * (i % 2 ? 2 : 1); s += Math.floor(x / 36) + x % 36; } return C[(36 - s % 36) % 36] === g[14]; }
+
+const opt = () => ` <span class="op">${t('(optional)', '(വേണമെങ്കിൽ)')}</span>`;
+const inp = (p, lb, o = {}) => `<div><label for="i-${p}">${lb}${o.opt ? opt() : ''}</label><input id="i-${p}" data-k="${p}" value="${esc(get(p))}" ${o.num ? 'inputmode="numeric" data-num="1"' : ''} ${o.ph ? 'inputmode="tel" data-ph="1"' : ''} maxlength="${o.max || (o.num ? 8 : o.ph ? 16 : 100)}" ${o.auto ? `autocomplete="${o.auto}"` : ''} ${o.up ? 'autocapitalize="characters" spellcheck="false"' : ''} placeholder="${esc(o.hint || '')}"></div>`;
+const one = (p, lb, L) => `<div class="lb" id="l-${p}">${lb}</div><div class="chips" role="group" aria-labelledby="l-${p}">${L.map(([v, x]) => `<button type="button" class="chip${get(p) === v ? ' on' : ''}" aria-pressed="${get(p) === v}" data-one="${p}" data-v="${esc(v)}">${esc(x)}</button>`).join('')}</div>`;
+const swNone = () => NOSW.includes(S.sw.name);
+
+const VIEW = [
+  () => `<div class="card"><h2>${t('Your shop', 'നിങ്ങളുടെ ഷോപ്പ്')}</h2><div class="mu">${t('This takes about 5 minutes. Leave out anything you are not sure of; only the ones marked * are needed.', 'ഏകദേശം 5 മിനിറ്റ് മതി. ഉറപ്പില്ലാത്തത് ഒഴിവാക്കാം. * ഉള്ളത് മാത്രം നിർബന്ധം.')}</div>
+    ${inp('shop.name', t('Shop name *', 'ഷോപ്പിന്റെ പേര് *'), { auto: 'organization' })}
+    <div class="g2">${inp('shop.place', t('Place *', 'സ്ഥലം *'), { max: 60 })}<div><label for="i-dist">${t('District', 'ജില്ല')}</label><select id="i-dist" data-k="shop.dist"><option value="">–</option>${DIST.map(d => `<option${S.shop.dist === d ? ' selected' : ''}>${d}</option>`).join('')}</select></div></div>
+    ${one('shop.gst', t('Do you have GST registration?', 'GST രജിസ്ട്രേഷൻ ഉണ്ടോ?'), [['yes', t('Yes', 'ഉണ്ട്')], ['no', t('No', 'ഇല്ല')]])}
+    ${S.shop.gst === 'yes' ? inp('shop.gstin', t('GST number', 'GST നമ്പർ'), { max: 15, up: 1 }) + '<div class="err" id="gst-e"></div>' : ''}
+    ${one('shop.lang', t('Which language should the app open in?', 'ആപ്പ് ഏത് ഭാഷയിൽ തുറക്കണം?'), [['ml', 'മലയാളം'], ['en', 'English']])}
+    <div class="mu" style="margin-top:6px">${t('You can switch any time inside the app.', 'ആപ്പിനുള്ളിൽ എപ്പോൾ വേണമെങ്കിലും മാറ്റാം.')}</div></div>
+   <div class="card"><h3>${t('Staff and ownership', 'സ്റ്റാഫും ഉടമസ്ഥതയും')}</h3>
+    ${inp('shop.staff', t('How many staff work in the shop?', 'ഷോപ്പിൽ എത്ര സ്റ്റാഫ് ഉണ്ട്?'), { num: 1, max: 4 })}
+    ${one('shop.type', t('Type of business', 'ബിസിനസ് ഏത് തരം?'), [['sole', t('Sole proprietorship', 'സോൾ പ്രൊപ്രൈറ്റർഷിപ്പ്')], ['partner', t('Partnership', 'പാർട്ണർഷിപ്പ്')], ['other', t('Other', 'മറ്റുള്ളവ')]])}
+    ${S.shop.type === 'partner' ? inp('shop.partners', t('How many partners?', 'എത്ര പാർട്ണർമാർ?'), { num: 1, max: 3, opt: 1 }) : ''}
+    ${S.shop.type === 'other' ? inp('shop.typeo', t('Which type?', 'ഏത് തരം?'), { hint: 'Private Limited, LLP …', max: 60 }) : ''}</div>`,
+
+  () => `<div class="card"><h2>${t('Who should we talk to?', 'ആരോടാണ് സംസാരിക്കേണ്ടത്?')}</h2>
+    ${inp('who.name', t('Contact person *', 'ബന്ധപ്പെടേണ്ട ആളുടെ പേര് *'), { max: 60, auto: 'name' })}
+    ${one('who.role', t('Position', 'സ്ഥാനം'), [['Owner', t('Owner', 'ഉടമ')], ['Partner', t('Partner', 'പാർട്ണർ')], ['Manager', t('Manager', 'മാനേജർ')], ['Accountant', t('Accountant', 'അക്കൗണ്ടന്റ്')], ['Staff', t('Staff', 'സ്റ്റാഫ്')]])}
+    ${inp('who.phone', t('Mobile number *', 'മൊബൈൽ നമ്പർ *'), { ph: 1, auto: 'tel-national' })}
+    <label class="ok"><input type="checkbox" data-chk="who.same" ${S.who.same ? 'checked' : ''}><span>${t('WhatsApp is on the same number', 'വാട്സ്ആപ്പും ഇതേ നമ്പറിൽ')}</span></label>
+    ${S.who.same ? '' : inp('who.wa', t('WhatsApp number', 'വാട്സ്ആപ്പ് നമ്പർ'), { ph: 1 })}
+    ${one('who.dec', t('Does this person take the decisions for the shop?', 'ഷോപ്പിന്റെ തീരുമാനങ്ങൾ എടുക്കുന്നത് ഇദ്ദേഹമാണോ?'), [['yes', t('Yes', 'അതെ')], ['no', t('No, someone else', 'അല്ല, മറ്റൊരാൾ')]])}
+    ${S.who.dec === 'no' ? `<div class="sub">${inp('who.dname', t('Who decides?', 'തീരുമാനമെടുക്കുന്ന ആളുടെ പേര്'), { max: 60 })}${inp('who.dphone', t('Their number', 'അദ്ദേഹത്തിന്റെ നമ്പർ'), { ph: 1, opt: 1 })}</div>` : ''}</div>
+   <div class="card"><h3>${t('Would you like to use LO Connect?', 'LO Connect ഉപയോഗിക്കാൻ താല്പര്യമുണ്ടോ?')}</h3>
+    <div class="mu">${t("Electricians' and plumbers' lists reach your shop ready to price, and the quotation goes back in a few taps.", 'ഇലക്ട്രീഷ്യന്റെയും പ്ലംബറുടെയും ലിസ്റ്റ് നേരെ ഷോപ്പിലെത്തും. വില ചേർത്ത് ക്വട്ടേഷൻ തിരിച്ചയക്കാം.')}</div>
+    ${one('will', '', [['yes', t('Yes, I want to start', 'അതെ, തുടങ്ങണം')], ['demo', t('Show me first', 'ആദ്യം കാണിച്ചുതരൂ')], ['later', t('Later', 'പിന്നീട്')], ['no', t('Not interested', 'താല്പര്യമില്ല')]])}</div>`,
+
+  () => `<div class="card"><h2>${t('Software you use now', 'ഇപ്പോൾ ഉപയോഗിക്കുന്ന സോഫ്റ്റ്‌വെയർ')}</h2>
+    ${one('sw.name', t('Billing / accounting software (ERP)', 'ബില്ലിങ് / അക്കൗണ്ടിങ് സോഫ്റ്റ്‌വെയർ (ERP)'), SW.map(x => [x[0], x[0]]).concat([['Other', t('Other', 'മറ്റുള്ളവ')], ['Excel', 'Excel'], ['Handwritten bills', t('No software, handwritten', 'സോഫ്റ്റ്‌വെയർ ഇല്ല, കൈകൊണ്ട് എഴുതുന്നു')]]))}
+    ${S.sw.name === 'Other' ? inp('sw.other', t('Name of the software', 'സോഫ്റ്റ്‌വെയറിന്റെ പേര്'), { max: 60 }) : ''}</div>
+   ${S.sw.name && !swNone() ? `<div class="card"><h3>${t('Who supplies it', 'ആരാണ് നൽകുന്നത്')}</h3>
+    ${inp('sw.maker', t('Company that made it', 'ഉണ്ടാക്കിയ കമ്പനി'), { max: 80 })}
+    ${inp('sw.dealer', t('Dealer or service person', 'ഡീലർ / സർവീസ് ചെയ്യുന്ന ആൾ'), { max: 80, opt: 1 })}
+    ${inp('sw.ph', t('Their contact number', 'അവരുടെ കോൺടാക്ട് നമ്പർ'), { ph: 1, opt: 1 })}
+    <div class="g2">${inp('sw.years', t('Used for how many years?', 'എത്ര വർഷമായി?'), { num: 1, max: 4 })}${inp('sw.dev', t('On how many devices?', 'എത്ര ഡിവൈസിൽ?'), { num: 1, max: 4 })}</div></div>
+   <div class="card"><h3>${t('What it costs you', 'ഇതിന് വരുന്ന ചെലവ്')}</h3><div class="mu">${t('About how much is enough.', 'ഏകദേശ തുക മതി.')}</div>
+    <div class="g2">${inp('sw.init', t('At the start ₹', 'തുടക്കത്തിൽ ₹'), { num: 1 })}${inp('sw.year', t('Every year ₹', 'വർഷം തോറും ₹'), { num: 1 })}</div>
+    <div class="g2">${inp('sw.oth', t('Other charges ₹', 'മറ്റ് ചാർജ് ₹'), { num: 1 })}${inp('sw.othw', t('For what?', 'എന്തിന്?'), { max: 80, hint: t('e.g. extra user', 'ഉദാ. അധിക യൂസർ') })}</div></div>` : ''}`,
+
+  () => { return `<div class="card"><h2>${t('Brands you deal in', 'നിങ്ങൾ വിൽക്കുന്ന ബ്രാൻഡുകൾ')}</h2><div class="mu">${t('Choose a section, open an item group and tap the brands you keep.', 'വിഭാഗം തിരഞ്ഞെടുത്ത് ഐറ്റം ഗ്രൂപ്പ് തുറന്ന് നിങ്ങൾ വിൽക്കുന്ന ബ്രാൻഡുകളിൽ ടാപ്പ് ചെയ്യുക.')}</div>
+    <div class="chips" style="margin-top:12px">${CAT.map(c => { const n = c.s.filter(x => S.brands[x.id]).length; return `<button type="button" class="chip${SEC === c.id ? ' on' : ''}" aria-pressed="${SEC === c.id}" data-sec="${c.id}">${esc(t(c.n, c.ml))}${n ? ' · ' + n : ''}</button>`; }).join('')}</div>
+    ${CAT.filter(c => c.id === SEC).map(c => c.s.map(g => { const B = S.brands[g.id], op = OPEN === g.id, bl = g.b.concat(((B || {}).b || []).filter(x => !g.b.includes(x)));
+      return `<div class="grp${B ? ' on' : ''}"><button type="button" data-grp="${g.id}" aria-expanded="${op}"><span>${op ? '▾' : '▸'}</span><span>${esc(g.n)}</span><span>${B ? B.b.length + ' ' + t(B.b.length > 1 ? 'brands' : 'brand', 'ബ്രാൻഡ്') : ''}</span></button>
+       ${op ? `<div class="bd"><div class="chips">${bl.map(b => { const on = B && B.b.includes(b); return `<button type="button" class="chip${on ? ' on' : ''}" aria-pressed="${!!on}" data-br="${esc(b)}">${esc(b)}</button>`; }).join('')}<button type="button" class="chip add" data-addb="1">＋ ${t('Another brand', 'മറ്റൊരു ബ്രാൻഡ്')}</button></div>
+       ${B && B.b.length && (g.m || Object.keys(B.m || {}).length || /^(el-|pl-tap|sn-)/.test(g.id)) ? B.b.map(b => { const have = (B.m || {})[b] || [], ml = ((g.m || {})[b] || []).concat(have.filter(x => !((g.m || {})[b] || []).includes(x))); return `<div class="md"><b>${esc(b)}: ${t('models', 'മോഡലുകൾ')}${opt()}</b><div class="chips">${ml.map(m => `<button type="button" class="chip${have.includes(m) ? ' on' : ''}" aria-pressed="${have.includes(m)}" data-md="${esc(m)}" data-of="${esc(b)}">${esc(m)}</button>`).join('')}<button type="button" class="chip add" data-addm="${esc(b)}">＋ ${t('Add model', 'മോഡൽ ചേർക്കുക')}</button></div></div>`; }).join('') : ''}</div>` : ''}</div>`; }).join('')).join('')}
+    <label for="i-otherb">${t('Other items or brands', 'മറ്റ് ഐറ്റങ്ങൾ / ബ്രാൻഡുകൾ')}${opt()}</label><textarea id="i-otherb" data-k="otherb" rows="2" maxlength="500">${esc(S.otherb)}</textarea></div>`; },
+
+  () => { const tm = (k, lb) => `<div class="lb" id="l-${k}">${lb}</div><div class="chips" role="group" aria-labelledby="l-${k}">${[10, 20, 30, 45, 60, 90].map(n => `<button type="button" class="chip${+S.time[k] === n ? ' on' : ''}" aria-pressed="${+S.time[k] === n}" data-tm="${k}" data-v="${n}">${n}</button>`).join('')}<input data-k="time.${k}" data-num="1" inputmode="numeric" maxlength="3" value="${esc(S.time[k])}" aria-label="${t('Minutes', 'മിനിറ്റ്')}" placeholder="${t('minutes', 'മിനിറ്റ്')}" style="width:110px;min-height:42px"></div>`;
+    return `<div class="card"><h2>${t('Time your work takes', 'ജോലിക്ക് എടുക്കുന്ന സമയം')}</h2><div class="mu">${t('A usual, average time in minutes.', 'സാധാരണ എടുക്കുന്ന ശരാശരി സമയം, മിനിറ്റിൽ.')}</div>
+    ${tm('q', t('Making a quotation or invoice of about 50 items', 'ഏകദേശം 50 ഐറ്റമുള്ള ക്വട്ടേഷൻ / ഇൻവോയ്സ് ഉണ്ടാക്കാൻ'))}
+    ${tm('p', t('Entering a purchase bill of about 50 items', 'ഏകദേശം 50 ഐറ്റമുള്ള പർച്ചേസ് ബിൽ എൻട്രി ചെയ്യാൻ'))}</div>
+   <div class="card"><h3>${t('A sample bill', 'ഒരു സാമ്പിൾ ബിൽ')}${opt()}</h3><div class="mu">${t("One or two bills, invoices or estimates. We only want to see how you write item names. Cover the prices and the customer's name if you like.", 'ഒന്നോ രണ്ടോ ബിൽ, ഇൻവോയ്സ് അല്ലെങ്കിൽ എസ്റ്റിമേറ്റ്. ഐറ്റത്തിന്റെ പേര് എങ്ങനെ എഴുതുന്നു എന്ന് കാണാൻ മാത്രം. വിലയും കസ്റ്റമറുടെ പേരും മറച്ചുവെക്കാം.')}</div>
+    ${FILES.map((f, i) => `<div class="fl">${f.prev ? `<img src="${f.prev}" alt="">` : '📄'}<span>${esc(f.n)}</span><button type="button" data-rm="${i}" aria-label="${t('Remove', 'ഒഴിവാക്കുക')}">✕</button></div>`).join('')}
+    ${FILES.length < 3 ? `<label class="up" for="file">📷 ${t('Add photo or PDF', 'ഫോട്ടോ / PDF ചേർക്കുക')}</label><input type="file" id="file" accept="image/*,application/pdf" multiple style="position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0;border:0">` : ''}<div class="err" id="f-e"></div></div>
+   <div class="card"><label for="i-notes" style="margin-top:0">${t('Anything else to tell us?', 'മറ്റെന്തെങ്കിലും പറയാനുണ്ടോ?')}${opt()}</label><textarea id="i-notes" data-k="notes" rows="2" maxlength="1000">${esc(S.notes)}</textarea>
+    <label class="ok"><input type="checkbox" id="ok" ${OK ? 'checked' : ''}><span>${t('ListOut may keep these details and contact me about LO Connect. They will not be given to other shops.', 'ഈ വിവരങ്ങൾ ListOut സൂക്ഷിക്കുന്നതിനും LO Connect-നെ കുറിച്ച് എന്നെ ബന്ധപ്പെടുന്നതിനും സമ്മതം. മറ്റ് ഷോപ്പുകൾക്ക് നൽകില്ല.')}</span></label></div>`; }
+];
+const NAMES = () => [t('Shop', 'ഷോപ്പ്'), t('Contact', 'കോൺടാക്ട്'), t('Software', 'സോഫ്റ്റ്‌വെയർ'), t('Brands', 'ബ്രാൻഡുകൾ'), t('Time and bill', 'സമയവും ബില്ലും')];
+
+function draw(top) {
+  document.documentElement.lang = LANG; $('lang').textContent = LANG === 'ml' ? 'English' : 'മലയാളം'; $('h-sub').textContent = t('Shop details', 'ഷോപ്പ് വിവരങ്ങൾ');
+  if (DONE) { $('pg').hidden = $('bar').hidden = true; const n = S.will === 'no';
+    $('main').innerHTML = `<div class="card" style="text-align:center;padding:32px 18px"><div style="font-size:48px" aria-hidden="true">✅</div><h2>${t('Thank you, we have your details', 'നന്ദി, വിവരങ്ങൾ കിട്ടി')}</h2><p>${n ? t('We noted that you are not interested now. Open this link again if that changes.', 'ഇപ്പോൾ താല്പര്യമില്ലെന്ന് രേഖപ്പെടുത്തി. പിന്നീട് വേണമെങ്കിൽ ഈ ലിങ്ക് വീണ്ടും തുറക്കാം.') : t('We will contact you on WhatsApp or by phone to set up LO Connect.', 'LO Connect തുടങ്ങാൻ ഞങ്ങൾ വാട്സ്ആപ്പിലോ ഫോണിലോ ബന്ധപ്പെടും.')}</p>${ERR ? `<p class="err" role="alert">${esc(ERR)}</p>` : ''}<button type="button" class="btn" id="edit" style="width:100%;margin-top:14px">${t('Change my answers', 'വിവരങ്ങൾ തിരുത്തുക')}</button><button type="button" class="btn" id="again" style="width:100%;margin-top:8px">${t('Fill for another shop', 'മറ്റൊരു ഷോപ്പിന് പൂരിപ്പിക്കുക')}</button></div>`; scrollTo(0, 0); return; }
+  $('pg').hidden = $('bar').hidden = false;
+  $('pg').innerHTML = `<div class="t">${VIEW.map((_, i) => `<i class="${i <= STEP ? 'on' : ''}"></i>`).join('')}</div>${STEP + 1} / ${VIEW.length} · ${esc(NAMES()[STEP])}`;
+  $('main').innerHTML = VIEW[STEP]() + (ERR ? `<div class="err" id="err" role="alert">${esc(ERR)}</div>` : '');
+  $('back').textContent = t('Back', 'പിന്നോട്ട്'); $('back').hidden = !STEP; $('next').disabled = BUSY;
+  $('next').textContent = BUSY ? t('Sending…', 'അയക്കുന്നു…') : STEP === VIEW.length - 1 ? t('Send details', 'വിവരങ്ങൾ അയക്കുക') : t('Next', 'അടുത്തത്');
+  gstShow(); if (top) scrollTo(0, 0); else if (ERR) $('err').scrollIntoView({ block: 'center' });
+}
+function gstShow() { const e = $('gst-e'); if (!e) return; const g = S.shop.gstin; e.textContent = g.length === 15 && !gstOk(g) ? t('Please check this number, one letter or digit looks wrong.', 'ഈ നമ്പറിൽ ഒരക്ഷരം / അക്കം തെറ്റിയതായി തോന്നുന്നു. ഒന്ന് നോക്കൂ.') : ''; }
+function check(i) {
+  if (i === 0) { if (!S.shop.name.trim()) return ['shop.name', t('Type the shop name', 'ഷോപ്പിന്റെ പേര് എഴുതുക')]; if (!S.shop.place.trim()) return ['shop.place', t('Type the place', 'സ്ഥലം എഴുതുക')];
+    if (S.shop.gst === 'yes' && S.shop.gstin && !gstOk(S.shop.gstin)) return ['shop.gstin', t('The GST number is not right. Correct it, or leave it empty.', 'GST നമ്പർ ശരിയല്ല. തിരുത്തുക, അല്ലെങ്കിൽ ഒഴിച്ചിടുക.')]; }
+  if (i === 1) { if (!S.who.name.trim()) return ['who.name', t('Type the contact person’s name', 'ബന്ധപ്പെടേണ്ട ആളുടെ പേര് എഴുതുക')]; if (S.who.phone.length !== 10) return ['who.phone', t('Type a 10-digit mobile number', '10 അക്ക മൊബൈൽ നമ്പർ എഴുതുക')];
+    if (!S.who.same && S.who.wa && S.who.wa.length !== 10) return ['who.wa', t('The WhatsApp number needs 10 digits', 'വാട്സ്ആപ്പ് നമ്പർ 10 അക്കം വേണം')]; }
+  if (i === 4 && !OK) return ['', t('Tick the box above to send', 'അയക്കാൻ മുകളിലെ ബോക്സ് ടിക്ക് ചെയ്യുക')];
+  return null;
+}
+const fail = e => { ERR = e[1]; draw(); const f = e[0] && $('i-' + e[0]); if (f) { f.classList.add('bad'); f.focus(); } };
+
+document.addEventListener('input', e => { const x = e.target, k = x.dataset && x.dataset.k; if (!k) return; let v = x.value;
+  if (x.dataset.ph) v = x.value = ph10(v); if (x.dataset.num) v = x.value = v.replace(/\D/g, ''); if (k === 'shop.gstin') v = x.value = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  put(k, v); if (k === 'shop.gstin') gstShow(); if (/^time\./.test(k)) document.querySelectorAll(`[data-tm="${k.slice(5)}"]`).forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); });
+document.addEventListener('change', e => { const x = e.target; if (x.id === 'ok') { OK = x.checked; if (OK && ERR) { ERR = ''; const r = $('err'); if (r) r.remove(); } return; } if (x.id === 'file') { addFiles([...x.files]); return; } if (x.dataset.chk) { put(x.dataset.chk, x.checked); draw(); } });
+const askName = (host, hint, cb) => { host.insertAdjacentHTML('beforebegin', `<span style="display:flex;gap:6px;width:100%"><input placeholder="${esc(hint)}" aria-label="${esc(hint)}" maxlength="40"><button type="button" class="chip on">${t('Add', 'ചേർക്കുക')}</button></span>`); const b = host.previousElementSibling, i = b.querySelector('input'); host.hidden = true; i.focus();
+  const go = ev => { ev.preventDefault(); ev.stopPropagation(); cb(i.value.trim()); }; b.querySelector('button').onclick = go; i.onkeydown = ev => { if (ev.key === 'Enter') go(ev); }; };
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || BUSY) return; const d = b.dataset;
+  if (d.one) { put(d.one, d.one !== 'shop.type' && d.one !== 'shop.lang' && get(d.one) === d.v ? '' : d.v);
+    if (d.one === 'shop.lang') { LANG = S.shop.lang; LS.set('sj_lang', LANG); }
+    if (d.one === 'sw.name') { const m = (SW.find(x => x[0] === S.sw.name) || [])[1] || ''; if (!S.sw.maker || SW.some(x => x[1] === S.sw.maker)) put('sw.maker', m); }
+    ERR = ''; return draw(); }
+  if (d.tm) { put('time.' + d.tm, S.time[d.tm] === d.v ? '' : d.v); return draw(); }
+  if (d.sec) { SEC = d.sec; OPEN = ''; return draw(); }
+  if (d.grp) { OPEN = OPEN === d.grp ? '' : d.grp; return draw(); }
+  const G = () => S.brands[OPEN] || (S.brands[OPEN] = { b: [], m: {} });
+  if (d.br) { const g = G(), i = g.b.indexOf(d.br); if (i < 0) g.b.push(d.br); else { g.b.splice(i, 1); delete g.m[d.br]; } if (!g.b.length) delete S.brands[OPEN]; keep(); return draw(); }
+  if (d.md) { const g = G(), a = g.m[d.of] || (g.m[d.of] = []), i = a.indexOf(d.md); if (i < 0) a.push(d.md); else a.splice(i, 1); if (!a.length) delete g.m[d.of]; keep(); return draw(); }
+  if (d.addb) return askName(b, t('Brand name', 'ബ്രാൻഡിന്റെ പേര്'), n => { if (n) { const g = G(), all = CAT.flatMap(c => c.s).find(x => x.id === OPEN).b.concat(g.b), h = all.find(x => x.toLowerCase() === n.toLowerCase()) || n; if (!g.b.includes(h) && g.b.length < 60) g.b.push(h); keep(); } draw(); });
+  if (d.addm) return askName(b, t('Model name', 'മോഡലിന്റെ പേര്'), n => { if (n) { const g = G(), a = g.m[d.addm] || (g.m[d.addm] = []); if (!a.some(x => x.toLowerCase() === n.toLowerCase()) && a.length < 40) a.push(n); keep(); } draw(); });
+  if (d.rm) { FILES.splice(+d.rm, 1); return draw(); }
+  if (b.id === 'lang') { LANG = LANG === 'ml' ? 'en' : 'ml'; LS.set('sj_lang', LANG); ERR = ''; return draw(); }
+  if (b.id === 'back') { ERR = ''; STEP--; return draw(1); }
+  if (b.id === 'edit') { DONE = false; ERR = ''; STEP = 0; OK = false; return draw(1); }
+  if (b.id === 'again') { S = NEW(); FILES = []; DOCID = ''; LS.del('sreg_id'); LS.del('sj_draft'); SEC = OPEN = ERR = ''; DONE = OK = false; STEP = 0; return draw(1); }
+  if (b.id === 'next') { const x = check(STEP); if (x) return fail(x); ERR = ''; if (STEP < VIEW.length - 1) { STEP++; if (STEP === 3 && !SEC) SEC = CAT[0].id; return draw(1); }
+    for (let i = 0; i < VIEW.length; i++) { const y = check(i); if (y) { STEP = i; return fail(y); } } return send(); } });
+
+/* bill photos are made smaller on the phone; a PDF goes as it is, up to 4 MB */
+const PC = 900000, MAXP = 6;
+const read = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+async function addFiles(L) { let msg = '';
+  for (const f of L) { if (FILES.length >= 3) { msg = t('3 files at most', 'പരമാവധി 3 ഫയൽ'); break; }
+    try { if (f.type === 'application/pdf') { if (f.size > 4e6) { msg = t('This PDF is over 4 MB. Send a photo of the bill instead.', 'ഈ PDF 4 MB-യിൽ കൂടുതലാണ്. പകരം ബില്ലിന്റെ ഫോട്ടോ ചേർക്കുക.'); continue; } FILES.push({ n: f.name.slice(0, 80), d: await read(f) }); }
+      else { const u = URL.createObjectURL(f), im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        let q = .8, d = c.toDataURL('image/jpeg', q); while (d.length > PC && q > .3) { q -= .1; d = c.toDataURL('image/jpeg', q); } FILES.push({ n: f.name.slice(0, 80), d, prev: d }); } }
+    catch (e) { msg = t('This file could not be opened. Try a photo.', 'ഈ ഫയൽ തുറക്കാനായില്ല. ഫോട്ടോ ചേർത്തുനോക്കൂ.'); } }
+  draw(); if (msg && $('f-e')) $('f-e').textContent = msg; }
+
+let F, db, auth;
+async function fb() { if (F) return; const [Ap, Au, Fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]);
+  const app = Ap.initializeApp(CFG, 'lo-sjoin'); auth = Au.getAuth(app); db = Fs.getFirestore(app); if (auth.authStateReady) await auth.authStateReady(); if (!auth.currentUser) await Au.signInAnonymously(auth); F = Fs; }
+function collect() { const c = JSON.parse(JSON.stringify(S)), s = c.shop, w = c.who, y = c.sw; const tr = o => { for (const k in o) if (typeof o[k] === 'string') o[k] = o[k].trim(); }; [s, w, y].forEach(tr);
+  if (s.gst !== 'yes') s.gstin = ''; if (s.type !== 'partner') s.partners = ''; if (s.type !== 'other') s.typeo = '';
+  w.wa = w.same ? w.phone : w.wa; if (w.dec !== 'no') w.dname = w.dphone = '';
+  if (y.name !== 'Other') y.other = ''; if (!y.name || NOSW.includes(y.name)) c.sw = { name: y.name };
+  return { shop: s, who: w, will: c.will, sw: c.sw, brands: c.brands, otherb: c.otherb.trim(), time: c.time, notes: c.notes.trim(), src: (qs.get('by') || '').replace(/[^\w -]/g, '').slice(0, 30) }; }
+async function send() { BUSY = true; ERR = ''; draw();
+  try { await fb(); const d = collect(), uid = auth.currentUser.uid, col = F.collection(db, 'sreg'); let ref = DOCID ? F.doc(db, 'sreg', DOCID) : F.doc(col), old = [];
+    if (DOCID) { try { const r = await F.getDoc(ref); if (r.exists() && r.data().uid === uid) old = r.data().files || []; else ref = F.doc(col); } catch (e) { ref = F.doc(col); } }
+    const all = files => Object.assign({}, d, { files, uid, at: F.serverTimestamp() });
+    // new files: kept with the ones sent before (the newest 6 are listed); the form itself is safe before the files go
+    await F.setDoc(ref, all(old)); DOCID = ref.id; LS.set('sreg_id', DOCID); const sent = old.slice();
+    try { for (const f of FILES.slice()) { const id = Math.random().toString(36).slice(2, 10), n = Math.ceil(f.d.length / PC); if (n > MAXP) continue; for (let p = 0; p < n; p++) await F.setDoc(F.doc(db, 'sreg', DOCID, 'f', id + '_' + p), { d: f.d.slice(p * PC, (p + 1) * PC), uid }); sent.push({ id, n: f.n, p: n }); FILES.splice(FILES.indexOf(f), 1); }
+      if (sent.length > old.length) await F.setDoc(ref, all(sent.slice(-6))); }
+    catch (e) { ERR = t('Your details reached us, but the bill did not. You can send it on WhatsApp.', 'വിവരങ്ങൾ കിട്ടി, പക്ഷേ ബിൽ അപ്‌ലോഡ് ആയില്ല. അത് വാട്സ്ആപ്പിൽ അയക്കാം.'); }
+    DONE = true; }
+  catch (e) { ERR = t('Not sent. Your answers are kept on this phone. Check the internet and tap Send again.', 'അയക്കാനായില്ല. ഉത്തരങ്ങൾ ഈ ഫോണിൽ തന്നെയുണ്ട്. ഇന്റർനെറ്റ് നോക്കി വീണ്ടും അയക്കുക.') + (e && e.code ? ' (' + e.code + ')' : ''); }
+  BUSY = false; draw(); }
+draw();
+</script>
+</body>
+</html>

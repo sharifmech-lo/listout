@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="sreg">🏪 Shop forms</button><button data-t="vreg">🏭 Vendor forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -244,6 +244,7 @@ async function load() {
   // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
   try { const [st, pub, ld, gr] = await Promise.all([all('promanStats'), all('promanPublic').catch(() => []), all('promanLeads').catch(() => []), all('promanGrants').catch(() => [])]); D.pm = st.sort((x, y) => (y.last || 0) - (x.last || 0)); D.pmPub = pub; D.pmLeads = ld; D.pmGr = gr; } catch (e) { D.pm = D.pm || []; D.pmPub = D.pmPub || []; D.pmLeads = D.pmLeads || []; }
   try { D.vreg = (await all('vreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.vreg = D.vreg || []; }
+  D.sregErr = ''; try { D.sreg = (await all('sreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.sreg = D.sreg || []; D.sregErr = String(e && (e.code || e.message) || e); }   // 🏪 shop questionnaire (25 Dec 2026)
   try { D.reclaim = (await all('reclaim')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.reclaim = D.reclaim || []; }
   try { const d = await F.getDoc(F.doc(db, 'cfg', 'support')); D.support = d.exists() ? d.data() : {}; } catch (e) { D.support = D.support || {}; }
   try { const [fv, fc, si] = await Promise.all([all('fvisit'), all('fmcodes'), all('shopinv')]); D.fv = fv.sort((x, y) => ms_(y.at) - ms_(x.at)); D.fc = fc; D.si = si; } catch (e) { D.fv = D.fv || []; D.fc = D.fc || []; D.si = D.si || []; }
@@ -369,6 +370,7 @@ function draw() {
      ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Folder</th><th>Title</th><th>Shown</th></tr></thead><tbody>${L.map(r => `<tr data-a="resOpen" data-i="${esc(r.id)}" style="cursor:pointer"><td data-l="Folder">📁 ${esc(r.folder || '')}</td><td data-l="Title"><b>${esc(r.title || '')}</b></td><td data-l="Shown">${r.hide ? 'Hidden' : 'Yes'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card mu">No documents yet. Import the resources file, or add one.</div>'}`;
     return;
   }
+  if (TAB === 'sreg') { v.innerHTML = srView(search); return; }
   if (TAB === 'vreg') {   // 🏭 Vendor details forms (vendors/join, 16 Dec 2026): distributors fill them; the admin makes their access code
     const L0 = D.vreg || [], link = by => new URL('../vendors/join/' + (by ? '?by=' + by : ''), location.href).href;
     const pr = x => (x.people || [])[x.pri || 0] || (x.people || [])[0] || {};
@@ -1232,6 +1234,77 @@ Object.assign(A, {
     const q = v => '"' + String(v == null ? '' : Array.isArray(v) ? v.join('/') : v).replace(/"/g, '""') + '"';
     const rows = (D.fv || []).map(x => { const s = x.shop || {}, w = x.sw || {}, st = x.staff || {}, b = x.biz || {}, dt = w.data || {}; return [new Date(ms_(x.at)).toLocaleDateString('en-IN'), x.fmName, s.name, s.owner, s.phone, s.ph2, s.mail, s.place, s.dist, s.addr, s.lat, s.lng, s.trade, s.gst, s.gstin, st.owners, st.managers, st.accounts, st.sales, st.others, x.pcs, x.mobiles, (x.people || []).map(p => p.role + ': ' + p.name + ' ' + p.phone).join('; '), w.billing, w.acct, w.other, w.where, w.years, w.cost, w.plan, w.pyears, w.users, w.extra, w.extrat, w.dealer, w.api, dt.items, dt.sales, dt.purchase, w.note, b.bills, b.turnover, b.elec ?? (b.plum == null ? b.pros : ''), b.plum, b.contr, b.how, b.willing, (b.cats || []).map(c => c.g + ' / ' + c.c + ': ' + (c.b || []).join(' ')).join('; '), x.interest, x.next, x.notes, x.inv].map(q).join(','); });
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [H.map(q).join(',')].concat(rows).join('\n')], { type: 'text/csv' })); a.download = 'ListOut shop visits ' + today() + '.csv'; a.click();
+  }
+});
+
+/* ================= 🏪 Shop forms (owner, 25 Dec 2026) =================
+ * The LO Connect shop questionnaire (connect/join/): sreg/{id}, bill photos in pieces in sreg/{id}/f/{file}_{piece}.
+ * Follow-up and notes are the admin's own: adm/sr_{id}. A shop ID made here (shopinv, sreg = the form) opens LO Connect
+ * in the shop's language with its details filled in.
+ */
+const SRW = { yes: ['Wants to start', 'g'], demo: ['Show first', 'y'], later: ['Later', 'n'], no: ['Not interested', 'r'] };
+const SRF = ['New', 'Called', 'Demo given', 'Setup agreed', 'Not now'];
+const SRT = { sole: 'Sole proprietorship', partner: 'Partnership', other: 'Other' };
+let SRQ = '';
+const srSt = x => (D.adm['sr_' + x.id] || {}).st || 'New';
+const srSw = x => { const w = x.sw || {}; return w.name === 'Other' ? w.other || 'Other' : w.name || ''; };
+const srLink = l => new URL('../connect/join/?l=' + l, location.href).href;
+const srInv = x => (D.si || []).find(i => i.sreg === x.id);
+const srRs = v => v ? '₹' + (+v).toLocaleString('en-IN') : '';
+const srGn = { 'el-wire': 'Wires & cables', 'el-sw': 'Modular switches', 'el-sg': 'Switchgear & DBs', 'el-light': 'Lighting', 'el-fan': 'Fans', 'el-cond': 'Conduits', 'el-acc': 'Earthing & accessories', 'pl-cpvc': 'CPVC', 'pl-upvc': 'uPVC', 'pl-swr': 'SWR & drainage', 'pl-pvc': 'PVC pressure', 'pl-gi': 'GI', 'pl-valve': 'Valves', 'pl-tank': 'Water tanks', 'pl-pump': 'Pumps', 'pl-acc': 'Plumbing accessories', 'pl-tap': 'Taps, CP fittings', 'sn-ware': 'Sanitary ware', 'hw-hand': 'Hand tools', 'hw-power': 'Power tools', 'hw-drill': 'Drill bits', 'hw-bits': 'Screwdriver & router bits', 'hw-bwood': 'Wood blades', 'hw-bmetal': 'Metal blades', 'hw-bconc': 'Concrete blades', 'hw-screw': 'Screws', 'hw-plug': 'Wall plugs', 'hw-fix': 'Fasteners & anchors', 'hw-door': 'Door & furniture fittings', 'hw-adh': 'Adhesives & sealants' };
+const srBr = x => Object.entries(x.brands || {}).map(([g, o]) => [srGn[g] || g, (o.b || []).map(b => b + (((o.m || {})[b] || []).length ? ' (' + o.m[b].join(', ') + ')' : '')).join(', ')]);
+const srWa = (ph, t) => window.open('https://wa.me/' + (ph ? '91' + ph : '') + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+const srSig = () => '\n\nMuhammed Shareef\nManaging Director\nPROWAYZ Holdings Private Limited\nPhone: +91 70122 82360';
+const srAsk = l => l === 'ml' ? `നമസ്കാരം,\nഇലക്ട്രിക്കൽ, പ്ലംബിങ് ഷോപ്പുകൾക്കുള്ള LO Connect ആപ്പിലേക്ക് നിങ്ങളുടെ ഷോപ്പിനെ ചേർക്കാൻ ആഗ്രഹിക്കുന്നു. ഇലക്ട്രീഷ്യന്റെയും പ്ലംബറുടെയും ലിസ്റ്റ് നേരെ ഷോപ്പിലെത്തും, ക്വട്ടേഷൻ വേഗം തിരിച്ചയക്കാം.\n\nഷോപ്പിന്റെ വിവരങ്ങൾ ഇവിടെ പൂരിപ്പിക്കാമോ? ഏകദേശം 5 മിനിറ്റ് മതി:\n${srLink('ml')}\n\nThe form is also available in English.${srSig()}`
+  : `Hello,\nWe would like to bring your shop into LO Connect, our app for electrical and plumbing shops. Electricians' and plumbers' lists reach you directly, and quotations go back quickly.\n\nCould you fill in your shop's details here? It takes about 5 minutes:\n${srLink('en')}\n\nഫോം മലയാളത്തിലും ലഭ്യമാണ്.${srSig()}`;
+const srIdMsg = (x, id) => { const s = x.shop || {}, w = x.who || {}, l = s.lang === 'en' ? 'en' : 'ml', u = `${SITE}connect/?lang=${l}#inv=${id}`;
+  return l === 'ml' ? `നമസ്കാരം ${w.name || ''},\n*${s.name || ''}* എന്ന ഷോപ്പിന്റെ LO Connect ഷോപ്പ് ID: *${id}*\n\nഈ ലിങ്ക് തുറന്ന് വിവരങ്ങൾ നോക്കി ഇമെയിലും പാസ്‌വേഡും ചേർക്കുക:\n${u}\n\nആപ്പ് മലയാളത്തിൽ തുറക്കും. English-ലേക്ക് എപ്പോൾ വേണമെങ്കിലും മാറ്റാം.${srSig()}`
+    : `Hello ${w.name || ''},\nLO Connect shop ID for *${s.name || ''}*: *${id}*\n\nOpen this link, check the details and add your email and a password:\n${u}\n\nThe app opens in English. You can switch to Malayalam any time.${srSig()}`; };
+function srView(search) {
+  const L0 = D.sreg || [], avg = k => { const a = L0.map(x => +((x.time || {})[k] || 0)).filter(Boolean); return a.length ? Math.round(a.reduce((p, q) => p + q, 0) / a.length) + ' min' : '–'; };
+  const L = filt(L0, x => [(x.shop || {}).name, (x.shop || {}).place, (x.shop || {}).dist, (x.shop || {}).gstin, (x.who || {}).name, (x.who || {}).phone, srSw(x), srSt(x), srBr(x).flat().join(' ')].join(' ')).filter(x => !SRQ || srSt(x) === SRQ);
+  const sw = {}; L0.forEach(x => { const n = srSw(x); if (n) sw[n] = (sw[n] || 0) + 1; });
+  return `<div class="stats"><div class="stat"><span>Forms</span><b>${L0.length}</b></div><div class="stat"><span>Want to start</span><b class="grn">${L0.filter(x => x.will === 'yes').length}</b></div><div class="stat"><span>Joined LO Connect</span><b>${L0.filter(x => (srInv(x) || {}).usedBy).length}</b></div><div class="stat"><span>50-item quotation, average</span><b>${avg('q')}</b></div><div class="stat"><span>50-item purchase, average</span><b>${avg('p')}</b></div></div>
+   ${D.sregErr ? `<div class="card red">Shop forms could not be read (${esc(D.sregErr)}). Publish the new Firestore rules, then tap Refresh.</div>` : ''}
+   <div class="card"><b>Send the questionnaire to a shop</b><div class="g2"><div><label for="sr-ph">Shop's WhatsApp number (empty = choose in WhatsApp)</label><input id="sr-ph" inputmode="tel"></div><div><label for="sr-l">Opens in</label><select id="sr-l"><option value="ml">മലയാളം</option><option value="en">English</option></select></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn bg" data-a="srSend">Send on WhatsApp</button><button class="btn bo" data-a="srCopy">Copy link</button><button class="btn bo" data-a="srCsv">⬇ CSV</button></div>
+    ${Object.keys(sw).length ? `<div class="mu" style="margin-top:10px"><b>Software in use:</b> ${esc(Object.entries(sw).sort((a, b) => b[1] - a[1]).map(([n, c]) => n + ' ' + c).join(' · '))}</div>` : ''}</div>
+   ${search}<div class="row" style="margin-bottom:8px">${[''].concat(SRF).map(s => `<button class="btn ${SRQ === s ? 'bn' : 'bo'}" data-a="srFilt" data-i="${s}">${s || 'All'} ${s ? L0.filter(x => srSt(x) === s).length : L0.length}</button>`).join('')}</div>
+   ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Shop</th><th>Contact</th><th>Interest</th><th>Software</th><th>Cost a year</th><th>50 items: quotation / purchase</th><th>Follow-up</th><th>Date</th></tr></thead><tbody>${L.map(x => { const s = x.shop || {}, w = x.who || {}, i = srInv(x), wl = SRW[x.will]; return `<tr class="cl" data-a="srOpen" data-i="${esc(x.id)}"><td data-l="Shop"><b>${esc(s.name || '')}</b><br><span class="mu">${esc([s.place, s.dist].filter(Boolean).join(', '))}</span></td><td data-l="Contact">${esc(w.name || '')}<br><span class="mu">${esc([w.role, w.phone].filter(Boolean).join(' · '))}</span></td><td data-l="Interest">${wl ? `<span class="tag ${wl[1]}">${wl[0]}</span>` : '–'}</td><td data-l="Software">${esc(srSw(x) || '–')}</td><td data-l="Cost a year">${esc(srRs((x.sw || {}).year) || '–')}</td><td data-l="50 items: quotation / purchase">${esc(((x.time || {}).q || '–') + ' / ' + ((x.time || {}).p || '–'))} min</td><td data-l="Follow-up"><span class="tag n">${esc(srSt(x))}</span>${i ? `<br><span class="code">${esc(i.id)}</span>${i.usedBy ? ' <span class="grn">✓ joined</span>' : ''}` : ''}</td><td data-l="Date">${esc(new Date(ms_(x.at)).toLocaleDateString('en-IN'))}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="card mu">${L0.length ? 'No form matches.' : 'No shop forms yet. Send the questionnaire to a shop.'}</div>`}`;
+}
+Object.assign(A, {
+  srFilt(s) { SRQ = s || ''; draw(); },
+  srSend() { const p = ph10($('sr-ph').value); if (p && p.length !== 10) { toast('10-digit number, or leave it empty'); return; } srWa(p, srAsk($('sr-l').value)); },
+  srCopy() { const l = srLink($('sr-l').value); navigator.clipboard.writeText(l).then(() => toast('Link copied'), () => toast(l)); },
+  srOpen(id) {
+    const x = (D.sreg || []).find(y => y.id === id); if (!x) return; const s = x.shop || {}, w = x.who || {}, y = x.sw || {}, tm = x.time || {}, i = srInv(x), k = 'sr_' + id;
+    const row = (l, v) => v || v === 0 ? `<tr><td class="mu" style="width:42%">${esc(l)}</td><td>${esc(v)}</td></tr>` : '';
+    const min = v => v ? v + ' minutes' : '';
+    sheet(s.name || 'Shop form', `<div class="row" style="margin-bottom:10px">${w.phone ? `<a class="btn bp" href="tel:+91${esc(ph10(w.phone))}">Call</a>` : ''}${w.wa ? `<a class="btn bg" target="_blank" rel="noopener" href="https://wa.me/91${esc(ph10(w.wa))}">WhatsApp</a>` : ''}<button class="btn bn" data-a="srId" data-i="${esc(id)}">${i ? 'Send shop ID again' : 'Make shop ID & WhatsApp'}</button></div>
+     ${i ? `<div class="mu" style="margin-bottom:8px">Shop ID <span class="code">${esc(i.id)}</span>${i.usedBy ? ' · joined LO Connect' : ' · not used yet'}</div>` : ''}
+     <div class="card" style="padding:4px"><table>${row('Place', [s.place, s.dist].filter(Boolean).join(', '))}${row('GST', s.gst === 'yes' ? s.gstin || 'Yes, number not given' : s.gst === 'no' ? 'Not registered' : '')}${row('App language', s.lang === 'en' ? 'English' : 'Malayalam')}${row('Staff', s.staff)}${row('Business type', s.type === 'other' ? s.typeo || 'Other' : SRT[s.type])}${row('Partners', s.partners)}
+      ${row('Contact person', [w.name, w.role].filter(Boolean).join(', '))}${row('Mobile', w.phone)}${row('WhatsApp', w.wa)}${row('Decision maker', w.dec === 'yes' ? 'Same person' : w.dec === 'no' ? [w.dname, w.dphone].filter(Boolean).join(' · ') || 'Someone else' : '')}${row('Interest', (SRW[x.will] || [])[0])}
+      ${row('Software', srSw(x))}${row('Made by', y.maker)}${row('Dealer / service', y.dealer)}${row('Their number', y.ph)}${row('Used for', y.years ? y.years + ' years' : '')}${row('Devices', y.dev)}${row('Cost at the start', srRs(y.init))}${row('Cost every year', srRs(y.year))}${row('Other charges', [srRs(y.oth), y.othw].filter(Boolean).join(' · '))}
+      ${row('50-item quotation / invoice', min(tm.q))}${row('50-item purchase entry', min(tm.p))}${srBr(x).map(([g, b]) => row(g, b)).join('')}${row('Other items / brands', x.otherb)}${row('Notes from the shop', x.notes)}${row('Sent', new Date(ms_(x.at)).toLocaleString('en-IN'))}</table></div>
+     ${(x.files || []).length ? `<div class="card"><b>Sample bills</b><div class="row" style="margin-top:8px">${x.files.map((f, n) => `<button class="btn bo" data-a="srFile" data-i="${esc(id)}|${n}">${esc(f.n || 'Bill ' + (n + 1))}</button>`).join('')}</div><div id="sr-img"></div></div>` : '<div class="mu">No bill attached.</div>'}
+     <div class="card"><label for="sr-st" style="margin-top:0">Follow-up</label><select id="sr-st">${SRF.map(z => `<option${z === srSt(x) ? ' selected' : ''}>${z}</option>`).join('')}</select><label for="sr-no">Your note</label><textarea id="sr-no" rows="2">${esc(note(k))}</textarea><button class="btn bp" style="width:100%;margin-top:10px" data-a="srSave" data-i="${esc(id)}">Save</button></div>`);
+  },
+  async srSave(id) { const m = [...document.querySelectorAll('.modal')].pop(), k = 'sr_' + id, o = { st: val(m, 'sr-st'), note: val(m, 'sr-no'), at: F.serverTimestamp() }; try { await F.setDoc(F.doc(db, 'adm', k), o, { merge: true }); D.adm[k] = Object.assign(D.adm[k] || {}, o); closeTop(); draw(); toast('Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
+  async srFile(a, el) { const [id, n] = String(a).split('|'), f = (((D.sreg || []).find(y => y.id === id) || {}).files || [])[+n]; if (!f) return; const box = el.closest('.card').querySelector('#sr-img'); box.textContent = 'Opening…';
+    try { let d = ''; for (let p = 0; p < Math.min(6, +f.p || 1); p++) { const r = await F.getDoc(F.doc(db, 'sreg', id, 'f', f.id + '_' + p)); d += r.exists() ? r.data().d : ''; }
+      const m = d.match(/^data:(image\/jpeg|application\/pdf);base64,[A-Za-z0-9+/=]+$/); if (!m) throw new Error('not a photo or PDF');   // anyone can send a form: only these two are opened
+      const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(d.slice(d.indexOf(',') + 1)), c => c.charCodeAt(0))], { type: m[1] })); box.innerHTML = m[1] === 'image/jpeg' ? `<img src="${u}" alt="Sample bill" style="width:100%;border-radius:10px;margin-top:10px">` : `<a class="btn bp" style="margin-top:10px" href="${u}" target="_blank" download="${esc(f.n || 'bill.pdf')}">Open the PDF</a>`; }
+    catch (e) { box.textContent = 'Could not open: ' + (e.code || e.message); } },
+  async srId(id) { const x = (D.sreg || []).find(y => y.id === id); if (!x) return; const s = x.shop || {}, w = x.who || {}; let i = srInv(x);
+    if (!i) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = Array.from(crypto.getRandomValues(new Uint8Array(6)), z => a[z % 32]).join(''); } while ((D.si || []).some(z => z.id === c) || D.shops.some(z => z.id === c));
+      const o = { name: s.name || '', phone: w.wa || w.phone || '', place: s.place || '', owner: w.name || '', status: 'given', given: today(), note: 'From shop form', sreg: id, at: F.serverTimestamp() };
+      try { await F.setDoc(F.doc(db, 'shopinv', c), o); i = Object.assign({ id: c }, o); (D.si = D.si || []).push(i); } catch (e) { toast('Not made: ' + (e.code || e.message)); return; } }
+    closeTop(); draw(); srWa(ph10(w.wa || w.phone), srIdMsg(x, i.id)); },
+  srCsv() {
+    const H = ['Date', 'Shop', 'Place', 'District', 'GST', 'GSTIN', 'App language', 'Staff', 'Business type', 'Partners', 'Contact', 'Position', 'Mobile', 'WhatsApp', 'Decision maker', 'Decision maker phone', 'Interest', 'Software', 'Made by', 'Dealer', 'Dealer phone', 'Years', 'Devices', 'Cost at start', 'Cost a year', 'Other charges', 'Other charges for', 'Quotation 50 items (min)', 'Purchase 50 items (min)', 'Brands', 'Other brands', 'Bills attached', 'Notes', 'Follow-up', 'My note', 'Shop ID'];
+    const q = v => { let z = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(z)) z = "'" + z; return '"' + z.replace(/"/g, '""') + '"'; };   // typed by strangers: never run as an Excel formula
+    const rows = (D.sreg || []).map(x => { const s = x.shop || {}, w = x.who || {}, y = x.sw || {}, tm = x.time || {}; return [new Date(ms_(x.at)).toLocaleDateString('en-IN'), s.name, s.place, s.dist, s.gst, s.gstin, s.lang === 'en' ? 'English' : 'Malayalam', s.staff, s.type === 'other' ? s.typeo || 'Other' : SRT[s.type], s.partners, w.name, w.role, w.phone, w.wa, w.dec === 'yes' ? w.name : w.dname, w.dec === 'yes' ? w.phone : w.dphone, (SRW[x.will] || [])[0], srSw(x), y.maker, y.dealer, y.ph, y.years, y.dev, y.init, y.year, y.oth, y.othw, tm.q, tm.p, srBr(x).map(z => z.join(': ')).join('; '), x.otherb, (x.files || []).length, x.notes, srSt(x), note('sr_' + x.id), (srInv(x) || {}).id].map(q).join(','); });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + [H.map(q).join(',')].concat(rows).join('\n')], { type: 'text/csv' })); a.download = 'LO Connect shop forms ' + today() + '.csv'; a.click();
   }
 });
 document.addEventListener('click', ev => {
