@@ -512,6 +512,24 @@ function matchProduct(name, size, brand) {
   });
   return bs >= .75 ? best : null;
 }
+// sound key for Kerala / Indian English spellings (owner, 25 Dec 2026): swich = switch, sokket = socket, nipil = nipple, kapler = coupler
+const LO_SAY = { pvsi: 'pvc', pivisi: 'pvc', pvs: 'pvc', cpvsi: 'cpvc', sipivisi: 'cpvc', upvsi: 'upvc', gi: 'gi', ppr: 'ppr', mcb: 'mcb', elcb: 'elcb', rccb: 'rccb' };
+function loPh(w) {
+  let s = String(w || '').toLowerCase().replace(/[^a-z]/g, ''); if (s.length < 3) return s;
+  if (LO_SAY[s]) s = LO_SAY[s];
+  s = s.replace(/^yu/, 'u').replace(/a[uw](?=[^aeiou]|$)/g, 'a').replace(/(.)\1+/g, '$1')
+    .replace(/tch/g, 'ch').replace(/(ction|ksion|kshan|kshn)/g, 'kshn').replace(/(tion|sion|shan|shun|tian|ssion)/g, 'shn')
+    .replace(/ph/g, 'f').replace(/gh/g, 'g').replace(/ck/g, 'k').replace(/q/g, 'k').replace(/x/g, 'ks')
+    .replace(/th/g, 't').replace(/dh/g, 'd').replace(/bh/g, 'b').replace(/kh/g, 'k').replace(/sh/g, 's').replace(/ch/g, 'c')
+    .replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/z/g, 's').replace(/w/g, 'v').replace(/f/g, 'p').replace(/y/g, 'i')
+    .replace(/ng(?=[kgs]|$)/g, 'nk').replace(/[ao]v$/, 'o').replace(/ks$/, 'k');
+  s = s[0] + s.slice(1).replace(/[aeiou]/g, '');
+  s = s.replace(/(.)\1+/g, '$1').replace(/s$/, '');
+  return s;
+}
+const fzC = new Map(), fzK = w => { let k = fzC.get(w); if (k === undefined) { k = loPh(w); if (fzC.size > 20000) fzC.clear(); fzC.set(w, k); } return k; };
+// a search word is found as part of the text, or as a word that sounds the same (sokket = socket), or its start while typing
+function fzHas(h, x) { if (!x || h.includes(x)) return true; if (x.length < 3 || /\d/.test(x)) return false; const k = fzK(x); if (k.length < 3) return false; return h.split(/[^a-z0-9]+/).some(w => w.length >= 3 && !/\d/.test(w) && (fzK(w) === k || (w.length > x.length && fzK(w.slice(0, x.length)) === k))); }
 function lineFrom(p, qty, d, sid) { return { pid: p.id, name: p.name, size: p.size || '', brand: p.brand || '', unit: p.unit || 'Nos', hsn: p.hsn || '', gst: num(p.gst), qty: num(qty) || 1, free: freeFor(p, qty || 1), rate: priceFor(p, qty || 1, d, sid), disc: 0, auto: 1 }; }
 function readLP(t) {
   const m = String(t || '').match(/LP1:([A-Za-z0-9+\/=_-]{8,})/); if (!m) return null;
@@ -616,7 +634,7 @@ function skSheet(s, seg) {
   const b = sheet(s.name + ' – stock'), on = s.sk && s.sk.st === 'on'; let f = seg === 'rec' && !on ? 'mine' : 'all', w = ''; const ed = {};
   const rows = () => { const have = on ? s.sk.i : [], ids = new Set(have.map(r => r[0]).filter(Boolean));
     const L = f === 'mine' ? S.products.filter(p => p.active !== false && !ids.has(p.id)).map(p => [p.id, p.name, p.size || '', p.brand || '', null, p.unit || 'Nos', 0]) : f === 'low' ? have.filter(skLow(s)) : have;
-    const q_ = norm(w).split(' ').filter(Boolean); return L.filter(r => q_.every(x => norm(r[1] + ' ' + r[2] + ' ' + r[3]).includes(x))).sort((a, c) => (skLow(s)(c) && c[4] != null) - (skLow(s)(a) && a[4] != null)); };
+    const q_ = norm(w).split(' ').filter(Boolean); return L.filter(r => q_.every(x => fzHas(norm(r[1] + ' ' + r[2] + ' ' + r[3]), x))).sort((a, c) => (skLow(s)(c) && c[4] != null) - (skLow(s)(a) && a[4] != null)); };
   b.innerHTML = `${on ? `<div class="mu">Exact count, as of ${esc(fmtAt(s.sk.at))}. It is updated while the shop has LO Connect open.</div>` : '<div class="mu">The stock count shows here after the shop allows it. You can recommend a minimum stock now.</div>'}
    <div class="card" style="margin-top:8px;padding:8px 10px"><b style="font-size:14px">📋 Minimum stock template</b><div class="mu" style="font-size:12px">A saved set of items with their minimum – use it for any shop, then change what you like.</div>
     <div class="row" style="gap:6px;margin-top:6px"><select id="sk2-tp" style="flex:1;min-width:0"><option value="">– choose a template –</option>${(biz.skTpl || []).map((t, i) => `<option value="${i}">${esc(t.n)} (${Object.keys(t.i || {}).length} items)</option>`).join('')}</select><button class="btn bo bs" id="sk2-use" style="flex:0 0 auto">Use</button><button class="btn bo bs" id="sk2-tdel" style="flex:0 0 auto" aria-label="Delete template">🗑</button></div>
@@ -1051,7 +1069,7 @@ function rProd() {
   if (PF.brand) L = L.filter(p => (p.brand || '').toLowerCase() === PF.brand.toLowerCase());
   if (PF.low) L = L.filter(low);
   if (PF.cat) L = L.filter(p => (p.cat || '') === PF.cat);
-  if (PF.q) { const w = norm(PF.q).split(' '); L = L.filter(p => { const h = norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')); return w.every(x => h.includes(x)); }); }
+  if (PF.q) { const w = norm(PF.q).split(' '); L = L.filter(p => { const h = norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')); return w.every(x => fzHas(h, x)); }); }
   L.sort((a, b) => (a.brand || '').localeCompare(b.brand || '') || a.name.localeCompare(b.name));
   const bl = brandList();
   $('tab-prod').innerHTML = `<button class="btn bo" style="width:100%;justify-content:flex-start;margin:10px 0 0" data-a="priceSearch">🔍 Price search</button>${plHist().length ? `<button class="btn bo" style="width:100%;justify-content:flex-start;margin:8px 0 0" data-a="plOpen">🗂 Old price lists (${plHist().length})</button>` : ''}<div class="row" style="margin-top:10px"><input type="search" id="p-q" placeholder="Search name, size, brand" value="${esc(PF.q)}" aria-label="Search products"><button class="btn bo" style="flex:none" data-a="brands">Brands</button>${can('stock') ? '<button class="btn bo" style="flex:none" data-a="stockSheet">Stock</button>' : ''}</div>
@@ -1195,7 +1213,7 @@ function linesR() {
 function totR() { const t = totals(D); q('#de-tot').innerHTML = `<div class="tot">${t.tax ? `<div><span>Amount</span><span>${rs(t.sub)}</span></div><div><span>${t.inter ? 'IGST' : 'CGST + SGST'}</span><span>${rs(t.tax)}</span></div>` : ''}${t.round ? `<div><span>Round off</span><span>${t.round > 0 ? '+' : ''}${t.round}</span></div>` : ''}<div class="big"><span>Total</span><span class="amt">${rs(t.tot)}</span></div></div>`; }
 function resR(s) {
   const e = q('#de-res'); if (!s.trim()) { e.innerHTML = ''; return; }
-  const w = norm(s).split(' '), L = S.products.filter(p => p.active !== false && w.every(x => norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')).includes(x))).slice(0, 25);
+  const w = norm(s).split(' '), L = S.products.filter(p => p.active !== false && w.every(x => fzHas(norm([p.name, p.size, p.brand, p.cat, p.code].join(' ')), x))).slice(0, 25);
   e.innerHTML = `<div class="res">${L.map(p => `<button data-a="lineAdd" data-i="${p.id}">${thumb(p.id, p.name)}<span style="flex:1"><b>${esc(pName(p))}</b><span class="mu" style="display:block">${esc(p.brand || '')} · stock ${num(p.stock)}${(() => { try { const w = warrShort(p); return w ? ' · 🛡 ' + esc(w) : ''; } catch (e) { return ''; } })()}</span></span><b class="amt">${rs(priceFor(p, 1, D.date, D.shopId))}</b></button>`).join('') || '<div class="empty">No product found</div>'}</div>`;
 }
 function actR() {
@@ -1299,7 +1317,7 @@ function shopRatesSheet(sid) {
   const b = sheet('Rates · ' + s.name), lvl = s.level && levels().find(l => l.id === s.level);
   b.innerHTML = `<div class="mu">This shop gets ${esc(lvl ? lvl.name + ' rates' : 'normal rates')}. Type a rate to give it a special rate for one item; clear it to go back. Quantity schemes and offers still apply when they are lower.</div>
    <div class="row" style="margin-top:8px"><input type="search" id="sr-q" placeholder="Search product" style="flex:1"><label class="tick" style="border:0;flex:none"><input type="checkbox" id="sr-only"> Only special</label></div><div id="sr-l"></div>`;
-  const draw = () => { const f = norm(val('sr-q')).split(' ').filter(Boolean), only = q('#sr-only').checked; const L = S.products.filter(p => p.active !== false && (!only || num(s.rates[p.id]) > 0) && f.every(x => norm([p.name, p.size, p.brand, p.cat].join(' ')).includes(x))).sort((a, c) => (a.brand || '').localeCompare(c.brand || '') || a.name.localeCompare(c.name)).slice(0, 80);
+  const draw = () => { const f = norm(val('sr-q')).split(' ').filter(Boolean), only = q('#sr-only').checked; const L = S.products.filter(p => p.active !== false && (!only || num(s.rates[p.id]) > 0) && f.every(x => fzHas(norm([p.name, p.size, p.brand, p.cat].join(' ')), x))).sort((a, c) => (a.brand || '').localeCompare(c.brand || '') || a.name.localeCompare(c.name)).slice(0, 80);
     b.querySelector('#sr-l').innerHTML = L.map(p => { const lr = lvl && p.lv && num(p.lv[lvl.id]); return `<div class="ln row"><b style="flex:1">${esc(pName(p))}<span class="mu" style="display:block;font-weight:400">${esc(p.brand || '')} · normal ${rs(p.rate)}${lr ? ' · ' + esc(lvl.name) + ' ' + rs(lr) : ''}${can('cost') && num(p.cost) ? ' · cost ' + rs(p.cost) : ''}</span></b><input data-sr="${p.id}" inputmode="decimal" style="width:96px;flex:none" placeholder="${esc(String(lr || num(p.rate)))}" value="${esc(s.rates[p.id] || '')}" aria-label="Special rate for ${esc(pName(p))}"></div>`; }).join('') || '<div class="empty">No products</div>'; };
   draw();
   b.addEventListener('input', ev => { const t = ev.target; if (t.dataset.sr) { if (num(t.value) > 0) s.rates[t.dataset.sr] = num(t.value); else delete s.rates[t.dataset.sr]; clearTimeout(b._s); b._s = setTimeout(() => put('shops', s), 500); } else if (t.id === 'sr-q') { clearTimeout(b._t); b._t = setTimeout(draw, 250); } });
@@ -1481,7 +1499,7 @@ function stockSheet() {
   const b = sheet('Stock in / out');
   b.innerHTML = `<label for="sk-q">Product</label><input type="search" id="sk-q" placeholder="Search product"><div id="sk-res"></div><div id="sk-f"></div>
    <div class="sh"><h2 style="font-size:18px">Low stock</h2></div>${S.products.filter(low).map(p => `<div class="ln row" data-a="skPick" data-i="${p.id}" style="cursor:pointer"><b style="flex:1">${esc(pName(p))} <span class="mu">${esc(p.brand || '')}</span></b><span class="red">${num(p.stock)} / ${num(p.min)}</span></div>`).join('') || '<div class="mu">Nothing below its alert level.</div>'}`;
-  b.addEventListener('input', ev => { if (ev.target.id !== 'sk-q') return; const w = norm(ev.target.value).split(' '); const L = ev.target.value.trim() ? S.products.filter(p => w.every(x => norm([p.name, p.size, p.brand].join(' ')).includes(x))).slice(0, 20) : []; b.querySelector('#sk-res').innerHTML = L.length ? `<div class="res">${L.map(p => `<button data-a="skPick" data-i="${p.id}">${thumb(p.id, p.name)}<span style="flex:1"><b>${esc(pName(p))}</b><span class="mu" style="display:block">${esc(p.brand || '')}</span></span><b>${num(p.stock)}</b></button>`).join('')}</div>` : ''; });
+  b.addEventListener('input', ev => { if (ev.target.id !== 'sk-q') return; const w = norm(ev.target.value).split(' '); const L = ev.target.value.trim() ? S.products.filter(p => w.every(x => fzHas(norm([p.name, p.size, p.brand].join(' ')), x))).slice(0, 20) : []; b.querySelector('#sk-res').innerHTML = L.length ? `<div class="res">${L.map(p => `<button data-a="skPick" data-i="${p.id}">${thumb(p.id, p.name)}<span style="flex:1"><b>${esc(pName(p))}</b><span class="mu" style="display:block">${esc(p.brand || '')}</span></span><b>${num(p.stock)}</b></button>`).join('')}</div>` : ''; });
 }
 
 /* ================= PRINT (desktop app) ================= */

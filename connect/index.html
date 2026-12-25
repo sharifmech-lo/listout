@@ -740,12 +740,28 @@ function lcLev(a, b, max) { const m = a.length, n = b.length; if (Math.abs(m - n
     for (let j = 1; j <= n; j++) { let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1); c[j] = v; if (v < lo) lo = v; }
     if (lo > max) return max + 1; p2 = p; p = c; }
   return p[n]; }
-function lcNear(t, u) { if (t === u) return true; if (t.length < 4 || u.length < 4 || /\d/.test(t) || /\d/.test(u)) return false; const k = t.length >= 7 ? 2 : 1; return lcLev(t, u, k) <= k; }
+// sound key for Kerala / Indian English spellings (owner, 25 Dec 2026): swich = switch, sokket = socket, nipil = nipple, kapler = coupler
+const LO_SAY = { pvsi: 'pvc', pivisi: 'pvc', pvs: 'pvc', cpvsi: 'cpvc', sipivisi: 'cpvc', upvsi: 'upvc', gi: 'gi', ppr: 'ppr', mcb: 'mcb', elcb: 'elcb', rccb: 'rccb' };
+function loPh(w) {
+  let s = String(w || '').toLowerCase().replace(/[^a-z]/g, ''); if (s.length < 3) return s;
+  if (LO_SAY[s]) s = LO_SAY[s];
+  s = s.replace(/^yu/, 'u').replace(/a[uw](?=[^aeiou]|$)/g, 'a').replace(/(.)\1+/g, '$1')
+    .replace(/tch/g, 'ch').replace(/(ction|ksion|kshan|kshn)/g, 'kshn').replace(/(tion|sion|shan|shun|tian|ssion)/g, 'shn')
+    .replace(/ph/g, 'f').replace(/gh/g, 'g').replace(/ck/g, 'k').replace(/q/g, 'k').replace(/x/g, 'ks')
+    .replace(/th/g, 't').replace(/dh/g, 'd').replace(/bh/g, 'b').replace(/kh/g, 'k').replace(/sh/g, 's').replace(/ch/g, 'c')
+    .replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/z/g, 's').replace(/w/g, 'v').replace(/f/g, 'p').replace(/y/g, 'i')
+    .replace(/ng(?=[kgs]|$)/g, 'nk').replace(/[ao]v$/, 'o').replace(/ks$/, 'k');
+  s = s[0] + s.slice(1).replace(/[aeiou]/g, '');
+  s = s.replace(/(.)\1+/g, '$1').replace(/s$/, '');
+  return s;
+}
+const lcPhC = new Map(), lcPh = w => { let k = lcPhC.get(w); if (k === undefined) { k = loPh(w); if (lcPhC.size > 20000) lcPhC.clear(); lcPhC.set(w, k); } return k; };
+function lcNear(t, u) { if (t === u) return true; if (t.length >= 3 && u.length >= 3 && !/\d/.test(t + u)) { const a = lcPh(t); if (a.length >= 3 && a === lcPh(u)) return true; } if (t.length < 4 || u.length < 4 || /\d/.test(t) || /\d/.test(u)) return false; const k = t.length >= 7 ? 2 : 1; return lcLev(t, u, k) <= k; }
 // a search box: every word typed is found in the text, as part of a word or as a word with a typing mistake (also while still typing)
 function lcFz(text, q) {
   text = String(text || '').toLowerCase(); q = String(q || '').toLowerCase().trim(); if (!q || text.includes(q)) return true;
   const W = text.split(/[^a-z0-9.\/"]+/).filter(Boolean);
-  return q.split(/\s+/).every(t => text.includes(t) || (t.length >= 4 && !/\d/.test(t) && W.some(w => lcNear(t, w) || (w.length > t.length && lcNear(t, w.slice(0, t.length))))));
+  return q.split(/\s+/).every(t => text.includes(t) || (t.length >= 3 && !/\d/.test(t) && W.some(w => lcNear(t, w) || (w.length > t.length && lcNear(t, w.slice(0, t.length))))));
 }
 function toks(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\/."]+/g, ' ').split(/\s+/).filter(Boolean).map(t => SYN[t] || t.replace(/s$/, '')); }
 function nsz(s) { return String(s || '').toLowerCase().replace(/\s+/g, '').replace(/inches|inch|''|in$/g, '"').replace(/sq\.?mm/g, 'sqmm').replace(/amps?$/, 'a'); }
