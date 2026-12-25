@@ -328,7 +328,7 @@ function draw() {
   if (TAB === 'lines') {   // 📊 Lines & matching (21 Dec 2026): lines charged (matched by our system by itself) and lines free (matched by hand), per shop
     const m = new Date().toISOString().slice(0, 7), U = D.use || [], CR = {}; (D.credit || []).forEach(c => { CR[c.id] = c; });
     const sum = (L, k) => L.reduce((a, x) => a + (+x[k] || 0), 0), pc = (a, h) => a + h ? Math.round(a / (a + h) * 100) : 0, f = n => Number(n || 0).toLocaleString('en-IN');
-    const A0 = L => L.reduce((t, x) => t + (+(x.a != null ? x.a : x.n) || 0), 0), UM = U.filter(x => x.m === m), sold = x => /_sold/.test(x.id), UQ = UM.filter(x => !sold(x)), am = A0(UM), hm = sum(UM, 'free'), aa = A0(U), ha = sum(U, 'free'), cm = sum(UM, 'n'), mm = sum(UM, 'miss');
+    const A0 = L => L.reduce((t, x) => t + (+(x.a != null ? x.a : x.n) || 0), 0), UM = U.filter(x => x.m === m), sold = x => /_sold|_fee/.test(x.id), UQ = UM.filter(x => !sold(x)), am = A0(UM), hm = sum(UM, 'free'), aa = A0(U), ha = sum(U, 'free'), cm = sum(UM, 'n'), mm = sum(UM, 'miss');
     const codes = [...new Set([...U.map(x => x.code), ...Object.keys(CR)])];
     const rows = codes.map(c => { const s = (D.shops || []).find(x => x.id === c) || {}, L = U.filter(x => x.code === c), LM = L.filter(x => x.m === m), got = +(CR[c] && CR[c].lines) || 0, used = sum(L, 'n');
       return { c, name: nm('s_' + c, s.name) || c, pro: (D.pro || new Set()).has(c), lists: LM.filter(x => !sold(x)).length, a: A0(LM), h: sum(LM, 'free'), ch: sum(LM, 'n'), mi: sum(LM, 'miss'), all: pc(A0(L), sum(L, 'free')), got, bal: got - used }; })

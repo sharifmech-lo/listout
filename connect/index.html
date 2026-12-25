@@ -3649,7 +3649,7 @@ async function billPdf(e, k, opt) {
     const base = G && incl ? line / (1 + g / 100) : line, gst = G ? base * g / 100 : 0;
     taxable += base; tax += gst;
     const rate = G && incl ? num(it.price) / (1 + g / 100) : num(it.price);
-    return { d: liNameC(it) + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)) };
+    return { d: liNameC(it) + (G && it.hsn ? '  HSN ' + it.hsn : ''), qty: qtyTxt(it), rate: r2(rate), gst: G ? g : '', amt: r2(G && incl ? num(it.price) * num(it.qty) / (1 + g / 100) : num(it.price) * num(it.qty)), ...(window.lcHeavy && lcHeavy.is(it) ? { hi: 1, hv: lcHeavy.charged(it) ? r2(base) : 0 } : {}) };
   });
   if (G) {
     if (df) tot.push(["Discount", -r2((incl ? sub / (1 + num(shop.gst) / 100) : sub) - taxable)]);
@@ -5194,39 +5194,56 @@ A.skExport = async () => {
   // owner, 21 Dec 2026 2:09–2:10 am: a line our system missed (no match, or the shop ended on a different item) is free AND takes one more
   // line off the list's charge (double); confirming our own suggestion (✓) is free once; picking again the item our system had already
   // picked is the shop's choice – charged as usual. A list's charge never goes below 0.
+  // few lines, high value (owner's OK, 26 Dec 2026, 5:16 am): cement, steel, sand, metal, blocks, tiles. By the item, not by the shop, so a shop that
+  // sells everything has one credit. A list with these costs at least 25 credits (Rs 5) at the quotation. At the bill they do not pay the half credit
+  // a line; the order pays one small fee by the value of these items: up to Rs 10,000 Rs 10, 50,000 Rs 25, 2 lakh Rs 50, above Rs 100. Many bills of
+  // one order are added up, so the fee is for the order and not for each load. Items the shop matched by hand stay free here too.
+  const HV = /^(cement (ppc|opc 53 grade|opc 43 grade)|tmt steel bar|m-sand|p-sand|river sand|metal \(aggregate\)|(solid|hollow) concrete block|laterite stone|brick|aac block|rubble \(granite stone\)|filling soil|(floor|wall|parking) tile)\s*(\[.*)?$/i;
+  const heavy = it => HV.test(String((it || {}).name || '').trim()), HVMIN = 25, FEE = [[10000, 50], [50000, 125], [200000, 250], [Infinity, 500]];
+  const feeOf = v => v > 0 ? FEE.find(x => v <= x[0])[1] : 0;
+  const charged = it => !(it.mk === 'h' || it.mk === 'r' || it.manual || (!it.mk && !it.matched)) || !!(it.sc && it.sys && String(it.sc) === String(it.sys) && !it.ok);
+  const creditsOf = c => c.hl && c.n ? Math.max(c.n, HVMIN) : c.n;
+  window.lcHeavy = { is: heavy, charged, fee: feeOf };
   function lineCharge(e) {
-    let a = 0, h = 0, miss = 0;
+    let a = 0, h = 0, miss = 0; const hl = (e.items || []).filter(it => it.avail && it.price !== '' && heavy(it) && charged(it)).length;
     (e.items || []).forEach(it => { if (!it.avail || it.price === '') return;
       const hand = it.mk === 'h' || it.mk === 'r' || it.manual || (!it.mk && !it.matched);
       if (!hand) { a++; return; }
       if (it.sc && it.sys && String(it.sc) === String(it.sys)) { if (it.ok) h++; else a++; return; }   // same item our system had picked
       h++; if (it.sc && it.mk) miss++;   // our system had nothing, or picked another item
     });
-    return { n: Math.max(0, a - miss), a, free: h, miss };
+    return { n: Math.max(0, a - miss), a, free: h, miss, hl };
   }
   window.lcLineCharge = lineCharge;
   async function chargeOnce(e) {
     if (!e || e.chg || !(e.lxBy || e.src === 'listout' || e.from)) return;   // only lists that came from ListOut
-    const c = lineCharge(e); e.chg = { n: c.n, a: c.a, free: c.free, miss: c.miss, at: Date.now() }; save('e', e);
+    const c = lineCharge(e); e.chg = { n: c.n, a: c.a, free: c.free, miss: c.miss, at: Date.now(), ...(c.hl ? { hl: c.hl, cr: creditsOf(c) } : {}) }; save('e', e);
     try {
       const code = (ACC && ACC.code) || ''; if (!code || !LCFB) return;
       const { F, db } = LCFB, id = (code + '_' + String(e.qid || e.id || e.quoteNo || Date.now())).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
-      await F.setDoc(F.doc(db, 'lcUse', id), { code, n: c.n, a: c.a, free: c.free, miss: c.miss, list: String(e.quoteNo || ''), by: LCFB.uid, m: new Date().toISOString().slice(0, 7), at: F.serverTimestamp() });
+      await F.setDoc(F.doc(db, 'lcUse', id), { code, n: creditsOf(c), a: c.a, free: c.free, miss: c.miss, list: String(e.quoteNo || ''), by: LCFB.uid, m: new Date().toISOString().slice(0, 7), at: F.serverTimestamp() });
       CR.at = 0; credit();
     } catch (er) { }
   }
   // the order (owner, 26 Dec 2026, 4:20 and 4:25 am): a quoted line = 1 credit (20 paise); when it is billed only half a credit more, so a
   // sold line costs 30 paise in all. A sale without a quotation is charged the quotation part here too: 1.5 a line. Never more lines
   // than were charged in the quotation part (our misses and lines matched by hand stay free). Estimates and returns are not a sale.
-  window.lcSoldCharge = async function (e, b) {
+  window.lcSoldCharge = async function (e, b, rows) {
     if (!e || !b || b.chs || !(e.lxBy || e.src === 'listout' || e.from) || /estimat|proforma|return|credit note/i.test((b.k || '') + ' ' + ((b.doc || {}).bt || ''))) return;
     if (!e.chg) await chargeOnce(e);
-    const l = ((b.doc || {}).rows || []).filter(x => !/not in stock/i.test(x.label || '') && !/^(transport|unloading) charges/i.test(x.d || '')).length, left = Math.max(0, num((e.chg || {}).n) - num(e.sold)), q = Math.min(l, left), n = Math.round(q / 2);
+    const R = rows || [], hvV = R.reduce((t, x) => t + num(x.hv), 0);
+    if (hvV) { e.hvb = Object.assign({}, e.hvb, { [b.no]: Math.round(hvV) }); const f = feeOf(Object.values(e.hvb).reduce((t, v) => t + num(v), 0)), was = num(e.hvf); if (f > was) { e.hvf = f; useDoc(e, '_fee' + f, f - was); } save('e', e); }
+    const l = (R.some(x => x.hi) ? R.filter(x => !x.hi) : ((b.doc || {}).rows || [])).filter(x => !/not in stock/i.test(x.label || '') && !/^(transport|unloading) charges/i.test(x.d || '')).length, left = Math.max(0, num((e.chg || {}).n) - num((e.chg || {}).hl) - num(e.sold)), q = Math.min(l, left), n = Math.round(q / 2);
     b.chs = n || -1; e.sold = num(e.sold) + q; save('e', e); if (!n) return;
     try { const code = (ACC && ACC.code) || ''; if (!code || !LCFB) return; const { F, db } = LCFB;
       const id = (code + '_' + String(e.qid || e.id || e.quoteNo)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 56) + '_sold' + String(b.no || '').replace(/[^A-Za-z0-9]/g, '').slice(-14);
       await F.setDoc(F.doc(db, 'lcUse', id), { code, n, a: 0, free: 0, miss: 0, list: String(e.quoteNo || ''), by: LCFB.uid, m: new Date().toISOString().slice(0, 7), at: F.serverTimestamp() }); CR.at = 0; credit(); } catch (er) { }
   };
+  async function useDoc(e, tail, n) {
+    try { const code = (ACC && ACC.code) || ''; if (!code || !LCFB) return; const { F, db } = LCFB;
+      const id = (code + '_' + String(e.qid || e.id || e.quoteNo)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 56) + tail;
+      await F.setDoc(F.doc(db, 'lcUse', id), { code, n, a: 0, free: 0, miss: 0, list: String(e.quoteNo || ''), by: LCFB.uid, m: new Date().toISOString().slice(0, 7), at: F.serverTimestamp() }); CR.at = 0; credit(); } catch (er) { }
+  }
   const _mq = markQuoted;
   markQuoted = function (e) { const first = e && !e.chg; const r = _mq.apply(this, arguments); if (first) chargeOnce(e); return r; };
   // the shop's credit: received (written by the admin / our server) − lines charged, and this month's free Lite lines
@@ -5262,7 +5279,8 @@ A.skExport = async () => {
     try { const e = getEnq(openId), sum = $('ev-sum'); if (e && sum && (e.lxBy || e.from)) {
       let b = $('lc-chg'); if (!b) { b = document.createElement('div'); b.id = 'lc-chg'; b.className = 'mu'; b.style.cssText = 'font-size:12.5px;margin:6px 0 0;text-align:center'; sum.appendChild(b); }
       const c = e.chg || lineCharge(e), bal = window.LC_PRO ? CR.got - CR.used : Math.max(0, 1000 - CR.month);
-      b.innerHTML = `🎟 ${e.chg ? T('This list', 'ഈ ലിസ്റ്റ്') : T('On sending', 'അയക്കുമ്പോൾ')}: <b>${fmt(c.n)}</b> ${T('lines charged', 'ലൈൻ ചാർജ്')} · <b>${fmt(c.free)}</b> ${T('free (by hand)', 'ഫ്രീ (കൈകൊണ്ട്)')}${c.miss ? ` · −${fmt(c.miss)} ${T('more (our miss)', 'കൂടി കുറച്ചു (ഞങ്ങളുടെ പിഴവ്)')}` : ''}${CR.at ? ` · ${T('left', 'ബാക്കി')} ${fmt(bal)}` : ''}`;
+      const heavyTxt = c.hl ? `<br>${T('Cement, steel, sand, blocks and tiles: at least ₹5 a quotation', 'സിമന്റ്, കമ്പി, മണൽ, കട്ട, ടൈൽ: ക്വട്ടേഷന് കുറഞ്ഞത് ₹5')} · ${e.hvf ? T('order fee', 'ഓർഡർ ഫീസ്') + ' ₹' + fmt(e.hvf / 5) : T('order fee only if you get the order: ₹10 to ₹100 by value', 'ഓർഡർ കിട്ടിയാൽ മാത്രം തുക അനുസരിച്ച് ₹10 മുതൽ ₹100 വരെ')}` : '';
+      b.innerHTML = `🎟 ${e.chg ? T('This list', 'ഈ ലിസ്റ്റ്') : T('On sending', 'അയക്കുമ്പോൾ')}: <b>${fmt(c.n)}</b> ${T('lines charged', 'ലൈൻ ചാർജ്')} · <b>${fmt(c.free)}</b> ${T('free (by hand)', 'ഫ്രീ (കൈകൊണ്ട്)')}${c.miss ? ` · −${fmt(c.miss)} ${T('more (our miss)', 'കൂടി കുറച്ചു (ഞങ്ങളുടെ പിഴവ്)')}` : ''}${CR.at ? ` · ${T('left', 'ബാക്കി')} ${fmt(bal)}` : ''}${heavyTxt}`;
     } } catch (er) { }
     return r;
   };
@@ -6587,7 +6605,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
       lastDoc = null; const r = await _bp.apply(this, arguments);
       try { if (lastDoc && e.bills && e.bills.length) { const b = e.bills.find(x => x.no === lastDoc.no) || e.bills[e.bills.length - 1];
         b.doc = { bt: lastDoc.title, dt: lastDoc.date, to: lastDoc.to || [], rows: (lastDoc.rows || []).map(x => ({ d: x.d, qty: x.qty, rate: x.rate, gst: x.gst, amt: x.amt, label: x.label || '' })), tl: (lastDoc.totals || []).map(t => [t[0], t[1], t[2] ? 1 : 0]), note: lastDoc.note || '' };
-        save('e', e); renderSum(); sendPts(e, b); if (window.lcSoldCharge) lcSoldCharge(e, b); } } catch (er) { }
+        save('e', e); renderSum(); sendPts(e, b); if (window.lcSoldCharge) lcSoldCharge(e, b, lastDoc.rows); } } catch (er) { }
       return r;
   }; }
   // ⭐ the electrician's points (owner, 25 Dec 2026): ListOut is told how many lines were billed, never a rate or amount. A shop with the ERP
