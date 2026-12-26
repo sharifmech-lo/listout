@@ -15,7 +15,8 @@
 //   MONTH_SEC (default 120000 = 2000 min a month for everybody together), MONTH_PARSE (default 20000),
 //   FB_PROJECT (default listout-c95a3), MODEL (default claude-haiku-5-5), ORIGINS (comma list)
 // Push notifications (27 Dec 2026): /push/sub and /push/send – Web Push straight from this Worker, no Firebase Blaze.
-//   Secret VAPID_PRIVATE, plain variable VAPID_PUBLIC (both made by Claude; the private one only in Cloudflare), KV binding PUSH_KV (or VOICE_KV is used).
+//   Nothing to set: the Worker makes its own VAPID key pair the first time and keeps it in KV (PUSH_KV if bound, else VOICE_KV).
+//   No person ever sees the private key. (VAPID_PUBLIC + secret VAPID_PRIVATE, if set, are used instead.)
 //   The message text is fixed here by its type ("New list received – open LO Connect"); no names or contents travel in a push.
 
 const DEF = { FREE_MIN: 20, TRIAL_MIN: 10, PRO_MIN: 300, FREE_PARSE: 100, TRIAL_PARSE: 30, OVER_MIN: 0, OVER_PARSE: 0, PRO_PARSE: 1500, FREE_PLAN: 5, TRIAL_PLAN: 5, PRO_PLAN: 40, OVER_PLAN: 0, MONTH_PLAN: 500, WARN_PCT: 80, TRIAL_DAYS: 30, MONTH_SEC: 120000, MONTH_PARSE: 20000, FB_PROJECT: 'listout-c95a3', MODEL: 'claude-haiku-5-5',
@@ -36,6 +37,7 @@ export default {
     try {
       const pay = await verifyPay(req.headers.get('Authorization'), String(cfg(env, 'FB_PROJECT'))), uid = pay ? String(pay.sub) : null;
       if (!uid) return out({ error: 'login', msg: 'Please open ListOut again (not signed in).' }, 401);
+      if (path === '/push/key') return out({ key: (await vapidKeys(env)).pub });
       if (path === '/push/sub') return out(await pushSub(req, env, pay));
       if (path === '/push/send') return out(await pushSend(req, env, pay, ctx));
       if (path === '/voice') return out(await doVoice(req, env, uid));
@@ -295,8 +297,16 @@ async function pushSub(req, env, pay) {
     L = L.filter(x => x.e !== s.endpoint); if (!b.off) L.unshift({ e: s.endpoint, k: { p256dh: s.keys.p256dh, auth: s.keys.auth }, a: app, t: Date.now() }); await kv.put(k, JSON.stringify(L.slice(0, 6))); }
   return { ok: true, to: T.filter(t => !t.startsWith('u:')) };
 }
+let VK = null;
+async function vapidKeys(env) {
+  if (env.VAPID_PUBLIC && env.VAPID_PRIVATE) return { pub: env.VAPID_PUBLIC, priv: env.VAPID_PRIVATE };
+  if (VK) return VK; const kv = PKV(env); if (!kv) throw fail(503, 'nokv', 'Push is not set up yet');
+  try { const j = JSON.parse(await kv.get('vapid:keys') || 'null'); if (j && j.pub && j.priv) return (VK = j); } catch (e) { }
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), jw = await crypto.subtle.exportKey('jwk', k.privateKey);
+  const j = { pub: u64(await crypto.subtle.exportKey('raw', k.publicKey)), priv: jw.d }; await kv.put('vapid:keys', JSON.stringify(j)); return (VK = j);
+}
 async function pushSend(req, env, pay, ctx) {
-  const kv = PKV(env); if (!kv || !env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return { ok: false, why: 'not set up' };
+  const kv = PKV(env); if (!kv) return { ok: false, why: 'not set up' }; const V = await vapidKeys(env);
   const b = await req.json().catch(() => ({})), to = String(b.to || ''), ty = PUSH_TXT[b.type] ? b.type : null;
   if (!ty || !/^(p:\d{10}|c:[A-Z0-9]{4,10}|v:[A-Z0-9]{4,10}|u:[\w-]{6,128})$/.test(to)) throw fail(400, 'bad', 'Bad push');
   const anon = (pay.firebase || {}).sign_in_provider === 'anonymous', day = new Date().toISOString().slice(0, 10), sk = pay.sub + day, n = (SENT.get(sk) || 0) + 1;
@@ -305,7 +315,7 @@ async function pushSend(req, env, pay, ctx) {
   const [t, body] = PUSH_TXT[ty], dead = [];
   const one = async x => { try { const msg = JSON.stringify({ t, b: body, url: PUSH_URL[x.a] || '/listout/', tag: 'lo-' + ty });
     const r = await fetch(x.e, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'normal', Topic: ty,
-      Authorization: await vapidAuth(x.e, env.VAPID_PUBLIC, env.VAPID_PRIVATE, env.VAPID_SUBJECT || 'mailto:support@listout.co') }, body: await pushEncrypt(x.k, msg) });
+      Authorization: await vapidAuth(x.e, V.pub, V.priv, env.VAPID_SUBJECT || 'mailto:support@listout.co') }, body: await pushEncrypt(x.k, msg) });
     if (r.status === 404 || r.status === 410) dead.push(x.e); return r.ok; } catch (e) { return false; } };
   const R = await Promise.all(L.map(one));
   if (dead.length) { const save = kv.put('ps:' + to, JSON.stringify(L.filter(x => !dead.includes(x.e)))); if (ctx && ctx.waitUntil) ctx.waitUntil(save); else await save; }
