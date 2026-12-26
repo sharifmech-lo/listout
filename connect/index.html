@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}</script>
 
-<meta name="lo-build" content="20261226-0710">
+<meta name="lo-build" content="20261226-1530">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -971,7 +971,7 @@ function renderEnq() {
   e.items.map((it, i) => `
   <div class="card" style="${it.avail ? '' : 'opacity:.6'}">
    <div class="it"><div><div class="h">${i + 1}. ${esc(loShown(it))}</div>${it.note ? '<div class="mu"><b style="color:var(--rd)">' + esc(it.note) + '</b></div>' : ''}</div>
-    <button class="btn bo bs" data-a="itemEdit" data-i="${i}">Edit</button></div>
+    <span style="display:flex;gap:6px;flex:0 0 auto"><button class="btn bo bs" data-a="itemIns" data-i="e|${i}" title="${insT(1)}" aria-label="${insT(1)}">＋</button><button class="btn bo bs" data-a="itemEdit" data-i="${i}">Edit</button></span></div>
    <div class="g3" style="margin-top:8px">
     <div><label style="margin-top:0" for="q${i}">Qty (${esc(it.unit)})</label><input id="q${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="e" data-f="qty" data-i="${i}"></div>
     <div><label style="margin-top:0" for="r${i}">Rate</label><input id="r${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(it.price)}" data-c="e" data-f="price" data-i="${i}"></div>
@@ -1092,7 +1092,7 @@ function renderPo() {
   <div class="card"><div class="g2"><button class="btn bo bs" data-a="itemNewPo">Add item</button><button class="btn bo bs" data-a="openSup" data-i="${esc(o.sid)}">Supplier details</button></div></div>` +
   (o.items.length ? o.items.map((it, i) => `
   <div class="card">
-   <div class="it"><div><div class="h">${i + 1}. ${esc(loShown(it))}</div></div><button class="btn bo bs" data-a="itemEditPo" data-i="${i}">Edit</button></div>
+   <div class="it"><div><div class="h">${i + 1}. ${esc(loShown(it))}</div></div><span style="display:flex;gap:6px;flex:0 0 auto"><button class="btn bo bs" data-a="itemIns" data-i="o|${i}" title="${insT(1)}" aria-label="${insT(1)}">＋</button><button class="btn bo bs" data-a="itemEditPo" data-i="${i}">Edit</button></span></div>
    <div class="g3 st" style="margin-top:8px">
     <div><label style="margin-top:0" for="oq${i}">Qty (${esc(it.unit)})</label><input id="oq${i}" type="number" inputmode="decimal" min="0" value="${esc(it.qty)}" data-c="o" data-f="qty" data-i="${i}"></div>
     <div><label style="margin-top:0" for="or${i}">Rate</label><input id="or${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(it.price)}" data-c="o" data-f="price" data-i="${i}" placeholder="optional"></div>
@@ -1362,9 +1362,12 @@ const showCost = () => canCost() && costOpen;
 function priceCSV() { const sc = showCost(); return 'name,size,brand,unit,rate,gst' + (sc ? ',cost' : '') + '\n' + S.p.map(p => [p.name, p.size, p.brand, p.unit, p.price, p.gst].concat(sc ? [p.cost] : []).map(v => /[,"]/.test(String(v == null ? '' : v)) ? '"' + String(v).replace(/"/g, '""') + '"' : (v == null ? '' : v)).join(',')).join('\n'); }
 
 /* ---------- item modal (enquiry or order) ---------- */
+// a missed item goes in at its own place, so the quotation keeps the order of the list (owner, 26 Dec 2026)
+let insAt = null;
+const insT = (n, k) => { const ml = (localStorage.getItem('lo_lang') || 'ml') === 'ml'; return n === 1 ? (ml ? 'ഇതിന് മുകളിൽ ഐറ്റം ചേർക്കുക' : 'Insert an item above this one') : ml ? 'ഐറ്റം ' + k + '-ാമത് ചേർക്കുന്നു' : 'Insert as item ' + k; };
 const ctxObj = () => itemCtx === 'o' ? getPo(openPo) : getEnq(openId);
 function openItem(it) {
-  picked = null; $('im-title').textContent = editItem >= 0 ? 'Edit item' : 'Add item';
+  picked = null; $('im-title').textContent = editItem >= 0 ? 'Edit item' : insAt != null ? insT(2, insAt + 1) : 'Add item';
   $('im-name').value = it.name || ''; $('im-size').value = it.size || ''; $('im-brand').value = it.brand || ''; $('im-qty').value = it.qty; $('im-unit').value = it.unit || 'Nos'; $('im-price').value = it.price; $('im-gst').value = it.gst == null ? '' : it.gst;
   $('im-price-l').textContent = itemCtx === 'o' ? 'Buying rate (Rs.)' : 'Rate (Rs.)';
   $('im-gst-w').style.display = itemCtx === 'e' && shop.gstMode === 'add' ? '' : 'none'; $('im-del').style.display = editItem >= 0 ? '' : 'none';
@@ -1480,7 +1483,8 @@ const A = {
     const e = getEnq(openId), items = e.items.filter(i => !i.avail).map(i => { const p = bestMatch(i); return { name: i.name, size: i.size, brand: i.brand, qty: i.qty, unit: i.unit, price: p && p.cost ? p.cost : '', recv: '' }; });
     pickSupplier(sid => { const o = newPo(sid, items); o.note = 'For ' + (e.customer || e.quoteNo || 'customer order'); save('o', o); renderOrders(); openPoV(o.id); toast('Order ' + o.no + ' made'); });
   },
-  itemNew() { itemCtx = 'e'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '', gst: '' }); },
+  itemIns(a) { const [c, i] = String(a).split('|'); itemCtx = c; editItem = -1; insAt = +i; openItem(c === 'o' ? { name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '' } : { name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '', gst: '' }); },
+  itemNew() { insAt = null; itemCtx = 'e'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '', gst: '' }); },
   itemEdit(i) { itemCtx = 'e'; editItem = +i; openItem(getEnq(openId).items[+i]); },
   cqOpen(a) { const [c, i] = String(a).split('|'); cqOpen(c, i); },
   cqAddCol() { const v = String($('cq-new').value || '').trim().replace(/[<>"'`|]/g, '').slice(0, 24); if (!v) return; $('cq-sheet').querySelectorAll('[data-cqk]').forEach(x => { CQ.q[x.dataset.cqk] = x.value === '' ? 0 : num(x.value); }); if (!CQ_COL.concat(CQ.x).some(k => k.toLowerCase() === v.toLowerCase())) CQ.x.push(v); cqDraw(); },
@@ -1490,7 +1494,7 @@ const A = {
     if (Object.keys(q).length) it.cq = q; else delete it.cq;
     if (how === 'sum') it.qty = Object.values(q).reduce((a, v) => a + v, 0);
     save(CQ.c === 'o' ? 'o' : 'e', o); $('cq-modal').classList.remove('open'); CQ.c === 'o' ? renderPo() : (renderEnq(), renderSum()); toast(Object.keys(q).length ? 'Colours saved' : 'Colours cleared'); },
-  itemNewPo() { itemCtx = 'o'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '' }); },
+  itemNewPo() { insAt = null; itemCtx = 'o'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '' }); },
   itemEditPo(i) { itemCtx = 'o'; editItem = +i; openItem(getPo(openPo).items[+i]); },
   itemSave() {
     const obj = ctxObj(), name = $('im-name').value.trim(); if (!obj) return; if (!name) { toast('Enter the item name'); return; }
@@ -1500,7 +1504,7 @@ const A = {
       it.gst = $('im-gst').value === '' ? '' : num($('im-gst').value); it.note = '';
       if (it.matched) { const m = S.p.find(p => p.id === it.matched); if (!m || m.price !== it.price) it.matched = null; } else if (picked && picked.price === it.price) { it.matched = picked.id; it.how = 'auto'; }
     }
-    if (editItem >= 0) obj.items[editItem] = it; else obj.items.push(it);
+    if (editItem >= 0) obj.items[editItem] = it; else if (insAt != null && insAt <= obj.items.length) obj.items.splice(insAt, 0, it); else obj.items.push(it); insAt = null;
     save(itemCtx, obj); $('item-modal').classList.remove('open'); itemCtx === 'o' ? renderPo() : renderEnq();
   },
   itemDel() { const obj = ctxObj(); obj.items.splice(editItem, 1); save(itemCtx, obj); $('item-modal').classList.remove('open'); itemCtx === 'o' ? renderPo() : renderEnq(); },
@@ -10098,7 +10102,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
   // then 4" elbows of other brands, then the rest. The same on bills, quotations and purchases.
   const SZ_RE = /(\d+(?:\.\d+)?\s*(?:"|INCH|MM|SQ\s*MM|SQMM|A|W|WAY|MD|MOD)(?=[^A-Za-z0-9]|$)|\d\/\d\s*")/i;
   async function ctxSearch(s, lim) {
-    const last = D && D.lines.length ? D.lines[D.lines.length - 1] : null, get = q_ => call('GET', '/api/items/search?limit=' + lim + '&q=' + encodeURIComponent(q_)).catch(() => []);
+    const last = D && D.lines.length ? D.lines[D.at != null ? Math.max(0, D.at - 1) : D.lines.length - 1] : null, get = q_ => call('GET', '/api/items/search?limit=' + lim + '&q=' + encodeURIComponent(q_)).catch(() => []);
     if (!last || SZ_RE.test(s)) return (await get(s)) || [];
     const lab = String(last.label || ''), sz = (lab.match(SZ_RE) || [])[0], br = lab.split(/\s+/)[0];
     const tries = [sz && br && !new RegExp('\\b' + br + '\\b', 'i').test(s) ? s + ' ' + sz + ' ' + br : null, sz ? s + ' ' + sz : null, s].filter(Boolean);
@@ -10114,14 +10118,14 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
         ${t === 'purchase' ? `<input id="en-ref" placeholder="${T("Supplier's bill no.", 'സപ്ലയറുടെ ബിൽ നമ്പർ')}" value="${esc(D.ref)}" style="margin-top:8px">` : `<div class="row" style="align-items:center;margin-top:10px;gap:8px"><div style="flex:1"><div class="mu" style="font-size:12px">${T('Ordered by (electrician / plumber)', 'ഓർഡർ ചെയ്തത് (ഇലക്ട്രീഷ്യൻ / പ്ലംബർ)')}</div><b>${D.refBy ? esc(D.refBy.name) : '<span class="mu">' + T('Nobody', 'ആരുമില്ല') + '</span>'}</b>${D.refBy && !D.refSet ? `<div class="mu" style="font-size:12px">${T('usual for this customer', 'ഈ കസ്റ്റമറുടെ സാധാരണ')}</div>` : ''}</div>
           <button class="btn bo" id="en-rb" style="flex:0 0 auto">${D.refBy ? T('Change', 'മാറ്റുക') : T('Choose', 'തിരഞ്ഞെടുക്കുക')}</button>${D.refBy ? `<button class="btn bo" id="en-rbx" style="flex:0 0 auto" aria-label="${T('Remove', 'മാറ്റുക')}">✕</button>` : ''}</div>
           <input id="en-tk" placeholder="${T('Material taken by (name)', 'സാധനം കൊണ്ടുപോയത് (പേര്)')}" value="${esc(D.taken || '')}" style="margin-top:8px">`}`)}
-      ${box(`<div class="row" style="gap:6px;align-items:center"><input id="en-q" type="search" enterkeyhint="search" placeholder="${T('+ Add item: type name, size, brand', '+ ഐറ്റം: പേര്, സൈസ്, ബ്രാൻഡ് ടൈപ്പ് ചെയ്യുക')}" style="flex:1;margin:0"><button class="btn bo" id="en-scan" style="flex:0 0 auto;padding:8px 10px" title="${T('Scan a QR / barcode', 'QR / ബാർകോഡ് സ്കാൻ')}">📷</button><button class="btn bo" id="en-add" style="flex:0 0 auto;padding:8px 10px" title="${T('Browse by category and brand', 'കാറ്റഗറി, ബ്രാൻഡ് വെച്ച് തിരയുക')}">☰ ${T('Filter', 'ഫിൽറ്റർ')}</button></div><div id="en-res"></div>`, 'padding:8px 10px;position:sticky;top:0;z-index:5')}
+      ${box(`<div class="row" style="gap:6px;align-items:center"><input id="en-q" type="search" enterkeyhint="search" placeholder="${T('+ Add item: type name, size, brand', '+ ഐറ്റം: പേര്, സൈസ്, ബ്രാൻഡ് ടൈപ്പ് ചെയ്യുക')}" style="flex:1;margin:0"><button class="btn bo" id="en-scan" style="flex:0 0 auto;padding:8px 10px" title="${T('Scan a QR / barcode', 'QR / ബാർകോഡ് സ്കാൻ')}">📷</button><button class="btn bo" id="en-add" style="flex:0 0 auto;padding:8px 10px" title="${T('Browse by category and brand', 'കാറ്റഗറി, ബ്രാൻഡ് വെച്ച് തിരയുക')}">☰ ${T('Filter', 'ഫിൽറ്റർ')}</button></div>${D.at != null ? `<div class="row" style="align-items:center;gap:8px;margin-top:6px;background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:6px 8px;font-size:13px;color:#9a3412"><b style="flex:1">${T('The next item goes in as no. ' + (D.at + 1), 'അടുത്ത ഐറ്റം ' + (D.at + 1) + '-ാമത് ചേർക്കും')}</b><button class="btn bo" id="en-atx" style="flex:0 0 auto;padding:4px 10px">✕</button></div>` : ''}<div id="en-res"></div>`, 'padding:8px 10px;position:sticky;top:0;z-index:5')}
       ${D.lines.map((l, i) => [l, i]).reverse().map(([l, i]) => box(`<b style="display:block;font-size:14px;line-height:1.3">${i + 1}. ${esc(l.label)}</b>${l.rm ? `<div class="mu" style="font-size:12px">📝 ${esc(l.rm)}</div>` : ''}
         <div class="row" style="gap:5px;margin-top:5px;align-items:center"><input type="number" inputmode="decimal" data-q="${i}" value="${esc(l.qty)}" aria-label="${T('Qty', 'എണ്ണം')}" style="flex:0 0 58px;padding:7px 5px;font-size:15px">
         ${l.len ? `<button type="button" data-u="${i}" style="flex:0 0 auto;border:1px solid var(--line,#eadfc4);border-radius:6px;background:#fff;font:700 11px system-ui;padding:4px 5px">${l.inLen ? T('Len', 'ലെങ്ത്') : T('Mtr', 'മീ.')} ⇄</button>` : `<span class="mu" style="flex:0 0 auto;font-size:11px">${esc(l.unit || '')}</span>`}
         <span class="mu" style="flex:0 0 auto;font-size:12px">×</span><input type="number" inputmode="decimal" data-r="${i}" value="${esc(l.rate)}" aria-label="${t === 'purchase' ? T('Rate', 'റേറ്റ്') : T('Rate incl. GST', 'റേറ്റ് GST ഉൾപ്പെടെ')}" style="flex:0 0 78px;padding:7px 5px;font-size:15px">
         <b style="flex:1;text-align:right;font-size:14px;white-space:nowrap" data-amt="${i}">${rs(Number(l.qty || 0) * Number(l.rate || 0))}</b>
         <button data-more="${i}" aria-label="${T('More', 'കൂടുതൽ')}" style="flex:0 0 auto;border:0;background:none;font-size:16px;padding:0 2px">⋮</button><button data-del="${i}" aria-label="${T('Remove', 'മാറ്റുക')}" style="flex:0 0 auto;border:0;background:none;color:#dc2626;font-size:18px;padding:0 2px">✕</button></div>
-        ${l.inLen ? `<div class="mu" style="font-size:11px;margin-top:2px">1 ${T('length', 'ലെങ്ത്')} = ${l.len} m</div>` : ''}${D.det && l.cost != null && t !== 'purchase' ? `<div style="font-size:11.5px;margin-top:3px;color:#64748b">${T('Cost', 'കോസ്റ്റ്')} ${rs(Math.round(l.cost * (l.inLen ? l.len : 1) * 100) / 100)} ${T('+ GST', '+ GST')} · ${T('selling', 'വിൽപ്പന')} ${rs(Math.round(Number(l.rate || 0) / (1 + Number(l.gst || 0) / 100) * 100) / 100)} · <b style="color:${Number(l.rate || 0) / (1 + Number(l.gst || 0) / 100) >= l.cost * (l.inLen ? l.len : 1) ? '#15803d' : '#dc2626'}">${Math.round((Number(l.rate || 0) / (1 + Number(l.gst || 0) / 100) / (l.cost * (l.inLen ? l.len : 1) || 1) - 1) * 1000) / 10}%</b></div>` : ''}${l.open ? `<div class="row" style="gap:6px;margin-top:6px"><input data-rm="${i}" value="${esc(l.rm || '')}" placeholder="${T('Remark (optional)', 'റിമാർക്ക് (വേണമെങ്കിൽ)')}" style="flex:1;padding:6px 8px;font-size:13px"><button data-alt="${i}" class="btn bo" style="flex:0 0 auto;padding:6px 8px;font-size:12px">⇄ ${T('Other brand', 'മറ്റ് ബ്രാൻഡ്')}</button></div>` : ''}`, 'padding:8px 10px')).join('')}<div style="height:70px"></div>
+        ${l.inLen ? `<div class="mu" style="font-size:11px;margin-top:2px">1 ${T('length', 'ലെങ്ത്')} = ${l.len} m</div>` : ''}${D.det && l.cost != null && t !== 'purchase' ? `<div style="font-size:11.5px;margin-top:3px;color:#64748b">${T('Cost', 'കോസ്റ്റ്')} ${rs(Math.round(l.cost * (l.inLen ? l.len : 1) * 100) / 100)} ${T('+ GST', '+ GST')} · ${T('selling', 'വിൽപ്പന')} ${rs(Math.round(Number(l.rate || 0) / (1 + Number(l.gst || 0) / 100) * 100) / 100)} · <b style="color:${Number(l.rate || 0) / (1 + Number(l.gst || 0) / 100) >= l.cost * (l.inLen ? l.len : 1) ? '#15803d' : '#dc2626'}">${Math.round((Number(l.rate || 0) / (1 + Number(l.gst || 0) / 100) / (l.cost * (l.inLen ? l.len : 1) || 1) - 1) * 1000) / 10}%</b></div>` : ''}${l.open ? `<div class="row" style="gap:6px;margin-top:6px"><input data-rm="${i}" value="${esc(l.rm || '')}" placeholder="${T('Remark (optional)', 'റിമാർക്ക് (വേണമെങ്കിൽ)')}" style="flex:1;padding:6px 8px;font-size:13px"><button data-alt="${i}" class="btn bo" style="flex:0 0 auto;padding:6px 8px;font-size:12px">⇄ ${T('Other brand', 'മറ്റ് ബ്രാൻഡ്')}</button></div><div class="row" style="gap:6px;margin-top:6px"><button data-ins="${i}" class="btn bo" style="flex:1;padding:8px;font-size:13px">＋ ${T('Insert before no. ' + (i + 1), (i + 1) + '-ന് മുമ്പ് ചേർക്കുക')}</button><button data-mv="${i}|-1" class="btn bo" ${i ? '' : 'disabled'} style="flex:0 0 auto;padding:8px 12px;font-size:13px" aria-label="${T('Earlier in the bill', 'ബില്ലിൽ മുമ്പിലേക്ക്')}">${i ? i + 1 + ' → ' + i : '–'}</button><button data-mv="${i}|1" class="btn bo" ${i < D.lines.length - 1 ? '' : 'disabled'} style="flex:0 0 auto;padding:8px 12px;font-size:13px" aria-label="${T('Later in the bill', 'ബില്ലിൽ പിന്നിലേക്ക്')}">${i < D.lines.length - 1 ? i + 1 + ' → ' + (i + 2) : '–'}</button></div>` : ''}`, 'padding:8px 10px')).join('')}<div style="height:70px"></div>
       ${(() => { const ex = D.lines.reduce((s_, l) => s_ + Number(l.qty || 0) * Number(l.rate || 0) / (t === 'purchase' ? 1 : 1 + Number(l.gst || 0) / 100), 0), canCost = t !== 'purchase' && D.lines.some(l => l.cost != null);
         const cost = D.lines.reduce((s_, l) => s_ + (l.cost != null ? Number(l.qty || 0) * (l.inLen ? l.len : 1) * l.cost : 0), 0);
         const exC = D.lines.reduce((s_, l) => s_ + (l.cost != null ? Number(l.qty || 0) * Number(l.rate || 0) / (1 + Number(l.gst || 0) / 100) : 0), 0), noC = D.lines.filter(l => l.cost == null).length;   // profit only on lines with a cost
@@ -10139,7 +10143,11 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     const re = () => { const s = D.lines.reduce((a, l) => a + Number(l.qty || 0) * Number(l.rate || 0), 0); $('en-tot').textContent = rs(s); };
     c.querySelectorAll('[data-q]').forEach(x => x.oninput = () => { D.lines[x.dataset.q].qty = x.value; c.querySelector(`[data-amt="${x.dataset.q}"]`).textContent = rs(x.value * D.lines[x.dataset.q].rate); re(); });
     c.querySelectorAll('[data-r]').forEach(x => x.oninput = () => { D.lines[x.dataset.r].rate = x.value; c.querySelector(`[data-amt="${x.dataset.r}"]`).textContent = rs(x.value * D.lines[x.dataset.r].qty); re(); });
-    c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { D.lines.splice(b.dataset.del, 1); draw(); });
+    c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { D.lines.splice(b.dataset.del, 1); D.at = null; draw(); });
+    // a missed item at its own place, and moving a line (owner, 26 Dec 2026)
+    c.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => { D.at = +b.dataset.ins; D.lines.forEach(l => l.open = false); draw(); $('en-q').focus(); });
+    c.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const [i, by] = b.dataset.mv.split('|').map(Number), j = i + by; if (!D.lines[j]) return; [D.lines[i], D.lines[j]] = [D.lines[j], D.lines[i]]; D.at = null; draw(); });
+    const atx = $('en-atx'); if (atx) atx.onclick = () => { D.at = null; draw(); };
     c.querySelectorAll('[data-q],[data-r]').forEach(x => x.onfocus = () => { try { x.select(); } catch (e) { } });   // typing replaces the 1 that is there
     c.querySelectorAll('[data-rm]').forEach(x => x.oninput = () => { D.lines[x.dataset.rm].rm = x.value; });
     c.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const l = D.lines[b.dataset.more]; l.open = !l.open; draw(); });
@@ -10168,9 +10176,9 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
         Object.assign(l, { item_id: it.id, label: it.label, rate: r, cost: it.last_purchase_rate != null ? Number(it.last_purchase_rate) : (it.cost_rate != null ? Number(it.cost_rate) : null) }); draw(); }); });
     // quick add (owner, 25 Dec 2026): type → pick → the line goes under the field, the qty is ready to type, Enter comes back here for the next
     const eq = $('en-q'), er = $('en-res'); let qt, qs = 0;
-    const addIt = it => { D.lines.push({ item_id: it.id, label: it.label || it.name, unit: it.unit, qty: 1, gst: Number(it.gst_rate || 0), len: pipeLen(it), cost: it.last_purchase_rate != null ? Number(it.last_purchase_rate) : null,
+    const addIt = it => { const at = D.at != null ? Math.min(D.at, D.lines.length) : D.lines.length; D.at = null; D.lines.splice(at, 0, { item_id: it.id, label: it.label || it.name, unit: it.unit, qty: 1, gst: Number(it.gst_rate || 0), len: pipeLen(it), cost: it.last_purchase_rate != null ? Number(it.last_purchase_rate) : null,
       rate: t === 'purchase' ? (it.last_purchase_rate != null ? Number(it.last_purchase_rate) : '') : Math.round(Number(it.sale_rate || 0) * (1 + Number(it.gst_rate || 0) / 100) * 100) / 100 });
-      draw(); setTimeout(() => { const x = document.querySelector('[data-q="' + (D.lines.length - 1) + '"]'); if (x) { x.focus(); x.select(); } }, 30); };
+      draw(); setTimeout(() => { const x = document.querySelector('[data-q="' + at + '"]'); if (x) { x.focus(); x.select(); } }, 30); };
     eq.oninput = () => { clearTimeout(qt); const s = eq.value.trim(); if (s.length < 2) { er.innerHTML = ''; return; } qt = setTimeout(async () => { const my = ++qs; er.innerHTML = '<div class="mu" style="padding:6px 2px">' + T('Searching…', 'തിരയുന്നു…') + '</div>';
       try { const rows = await ctxSearch(s, 8); if (my !== qs) return;
         er.innerHTML = rows.length ? rows.map((it, k) => `<button type="button" data-qi="${k}" style="display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line,#eadfc4);background:none;padding:8px 2px;cursor:pointer"><b style="font-size:14px">${esc(it.label || it.name)}</b><div class="mu" style="font-size:12px">${t === 'purchase' ? '' : rs(Math.round(Number(it.sale_rate || 0) * (1 + Number(it.gst_rate || 0) / 100) * 100) / 100) + ' ' + T('incl. GST', 'GST ഉൾപ്പെടെ') + ' · '}${T('stock', 'സ്റ്റോക്ക്')} ${nq(it.stock)} ${esc(it.unit || '')}</div></button>`).join('') : '<div class="mu" style="padding:6px 2px">' + T('Nothing found – try fewer words', 'ഒന്നും കണ്ടില്ല – കുറച്ച് വാക്കുകൾ') + '</div>';
