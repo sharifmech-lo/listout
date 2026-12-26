@@ -3234,7 +3234,7 @@ function updateUserHeader(name, phone, lic = '', extra = '', whatsapp = '') {
 function toast(msg) {
  const el = document.getElementById('toast');
  if (!el) return;
- el.textContent = msg;
+ el.classList.toggle('lx-notr', /[\u0D00-\u0D7F]/.test(msg)); el.textContent = msg;   // a message in Malayalam stays (26 Dec 2026)
  const modalOpen = !!document.querySelector('.modal-backdrop.open');
  el.style.top = modalOpen ? 'calc(env(safe-area-inset-top, 0px) + 12px)' : '';
  el.style.bottom = modalOpen ? 'auto' : '';
@@ -5816,7 +5816,7 @@ function lxChoice(message, buttons) {
   wrap.className = 'modal-backdrop open lx-choice';
   wrap.style.zIndex = '10001';
   wrap.innerHTML = `<div class="modal-box" style="max-width:380px;"><div class="lx-msg" style="font-size:14.5px; font-weight:800; color:var(--dark); margin-bottom:12px; line-height:1.4;"></div><div class="lx-btns" style="display:grid; gap:8px;"></div></div>`;
-  wrap.querySelector('.lx-msg').textContent = message;
+  wrap.querySelector('.lx-msg').textContent = message; wrap.querySelector('.lx-msg').classList.toggle('lx-notr', /[\u0D00-\u0D7F]/.test(message));   // a question in Malayalam stays (26 Dec 2026)
   const done = v => { wrap.remove(); resolve(v); };
   wrap._cancel = () => done(-1);
   buttons.forEach((b, k) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'btn ' + (b.cls || 'btn-outline'); el.textContent = b.label; el.onclick = () => done(k); wrap.querySelector('.lx-btns').appendChild(el); });
@@ -7331,7 +7331,7 @@ function lxDialog(message, withInput, defVal) {
    ${withInput ? '<input type="text" class="lx-in" style="margin-bottom:12px;">' : ''}
    <div class="grid-2"><button type="button" class="btn btn-outline lx-no">Cancel</button><button type="button" class="btn btn-primary lx-yes">OK</button></div>
   </div>`;
-  wrap.querySelector('.lx-msg').textContent = message;
+  wrap.querySelector('.lx-msg').textContent = message; wrap.querySelector('.lx-msg').classList.toggle('lx-notr', /[\u0D00-\u0D7F]/.test(message));   // a question in Malayalam stays (26 Dec 2026)
   const inp = wrap.querySelector('.lx-in');
   if (inp) inp.value = defVal || '';
   const done = v => { wrap.remove(); resolve(v); };
@@ -18471,7 +18471,7 @@ Object.assign(LX_ML_UI, { '👁️ Print preview': '👁️ പ്രിന്�
     if (!nv.trim() && p.children.length === 0 && !p.textContent.trim() && !/^(BUTTON|LABEL|OPTION)$/.test(p.tagName)) p.style.display = 'none';
    });
    (root.querySelectorAll ? root.querySelectorAll('[placeholder],[title]') : []).forEach(el => {
-    if (el.dataset && el.dataset.lxt) return;
+    if ((el.dataset && el.dataset.lxt) || el.closest('.lx-notr')) return;
     ['placeholder', 'title'].forEach(a => { const v = el.getAttribute(a); if (v && /[ഀ-ൿ]/.test(v)) el.setAttribute(a, v47CleanMl(v)); });
    });
   };
