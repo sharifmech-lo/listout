@@ -18,3 +18,15 @@ Cloudflare Worker for voice lists in ListOut, LO Connect and ListOut Vendors: sp
 | Pro | 300 minutes a month |
 
 A warning shows at 80% used, with an Upgrade to Pro invite when the limit is reached. Change any number with plain variables (`FREE_MIN`, `TRIAL_MIN`, `PRO_MIN`, `TRIAL_DAYS`, `WARN_PCT`, …) without editing the code. Pro: KV key `pro:<uid>` = 1.
+
+## Reading house plans: `/plan` (26 Dec 2026)
+
+ListOut finds the walls on the phone; this address reads what is written on the plan: lengths, scale bar, room names, doors and windows. It uses the same `ANTHROPIC_KEY` and `VOICE_KV`. Deploy: paste the new `worker.js` and Deploy; no new secret.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PLAN_MODEL` | same as `MODEL` | the model that reads plans |
+| `FREE_PLAN` / `TRIAL_PLAN` / `PRO_PLAN` | 5 / 5 / 40 | plans a month for one person (trial: in all) |
+| `MONTH_PLAN` | 500 | plans a month for everybody together |
+
+Test plans and scripts: `tools/plans` (14 drawn plans with known lengths; they are made up, not real houses).
