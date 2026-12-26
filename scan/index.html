@@ -130,7 +130,7 @@ svg.ov circle{cursor:grab;touch-action:none}
    <button id="edel"><svg class="i"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15"/></svg><span data-t="del"></span></button>
   </div>
  </div>
- <div class="bar" id="crtools" hidden><button id="cauto" style="flex:1" data-t="auto"></button><button id="cfull" style="flex:1" data-t="whole"></button><button id="cok" class="go" style="flex:1" data-t="apply"></button></div>
+ <div id="crtools" hidden><div class="bar chips" id="shapes"><button data-s="rect" data-t="srect"></button><button data-s="free" data-t="sfree"></button></div><div class="bar"><button id="cauto" style="flex:1" data-t="auto"></button><button id="cfull" style="flex:1" data-t="whole"></button><button id="cok" class="go" style="flex:1" data-t="apply"></button></div></div>
 </dialog>
 
 <dialog id="shot" class="full" aria-labelledby="shotn">
@@ -179,7 +179,7 @@ new:['New scan','പുതിയത്'],h:['Photos in, one PDF out','ഫോട�
 sub:['Take as many photos as you like, or add images and PDFs. Arrange the pages, then save them as one PDF or as images. Your files stay on this phone.','എത്ര ഫോട്ടോ വേണമെങ്കിലും എടുക്കാം; ചിത്രങ്ങളും PDF-ഉം ചേർക്കാം. പേജുകൾ ക്രമീകരിച്ച് ഒറ്റ PDF ആയോ ചിത്രങ്ങളായോ സേവ് ചെയ്യാം. ഫയലുകൾ ഈ ഫോണിൽ തന്നെ ഇരിക്കും.'],
 cam:['Camera','ക്യാമറ'],gal:['Gallery','ഗാലറി'],pdf:['Add PDF','PDF ചേർക്കുക'],toimg:['Images','ചിത്രങ്ങൾ'],
 rot:['Rotate','തിരിക്കുക'],del:['Delete','ഡിലീറ്റ്'],unsel:['Unselect','സെലക്ഷൻ മാറ്റുക'],back:['Done','ശരി'],crop:['Crop','ക്രോപ്പ്'],jpg:['Save JPG','JPG സേവ്'],
-auto:['Find edges','അരിക് കണ്ടെത്തുക'],whole:['Whole photo','മുഴുവൻ'],apply:['Apply','ശരി'],
+auto:['Find edges','അരിക് കണ്ടെത്തുക'],whole:['Whole photo','മുഴുവൻ'],apply:['Apply','ശരി'],srect:['▭ Rectangle','▭ ചതുരം'],sfree:['▱ Free corners','▱ ഓരോ മൂലയും'],
 retake:['Retake','വീണ്ടും എടുക്കുക'],fix:['Crop / edit','ക്രോപ്പ് / എഡിറ്റ്'],done:['Finish','മതി'],next:['Next photo','അടുത്ത ഫോട്ടോ'],
 fname:['File name','ഫയലിന്റെ പേര്'],size:['Paper size','പേപ്പർ സൈസ്'],fit:['Same as photo','ഫോട്ടോയുടെ സൈസ്'],per:['Photos per sheet','ഒരു ഷീറ്റിൽ എത്ര'],per2:['2 (ID card)','2 (ID കാർഡ്)'],
 qual:['Quality','ക്വാളിറ്റി'],qs:['Small file','ചെറിയ ഫയൽ'],qm:['Normal','സാധാരണ'],qh:['Best','ഏറ്റവും നല്ലത്'],mar:['White border','വെള്ള ബോർഡർ'],no:['No','വേണ്ട'],yes:['Yes','വേണം'],
@@ -189,7 +189,7 @@ f_orig:['Original','ഒറിജിനൽ'],f_clean:['Clean','ക്ലീൻ'],
 make:['Make PDF ({0})','PDF ആക്കുക ({0})'],mk1:['Make PDF','PDF ആക്കുക'],mk2:['Make images','ചിത്രങ്ങളാക്കുക'],
 ht1:['{0} pages into one PDF','{0} പേജ് ഒറ്റ PDF ആക്കാം'],ht2:['{0} pages into images','{0} പേജ് ചിത്രങ്ങളാക്കാം'],
 page:['Page {0} of {1}','പേജ് {0} / {1}'],taken:['Pages so far: {0}','ഇതുവരെ {0} പേജ്'],reading:['Reading {0}','{0} വായിക്കുന്നു'],making:['Making page {0} of {1}','പേജ് {0} / {1} ഉണ്ടാക്കുന്നു'],
-gone:['{0} deleted','{0} പേജ് ഡിലീറ്റ് ചെയ്തു'],bad:['Could not open {0}','{0} തുറക്കാൻ പറ്റിയില്ല'],noedge:['Edges not clear. Drag the corners.','അരിക് വ്യക്തമല്ല. മൂലകൾ വലിച്ച് ശരിയാക്കുക.'],
+gone:['{0} deleted','{0} പേജ് ഡിലീറ്റ് ചെയ്തു'],bad:['Could not open {0}','{0} തുറക്കാൻ പറ്റിയില്ല'],noedge:['Edges not clear. Drag the sides.','അരിക് വ്യക്തമല്ല. വശങ്ങൾ വലിച്ച് ശരിയാക്കുക.'],
 wrong:['Wrong password. Try again.','പാസ്‌വേഡ് തെറ്റാണ്. വീണ്ടും നോക്കുക.'],lib:['Internet is needed the first time. Check it and try again.','ആദ്യ തവണ ഇന്റർനെറ്റ് വേണം. നോക്കിയിട്ട് വീണ്ടും ശ്രമിക്കുക.'],
 save:['Save','സേവ്'],share:['Share (WhatsApp, Gmail …)','അയക്കുക (WhatsApp, Gmail …)'],shared:['Shared','അയച്ചു'],savepdf:['Save PDF','PDF സേവ് ചെയ്യുക'],zip:['Save all (ZIP)','എല്ലാം (ZIP)'],saved:['Sent to your phone to save','സേവ് ചെയ്യാൻ ഫോണിന് കൊടുത്തു'],
 nosave:['This app view cannot save files. Open this page in Chrome or Safari; you may need to add the pages again there.','ഇവിടെ ഫയൽ സേവ് ചെയ്യാൻ പറ്റില്ല. ഈ പേജ് Chrome-ലോ Safari-യിലോ തുറക്കുക; അവിടെ പേജുകൾ വീണ്ടും ചേർക്കേണ്ടി വരും.'],
@@ -355,8 +355,8 @@ async function showShot(){
  if(!$('shot').open)$('shot').showModal();
  $('shotn').textContent=t('taken',pages.length);place($('shotv'),await render(shotP,1000));
 }
-function place(v,c){
- const st=v.parentElement,k=Math.min(st.clientWidth/c.width,(st.clientHeight-28)/c.height),w=c.width*k,h=c.height*k;
+function place(v,c,pad=0){
+ const st=v.parentElement,k=Math.min((st.clientWidth-2*pad)/c.width,(st.clientHeight-28-pad)/c.height),w=c.width*k,h=c.height*k;
  v.width=c.width;v.height=c.height;v.getContext('2d').drawImage(c,0,0);
  const b={left:(st.clientWidth-w)/2,top:(st.clientHeight-h)/2,width:w,height:h};
  for(const e in b)v.style[e]=b[e]+'px';return b;
@@ -408,34 +408,50 @@ let cur=null,crop=null,box=null,srcC=null,seq=0;
 async function edit(p){cur=p;crop=null;if(!$('ed').open)$('ed').showModal();await show()}
 async function show(){
  const my=++seq,i=pages.indexOf(cur);$('edn').textContent=t('page',i+1,pages.length);
- $('edprev').disabled=!!crop||i<=0;$('ednext').disabled=!!crop||i>=pages.length-1;$('edx').disabled=!!crop;
+ $('edprev').disabled=!!crop||i<=0;$('ednext').disabled=!!crop||i>=pages.length-1;$('edx').textContent=t(crop?'cancel':'back');
  $('edtools').hidden=!!crop;$('crtools').hidden=!crop;$('ov').toggleAttribute('hidden',!crop);
  $('filters').innerHTML=['orig','clean','gray','bw'].map(f=>`<button data-f="${f}" class="${cur.f===f?'on':''}" aria-pressed="${cur.f===f}">${t('f_'+f).replace('&','&amp;')}</button>`).join('');
  const c=crop?await turned(cur,Math.min(1,1400/Math.max(cur.w,cur.h))):await render(cur,1400);
- if(my!==seq)return;srcC=c;box=place($('view'),c);if(crop)quad();
+ if(my!==seq)return;srcC=c;box=place($('view'),c,crop?18:0);if(crop)quad();
 }
+/* Crop shapes (owner, 26 Dec 2026, 7:53 am): "rect" keeps square corners – drag a corner, a side or the whole box. "free" moves each corner alone, for paper photographed at an angle. */
+let shape='rect',drag=null;
+const square=q=>[[0,1,1],[3,2,1],[0,3,0],[1,2,0]].every(([a,b,k])=>Math.abs(q[a][k]-q[b][k])<.002);
+const around=q=>{const X=q.map(a=>a[0]),Y=q.map(a=>a[1]),l=Math.min(...X),r=Math.max(...X),u=Math.min(...Y),d=Math.max(...Y);return [[l,u],[r,u],[r,d],[l,d]]};
+function setShape(s){shape=s;if(s==='rect')crop=around(crop);document.querySelectorAll('#shapes button').forEach(b=>{const on=b.dataset.s===s;b.className=on?'on':'';b.setAttribute('aria-pressed',on)})}
+$('shapes').onclick=e=>{const s=e.target.closest('button')?.dataset.s;if(s){ls.set('shape',s);setShape(s);quad()}};
 function quad(){
  const o=$('ov');for(const k in box)o.style[k]=box[k]+'px';o.setAttribute('viewBox',`0 0 ${box.width} ${box.height}`);
- const q=crop.map(([x,y])=>[x*box.width,y*box.height]);
- if(!o.firstChild)o.innerHTML='<polygon/>'+q.map((_,i)=>`<circle data-i="${i}" r="24" fill="transparent"/><circle data-i="${i}" r="11" fill="#fff" stroke="#f97316" stroke-width="4"/>`).join('');
- o.firstChild.setAttribute('points',q.join(' '));
- o.querySelectorAll('circle').forEach(c=>{const a=q[c.dataset.i];c.setAttribute('cx',a[0]);c.setAttribute('cy',a[1])});
+ const q=crop.map(([x,y])=>[x*box.width,y*box.height]),c='fill="#fff" stroke="#f97316"';
+ if(!o.firstChild)o.innerHTML='<path fill="#000a" fill-rule="evenodd" pointer-events="none"/><polygon data-h="all" style="cursor:move;touch-action:none"/>'+[0,1,2,3].map(i=>`<g data-h="s${i}" style="cursor:grab"><circle r="26" fill="transparent"/><rect x="-16" y="-5" width="32" height="10" rx="5" ${c} stroke-width="3"/></g>`).join('')+[0,1,2,3].map(i=>`<g data-h="c${i}" style="cursor:grab"><circle r="30" fill="transparent"/><circle r="12" ${c} stroke-width="4"/></g>`).join('');
+ o.children[0].setAttribute('d',`M0 0H${box.width}V${box.height}H0zM${q.join('L')}z`);o.children[1].setAttribute('points',q.join(' '));
+ o.querySelectorAll('g').forEach(g=>{const i=+g.dataset.h[1],a=q[i],b=q[(i+1)%4];
+  g.setAttribute('transform',g.dataset.h[0]==='c'?`translate(${a})`:`translate(${(a[0]+b[0])/2} ${(a[1]+b[1])/2}) rotate(${Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI})`)});
 }
-let drag=-1;
-$('ov').onpointerdown=e=>{if(e.target.dataset.i==null)return;drag=+e.target.dataset.i;$('ov').setPointerCapture(e.pointerId);move(e)};
-const move=e=>{if(drag<0)return;const r=$('ov').getBoundingClientRect(),x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),n=crop.slice();n[drag]=[x,y];
- if(convex(n)){crop=n;quad()}
- const l=$('loupe'),g=l.getContext('2d'),[a,b]=crop[drag],z=srcC.width/box.width*30;l.hidden=false;l.style.left=a>.5?'0':'';l.style.right=a>.5?'':'0';
+const lim=(v,a,b)=>Math.min(b,Math.max(a,v));
+$('ov').onpointerdown=e=>{const h=e.target.closest('[data-h]')?.dataset.h;if(!h||drag)return;drag={h,id:e.pointerId,x:e.clientX,y:e.clientY,q:crop.map(a=>a.slice())};$('ov').setPointerCapture(e.pointerId);move(e)};
+const move=e=>{if(!drag||e.pointerId!==drag.id)return;
+ let dx=(e.clientX-drag.x)/box.width,dy=(e.clientY-drag.y)/box.height;const q=drag.q.map(a=>a.slice()),k=drag.h[0],i=+drag.h[1],B=around(q),m=[Math.min(.3,36/box.width),Math.min(.3,36/box.height)];
+ if(k==='a'){dx=lim(dx,-B[0][0],1-B[2][0]);dy=lim(dy,-B[0][1],1-B[2][1]);q.forEach(a=>{a[0]+=dx;a[1]+=dy})}
+ else if(shape==='rect'){                      /* sides: 0 top, 1 right, 2 bottom, 3 left */
+  let [l,u]=B[0],[r,d]=B[2];const S=k==='s'?[i]:[[0,3],[0,1],[2,1],[2,3]][i];
+  if(S.includes(3))l=lim(l+dx,0,r-m[0]);if(S.includes(1))r=lim(r+dx,l+m[0],1);if(S.includes(0))u=lim(u+dy,0,d-m[1]);if(S.includes(2))d=lim(d+dy,u+m[1],1);
+  q.splice(0,4,[l,u],[r,u],[r,d],[l,d])}
+ else for(const j of k==='s'?[i,(i+1)%4]:[i])q[j]=[lim(q[j][0]+dx,0,1),lim(q[j][1]+dy,0,1)];
+ if(convex(q)){crop=q;quad()}
+ if(k!=='c')return;
+ const l=$('loupe'),g=l.getContext('2d'),[a,b]=crop[i],z=srcC.width/box.width*30;l.hidden=false;l.style.left=a>.5?'0':'';l.style.right=a>.5?'':'0';
  g.fillStyle='#000';g.fillRect(0,0,240,240);g.drawImage(srcC,a*srcC.width-z,b*srcC.height-z,2*z,2*z,0,0,240,240);g.strokeStyle='#f97316';g.lineWidth=3;g.beginPath();g.moveTo(120,90);g.lineTo(120,150);g.moveTo(90,120);g.lineTo(150,120);g.stroke()};
-$('ov').onpointermove=move;$('ov').onpointerup=$('ov').onpointercancel=()=>{drag=-1;$('loupe').hidden=true};
-$('ecrop').onclick=()=>{crop=(cur.q||FULL).map(a=>a.slice());show()};
-$('cauto').onclick=()=>{const q=edges(srcC);if(q){crop=q;quad()}else toast(t('noedge'))};
+for(const k of ['touchstart','touchmove','touchend'])$('ov').addEventListener(k,e=>e.preventDefault(),{passive:false});   // the phone must not see the drag as a swipe: the tap right after it would be lost
+$('ov').onpointermove=move;$('ov').onpointerup=$('ov').onpointercancel=e=>{if(drag&&e.pointerId===drag.id){drag=null;$('loupe').hidden=true}};
+$('ecrop').onclick=()=>{crop=(cur.q||FULL).map(a=>a.slice());setShape(cur.q&&!square(cur.q)&&ls.get('shape')!=='rect'?'free':ls.get('shape')||'rect');show()};
+$('cauto').onclick=()=>{const q=edges(srcC);if(q){crop=q;setShape(shape);quad()}else toast(t('noedge'))};
 $('cfull').onclick=()=>{crop=FULL.map(a=>a.slice());quad()};
 $('cok').onclick=()=>{cur.q=crop.flat().every((v,i)=>Math.abs(v-FULL.flat()[i])<.004)?null:crop;crop=null;keep(cur);show()};
 $('filters').onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(f){cur.f=f;keep(cur);show()}};
 $('erot').onclick=()=>{rotate(cur);show()};
 $('edprev').onclick=()=>edit(pages[pages.indexOf(cur)-1]);$('ednext').onclick=()=>edit(pages[pages.indexOf(cur)+1]);
-$('edx').onclick=()=>$('ed').close();
+$('edx').onclick=()=>{if(crop){crop=null;show()}else $('ed').close()};
 $('ed').oncancel=e=>{if(crop){e.preventDefault();crop=null;show()}};
 $('ed').onclose=()=>{crop=null;draw()};
 $('edel').onclick=()=>{const id=cur.id;$('ed').close();remove(new Set([id]))};
