@@ -9,7 +9,7 @@
 <!-- always light, also when the phone is in dark mode (owner, 16 Dec 2026) -->
 <meta name="theme-color" content="#13213f">
 <link rel="icon" type="image/png" href="../icons/favicon-32.png">
-<script src="../lib/contact-pick.js" defer></script><script src="../lib/install.js" data-app="LO Admin" data-at="after:body>header"></script><link rel="manifest" href="manifest.webmanifest">
+<script src="testers.js"></script><script src="../lib/contact-pick.js" defer></script><script src="../lib/install.js" data-app="LO Admin" data-at="after:body>header"></script><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="sug">💡 Suggestions</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="sug">💡 Suggestions</button><button data-t="test">🧪 Testers</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -270,6 +270,7 @@ const filt = (L, f) => !Q ? L : L.filter(x => f(x).toLowerCase().includes(Q.toLo
 function draw() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   const v = $('view'), search = `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search name, phone, place, code" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="reload">Refresh</button>${TAB === 'codes' ? '<button class="btn bn" data-a="newCodes">Add codes</button><button class="btn bo" data-a="csv">Download for Excel</button>' : ''}</div>`;
+  if (TAB === 'test') { if (!v.querySelector('#tst-v')) loTst.open(v, { F, db, toast }); return; }   // 🧪 27 Dec 2026: admin/testers.js
   if (TAB === 'money') { v.innerHTML = moView(); return; }
   { const n = sugGroups().filter(g => !g[0].ok).length, b = document.querySelector('[data-t="sug"]'); if (b) b.textContent = '💡 Suggestions' + (n ? ' (' + n + ')' : ''); }
   if (TAB === 'biz') { v.innerHTML = bizView(search); return; }
