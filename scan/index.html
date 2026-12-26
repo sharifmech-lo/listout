@@ -322,12 +322,13 @@ async function addPdf(file){
  task.onPassword=async(cb,why)=>{locked=true;const v=await askPw(file.name,why===2);if(v==null){skipped=true;task.destroy()}else cb(v)};
  let d;try{d=await task.promise}catch(e){if(skipped)return;throw e}
  if(!locked){pdfs.set(id,buf);await idb('pdf','readwrite',s=>s.put(buf,id))}
+ const own=((await d.getMetadata().catch(()=>null))?.info||{}).Creator===BY;   // made here before: the footnote is on its pages already
  for(let i=1;i<=d.numPages;i++){
   prog(t('reading',file.name+' · '+i+'/'+d.numPages),i/d.numPages);
   const pg=await d.getPage(i),v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:2200/Math.max(v.width,v.height)}),c=canvas(vp.width,vp.height);
   await pg.render({canvasContext:c.getContext('2d'),viewport:vp,background:'#fff'}).promise;
   const p={id:uid(),blob:await toBlob(c,.9),w:c.width,h:c.height,rot:0,q:null,f:'orig'};
-  if(!locked){p.pdf=id;p.n=i-1}
+  if(!locked){p.pdf=id;p.n=i-1}if(own)p.own=true;
   c.width=c.height=1;pg.cleanup();pages.push(p);await keep(p);draw();
  }
  task.destroy();
@@ -455,11 +456,38 @@ $('edx').onclick=()=>{if(crop){crop=null;show()}else $('ed').close()};
 $('ed').oncancel=e=>{if(crop){e.preventDefault();crop=null;show()}};
 $('ed').onclose=()=>{crop=null;draw()};
 $('edel').onclick=()=>{const id=cur.id;$('ed').close();remove(new Set([id]))};
-$('esave').onclick=async()=>{const b=await toBlob(await render(cur,2800),.9);save(stamp()+' '+(pages.indexOf(cur)+1)+'.jpg',b,m=>toast(m))};
+$('esave').onclick=async()=>{const b=await toBlob(noted(await render(cur,2800),cur),.9);save(named(stamp()+' '+(pages.indexOf(cur)+1),'.jpg'),b,m=>toast(m))};
 addEventListener('resize',()=>{if($('ed').open)show()});
 
 /* ---------- making files ---------- */
 const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `Scan ${z(d.getDate())}-${z(d.getMonth()+1)}-${d.getFullYear()} ${z(d.getHours())}.${z(d.getMinutes())}`};
+/* Owner, 26 Dec 2026, 8:08 am: "Powered by ListOut" in the file name and as a footnote on every page, with the link to install it free.
+   The footnote gets its own white strip under the page, so it never covers what was scanned. */
+const BY='Powered by ListOut',LINK='https://sharifmech-lo.github.io/listout/scan/',NOTE=BY+'  |  Free app: '+LINK.replace('https://','').replace(/\/$/,''),FOOT=18;
+const named=(n,x)=>(/powered by listout/i.test(n)?n:n+' - '+BY)+x;
+function noted(c,p){
+ if(p.own&&!p.q)return c;
+ const f=Math.max(24,Math.round(c.width*.026)),o=canvas(c.width,c.height+f),g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(c,0,0);
+ let z=f*.58;g.font=`600 ${z}px Arial,sans-serif`;z*=Math.min(1,c.width*.96/g.measureText(NOTE).width);g.font=`600 ${z}px Arial,sans-serif`;
+ g.fillStyle='#55504b';g.textAlign='center';g.textBaseline='middle';g.fillText(NOTE,c.width/2,c.height+f/2);return o;
+}
+/* pg: a page with room for the strip; b: its box {x,y,width,height}; a: the page's turn in degrees */
+function footnote(doc,pg,font,b,a){
+ const {degrees,rgb,PDFString}=PDFLib,side=a%180!==0,len=side?b.height:b.width;
+ const z=Math.min(7.5,7.5*(len-12)/font.widthOfTextAtSize(NOTE,7.5)),w=font.widthOfTextAtSize(NOTE,z),s=(len-w)/2,u=6;
+ const [x,y]=a===90?[b.x+b.width-u,b.y+s]:a===180?[b.x+b.width-s,b.y+b.height-u]:a===270?[b.x+u,b.y+b.height-s]:[b.x+s,b.y+u];
+ pg.drawText(NOTE,{x,y,size:z,font,color:rgb(.33,.31,.29),rotate:degrees(a)});
+ const R=a===90?[x-z,y,x+3,y+w]:a===180?[x-w,y-z,x,y+3]:a===270?[x-3,y-w,x+z,y]:[x,y-3,x+w,y+z];
+ pg.node.addAnnot(doc.context.register(doc.context.obj({Type:'Annot',Subtype:'Link',Rect:R,Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFString.of(LINK)}})));
+}
+/* a page taken from a PDF is made a little longer at its foot, as the reader sees it */
+function longer(pg,a){
+ const {rgb}=PDFLib,b=pg.getCropBox(),n={x:b.x,y:b.y,width:b.width,height:b.height};let q;
+ if(a===90){q=[b.x+b.width,b.y,FOOT,b.height];n.width+=FOOT}else if(a===180){q=[b.x,b.y+b.height,b.width,FOOT];n.height+=FOOT}
+ else if(a===270){q=[b.x-FOOT,b.y,FOOT,b.height];n.x-=FOOT;n.width+=FOOT}else{q=[b.x,b.y-FOOT,b.width,FOOT];n.y-=FOOT;n.height+=FOOT}
+ pg.setMediaBox(n.x,n.y,n.width,n.height);pg.setCropBox(n.x,n.y,n.width,n.height);
+ pg.drawRectangle({x:q[0],y:q[1],width:q[2],height:q[3],color:rgb(1,1,1)});return n;
+}
 const Q={s:[1240,.6],m:[1754,.8],h:[2800,.9]};
 let mode='pdf',result=[];
 const chosen=()=>sel.size?pages.filter(p=>sel.has(p.id)):pages.slice();
@@ -473,22 +501,23 @@ for(const k of ['size','per','qual','mar']){const v=ls.get(k);if(v&&[...$(k).opt
 $('exf').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('exgo').disabled=true;
  const name=($('fname').value.replace(/\.(pdf|jpe?g|zip)$/i,'').replace(/[\\/:*?"<>|]/g,'-').trim())||stamp(),list=chosen();
  const step=async i=>{$('exgo').textContent=t('making',i+1,list.length);await new Promise(r=>setTimeout(r))};
- try{result=mode==='pdf'?[{name:name+'.pdf',blob:await makePdf(list,step)}]:await makeImgs(list,name,step);if($('ex').open)done(name)}
+ try{result=mode==='pdf'?[{name:named(name,'.pdf'),blob:await makePdf(list,step)}]:await makeImgs(list,name,step);if($('ex').open)done(name)}
  catch(x){console.error(x);toast(t(x&&x.lib?'lib':'fail'));$('exgo').textContent=t(mode==='pdf'?'mk1':'mk2');$('exgo').disabled=false}
  busy=false};
 async function makeImgs(list,name,step){const out=[],[m,q]=Q[$('qual').value];
- for(const [i,p] of list.entries()){await step(i);out.push({name:list.length>1?`${name} ${String(i+1).padStart(2,'0')}.jpg`:name+'.jpg',blob:await toBlob(await render(p,m),q)})}return out}
+ for(const [i,p] of list.entries()){await step(i);out.push({name:named(list.length>1?`${name} ${String(i+1).padStart(2,'0')}`:name,'.jpg'),blob:await toBlob(noted(await render(p,m),p),q)})}return out}
 async function makePdf(list,step){
- await pdflib();const {PDFDocument,degrees}=PDFLib,doc=await PDFDocument.create(),per=+$('per').value,mar=+$('mar').value,[mx,q]=Q[$('qual').value],src={};
- const S=$('size').value,P=S==='letter'?[612,792]:[595.28,841.89];let sheet=null;
+ await pdflib();const {PDFDocument,degrees}=PDFLib,doc=await PDFDocument.create(),font=await doc.embedFont('Helvetica'),per=+$('per').value,mar=+$('mar').value,[mx,q]=Q[$('qual').value],src={};
+ const S=$('size').value,P=S==='letter'?[612,792]:[595.28,841.89];let sheet=null;doc.setProducer('ListOut Scan');doc.setCreator(BY);
  for(const [i,p] of list.entries()){await step(i);
   if(per===1&&p.pdf&&!p.q&&p.f==='orig'&&pdfs.has(p.pdf)){
-   if(!(p.pdf in src))src[p.pdf]=await PDFDocument.load(pdfs.get(p.pdf)).catch(()=>null);
-   if(src[p.pdf]){const [pg]=await doc.copyPages(src[p.pdf],[p.n]);pg.setRotation(degrees((pg.getRotation().angle+p.rot)%360));doc.addPage(pg);continue}}
+   if(!(p.pdf in src))src[p.pdf]=await PDFDocument.load(pdfs.get(p.pdf),{updateMetadata:false}).catch(()=>null);
+   if(src[p.pdf]){const [pg]=await doc.copyPages(src[p.pdf],[p.n]);const a=((pg.getRotation().angle+p.rot)%360+360)%360,own=src[p.pdf].getCreator()===BY;pg.setRotation(degrees(a));doc.addPage(pg);
+    if(!own)footnote(doc,pg,font,longer(pg,a),a);continue}}
   const c=await render(p,per===1?mx:Math.round(mx*.75)),im=await doc.embedJpg(await(await toBlob(c,q)).arrayBuffer());
   let W,H,cw,ch,ox=0,oy=0;
-  if(per===1){[W,H]=c.width>c.height?[P[1],P[0]]:P;if(S==='fit'){const k=841.89/Math.max(c.width,c.height);W=c.width*k+2*mar;H=c.height*k+2*mar}sheet=doc.addPage([W,H]);cw=W;ch=H}
-  else{[W,H]=P;const n=i%per,cols=per===4?2:1;if(!n)sheet=doc.addPage([W,H]);cw=W/cols;ch=H/2;ox=n%cols*cw;oy=H-ch*(Math.floor(n/cols)+1)}
+  if(per===1){[W,H]=c.width>c.height?[P[1],P[0]]:P;if(S==='fit'){const k=841.89/Math.max(c.width,c.height);W=c.width*k+2*mar;H=c.height*k+2*mar+FOOT}sheet=doc.addPage([W,H]);cw=W;ch=H-FOOT;oy=FOOT;if(!p.own||p.q)footnote(doc,sheet,font,{x:0,y:0,width:W,height:H},0)}
+  else{[W,H]=P;const n=i%per,cols=per===4?2:1;if(!n){sheet=doc.addPage([W,H]);footnote(doc,sheet,font,{x:0,y:0,width:W,height:H},0)}cw=W/cols;ch=(H-FOOT)/2;ox=n%cols*cw;oy=H-ch*(Math.floor(n/cols)+1)}
   const g=per>1?Math.max(mar,14):mar,k=Math.min((cw-2*g)/c.width,(ch-2*g)/c.height),w=c.width*k,h=c.height*k;
   sheet.drawImage(im,{x:ox+(cw-w)/2,y:oy+(ch-h)/2,width:w,height:h});c.width=1;
  }
@@ -499,7 +528,7 @@ function done(name){$('exf').hidden=true;$('exr').hidden=false;$('exmsg').textCo
  $('files').replaceChildren(...result.map(r=>{const li=document.createElement('li'),s=document.createElement('span'),m=document.createElement('small');s.textContent=r.name;m.textContent=mb(r.blob.size);s.append(m);li.append(s);
   if(many){const b=document.createElement('button');b.textContent=t('save');b.onclick=()=>save(r.name,r.blob,say);li.append(b)}return li}));
  $('exshare').hidden=!canShare();$('exall').className=canShare()?'':'go';$('exall').textContent=t(mode==='pdf'?'savepdf':many?'zip':'save');
- $('exall').onclick=async()=>many?save(name+'.zip',await zip(result),say):save(result[0].name,result[0].blob,say)}
+ $('exall').onclick=async()=>many?save(named(name,'.zip'),await zip(result),say):save(result[0].name,result[0].blob,say)}
 const files=()=>result.map(r=>new File([r.blob],r.name,{type:r.blob.type}));
 const canShare=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:files()}))}catch{return false}};
 $('exshare').onclick=async()=>{try{await navigator.share({files:files()});say(t('shared'))}catch(e){if(!e||e.name!=='AbortError')say(t('again'))}};
