@@ -1,0 +1,44 @@
+[
+ {
+  "b": "20261226-0705",
+  "t": "ListOut reads the house plan",
+  "d": "In the civil estimate, put in a photo or PDF of the plan and tap “Read the plan”: ListOut finds the walls by itself. Point Planner – Electrical has “Find the rooms” too. Always check the lines and the width of the house. Lengths and room names are read by AI, and the picture is sent for that; if the AI cannot be reached, write the width yourself.",
+  "go": ""
+ },
+ {
+  "b": "20261226-0535",
+  "t": "Civil estimate from a house plan",
+  "d": "In a project, or on the Civil page: put in the plan, tap the walls, give the height, doors and windows. ListOut works out blocks, cement, sand, metal, tiles, putty and paint, ready to add to a list. New block work calculator too. Approximate quantities; foundation, beams, stairs and steel come from the engineer's drawing.",
+  "go": ""
+ },
+ {
+  "b": "20261226-0335",
+  "t": "Quotations: transport, unloading, rates valid till",
+  "d": "When a shop gives them, you see transport and unloading on separate lines and until when the rates are valid. Compare quotations warns you when a shop has not given transport or its date is over.",
+  "go": ""
+ },
+ {
+  "b": "20261226-0315",
+  "t": "Civil: cover blocks, plaster items, waterproofing",
+  "d": "New on the Civil page: rubble, filling soil, cover blocks, shuttering plywood and oil, corner bead, plaster mesh, door clamp, waterproofing, and more block sizes.",
+  "go": ""
+ },
+ {
+  "b": "20261225-1050",
+  "t": "Calculators: paint, tiles, concrete, plaster",
+  "d": "Write the sizes and the items go to the list. On the Civil, Paint and Tiles pages. The numbers follow what the companies recommend and can be changed on the screen.",
+  "go": ""
+ },
+ {
+  "b": "20261225-0915",
+  "t": "Ready items: wood & hardware, paint & tiles, metal & glass",
+  "d": "Plywood, hinges, channels, locks; paint, putty, tiles, false ceiling; metal pipes, welding, aluminium, glass, roofing. Tap “Add another item” on any page for something that is not there.",
+  "go": ""
+ },
+ {
+  "b": "20261225-0820",
+  "t": "All construction in ListOut: cement, steel, sand, metal, blocks",
+  "d": "New work in \"I am\": mason, carpenter, painter, tile worker, welder, ceiling worker – pick more than one. Civil list with sand and metal in cu ft or tonne. When a list has building materials and electrical / plumbing items, each shop gets only its part. Electricians and plumbers: tap \"More trades\" on Home.",
+  "go": ""
+ }
+]
