@@ -3272,7 +3272,7 @@ async function renderSuggest() {
   let c = $('sug-card'); const em = AU && AU.auth.currentUser && AU.auth.currentUser.email;
   if (!em || !LX_ADMIN.includes(em.toLowerCase())) { if (c) c.remove(); return; }
   if (!c) { $('tab-shop').insertAdjacentHTML('beforeend', '<div class="card" id="sug-card"></div>'); c = $('sug-card'); }
-  c.innerHTML = '<div class="h">💡 ListOut suggestions</div><div class="mu">Loading…</div>';
+  c.innerHTML = '<div class="h">💡 ListOut suggestions</div><div class="mu">New items, brands, models and shops\' rules are now approved in LO Admin → 💡 Suggestions.</div><button class="btn bd bs" data-a="sugGo" style="margin-top:8px">Open LO Admin</button>'; return;
   try {
     const { F, db } = await authMods(), q = await F.getDocs(F.collection(db, 'suggest'));
     const rows = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => tms(b.at) - tms(a.at));
@@ -3310,7 +3310,7 @@ async function sugBadge() {
     if (newest > sugSeen) { if (window.Notification && Notification.permission === 'granted' && document.hidden) try { new Notification('ListOut suggestions', { body: wait.length + ' new item(s) / brand(s) to approve' }); } catch (e) { } sugSeen = newest; try { localStorage.setItem('lc_sug_seen', String(newest)); } catch (e) { } }
   } catch (e) { }
 }
-A.sugGo = () => { A.tab('shop'); setTimeout(() => { const c = $('sug-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300); };
+A.sugGo = () => { window.open('../admin/#sug', '_blank', 'noopener'); };   // approved in LO Admin since 26 Dec 2026
 setTimeout(sugBadge, 4000); setInterval(sugBadge, 5 * 60 * 1000);
 { const _ra = renderAcct; renderAcct = function () { const r = _ra.apply(this, arguments); renderSuggest(); setTimeout(sugBadge, 500); return r; }; }
 /* ---- ListOut admin summary: only for the admin's own login ---- */
@@ -7271,7 +7271,37 @@ a plus = Aplus`;
       <ul class="mu" style="font-size:12.5px;margin:6px 0 0 18px;padding:0">${GEN.map(g => `<li>${esc(g[2])}</li>`).join('')}${(ld('lc_appw', []) || []).map(l => `<li>${esc(l)} <span style="font-size:11px">(ListOut rule)</span></li>`).join('')}<li>reducing tee / elbow = tee / elbow with two sizes; SCH 80 = SCH80; SDR 11 = SDR11</li></ul></details>
      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="lr-ai" ${R.ai !== false ? 'checked' : ''} style="width:auto"> 🤖 AI maps the items that do not match by itself when a list opens (needs AI on)</label>
      <div class="g2" style="margin-top:10px"><button class="btn bp" id="lr-save">Save rules</button><button class="btn bo" id="lr-reset">Put the starting rules back</button></div>`;
+    try { brandSugCard(); } catch (e) { }
   }
+  // ---------- 💡 a shop suggests a new brand or model (owner, 26 Dec 2026): it goes to LO Admin; once approved every ListOut gets it for that kind of item ----------
+  const bml = (en, m) => window.lcLang && window.lcLang() === 'ml' ? m : en, BS_NEAR = { switches: '@switch', wires: '@wire', upvc: '@grp:pvc', swr: '@grp:pvc' };
+  function brandSugCard() {
+    const rc = $('lc-rules-card'); if (!rc || !LCFB) return; let c = $('lc-bsug'); if (c && c.contains(document.activeElement)) return;
+    if (!c) { c = document.createElement('div'); c.className = 'card lc-notr'; c.id = 'lc-bsug'; rc.before(c); }
+    const L = ld('lc_my_bsug', []) || [];
+    c.innerHTML = `<div class="h">💡 ${bml('New brand or model? Suggest it', 'പുതിയ ബ്രാൻഡോ മോഡലോ ഉണ്ടോ? നിർദേശിക്കൂ')}</div>
+     <div class="mu" style="margin:4px 0 8px">${bml('It goes to ListOut. Once approved it comes in the brand list of every electrician, plumber and other worker, so they can ask you for it. No rate is sent.', 'ഇത് ListOut-ലേക്ക് പോകും. അംഗീകരിച്ചാൽ എല്ലാ പണിക്കാരുടെയും ബ്രാൻഡ് ലിസ്റ്റിൽ വരും, അവർക്ക് നിങ്ങളോട് ചോദിക്കാം. റേറ്റ് അയക്കില്ല.')}</div>
+     <label for="bs-g">${bml('Kind of item', 'ഏത് തരം ഐറ്റം')}</label><select id="bs-g">${Object.keys(GROUPS).map(k => `<option value="${k}">${esc(GLABEL[k] || k)}</option>`).join('')}</select>
+     <div class="g2"><div><label for="bs-br">${bml('Brand', 'ബ്രാൻഡ്')}</label><input id="bs-br" maxlength="40" autocomplete="off"></div><div><label for="bs-mo">${bml('Model / series (if any)', 'മോഡൽ / സീരീസ് (ഉണ്ടെങ്കിൽ)')}</label><input id="bs-mo" maxlength="30" autocomplete="off"></div></div>
+     <button class="btn bp" id="bs-send" style="width:100%;margin-top:10px">${bml('Send to ListOut', 'ListOut-ലേക്ക് അയക്കുക')}</button>
+     ${L.length ? `<div style="margin-top:10px">${L.slice().reverse().slice(0, 12).map(x => `<div style="display:flex;gap:8px;border-top:1px solid var(--line);padding:7px 0;font-size:14px"><span style="flex:1"><b>${esc(x.name)}</b> · ${esc(GLABEL[x.g] || x.g)}</span><span class="mu" style="${x.ok ? 'color:#15803d;font-weight:800' : ''}">${x.ok ? '✓ ' + bml('Approved', 'അംഗീകരിച്ചു') : bml('Waiting', 'പരിശോധിക്കുന്നു')}</span></div>`).join('')}</div>` : ''}`;
+  }
+  async function brandSugSend() {
+    const v = i => $(i).value.trim().replace(/[|·]/g, ' ').replace(/\s+/g, ' '), g = $('bs-g').value, b = v('bs-br'), m = v('bs-mo'), L = ld('lc_my_bsug', []) || [];
+    if (!b) { toast(bml('Type the brand name', 'ബ്രാൻഡിന്റെ പേര് എഴുതുക')); return; }
+    const name = (m ? b + ' · ' + m : b).slice(0, 80); if (L.some(x => x.g === g && x.name.toLowerCase() === name.toLowerCase())) { toast(bml('Already sent', 'ഇത് നേരത്തെ അയച്ചിട്ടുണ്ട്')); return; }
+    const bt = $('bs-send'); bt.disabled = true;
+    try { const { F, db, uid } = LCFB, r = await F.addDoc(F.collection(db, 'suggest'), { name, size: m, unit: 'Shop', near: BS_NEAR[g] || '@grp:' + g, nearName: GLABEL[g] || g, cat: 'Brand', by: uid, fn: String((shop && shop.name) || '').slice(0, 60), at: F.serverTimestamp() });
+      L.push({ id: r.id, name, g, at: Date.now() }); svl('lc_my_bsug', L.slice(-60)); document.activeElement && document.activeElement.blur(); brandSugCard(); toast(bml('Sent to ListOut', 'ListOut-ലേക്ക് അയച്ചു'));
+    } catch (e) { bt.disabled = false; toast(bml('Could not send. Check the internet.', 'അയക്കാനായില്ല. ഇന്റർനെറ്റ് നോക്കൂ.')); }
+  }
+  async function brandSugOk() {   // which of ours are approved
+    const L = ld('lc_my_bsug', []) || [], W = L.filter(x => !x.ok).slice(-30); if (!LCFB || !W.length) return; let ch = false;
+    for (const x of W) try { const d = await LCFB.F.getDoc(LCFB.F.doc(LCFB.db, 'catadd', x.id)); if (d.exists()) { x.ok = 1; ch = true; } } catch (e) { }
+    if (ch) { svl('lc_my_bsug', L); brandSugCard(); }
+  }
+  document.addEventListener('click', e => { if (e.target && e.target.id === 'bs-send') brandSugSend(); });
+  setTimeout(() => { brandSugCard(); brandSugOk(); }, 9000);
   // ---------- ➕ rule builder: pick instead of typing the rule language (15 Dec 2026) ----------
   const RB = { k: 'give', w: '', br: 'any', b: '', not: '', give: null, a: '', to: '', adv: false };
   const GDESC = { jb: 'junction boxes', flex: 'flexible conduit', fuses: 'fuses' };

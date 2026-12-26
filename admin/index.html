@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="sug">💡 Suggestions</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -159,7 +159,7 @@ const [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B +
 const app = Ap.initializeApp(CFG, 'lo-admin'), auth = Au.getAuth(app), db = F.getFirestore(app);
 if (auth.authStateReady) await auth.authStateReady();
 
-let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = 'lines', Q = '';
+let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = location.hash === '#sug' ? 'sug' : 'lines', Q = '';
 const isAdm = () => auth.currentUser && !auth.currentUser.isAnonymous && ADMINS.includes(String(auth.currentUser.email || '').toLowerCase());
 async function start() {
   if (!isAdm()) { $('gate').hidden = false; $('app').hidden = true; $('b-out').hidden = true; if (auth.currentUser && !auth.currentUser.isAnonymous) $('i-err').textContent = 'This login is not the ListOut admin.'; return; }
@@ -239,6 +239,7 @@ async function load() {
   D.useErr = '';   // 24 Dec 2026: a read that fails is shown (it was hidden, so an empty tab looked like "no lists yet")
   try { [D.use, D.credit] = await Promise.all([all('lcUse').catch(e => { D.useErr = String(e && (e.code || e.message) || e); return []; }), all('lcCredit').catch(() => [])]); } catch (e) { D.use = D.use || []; D.credit = D.credit || []; }
   D.ptErr = ''; try { D.pt = await all('ptreq'); } catch (e) { D.pt = D.pt || []; D.ptErr = String(e && (e.code || e.message) || e); }
+  D.sugErr = ''; try { D.sug = await all('suggest'); } catch (e) { D.sug = D.sug || []; D.sugErr = String(e && (e.code || e.message) || e); }   // 💡 new items, brands, models (26 Dec 2026: approved here, was in LO Connect)
   try { D.sr = await all('sref'); } catch (e) { D.sr = D.sr || []; D.ptErr = D.ptErr || String(e && (e.code || e.message) || e); }   // new members and who brought them (26 Dec 2026)
   D.bizErr = ''; try { D.biz = await all('lcBiz'); } catch (e) { D.biz = D.biz || []; D.bizErr = String(e && (e.code || e.message) || e); }
   try { const lp = await all('lcPro'); D.lcp = Object.fromEntries(lp.map(x => [x.id, x])); D.pro = new Set(lp.filter(x => x.on !== false).map(x => x.id)); D.max = new Set(lp.filter(x => x.on !== false && x.tier === 'max').map(x => x.id)); } catch (e) { D.pro = D.pro || new Set(); D.max = D.max || new Set(); }
@@ -270,7 +271,9 @@ function draw() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   const v = $('view'), search = `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search name, phone, place, code" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="reload">Refresh</button>${TAB === 'codes' ? '<button class="btn bn" data-a="newCodes">Add codes</button><button class="btn bo" data-a="csv">Download for Excel</button>' : ''}</div>`;
   if (TAB === 'money') { v.innerHTML = moView(); return; }
+  { const n = sugGroups().filter(g => !g[0].ok).length, b = document.querySelector('[data-t="sug"]'); if (b) b.textContent = '💡 Suggestions' + (n ? ' (' + n + ')' : ''); }
   if (TAB === 'biz') { v.innerHTML = bizView(search); return; }
+  if (TAB === 'sug') { v.innerHTML = sugView(search); return; }
   if (TAB === 'codes') {
     const c = k => D.inv.filter(i => (i.status || 'notgiven') === k).length;
     const L = filt(D.inv, i => [i.id, fmtCode(i.id), i.name, i.person, i.phone, i.place, i.usedName, i.usedBy].join(' '));
@@ -715,6 +718,12 @@ const A = {
       e.innerHTML = L.length ? L.map(x => `<div>${esc(x.dev)} · ${esc(x.name)} · ${esc(ago(x.at))}</div>`).join('') : 'No device counted yet'; }).catch(e => { const x = md.querySelector('#dv-list'); if (x) x.textContent = 'Could not read the devices: ' + (e.code || e.message) + ' – publish the devs rule'; });
   },
   devPick(n) { const m = [...document.querySelectorAll('.modal')].pop(); m.querySelector('#dv-n').value = n; },
+  sugOk(i) { sugPut(i); },
+  sugEdit(i) { const x = (D.sug || []).find(y => y.id === String(i).split(',')[0]); if (!x) return; const br = x.cat === 'Brand', p = String(x.name || '').split(' · ');
+    const md = sheet('Correct and approve', `<div class="mu">For: ${esc(x.nearName || x.near || '')}</div><label for="sg-n">${br ? 'Brand' : 'Item name'}</label><input id="sg-n" maxlength="45" value="${esc(br ? p[0] : x.name)}"><label for="sg-s">${br ? 'Model / series (if any)' : 'Size'}</label><input id="sg-s" maxlength="30" value="${esc(br ? x.size || p[1] || '' : x.size || '')}"><button class="btn bp" style="width:100%;margin-top:12px" id="sg-ok">Approve</button>`);
+    md.querySelector('#sg-ok').onclick = () => { const v = k => md.querySelector(k).value.trim().replace(/[|·]/g, ' ').replace(/\s+/g, ' '), n = v('#sg-n'), s = v('#sg-s'); if (!n) return; closeTop(); sugPut(i, br ? { name: s ? n + ' · ' + s : n, size: s } : { name: n, size: s }); }; },
+  async sugNo(i) { const L = String(i).split(','), x = (D.sug || []).find(y => y.id === L[0]) || {}; if (!confirm(x.ok ? 'Take this back from every ListOut phone?' : 'Reject this suggestion?')) return;
+    try { for (const id of L) { if (x.ok) await F.deleteDoc(F.doc(db, 'catadd', id)); await F.deleteDoc(F.doc(db, 'suggest', id)); D.sug = D.sug.filter(y => y.id !== id); } } catch (e) { alert('Not saved: ' + (e.code || e.message)); } draw(); },
   ptOk(i) { const x = (D.pt || []).find(y => y.id === i) || {}, c = String(x.b1 || '').split('|')[0], p = String(((D.users || []).find(u => u.id === i) || {}).phone || '').slice(-10); if (!x.b1) return alert('No bill yet: points only after business is done.');
     const ok = (D.biz || []).some(y => y.code === c && (y.el || []).some(z => p && String(z.p || '').slice(-10) === p)); if (confirm((ok ? '' : 'CAREFUL: the shop\'s own figures do not show this bill. Ask the shop first.\n\n') + 'Approve this member? 2,000 welcome points to him and 200 to the one who brought him (up to 10 people).')) ptSet(i, true); },
   ptNo(i) { if (confirm('Refuse this member? No points are given.')) ptSet(i, false); },
@@ -969,6 +978,29 @@ function ptView(tb, f) {
    ${tb(['Member', 'Brought by', 'First bill', 'Check', ''], L.slice(0, 300).map(x => { const p = String((U[x.id] || {}).phone || '').slice(-10), c = String(x.b1 || '').split('|'); return [who(x.id) + (U[x.id] ? '' : esc(x.n || '')), who(x.by) + (n[x.by] ? `<div class="mu">${n[x.by]} approved${n[x.by] >= 10 ? ' – limit' : ''}</div>` : ''), x.b1 ? `${esc(c[1] || '')}<div class="mu">${esc(nm('s_' + c[0], ((D.shops || []).find(s => s.id === c[0]) || {}).name) || c[0])} · ${f(x.l1)} lines</div>` : '<span class="mu">not yet</span>', !x.b1 ? '' : sent.has(c[0] + '|' + p) ? '<span class="grn">✓ shop agrees</span>' : '<span class="red">shop’s figures do not show it</span>', x.ok === true ? '<b class="grn">Approved</b>' : x.ok === false ? '<b class="red">Refused</b>' : x.b1 ? `<button class="btn bn" data-a="ptOk" data-i="${esc(x.id)}">Approve</button> <button class="btn bo" data-a="ptNo" data-i="${esc(x.id)}">Refuse</button>` : '']; }), 'Nobody yet')}
    <h3 style="margin:14px 0 6px">Shops brought by tradespeople</h3><div class="card mu">Approve = 500 points to the person who brought the shop first. The button comes only when the shop has billed an order that came through ListOut. Free shops count up to 3 for one person; shops on a paid plan have no limit. Paid plan = 1,000 more: press it only after the shop's money has come.</div>
    ${tb(['Shop', 'Brought by', 'Bills through ListOut', 'Points'], (D.sr || []).slice().sort((a, b) => (a.ok != null) - (b.ok != null) || ms(b.at) - ms(a.at)).map(x => { const n = (D.biz || []).filter(y => y.code === x.id).reduce((t, y) => t + (+((y.bill || {}).n) || 0), 0); return [`<b>${esc(nm('s_' + x.id, x.n) || x.n || '')}</b><div class="mu code">${esc(x.id)}</div>`, who(x.by) + (() => { const k = (D.sr || []).filter(y => y.by === x.by && y.ok === true && !y.paid).length; return k ? `<div class="mu">${k} free shop${k > 1 ? 's' : ''} approved${k >= 3 ? ' – limit' : ''}</div>` : ''; })(), n ? `<span class="grn">✓ ${f(n)}</span>` : '<span class="mu">none yet</span>', x.ok === true ? `<b class="grn">500${x.paid ? ' + 1,000 (paid plan)' : ''}</b>${x.paid ? '' : ` <button class="btn bo" data-a="srPaid" data-i="${esc(x.id)}">Paid plan +1,000</button>`}` : x.ok === false ? '<b class="red">Refused</b>' : `${n ? `<button class="btn bn" data-a="srOk" data-i="${esc(x.id)}">Approve</button>` : '<span class="mu">no business yet</span>'} <button class="btn bo" data-a="srNo" data-i="${esc(x.id)}">Refuse</button>`]; }), 'No shop yet')}`;
+}
+// 💡 Suggestions (owner, 26 Dec 2026): what people add in ListOut and what shops send from LO Connect comes here. Approve → catadd, read by
+// every ListOut phone. The same suggestion from many people is one row; every sender sees "Approved". Nothing says who suggested it.
+const sugKey = x => [x.cat === 'Rule' ? 'Rule' + x.size : x.cat === 'Brand' ? 'Brand' : 'Item', x.near, x.name, x.cat === 'Item' ? x.size : ''].concat(x.cat === 'Brand' || x.cat === 'Rule' ? [] : [x.size]).join('|').toLowerCase().replace(/\s+/g, ' ').trim();
+function sugGroups() { const m = new Map(); (D.sug || []).slice().sort((a, b) => ms_(b.at) - ms_(a.at)).forEach(x => { const k = sugKey(x) + '|' + (x.ok ? 1 : 0); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); return [...m.values()]; }
+function sugView(search) {
+  const hit = g => !Q || [g[0].name, g[0].size, g[0].nearName, g[0].near, ...g.map(x => x.fn)].join(' ').toLowerCase().includes(Q.toLowerCase()), G = sugGroups().filter(hit);
+  const from = x => x.cat === 'Rule' || x.unit === 'Shop' ? '🏪' : '👷', card = g => { const x = g[0], br = x.cat === 'Brand', who = [...new Set(g.map(y => from(y) + ' ' + (y.fn || (from(y) === '🏪' ? 'a shop' : 'a user'))))], ids = esc(g.map(y => y.id).join(','));
+    const kind = x.cat === 'Rule' ? ({ same: 'Rule: two names, same item', give: 'Rule: item → shop item', nobrand: 'Rule: no brand → brand' })[x.size] || 'Rule' : br ? (String(x.name).includes(' · ') ? 'Model' : 'Brand') : 'Item';
+    return `<div class="card" style="margin-bottom:8px"><div><span class="tag">${kind}</span> <b style="font-size:16px">${esc(x.name)}</b>${!br && x.cat !== 'Rule' ? ' ' + esc([x.size, x.unit].filter(Boolean).join(' · ')) : ''}</div>
+     <div class="mu" style="margin:4px 0 8px">${x.cat === 'Rule' ? (x.nearName ? '→ ' + esc(x.nearName) : '') : 'For: <b>' + esc(x.nearName || x.near || '') + '</b>'}<br>${esc(who.slice(0, 5).join(', '))}${g.length > 1 ? ` · asked ${g.length} times` : ''} · ${esc(when(x.at))}</div>
+     <div class="row" style="gap:6px;flex-wrap:wrap">${x.ok ? `<span class="grn"><b>✓ Approved</b></span><button class="btn bo" data-a="sugNo" data-i="${ids}">Take back</button>` : `${x.cat === 'Rule' && x.size !== 'same' ? '' : `<button class="btn bn" data-a="sugOk" data-i="${ids}">✓ Approve</button>`}${x.cat === 'Rule' ? '' : `<button class="btn bo" data-a="sugEdit" data-i="${ids}">✎ Correct and approve</button>`}<button class="btn bo" data-a="sugNo" data-i="${ids}">Reject</button>`}</div></div>`; };
+  const W = G.filter(g => !g[0].ok), O = G.filter(g => g[0].ok), sec = (t, L, none) => `<h3 style="margin:14px 0 6px">${t} (${L.length})</h3>${L.slice(0, 200).map(card).join('') || `<div class="card mu">${none}</div>`}`, B = g => g[0].cat === 'Brand', RL = g => g[0].cat === 'Rule';
+  return `${D.sugErr ? `<div class="card" style="border:2px solid #dc2626"><b class="red">⚠ Could not be read: ${esc(D.sugErr)}</b></div>` : ''}<div class="card mu">👷 from ListOut · 🏪 from a shop's LO Connect. Approve, and it comes in every ListOut phone's list for that kind of item. Check the spelling first: “Correct and approve” changes it for everybody. The name of who suggested it is not shown to anybody else.</div>${search}
+   ${sec('Brands and models to approve', W.filter(B), 'No new brand or model')}${sec('New items to approve', W.filter(g => !B(g) && !RL(g)), 'No new item')}${sec('Shops’ matching rules', W.filter(RL), 'No new rule')}${sec('Approved', O, 'Nothing approved yet')}`;
+}
+async function sugPut(ids, fix) {
+  const L = String(ids).split(',').map(i => (D.sug || []).find(x => x.id === i)).filter(Boolean); let n = 0;
+  try { for (const x of L) { const y = Object.assign({}, x, fix || {}), c = (v, k) => String(v || '').slice(0, k);
+      await F.setDoc(F.doc(db, 'catadd', x.id), { name: c(y.name, 80), size: c(y.size, 30), unit: c(y.unit, 20), near: c(y.near, 80), nearName: c(y.nearName, 80), cat: c(y.cat, 30), at: F.serverTimestamp() });
+      await F.updateDoc(F.doc(db, 'suggest', x.id), Object.assign({ ok: true }, fix || {})); Object.assign(x, fix || {}, { ok: true }); n++; }
+    toast('Approved: every ListOut phone gets it'); } catch (e) { alert('Not saved' + (n ? ' (part of it was)' : '') + ': ' + (e.code || e.message)); }
+  draw();
 }
 async function ptSet(id, ok, c) { c = c || 'ptreq'; try { await F.updateDoc(F.doc(db, c, id), { ok, okAt: F.serverTimestamp() }); const x = ((c === 'sref' ? D.sr : D.pt) || []).find(y => y.id === id); if (x) x.ok = ok; draw(); } catch (e) { alert('Not saved: ' + (e.code || e.message)); } }
 function bizView(search) {
