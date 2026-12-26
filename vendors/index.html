@@ -1699,9 +1699,37 @@ function brandsSheet() {
   b.addEventListener('change', async ev => { const t = ev.target; if (!t.dataset.bimg || !t.files[0]) return; try { setImg('brand_' + t.dataset.bimg, await shrink(t.files[0], 300)); closeSheet(); brandsSheet(); } catch (e) { toast('Could not read this picture'); } });
 }
 function pwSheet() { const b = sheet('Change my password'); b.innerHTML = '<label for="pw-o">Current password</label><input id="pw-o" type="password" autocomplete="current-password"><label for="pw-n">New password</label><input id="pw-n" type="password" autocomplete="new-password"><button class="btn bp" style="width:100%;margin-top:12px" data-a="pwSave">Save</button>'; }
+/* a typed list pasted as an order (owner, 26 Dec 2026): each line → quantity + words, matched with this business's products
+   (sound-alike words, sizes as whole words, product code). One clear match is added with its rate; anything else stays as
+   "not in your products" with Pick product. Nothing is saved until the order is saved. */
+const PQ_UNIT = 'nos|no|numbers?|pcs?|pieces?|lengths?|len|mtrs?|meters?|metres?|m|coils?|rolls?|box(?:es)?|pkts?|packets?|sets?|kgs?|ltrs?|bundles?|pairs?|bags?|units?|qty';
+function pasteSplit(t) {
+  return String(t || '').replace(/\r/g, '').split('\n').map(l => l.replace(/^\s*\[[^\]]{4,40}\]\s*[^:]{1,40}:\s*/, '').replace(/^\s*(\d{1,3}\s*[.)\]:]+|[-*•●▪➤>]+)\s*/, '').trim())
+    .filter(l => l && /[a-z]/i.test(l) && !/^(hi+|hello|dear( sir)?|good (morning|evening)|thanks?( you)?|thank ?u|regards|ok(ay)?|sir|please|pls|order|orders?( list)?|items?( list)?|(material )?list|urgent|required)\b[\s:.,!-]*$/i.test(l))
+    .map(l => { let q = 0, x = l; const U = new RegExp('(?:^|\\s)(\\d+(?:\\.\\d+)?)\\s*(?:' + PQ_UNIT + ')\\.?(?=\\s|$|[,.;])', 'i'), X = /(?:[x×*]|qty|-|–|=|:)\s*(\d+(?:\.\d+)?)\s*$/i, E = /\s(\d+)\s*$/, B = /^(\d+)\s*(?:[x×*-]\s*)?(?=[a-z])/i;
+      let m = x.match(U); if (m) { q = +m[1]; x = x.replace(m[0], ' '); }
+      else if ((m = x.match(X))) { q = +m[1]; x = x.slice(0, m.index); }
+      else if ((m = x.match(B))) { q = +m[1]; x = x.slice(m[0].length); }
+      else if ((m = x.match(E)) && !/["”'″]|inch/i.test(x.slice(m.index + m[0].length))) { q = +m[1]; x = x.slice(0, m.index); }
+      return { txt: l, w: x.replace(/[-–,:;]+\s*$/, '').trim(), qty: q }; }).filter(r => r.w);
+}
+function pasteMatch(w) {
+  const all = norm(w).split(' ').filter(Boolean), code = all.join(''), words = all.filter(x => !/\d/.test(x) && x !== 'inch'), nums = all.filter(x => /\d/.test(x));
+  const P = S.products.filter(p => p.active !== false);
+  if (code.length >= 3) { const c = P.filter(p => p.code && norm(p.code).replace(/ /g, '') === code); if (c.length === 1) return c[0]; }
+  if (!words.length) return null;
+  const C = P.map(p => { const h = norm([p.name, p.size, p.brand, p.code].join(' ')), hw = h.split(' '); if (!words.every(x => fzHas(h, x)) || !nums.every(x => hw.includes(x))) return null; return { p, n: hw.length }; }).filter(Boolean).sort((a, b) => a.n - b.n);
+  return C.length === 1 || (C.length > 1 && C[0].n < C[1].n) ? C[0].p : null;
+}
+function typedOrder(tx) {
+  const L = pasteSplit(tx); if (!L.length) return false;
+  const d = { id: uid(), kind: 'order', no: '', date: today(), shopId: '', items: [], note: 'Typed list pasted', status: 'new' }; let ok = 0;
+  L.forEach(r => { const p = pasteMatch(r.w); if (p) { d.items.push(lineFrom(p, r.qty || 1, d.date, '')); ok++; } else d.items.push({ pid: '', name: r.w, size: '', brand: '', unit: 'Nos', hsn: '', gst: 0, qty: r.qty || 1, free: 0, rate: 0, disc: 0, auto: 1, asked: r.txt }); });
+  closeAll(); render(); docSheet(d); toast(ok + ' of ' + L.length + ' lines matched' + (ok < L.length ? ' · tap Pick product for the rest' : '') + ' · choose the shop, then save'); return true;
+}
 function orderPasteSheet() {
   const b = sheet('Paste from LO Connect');
-  b.innerHTML = `<div class="mu">Paste a purchase order (LP1) or a goods-received note (LG1) that a shop sent from LO Connect. Long-press the WhatsApp message, copy, paste here.</div><textarea id="op-t" style="min-height:140px;margin-top:8px" placeholder="LP1:... or LG1:..."></textarea><button class="btn bp" style="width:100%;margin-top:8px" data-a="opRead">Read</button><button class="btn bo" style="width:100%;margin-top:8px" data-a="newDoc" data-i="order">Type an order by hand</button>`;
+  b.innerHTML = `<div class="mu">Paste an order from LO Connect (LP1), a goods-received note (LG1), or any typed list from WhatsApp – one item a line with size and quantity. Typed lines are matched with your products; you check them before saving.</div><textarea id="op-t" style="min-height:140px;margin-top:8px" placeholder="LP1:...  or a typed list:&#10;Supreme elbow 1&quot; – 100&#10;PVC pipe 1 inch 20 lengths"></textarea><button class="btn bp" style="width:100%;margin-top:8px" data-a="opRead">Read</button><button class="btn bo" style="width:100%;margin-top:8px" data-a="newDoc" data-i="order">Type an order by hand</button>`;
 }
 
 /* ================= CONNECT YOUR SOFTWARE (import / export / developer formats) ================= */
@@ -2696,7 +2724,7 @@ const A = {
   dnRecv() { const d = get('docs', D.id); d.items.forEach(it => { it.rcv = num(it.qty) + num(it.free); }); d.status = 'received'; d.rcvDate = today(); put('docs', d); closeSheet(); docSheet(d); render(); toast('Marked received – make the invoice'); },
   docDel() { confirmBox('Delete ' + D.no + '?', () => { del('docs', D.id); closeSheet(); render(); }, 'Delete'); },
   pasteOrder() { closeAll(); orderPasteSheet(); },
-  opRead() { try { const tx = retFix(val('op-t')); if (/LC1:/.test(tx)) { const r = readLC(tx); if (r) { closeAll(); render(); if (r.o) retSheet(r.o); else shopView(r.sh); if (r.msg) toast(r.msg); return; } } if (/LQ1:/.test(tx)) { const sh = readLQ(tx); closeAll(); render(); shopView(sh); toast(sh.name + ' asks for your price list – tap Send price list'); return; } if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { toast('No LO Connect order code (LP1) in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.changed ? 'Order ' + r.o.no + ' changed as the shop sent it' : r.late ? 'Changed after the delivery note – see Messages' : r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
+  opRead() { try { const tx = retFix(val('op-t')); if (/LC1:/.test(tx)) { const r = readLC(tx); if (r) { closeAll(); render(); if (r.o) retSheet(r.o); else shopView(r.sh); if (r.msg) toast(r.msg); return; } } if (/LQ1:/.test(tx)) { const sh = readLQ(tx); closeAll(); render(); shopView(sh); toast(sh.name + ' asks for your price list – tap Send price list'); return; } if (/LG1:/.test(tx)) { const dn = readLG(tx); closeAll(); render(); docSheet(dn); const sh = dn.items.filter(it => num(it.rcv) < num(it.qty) + num(it.free)).length; toast(dn.no + ': shop received ' + (sh ? 'with ' + sh + (sh === 1 ? ' item' : ' items') + ' short' : 'everything') + ' – make the invoice'); return; } const r = readLP(tx); if (!r) { if (typedOrder(tx)) return; toast('No items found in this text'); return; } closeAll(); render(); docSheet(r.o); const miss = r.o.items.filter(x => !x.pid).length; toast(r.changed ? 'Order ' + r.o.no + ' changed as the shop sent it' : r.late ? 'Changed after the delivery note – see Messages' : r.dup ? 'This order is already here' : 'Order ' + r.o.no + ' added' + (miss ? ' · ' + miss + ' items to pick' : '')); } catch (e) { toast(e && e.message === 'nodn' ? 'No delivery note with this number for this shop' : 'This code is not valid'); } },
   /* shops */
   shopNew() { if (CLOUD && FB && typeof lvAddSheet === 'function') lvAddSheet(); else shopSheet({ id: uid(), name: '', days: 30 }); },
   shopNewForm() { closeAll(); shopSheet({ id: uid(), name: '', days: 30 }); },
