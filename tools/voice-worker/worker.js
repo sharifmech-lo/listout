@@ -14,13 +14,16 @@
 // OVER_PLAN (0), MONTH_PLAN (default 500 plans a month for everybody together)
 //   MONTH_SEC (default 120000 = 2000 min a month for everybody together), MONTH_PARSE (default 20000),
 //   FB_PROJECT (default listout-c95a3), MODEL (default claude-haiku-5-5), ORIGINS (comma list)
+// Push notifications (27 Dec 2026): /push/sub and /push/send – Web Push straight from this Worker, no Firebase Blaze.
+//   Secret VAPID_PRIVATE, plain variable VAPID_PUBLIC (both made by Claude; the private one only in Cloudflare), KV binding PUSH_KV (or VOICE_KV is used).
+//   The message text is fixed here by its type ("New list received – open LO Connect"); no names or contents travel in a push.
 
 const DEF = { FREE_MIN: 20, TRIAL_MIN: 10, PRO_MIN: 300, FREE_PARSE: 100, TRIAL_PARSE: 30, OVER_MIN: 0, OVER_PARSE: 0, PRO_PARSE: 1500, FREE_PLAN: 5, TRIAL_PLAN: 5, PRO_PLAN: 40, OVER_PLAN: 0, MONTH_PLAN: 500, WARN_PCT: 80, TRIAL_DAYS: 30, MONTH_SEC: 120000, MONTH_PARSE: 20000, FB_PROJECT: 'listout-c95a3', MODEL: 'claude-haiku-5-5',
   ORIGINS: 'https://sharifmech-lo.github.io,http://localhost:8765' };
 const cfg = (env, k) => (env && env[k] != null && env[k] !== '' ? env[k] : DEF[k]);
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
     const allowed = String(cfg(env, 'ORIGINS')).split(',').map(s => s.trim());
     const cors = { 'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0], 'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -31,8 +34,10 @@ export default {
     if (!allowed.includes(origin)) return out({ error: 'origin' }, 403);
     const path = new URL(req.url).pathname.replace(/\/+$/, '');
     try {
-      const uid = await verifyFirebase(req.headers.get('Authorization'), String(cfg(env, 'FB_PROJECT')));
+      const pay = await verifyPay(req.headers.get('Authorization'), String(cfg(env, 'FB_PROJECT'))), uid = pay ? String(pay.sub) : null;
       if (!uid) return out({ error: 'login', msg: 'Please open ListOut again (not signed in).' }, 401);
+      if (path === '/push/sub') return out(await pushSub(req, env, pay));
+      if (path === '/push/send') return out(await pushSend(req, env, pay, ctx));
       if (path === '/voice') return out(await doVoice(req, env, uid));
       if (path === '/parse') return out(await doParse(req, env, uid));
       if (path === '/plan') return out(await doPlan(req, env, uid));
@@ -255,7 +260,8 @@ async function googleKeys() {
   const j = await r.json(); JWKS = j.keys || []; JWKS_AT = Date.now(); return JWKS;
 }
 const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-async function verifyFirebase(auth, project) {
+async function verifyFirebase(auth, project) { const p = await verifyPay(auth, project); return p ? String(p.sub) : null; }
+async function verifyPay(auth, project) {
   const m = /^Bearer\s+(.+)$/.exec(auth || ''); if (!m) return null;
   const parts = m[1].split('.'); if (parts.length !== 3) return null;
   let head, pay;
@@ -266,5 +272,60 @@ async function verifyFirebase(auth, project) {
   const jwk = (await googleKeys()).find(k => k.kid === head.kid); if (!jwk) return null;
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
-  return ok ? String(pay.sub) : null;
+  return ok ? pay : null;
+}
+
+// ---------- push notifications (Web Push, RFC 8291 + 8292) ----------
+const PKV = env => env.PUSH_KV || env.VOICE_KV;
+const PUSH_TXT = {   // fixed texts: a push never carries names, items or amounts
+  list: ['New list received', 'Open LO Connect to see it'], quote: ['Quotation received', 'A shop sent you a quotation – open ListOut'],
+  bill: ['New bill', 'A bill is waiting in ListOut'], pay: ['Payment noted', 'Open the app to see it'], reply: ['New message', 'You have a new message'],
+  stage: ['Work programme', 'A project milestone needs you – open ListOut'], invite: ['Project invite', 'You were added to a project – open ListOut'],
+  order: ['Order confirmed', 'Open the app to see it'], shop: ['Reply from a shop', 'A quotation, bill or message – open ListOut'], rfq: ['New enquiry', 'A request for rates is waiting'] };
+const PUSH_URL = { listout: '/listout/', connect: '/listout/connect/', vendors: '/listout/vendors/', admin: '/listout/admin/' };
+const SENT = new Map();   // rough limit per sender in this Worker copy (KV writes are kept for subscriptions only)
+async function pushSub(req, env, pay) {
+  const kv = PKV(env); if (!kv) throw fail(503, 'nokv', 'Push is not set up yet');
+  const b = await req.json().catch(() => ({})), s = b.sub || {}, app = PUSH_URL[b.app] ? b.app : 'listout';
+  if (!/^https:\/\//.test(s.endpoint || '') || !s.keys || !s.keys.p256dh || !s.keys.auth || String(s.endpoint).length > 800) throw fail(400, 'bad', 'Bad subscription');
+  const T = ['u:' + pay.sub], ph = /^(\d{10})@ph\.listout\.app$/.exec(pay.email || ''); if (ph) T.push('p:' + ph[1]);
+  if (app === 'connect' && /^[A-Z0-9]{4,10}$/.test(b.code || '')) T.push('c:' + b.code);
+  if (app === 'vendors' && /^[A-Z0-9]{4,10}$/.test(b.code || '')) T.push('v:' + b.code);
+  for (const t of T) { const k = 'ps:' + t; let L = []; try { L = JSON.parse(await kv.get(k) || '[]'); } catch (e) { }
+    L = L.filter(x => x.e !== s.endpoint); if (!b.off) L.unshift({ e: s.endpoint, k: { p256dh: s.keys.p256dh, auth: s.keys.auth }, a: app, t: Date.now() }); await kv.put(k, JSON.stringify(L.slice(0, 6))); }
+  return { ok: true, to: T.filter(t => !t.startsWith('u:')) };
+}
+async function pushSend(req, env, pay, ctx) {
+  const kv = PKV(env); if (!kv || !env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return { ok: false, why: 'not set up' };
+  const b = await req.json().catch(() => ({})), to = String(b.to || ''), ty = PUSH_TXT[b.type] ? b.type : null;
+  if (!ty || !/^(p:\d{10}|c:[A-Z0-9]{4,10}|v:[A-Z0-9]{4,10}|u:[\w-]{6,128})$/.test(to)) throw fail(400, 'bad', 'Bad push');
+  const anon = (pay.firebase || {}).sign_in_provider === 'anonymous', day = new Date().toISOString().slice(0, 10), sk = pay.sub + day, n = (SENT.get(sk) || 0) + 1;
+  if (SENT.size > 5000) SENT.clear(); SENT.set(sk, n); if (n > (anon ? 30 : 400)) return { ok: false, why: 'limit' };
+  let L = []; try { L = JSON.parse(await kv.get('ps:' + to) || '[]'); } catch (e) { } if (!L.length) return { ok: true, sent: 0 };
+  const [t, body] = PUSH_TXT[ty], dead = [];
+  const one = async x => { try { const msg = JSON.stringify({ t, b: body, url: PUSH_URL[x.a] || '/listout/', tag: 'lo-' + ty });
+    const r = await fetch(x.e, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'normal', Topic: ty,
+      Authorization: await vapidAuth(x.e, env.VAPID_PUBLIC, env.VAPID_PRIVATE, env.VAPID_SUBJECT || 'mailto:support@listout.co') }, body: await pushEncrypt(x.k, msg) });
+    if (r.status === 404 || r.status === 410) dead.push(x.e); return r.ok; } catch (e) { return false; } };
+  const R = await Promise.all(L.map(one));
+  if (dead.length) { const save = kv.put('ps:' + to, JSON.stringify(L.filter(x => !dead.includes(x.e)))); if (ctx && ctx.waitUntil) ctx.waitUntil(save); else await save; }
+  return { ok: true, sent: R.filter(Boolean).length };
+}
+const u64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const pcat = (...a) => { const o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+const phmac = async (k, d) => new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), d));
+async function pushEncrypt(keys, payload) {
+  const te = new TextEncoder(), ua = b64u(keys.p256dh), auth = b64u(keys.auth);
+  const as = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), asPub = new Uint8Array(await crypto.subtle.exportKey('raw', as.publicKey));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []) }, as.privateKey, 256));
+  const ikm = await phmac(await phmac(auth, shared), pcat(te.encode('WebPush: info\0'), ua, asPub, new Uint8Array([1])));
+  const salt = crypto.getRandomValues(new Uint8Array(16)), prk = await phmac(salt, ikm);
+  const cek = (await phmac(prk, pcat(te.encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))).slice(0, 16), nonce = (await phmac(prk, pcat(te.encode('Content-Encoding: nonce\0'), new Uint8Array([1])))).slice(0, 12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']), pcat(te.encode(payload), new Uint8Array([2]))));
+  const head = new Uint8Array(21); head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = 65; return pcat(head, asPub, ct);
+}
+async function vapidAuth(endpoint, pub, priv, subject) {
+  const te = new TextEncoder(), P = b64u(pub), k = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: u64(P.slice(1, 33)), y: u64(P.slice(33, 65)), d: priv, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const h = u64(te.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' }))), c = u64(te.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject })));
+  return `vapid t=${h}.${c}.${u64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k, te.encode(h + '.' + c)))}, k=${pub}`;
 }

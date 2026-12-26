@@ -2422,7 +2422,9 @@ function lcFb() {
     const app = Ap.initializeApp(LC_FB_CFG), auth = Au.getAuth(app);
     if (auth.authStateReady) await auth.authStateReady();
     if (!auth.currentUser) await Au.signInAnonymously(auth);
-    LCFB = { db: F.getFirestore(app), uid: auth.currentUser.uid, F };
+    // push to the ListOut user when a quotation, bill or message is sent to him (27 Dec 2026); fixed text in the Worker
+    const FF = Object.assign({}, F), _add = F.addDoc; FF.addDoc = async (c, d) => { const r = await _add(c, d); try { if (c && c.path === 'replies' && d && d.to && window.LOPush) LOPush.send('u:' + d.to, 'shop'); } catch (e) { } return r; };
+    LCFB = { db: F.getFirestore(app), uid: auth.currentUser.uid, F: FF };
     return LCFB;
   })().catch(e => { _lcFbP = null; throw e; });
   return _lcFbP;
@@ -10406,5 +10408,24 @@ body>header .hbtn,body>header .in>button{background:#2b3040!important;color:#f1f
 @media print{header{background:#fff!important;color:#000!important}}</style>
 <script src="../lib/voice-search.js" defer></script>
 <script src="../lib/shopref.js"></script>
+<script src="../lib/push.js"></script>
+<script>
+/* push notifications in LO Connect (27 Dec 2026): a new list from ListOut, even when LO Connect is closed */
+(function () {
+ const tok = async () => { const m = await LC_AUTHMODS(); const a = m && m.auth && m.auth.currentUser; return a ? a.getIdToken() : null; };
+ let done = '', n = 0;
+ const tick = () => { try { if (!window.LOPush || !window.LC_SHOP) return; const sh = LC_SHOP() || {}, acc = (window.LC_ACC && LC_ACC()) || {}, code = String(acc.code || sh.code || '').toUpperCase(); if (!code || code === done) return; done = code; LOPush.init({ app: 'connect', code, token: tok }); banner(code); } catch (e) { } };
+ const iv = setInterval(() => { tick(); if (++n > 120) clearInterval(iv); }, 5000); setTimeout(tick, 2500);
+ function banner(code) {
+  if (LOPush.state() !== 'default') return; try { if (localStorage.getItem('lc_push_no') === code) return; } catch (e) { } if (document.getElementById('lc-push-b')) return;
+  const d = document.createElement('div'); d.id = 'lc-push-b'; d.className = 'lx-notr';
+  d.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:9000;background:#0f172a;color:#fff;border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px #0005;max-width:560px;margin:0 auto;font:14px system-ui,sans-serif';
+  d.innerHTML = '<span style="font-size:22px">🔔</span><span style="flex:1;line-height:1.35"><b>Turn on notifications</b><br><span style="color:#cbd5e1;font-size:12.5px">Know at once when a new list comes, even when LO Connect is closed.</span></span><button type="button" data-y style="border:0;border-radius:10px;background:#f97316;color:#fff;font-weight:800;padding:9px 12px">Turn on</button><button type="button" data-n aria-label="Not now" style="border:0;background:none;color:#94a3b8;font-size:18px;padding:4px 6px">✕</button>';
+  document.body.appendChild(d);
+  d.querySelector('[data-n]').onclick = () => { try { localStorage.setItem('lc_push_no', code); } catch (e) { } d.remove(); };
+  d.querySelector('[data-y]').onclick = async () => { const r = await LOPush.enable(); d.remove(); try { toast(r === 'granted' ? 'Notifications are on' : r === 'denied' ? 'Notifications were blocked – allow them in the browser settings' : 'Could not turn on now – try again'); } catch (e) { } };
+ }
+})();
+</script>
 </body>
 </html>
