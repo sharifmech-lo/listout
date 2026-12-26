@@ -16,7 +16,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LO Vendors">
-<script src="../lib/install.js" data-app="LO Vendors" data-at="before:#g-inst|after:#app header|after:.app header"></script><style>#g-inst{display:none!important}</style><link rel="manifest" href="manifest.webmanifest">
+<script src="../lib/contact-pick.js" defer></script><script src="../lib/install.js" data-app="LO Vendors" data-at="before:#g-inst|after:#app header|after:.app header"></script><style>#g-inst{display:none!important}</style><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -913,8 +913,8 @@ async function vregCheck() {
   try {
     if (!biz.vregId) return; const { F, db } = await fbLoad();
     try { const i = biz.vregCode ? await F.getDoc(F.doc(db, 'invites', biz.vregCode)) : null; if (i && i.exists() && i.data().vreg && i.data().vreg !== biz.vregId) { biz.vregId = i.data().vreg; putBiz(); } } catch (e) { }
-    const r = await F.getDoc(F.doc(db, 'vreg', biz.vregId)); if (!r.exists()) return; const v = r.data(), y = v.sys || {}, rt = v.route || {};
-    const miss = [!Object.keys(v.groups || {}).length && 'products and brands', !(rt.omode || (rt.order || []).length) && 'order days', !(rt.dmode || (rt.deliv || []).length) && 'delivery', !(rt.work || []).length && 'working days', v.by && !(y.rel && (y.rel.rate || y.rel.pl)) && 'price list and discounts'].filter(Boolean);
+    const r = await F.getDoc(F.doc(db, 'vreg', biz.vregId)); if (!r.exists()) return; const v = r.data(), y = v.sys || {};
+    const miss = [!Object.keys(v.groups || {}).length && 'products and brands', v.by && !(y.rel && (y.rel.rate || y.rel.pl)) && 'price list and discounts'].filter(Boolean);
     const done = !miss.length && !(v.biz || {}).part;
     let n = +(localStorage.getItem('lv_vrs_n') || 0); if (!done && !sessionStorage.getItem('lv_vrs_s')) { n++; localStorage.setItem('lv_vrs_n', n); sessionStorage.setItem('lv_vrs_s', '1'); }
     VRS = { done, miss, n, by: v.by || '', byn: { chakkingal: 'Chakkingal Traders' }[v.by] || '' };
@@ -945,7 +945,7 @@ function vregApply(v) {
   biz.supply = sup;
   Object.keys(sup).forEach(sid => sup[sid].forEach(n => { if (!S.brands.find(x => x.name.toLowerCase() === n.toLowerCase())) put('brands', { id: uid(), name: n }); }));
   biz.vregId = v._id || biz.vregId || ''; biz.vregCode = v._code || biz.vregCode || '';
-  biz.vreg = { people: v.people || [], pri: v.pri || 0, route: v.route || {}, sys: v.sys || {}, items: Object.fromEntries(Object.entries(v.groups || {}).map(([k, g]) => [k, g.items || []])), otherp: v.otherp || '', by: v.by || '' };
+  biz.vreg = { people: v.people || [], pri: v.pri || 0, route: (biz.vreg && biz.vreg.route && biz.vreg.route.set) ? biz.vreg.route : v.route || {}, sys: v.sys || {}, items: Object.fromEntries(Object.entries(v.groups || {}).map(([k, g]) => [k, g.items || []])), otherp: v.otherp || '', by: v.by || '' };
   try { setTimeout(vdirSync, 800); } catch (e) { }
 }
 document.addEventListener('change', e => { if (e.target && e.target.id === 'cn-inv') vregLook(); });
@@ -1008,7 +1008,7 @@ function rHome() {
   H.push(`<div class="hero"><div class="mu">${esc(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h2>Hello, ${esc(ME.name.split(' ')[0])}</h2>`);
   ordR.forEach(r => { const n = S.shops.filter(s => s.routeId === r.id).length; H.push(`<div class="day"><div class="m"><b>Order day · ${esc(r.name)}</b><div class="mu">${n} shops to ask for orders</div></div>${can('notify') ? `<button class="btn" data-a="notify" data-i="order:${r.id}">Send reminders</button>` : `<button class="btn" data-a="routeOpen" data-i="${r.id}">Open</button>`}</div>`); });
   delR.forEach(r => { const ids = new Set(S.shops.filter(s => s.routeId === r.id).map(s => s.id)); const n = S.docs.filter(d => ids.has(d.shopId) && ((d.kind === 'invoice' && !d.delivered && !d.dnId && d.status !== 'cancelled') || (d.kind === 'dn' && d.status === 'open') || (d.kind === 'order' && d.status === 'accepted'))).length; H.push(`<div class="day"><div class="m"><b>Delivery day · ${esc(r.name)}</b><div class="mu">${n} bills / orders to deliver</div></div><button class="btn" data-a="routeOpen" data-i="${r.id}">Route</button></div>`); });
-  if (!ordR.length && !delR.length) H.push(`<div class="mu" style="margin-top:6px">${S.routes.length ? 'No route has an order or delivery day today.' : 'Add routes with order and delivery days in Shops → Routes.'}</div>`);
+  if (!ordR.length && !delR.length) H.push(`<div class="mu" style="margin-top:6px">${S.routes.length ? 'No route has an order or delivery day today.' : 'Routes and delivery days can be set any time: Menu → Route and collection settings.'}</div>`);
   H.push('</div>'); H.push(dutyCard());
   if (can('settings') && gstReg() && !biz.gstin) H.push(`<div class="card" style="border-left:5px solid #e0643a;margin-top:10px"><b>GST is added on your bills, but there is no GSTIN</b><div class="mu" style="margin:4px 0 8px">If you are not GST registered or are in the composition scheme, change it in Business details.</div><button class="btn bo" data-a="bizSheet">Business details</button></div>`);
   if (PWA_BTN()) H.push(`<div class="inst">${PWA_BTN()}</div>`);
@@ -1260,7 +1260,9 @@ function shopSheet(s) {
   b.innerHTML = `<label class="pic" for="se-file" style="aspect-ratio:16/7" id="se-pic">${IMG['shop_' + x.id] ? `<img src="${esc(IMG['shop_' + x.id])}" alt="">` : 'Shop photo (optional)'}</label><input type="file" id="se-file" accept="image/*" hidden>
    <label for="se-name">Shop name</label><input id="se-name" value="${esc(x.name)}">
    <div class="g2"><div><label for="se-person">Owner / contact</label><input id="se-person" value="${esc(x.person)}"></div><div><label for="se-phone">WhatsApp number</label><input id="se-phone" type="tel" inputmode="numeric" maxlength="10" value="${esc(x.phone)}"></div></div>
-   <div class="g2"><div><label for="se-place">Place</label><input id="se-place" value="${esc(x.place)}"></div><div><label for="se-route">Route</label><select id="se-route"><option value="">No route</option>${S.routes.map(r => `<option value="${r.id}"${r.id === x.routeId ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>
+   <label for="se-place">Place</label><input id="se-place" value="${esc(x.place)}">
+   <details${x.name ? ' open' : ''} style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:8px 0">More details (optional, can be added later)</summary>
+   <div${x.name ? '' : ' hidden'}><label for="se-route">Route</label><select id="se-route"><option value="">No route</option>${S.routes.map(r => `<option value="${r.id}"${r.id === x.routeId ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
    <label for="se-level">Rates for this shop</label><select id="se-level"><option value="">Normal rate</option>${levels().map(l => `<option value="${l.id}"${l.id === x.level ? ' selected' : ''}>${esc(l.name)} rate</option>`).join('')}</select>
    <div class="mu">Rates set only for this shop (Shop → Special rates) come first.</div>
    <label for="se-addr">Address</label><input id="se-addr" value="${esc(x.address)}">
@@ -1268,7 +1270,7 @@ function shopSheet(s) {
    <label for="se-loc">Location</label><div class="row"><input id="se-loc" style="flex:1" placeholder="Paste Google Maps link or 11.30, 75.98" value="${esc(x.lat ? x.lat + ', ' + x.lng : (x.maplink || ''))}"><button class="btn bo" style="flex:none" data-a="myLoc">Here</button></div>
    <div class="mu" id="se-locm">Standing in the shop? Tap Here. Or open Maps, share the shop's pin and paste the link.</div>
    <div class="g3"><div><label for="se-lim">Credit limit ₹</label><input id="se-lim" inputmode="decimal" value="${esc(x.limit)}"></div><div><label for="se-days">Credit days</label><input id="se-days" inputmode="numeric" value="${esc(x.days ?? 30)}"></div><div><label for="se-open">Opening due ₹</label><input id="se-open" inputmode="decimal" value="${esc(x.open)}"></div></div>
-   <label for="se-note">Note</label><input id="se-note" value="${esc(x.note)}">
+   <label for="se-note">Note</label><input id="se-note" value="${esc(x.note)}"></details>
    <div class="g2" style="margin-top:12px">${x.name ? '<button class="btn bx" data-a="shopDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="shopSave" data-i="${x.id}">Save</button></div>`;
   const f = b.querySelector('#se-file'); f.addEventListener('change', async () => { if (!f.files[0]) return; try { x._img = await shrink(f.files[0], 800); b.querySelector('#se-pic').innerHTML = `<img src="${esc(x._img)}" alt="">`; } catch (e) { toast('Could not read this picture'); } });
   SH = x;
@@ -1637,11 +1639,29 @@ function menuSheet() {
   if (can('notify')) items.push(['notify', 'Notify shops: new products, offers, order day', 'new']);
   items.push(['notifTog', (localStorage.getItem('lv_notif_off') === '1' ? '🔕 Notifications: off – tap to turn on' : '🔔 Notifications: on – tap to turn off')]); items.push(['demoVid', '▶ Demo video: how ListOut Vendors works (2 min)']); if (CLOUD && ME.role === 'owner') items.push(['lvAds', '📣 Ads: reach shops, electricians and plumbers near you']); items.push(['tab', 'Routes', 'shops', 'routes']); items.push(['brands', 'Brands']);
   if (can('products')) items.push(['supply', 'Item catalogue: what I supply'], ['pdfPrices', '📄 Upload PDF price list']); if (can('products') || can('settings')) items.push(['xlSheet', 'Excel template: products, prices, shops']);
-  if (can('users')) items.push(['users', 'Logins & roles']); if (CLOUD && (ME.role === 'owner' || can('users'))) items.push(['trk', 'Staff tracking: location & shop visits · PRO']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
+  if (can('users')) items.push(['users', 'Logins & roles']); if (CLOUD && (ME.role === 'owner' || can('users'))) items.push(['trk', 'Staff tracking: location & shop visits · PRO']); if (can('settings')) items.push(['bizSheet', 'Business details & bill settings']); if (can('settings')) items.push(['routeSet', '🚚 Route and collection settings']); if (can('settings')) items.push(['connect', 'Connect your software (Tally, Busy, CSV, API)']); if (can('settings')) items.push(['backup', 'Backup & restore']);
   if (CLOUD && window.Notification && Notification.permission !== 'granted') items.unshift(['notifOn', 'Turn on notifications: new orders, goods received']);
   if (CLOUD) items.unshift(['showCode', 'Business code: ' + CLOUD.code]); else if (cloudOK() && ME.role === 'owner') items.unshift(['goCloud', 'Put this business online – staff on their own phones']);
   items.push(['myPw', 'Change my password']);
   b.innerHTML = (PWA_BTN() ? `<div class="inst">${PWA_BTN()}</div>` : '') + (DESK && DESK.notification ? '<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="deskNotif">Windows reminders: order days, new orders, low stock</button>' : '') + items.map(i => `<button class="btn bo" style="width:100%;justify-content:flex-start;margin-top:8px" data-a="${i[0]}" data-i="${i[2] || ''}"${i[3] ? ` data-s="${i[3]}"` : ''}>${esc(i[1])}</button>`).join('') + '<button class="btn bp" style="width:100%;margin-top:16px" data-a="logout">Log out</button><div class="mu" style="margin-top:10px">' + (CLOUD ? 'Online business ' + CLOUD.code + ': every change reaches the other phones; a copy stays on this phone for offline use.' : 'Data is kept on this phone' + (COL ? ' and synced to your Claude account' : '') + '. Take a backup now and then.') + '</div>';
+}
+// how the business sells, delivers and collects: set here when they like, never in the first forms (owner, 27 Dec 2026). Kept in biz.vreg.route
+const RSD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], RSF = [
+  ['h', 'Orders'], ['one', 'omode', 'When can shops order?', { any: 'Any working day', daily: 'Every day', weekly: 'Fixed days', visit: 'When the salesman visits' }], ['days', 'order', 'Order days', r => ['weekly', 'visit'].includes(r.omode)], ['in', 'cut', 'Last time for an order', 'e.g. 11 am'], ['in', 'min', 'Minimum order ₹', '', 'decimal'],
+  ['h', 'Working days'], ['days', 'work', 'Working days'], ['days', 'visit', 'Salesman visits on'], ['one', 'sun', 'Can shops contact you on an off day?', { yes: 'Any time', morning: 'Morning only', urgent: 'Urgent calls only', wa: 'WhatsApp only', no: 'No' }],
+  ['h', 'Delivery'], ['one', 'dmode', 'Delivery', { same: 'Same day', next: 'Next day', '2day': 'Within 2 days', nearest: 'Nearest possible day', fixed: 'Fixed days' }], ['days', 'deliv', 'Delivery days', r => r.dmode === 'fixed'], ['one', 'dby', 'How is it delivered?', { own: 'Own vehicle', parcel: 'Parcel / transport', both: 'Both', pickup: 'Shop picks up' }],
+  ['h', 'Payment collection'], ['one', 'cmode', 'When do you collect?', { visit: 'On the visit day', days: 'Fixed days of the week', dates: 'Fixed dates of the month', bill: 'When the bill is due', any: 'Any day' }], ['days', 'coll', 'Collection days', r => r.cmode === 'days'], ['in', 'cdates', 'Collection dates of the month', 'e.g. 5, 20', 'numeric', r => r.cmode === 'dates'], ['in', 'credit', 'Normal credit (days)', 'e.g. 30', 'numeric']];
+let RS = null;
+function routeSetSheet() {
+  RS = Object.assign({}, (biz.vreg && biz.vreg.route) || {}); if (RS.cru && RS.cru !== 'days' && num(RS.credit)) { RS.credit = String(num(RS.credit) * (RS.cru === 'weeks' ? 7 : 30)); } RS.cru = 'days'; if (RS.dmode === 'same-next' || RS.dmode === '1day') RS.dmode = 'next';
+  const b = sheet('Route and collection settings');
+  const draw = () => { b.innerHTML = `<div class="mu">All optional. Fill what you need, any time.</div><button class="btn bo" style="width:100%;margin-top:10px" data-a="tab" data-i="shops" data-s="routes">Routes: which shops on which day (${S.routes.length})</button>` + RSF.map(f => { const [t, k, l] = f, show = f.find((x, i) => i > 2 && typeof x === 'function'); if (show && !show(RS)) return '';
+      if (t === 'h') return `<h2 style="font-size:18px;margin:18px 0 0">${k}</h2>`;
+      if (t === 'in') return `<label for="rs-${k}">${l}</label><input id="rs-${k}" data-rs="${k}" value="${esc(RS[k] || '')}" placeholder="${esc(f[3] || '')}"${typeof f[4] === 'string' ? ` inputmode="${f[4]}"` : ''}>`;
+      const L = t === 'days' ? RSD.map(d => [d, d]) : Object.entries(f[3]); return `<label>${l}</label><div class="chips" style="flex-wrap:wrap;overflow:visible">${L.map(([v, n]) => `<button type="button" data-rk="${k}" data-rv="${v}" class="${(t === 'days' ? (RS[k] || []).includes(v) : RS[k] === v) ? 'on' : ''}" aria-pressed="${t === 'days' ? (RS[k] || []).includes(v) : RS[k] === v}">${n}</button>`).join('')}</div>`; }).join('') + '<button class="btn bp" style="width:100%;margin-top:16px" data-a="routeSetSave">Save</button>'; };
+  draw();
+  b.onclick = e => { const x = e.target.closest('[data-rk]'); if (!x) return; const k = x.dataset.rk, v = x.dataset.rv, days = RSF.find(f => f[1] === k)[0] === 'days'; if (days) RS[k] = (RS[k] || []).includes(v) ? RS[k].filter(y => y !== v) : [...(RS[k] || []), v].sort((p, q) => RSD.indexOf(p) - RSD.indexOf(q)); else RS[k] = RS[k] === v ? '' : v; draw(); };
+  b.oninput = e => { if (e.target.dataset.rs) RS[e.target.dataset.rs] = e.target.value.trim().slice(0, 40); };
 }
 function bizSheet() {
   const b = sheet('Business details');
@@ -2772,6 +2792,8 @@ const A = {
   copyTxt() { navigator.clipboard.writeText(pby(STMT.txt)).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
   stmtPdf() { stmtPdf().catch(() => toast('PDF needs internet the first time')); },
   /* routes */
+  routeSet() { closeAll(); routeSetSheet(); },
+  routeSetSave() { const r = Object.assign({}, RS, { set: Date.now(), off: (RS.work || []).length ? RSD.filter(d => !RS.work.includes(d)) : RS.off || [], creditT: RS.credit ? RS.credit + ' days' : '' }); biz.vreg = Object.assign({}, biz.vreg || {}, { route: r }); putBiz(); closeSheet(); render(); toast('Route and collection settings saved'); },
   routeOpen(id) { closeAll(); const r = get('routes', id); if (r) routeSheet(r); },
   rMove(i) { i = +i; if (!i) return; const o = RT.order; [o[i - 1], o[i]] = [o[i], o[i - 1]]; rsR(); },
   rRem(i) { RT.order.splice(+i, 1); rsR(); },
