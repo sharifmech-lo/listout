@@ -9833,14 +9833,19 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
   const ml = () => { try { return (localStorage.getItem('lo_lang') || 'ml') === 'ml'; } catch (e) { return true; } };
   const T = (en, m) => ml() ? m : en;
   const $ = id => document.getElementById(id);
-  const code = () => { try { const a = window.LC_ACC && window.LC_ACC(); return (a && a.code) || ''; } catch (e) { return ''; } };
+  // the shop code: the signed-in account's, else the shop's own (a phone used on its own, or before sign-in has finished), else the last
+  // signed-in one (owner, 26 Dec 2026, 5:42 pm: shop V4Q3U4 got the Pro plans sheet on the ERP button – the account was not loaded yet)
+  const code = () => { let c = ''; try { const a = window.LC_ACC && window.LC_ACC(); c = (a && a.code) || ''; } catch (e) { }
+    if (!c) try { const s = window.LC_SHOP && window.LC_SHOP(); c = (s && s.code) || ''; } catch (e) { }
+    if (!c) try { c = (JSON.parse(localStorage.getItem('lo_acc') || 'null') || {}).code || ''; } catch (e) { }
+    return String(c).trim().toUpperCase(); };
   const memo = c => 'lc_pro_' + c;
   // shops that are always Pro, whatever lcPro says (owner, 24 Dec 2026: Chakkingal Traders gets everything)
   const ALWAYS = new Set(['V4Q3U4']);
   let PRO = false;
   try { PRO = !!code() && (ALWAYS.has(code()) || localStorage.getItem(memo(code())) === '1'); } catch (e) { }
   window.LC_PRO = PRO;
-  window.lcIsPro = () => PRO || ALWAYS.has(code());
+  window.lcIsPro = () => PRO || ALWAYS.has(code()) || (() => { try { return !!code() && localStorage.getItem(memo(code())) === '1'; } catch (e) { return false; } })();
 
   // what Lite does not have (tapping one shows the Pro sheet)
   const PRO_TABS = ['orders', 'stock', 'contacts'];
