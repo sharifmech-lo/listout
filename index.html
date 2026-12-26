@@ -14373,7 +14373,6 @@ const V50_CON = [
  ['seal', 'Thread Seal', ['Cooper', 'Viking', 'Star', 'Astral'], null, 'Nos', o => o.astm || o.tank ? { '-': 2 } : 0],
  ['hack', 'Hacksaw Blade', null, ['Small', 'Mini', 'Big'], 'Nos', () => ({ 'Big': 1 })],
  ['cutM', 'Cutting Wheel [Metal]', ['Daston', 'Bosch', 'Norton'], ['4"', '4.5"', '5"', '7"', '14"'], 'Nos', () => ({ '4"': 1 })],
- ['cutW', 'Cutting Wheel [Wall / Concrete (Wall Chaser)]', ['Daston', 'Bosch', 'Norton'], ['4"', '4.5"', '5"'], 'Nos', () => 0],
  ['bit', 'Hammer Drill Bit (SDS / LT)', ['Bosch', 'JK Super Drive', 'Dewalt', 'Makita'], ['6 mm', '8 mm', '10 mm', '12 mm'], 'Nos', o => { const r = {}; if (o.patta || o.proj) r['6 mm'] = 1; if (o.apt) r['8 mm'] = 1; return Object.keys(r).length ? r : 0; }],
  ['mseal', 'M-Seal Plumber', ['Pidilite'], ['20g', '50g', '100g'], 'Nos', () => 0],
  ['shel', 'Shellac', ['Kangaroo', 'Emson'], ['20g', '50g', '100g'], 'Nos', () => 0],
