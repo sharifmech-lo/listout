@@ -20,7 +20,7 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}input:not([
 </head>
 <body>
 <header><b>🧪 ListOut Test</b><button id="lang"></button></header><main id="m"></main><div id="toast" role="status"></div>
-<script src="../lib/test-bar.js"></script>
+<script src="../lib/test-bar.js"></script><script src="../lib/test-parts.js"></script>
 <script type="module">
 const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' }, B = 'https://www.gstatic.com/firebasejs/12.19.0/', VOICE = 'https://listout-voice.sharifmech.workers.dev';
 const $ = id => document.getElementById(id), m = $('m'), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,17 +32,9 @@ const id = () => Array.from(crypto.getRandomValues(new Uint8Array(14)), x => 'AB
 const hm = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }), dm = t => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), day = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const mins = n => { n = Math.max(0, Math.round(n)); return n < 60 ? n + T(' min', ' മിനിറ്റ്') : Math.floor(n / 60) + T(' h ', ' മണിക്കൂർ ') + (n % 60 ? n % 60 + T(' min', ' മിനിറ്റ്') : ''); };
 // ---------- apps and their parts
-const APPS = {
- listout: ['ListOut', '../', [['signup', 'Sign up', 'സൈൻ അപ്പ്'], ['type', 'Make a list (typing)', 'ലിസ്റ്റ് ടൈപ്പ് ചെയ്ത്'], ['voice', 'Make a list (voice)', 'ലിസ്റ്റ് വോയ്സിൽ'], ['search', 'Find an item', 'ഐറ്റം തിരയൽ'], ['ready', 'Ready Lists', 'റെഡി ലിസ്റ്റ്'], ['calc', 'Calculators', 'കാൽക്കുലേറ്റർ'], ['points', 'Points and rate', 'പോയിന്റും റേറ്റും'], ['project', 'Project, site address', 'പ്രോജക്ട്, സൈറ്റ് വിലാസം'], ['plan', 'House plan', 'വീടിന്റെ പ്ലാൻ'], ['send', 'Send to shop / WhatsApp', 'ഷോപ്പിലേക്ക് / WhatsApp അയക്കൽ'], ['pdf', 'PDF', 'PDF'], ['quote', 'Estimate that comes back', 'തിരികെ വന്ന എസ്റ്റിമേറ്റ്'], ['mylists', 'My Lists, Diary', 'എന്റെ ലിസ്റ്റുകൾ, ഡയറി'], ['lang', 'Malayalam / English', 'മലയാളം / ഇംഗ്ലീഷ്']]],
- connect: ['LO Connect', '../connect/', [['signin', 'Sign in', 'സൈൻ ഇൻ'], ['inbox', 'List from ListOut', 'ListOut-ൽ നിന്ന് വന്ന ലിസ്റ്റ്'], ['match', 'Matching items', 'ഐറ്റം മാച്ചിംഗ്'], ['est', 'Estimate', 'എസ്റ്റിമേറ്റ്'], ['order', 'Order, return', 'ഓർഡർ, റിട്ടേൺ'], ['bill', 'Bill', 'ബിൽ'], ['price', 'Prices, stock', 'വില, സ്റ്റോക്ക്'], ['supp', 'Suppliers', 'സപ്ലയർമാർ']]],
- vendors: ['ListOut Vendors', '../vendors/', [['signin', 'New account', 'പുതിയ അക്കൗണ്ട്'], ['shop', 'Add a shop', 'ഷോപ്പ് ചേർക്കൽ'], ['prod', 'Products, rates', 'പ്രൊഡക്റ്റ്, റേറ്റ്'], ['quote', 'Quotation', 'ക്വട്ടേഷൻ'], ['inv', 'Invoice', 'ഇൻവോയ്സ്'], ['route', 'Route, collection', 'റൂട്ട്, കളക്ഷൻ']]],
- scan: ['ListOut Scan', '../scan/', [['scan', 'Photo to PDF', 'ഫോട്ടോ → PDF']]],
- proman: ['ProMan', '../../proman/', [['rooms', 'Rooms, tenants', 'റൂം, വാടകക്കാർ'], ['rent', 'Rent, advance', 'വാടക, അഡ്വാൻസ്'], ['book', 'Bookings', 'ബുക്കിംഗ്']]],
- erp: ['LO Connect ERP', '', [['bill', 'Bills', 'ബിൽ'], ['stock', 'Stock', 'സ്റ്റോക്ക്'], ['match', 'ListOut lists', 'ListOut ലിസ്റ്റ്']]],
- field: ['ListOut Field', '../field/', [['visit', 'Shop visit', 'ഷോപ്പ് സന്ദർശനം']]]
-};
+const APPS = LO_TEST.APPS;   // lib/test-parts.js, also used by LO Admin
 const part = (a, p) => { const x = (APPS[a] || [, , []])[2].find(q => q[0] === p); return x ? T(x[1], x[2]) : p; };
-const KIND = { stop: ['Work stops / wrong amount', 'പണി മുടങ്ങി / തുക തെറ്റ്'], bad: ['Something is wrong', 'എന്തോ തെറ്റുണ്ട്'], hard: ['Hard to understand', 'മനസ്സിലാക്കാൻ ബുദ്ധിമുട്ട്'], small: ['Small thing', 'ചെറിയ കാര്യം'], idea: ['Suggestion', 'നിർദ്ദേശം'] };
+const KIND = LO_TEST.KIND;
 const RES = { ok: ['✅ Works', '✅ ശരി'], hard: ['🤔 Difficult', '🤔 ബുദ്ധിമുട്ട്'], bad: ['⚠️ Wrong', '⚠️ തെറ്റുണ്ട്'], no: ['Not done', 'ചെയ്തില്ല'] };
 // ---------- kept on the phone first (IndexedDB), then sent. Nothing is lost without internet
 const DB = new Promise((ok, no) => { const r = indexedDB.open('lo-test', 1); r.onupgradeneeded = () => r.result.createObjectStore('q', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -171,7 +163,7 @@ function prob() {
  clearInterval(tick); if (!ME) return me(); const fr = ls('lo_tst_from'); W = ls('lo_tst_on'); const a = fr && Date.now() - fr.at < 36e5 && APPS[fr.app] ? fr.app : W ? W.app : NEW.app; ls('lo_tst_from', null);
  P = { app: a, part: W && W.app === a && W.parts.length === 1 ? W.parts[0] : '', kind: '', ph: [], v: null }; AUD = []; const desk = navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent), ios = /iPhone|iPad/.test(navigator.userAgent);
  m.innerHTML = `<div class="c"><h2>⚠️ ${T('Report a problem', 'പ്രശ്നം അറിയിക്കുക')}</h2><label>${T('App', 'ആപ്പ്')}</label><div class="ch" id="ap">${achips(a)}</div><label>${T('Which part?', 'ഏത് ഭാഗം?')}</label><div class="ch" id="pt"></div>
- <label>${T('What kind?', 'എങ്ങനെയുള്ള പ്രശ്നം?')}</label><div class="ch" id="kd">${Object.keys(KIND).map(k => `<button type="button" data-v="${k}">${T(...KIND[k])}</button>`).join('')}</div>
+ <label>${T('What kind?', 'എങ്ങനെയുള്ള പ്രശ്നം?')}</label><div class="ch" id="kd">${Object.keys(KIND).filter(k => !KIND[k][3]).map(k => `<button type="button" data-v="${k}">${T(...KIND[k])}</button>`).join('')}</div>
  <label for="tx">${T('What happened?', 'എന്താണ് സംഭവിച്ചത്?')}</label><button class="b mic" data-t="tx"></button><textarea id="tx" style="margin-top:10px" placeholder="${T('What did you do? What came? Say it or type it.', 'എന്ത് ചെയ്തു? എന്ത് വന്നു? പറയുകയോ എഴുതുകയോ ചെയ്യാം.')}"></textarea>
  <label>${T('Photo or screenshot', 'ഫോട്ടോ / സ്ക്രീൻഷോട്ട്')}</label><div class="g"><label class="b" style="font-size:16px">📷 ${T('Camera', 'ക്യാമറ')}<input type="file" accept="image/*" capture="environment" hidden data-ph></label><label class="b" style="font-size:16px">🖼 ${T('Gallery', 'ഗാലറി')}<input type="file" accept="image/*" multiple hidden data-ph></label></div><p class="mu">${T('Do not show other people\'s phone numbers or ID cards.', 'മറ്റുള്ളവരുടെ ഫോൺ നമ്പറോ ഐഡി കാർഡോ കാണിക്കരുത്.')}</p><div class="ph" id="phs"></div>
  <label>${T('Screen recording', 'സ്ക്രീൻ റെക്കോർഡിംഗ്')}</label>${desk ? `<button class="b" id="rs">⏺ ${T('Record the screen', 'സ്ക്രീൻ റെക്കോർഡ് ചെയ്യുക')}</button>` : `<details><summary style="min-height:44px;padding:9px 0;cursor:pointer">${T('How to record on this phone', 'ഈ ഫോണിൽ എങ്ങനെ റെക്കോർഡ് ചെയ്യാം')}</summary><ol>${ios ? `<li>${T('Swipe down from the top right corner → tap the ⏺ button (hold it to turn on the microphone)', 'മുകളിൽ വലത് മൂലയിൽ നിന്ന് താഴേക്ക് വലിക്കുക → ⏺ ബട്ടൺ തൊടുക (മൈക്ക് ഓൺ ആക്കാൻ അമർത്തിപ്പിടിക്കുക)')}</li>` : `<li>${T('Swipe down twice from the top → tap Screen record → choose Microphone', 'മുകളിൽ നിന്ന് രണ്ടു തവണ താഴേക്ക് വലിക്കുക → Screen record തൊടുക → Microphone തിരഞ്ഞെടുക്കുക')}</li>`}<li>${T('Open the app, show the problem and speak', 'ആപ്പ് തുറന്ന് പ്രശ്നം കാണിച്ചുകൊണ്ട് സംസാരിക്കുക')}</li><li>${T('Stop the recording, come back here and add it below', 'റെക്കോർഡിംഗ് നിർത്തി ഇവിടെ തിരികെ വന്ന് താഴെ ചേർക്കുക')}</li></ol></details>`}
