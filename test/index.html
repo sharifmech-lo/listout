@@ -20,6 +20,7 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}input:not([
 </head>
 <body>
 <header><b>🧪 ListOut Test</b><button id="lang"></button></header><main id="m"></main><div id="toast" role="status"></div>
+<script src="../lib/test-bar.js"></script>
 <script type="module">
 const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' }, B = 'https://www.gstatic.com/firebasejs/12.19.0/', VOICE = 'https://listout-voice.sharifmech.workers.dev';
 const $ = id => document.getElementById(id), m = $('m'), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -66,9 +67,11 @@ async function sync() {
 async function unsent() { const n = (await all().catch(() => [])).length, e = $('uns'); if (!e) return; e.hidden = !n; e.innerHTML = n ? `<b>${n} ${T('not sent yet', 'അയക്കാൻ ബാക്കി')}</b><br>${T('It is safe on this phone and goes by itself.', 'ഈ ഫോണിൽ സുരക്ഷിതമാണ്, തനിയെ അയക്കും.')}${/permission/.test(lastErr) ? '<br>' + T('Waiting for the admin to open this in the cloud.', 'അഡ്മിൻ ക്ലൗഡിൽ അനുമതി കൊടുക്കാൻ കാത്തിരിക്കുന്നു.') : ''}<button class="b" id="snow">${T('Send now', 'ഇപ്പോൾ അയക്കുക')}</button>` : ''; const b = $('snow'); if (b) b.onclick = async () => { b.disabled = true; await sync(); toast((await all()).length ? T('Could not send yet', 'ഇതുവരെ അയക്കാൻ പറ്റിയില്ല') : T('Sent', 'അയച്ചു')); }; }
 const send = async (c, d, f, i) => { const x = { id: i || id(), c, d, f: f || {}, t: Date.now() + Math.random() }; await put(x); sync(); return x.id; };
 // ---------- me, my work
-let ME = ls('lo_tst_me'), W = ls('lo_tst_on'); const hist = () => ls('lo_tst_hist') || [];
+let ME = ls('lo_tst_me'), W = ls('lo_tst_on'), FIN = false; const fresh = () => { const x = ls('lo_tst_on'); if (W && x && x.id === W.id) W.br = x.br || []; }, autoB = () => W && (W.br || []).find(x => !x[1] && x[2]); window.loTstBusy = () => FIN || !!REC;   // pauses are written by lib/test-bar.js, also from the apps
+// the cloud takes 6000 letters: with very many pauses the shortest ones are left out of the list, the minutes stay right
+const brs = w => { let L = (w.br || []).slice(); while (JSON.stringify(L).length > 5900) { const s = L.filter(x => x[2] && x[1]).sort((a, b) => a[1] - a[0] - b[1] + b[0])[0]; if (!s) break; L = L.filter(x => x !== s); } return JSON.stringify(L); }; const hist = () => ls('lo_tst_hist') || [];
 const brk = w => (w.br || []).reduce((n, x) => n + ((x[1] || Date.now()) - x[0]), 0) / 6e4, eff = (w, e) => Math.max(0, ((e || w.e || Date.now()) - w.s) / 6e4 - brk(w)), onBrk = () => W && (W.br || []).some(x => !x[1]);
-const wDoc = (w, st) => ({ name: ME.name, phone: ME.phone, app: w.app, parts: w.parts, proj: w.proj || '', d: day(w.s), s: w.s, e: w.e || 0, br: JSON.stringify(w.br || []), brk: Math.round(brk(w)), eff: Math.round(eff(w)), res: w.res || {}, note: w.note || '', st });
+const wDoc = (w, st) => ({ name: ME.name, phone: ME.phone, app: w.app, parts: w.parts, proj: w.proj || '', d: day(w.s), s: w.s, e: w.e || 0, br: brs(w), brk: Math.round(brk(w)), eff: Math.round(eff(w)), res: w.res || {}, note: w.note || '', st });
 const saveW = () => { ls('lo_tst_on', W); send('tstw', wDoc(W, 'on'), null, W.id); };
 let tick = 0, NEW = { app: 'listout', parts: [], proj: '' };
 function me() {
@@ -89,7 +92,7 @@ function chips(el, sel, one, cb) { el.onclick = e => { const b = e.target.closes
 const pchips = (a, sel) => APPS[a][2].map(p => `<button type="button" data-v="${p[0]}" class="${sel.includes(p[0]) ? 'on' : ''}">${T(p[1], p[2])}</button>`).join('');
 const achips = a => Object.keys(APPS).map(k => `<button type="button" data-v="${k}" class="${a === k ? 'on' : ''}">${APPS[k][0]}</button>`).join('');
 function home() {
- scrollTo(0, 0); clearInterval(tick); if (location.hash) history.replaceState(null, '', location.pathname); if (!ME) return me(); W = ls('lo_tst_on');
+ scrollTo(0, 0); clearInterval(tick); FIN = false; if (location.hash) history.replaceState(null, '', location.pathname); if (!ME) return me(); W = ls('lo_tst_on');
  const H = hist(), td = H.filter(x => x.d === day(Date.now())).reduce((n, x) => n + x.eff, 0), tot = H.reduce((n, x) => n + x.eff, 0);
  m.innerHTML = `<div class="c w" id="uns" hidden></div>` + (W ? `<div class="c"><p class="mu" style="text-align:center;margin:0">${APPS[W.app][0]} · ${T('started', 'തുടങ്ങിയത്')} ${hm(W.s)}</p><div class="tm" id="tm"></div><p id="ts" style="text-align:center"></p>
   <div class="g" style="margin-top:12px">${APPS[W.app][1] ? `<a class="b p" href="${APPS[W.app][1]}" target="_blank">${T('Open the app', 'ആപ്പ് തുറക്കുക')}</a>` : '<span></span>'}<button class="b" id="br"></button></div>
@@ -102,9 +105,9 @@ function home() {
  + `<div class="c"><h2>${T('My hours', 'എന്റെ മണിക്കൂറുകൾ')}</h2><p>${T('Today', 'ഇന്ന്')}: <b>${mins(td)}</b> · ${T('Total', 'ആകെ')}: <b>${mins(tot)}</b></p>${H.slice(0, 8).map(x => `<div class="li"><b>${dm(x.s)}</b> · ${hm(x.s)} – ${hm(x.e)} · ${APPS[x.app] ? APPS[x.app][0] : ''}<br><span class="mu">${T('Break', 'ബ്രേക്ക്')} ${mins(x.brk)} · ${T('Worked', 'ജോലി ചെയ്തത്')} <b>${mins(x.eff)}</b></span></div>`).join('')}<button class="b" id="ed">${T('My details', 'എന്റെ വിവരങ്ങൾ')}</button></div>`;
  unsent(); $('ed').onclick = me; $('pr').onclick = () => prob();
  if (W) {
-  const show = () => { const w = eff(W), b = onBrk(); $('tm').textContent = Math.floor(w / 60) + ':' + String(Math.floor(w % 60)).padStart(2, '0'); $('ts').innerHTML = (b ? `<b style="color:#ea580c">${T('On a break', 'ബ്രേക്കിലാണ്')}</b> · ` : '') + T('Break', 'ബ്രേക്ക്') + ' ' + mins(brk(W)); $('br').textContent = b ? T('▶ Back to work', '▶ ജോലി തുടരുക') : T('⏸ Break', '⏸ ബ്രേക്ക്'); };
+  const show = () => { fresh(); const w = eff(W), b = onBrk(), ab = autoB(); $('tm').textContent = Math.floor(w / 60) + ':' + String(Math.floor(w % 60)).padStart(2, '0'); $('ts').innerHTML = (b ? `<b style="color:#ea580c">${ab ? T('Paused: nothing was done for 30 seconds', 'നിർത്തി: 30 സെക്കൻഡായി ഒന്നും ചെയ്തില്ല') : T('On a break', 'ബ്രേക്കിലാണ്')}</b> · ` : '') + T('Break', 'ബ്രേക്ക്') + ' ' + mins(brk(W)); $('br').textContent = b ? T('▶ Back to work', '▶ ജോലി തുടരുക') : T('⏸ Break', '⏸ ബ്രേക്ക്'); };
   show(); tick = setInterval(show, 1000); chips($('pt'), W.parts, false, saveW);
-  $('br').onclick = () => { if (onBrk()) W.br.find(x => !x[1])[1] = Date.now(); else (W.br = W.br || []).push([Date.now(), 0]); saveW(); show(); }; $('fi').onclick = finish;
+  $('br').onclick = () => { fresh(); if (onBrk()) W.br.find(x => !x[1])[1] = Date.now(); else (W.br = W.br || []).push([Date.now(), 0]); saveW(); show(); }; $('fi').onclick = finish;
   if (Date.now() - W.s > 5 * 36e5) toast(T('Work has been running for over 5 hours. Did you forget to finish?', '5 മണിക്കൂറിൽ കൂടുതലായി. അവസാനിപ്പിക്കാൻ മറന്നോ?'));
  } else {
   const A = [NEW.app]; $('pj').oninput = e => { NEW.proj = e.target.value; }; chips($('pt'), NEW.parts, false); chips($('ap'), A, true, v => { NEW.app = v; NEW.parts = []; home(); });
@@ -112,14 +115,15 @@ function home() {
  }
 }
 function finish() {
- clearInterval(tick); const e0 = Date.now(), res = Object.assign({}, W.res); W.parts.forEach(p => { res[p] = res[p] || ''; });
+ FIN = true; fresh(); clearInterval(tick); const e0 = autoB() ? autoB()[0] : Date.now(),   // forgotten: the end is the time it stopped by itself
+  res = Object.assign({}, W.res); W.parts.forEach(p => { res[p] = res[p] || ''; });
  m.innerHTML = `<div class="c"><h2>${T('Finish work', 'ജോലി അവസാനിപ്പിക്കുക')}</h2><label for="et">${T('Finished at', 'അവസാനിപ്പിച്ച സമയം')}</label><input id="et" type="datetime-local" value="${day(e0)}T${new Date(e0).toTimeString().slice(0, 5)}"><p id="su"></p>
  <label>${T('How was each part?', 'ഓരോ ഭാഗവും എങ്ങനെ ഉണ്ടായിരുന്നു?')}</label>${W.parts.map(p => `<div class="rs"><b>${esc(part(W.app, p))}</b><div class="ch s" data-p="${p}">${Object.keys(RES).map(k => `<button type="button" data-v="${k}">${T(...RES[k])}</button>`).join('')}</div></div>`).join('')}
  <label for="nt">${T('Anything to say?', 'എന്തെങ്കിലും പറയാനുണ്ടോ?')}</label><textarea id="nt"></textarea><button class="b mic" data-t="nt"></button><button class="b g" id="ok">${T('Save and finish', 'സേവ് ചെയ്ത് അവസാനിപ്പിക്കുക')}</button><button class="b" id="bk">${T('Back to work', 'ജോലി തുടരുക')}</button></div>`;
  let end = e0; const sum = () => { const w = { ...W, br: (W.br || []).map(x => [x[0], x[1] || end]) }; $('su').innerHTML = `${hm(W.s)} – ${hm(end)} · ${T('Break', 'ബ്രേക്ക്')} ${mins(brk(w))} · ${T('Worked', 'ജോലി ചെയ്തത്')} <b>${mins(eff(w, end))}</b>`; }; sum();
  $('et').onchange = e => { const v = +new Date(e.target.value); const lb = Math.max(W.s, ...(W.br || []).map(x => x[1] || x[0])); if (v >= lb - 6e4 && v <= Date.now() + 6e4) end = Math.max(lb, Math.min(v, Date.now())); else { toast(T('Not possible: check the time', 'ഈ സമയം ശരിയല്ല')); e.target.value = day(end) + 'T' + new Date(end).toTimeString().slice(0, 5); } sum(); };
- m.querySelectorAll('.ch.s').forEach(c => { const a = []; chips(c, a, true, v => { res[c.dataset.p] = v; }); }); mic(); $('bk').onclick = home;
- $('ok').onclick = async () => { if (Object.values(res).some(v => !v)) return toast(T('Tap an answer for each part', 'ഓരോ ഭാഗത്തിനും ഒരു മറുപടി തൊടുക')); (W.br || []).forEach(x => { if (!x[1]) x[1] = end; }); W.e = end; W.res = res; W.note = $('nt').value.trim().slice(0, 1500); const d = wDoc(W, 'done'); await send('tstw', d, null, W.id); ls('lo_tst_hist', [{ d: d.d, s: d.s, e: d.e, brk: d.brk, eff: d.eff, app: d.app }].concat(hist()).slice(0, 200)); ls('lo_tst_on', null); W = null; toast(T('Saved. Thank you!', 'സേവ് ചെയ്തു. നന്ദി!')); home(); };
+ m.querySelectorAll('.ch.s').forEach(c => { const a = []; chips(c, a, true, v => { res[c.dataset.p] = v; }); }); mic(); $('bk').onclick = () => { const a = autoB(); if (a) { a[1] = Date.now(); saveW(); } home(); };
+ $('ok').onclick = async () => { if (Object.values(res).some(v => !v)) return toast(T('Tap an answer for each part', 'ഓരോ ഭാഗത്തിനും ഒരു മറുപടി തൊടുക')); (W.br || []).forEach(x => { if (!x[1]) x[1] = end; }); W.e = end; W.res = res; W.note = $('nt').value.trim().slice(0, 1500); const d = wDoc(W, 'done'); await send('tstw', d, null, W.id); ls('lo_tst_hist', [{ d: d.d, s: d.s, e: d.e, brk: d.brk, eff: d.eff, app: d.app }].concat(hist()).slice(0, 200)); ls('lo_tst_on', null); W = null; FIN = false; toast(T('Saved. Thank you!', 'സേവ് ചെയ്തു. നന്ദി!')); home(); };
 }
 // ---------- voice: cut every 25 s, each piece is written down by ListOut's voice service; the sound itself is kept too
 const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
@@ -189,7 +193,7 @@ function prob() {
 }
 const L = () => { $('lang').textContent = ml() ? 'English' : 'മലയാളം'; document.documentElement.lang = ml() ? 'ml' : 'en'; }; L();
 $('lang').onclick = () => { if (P && !confirmLang()) return; localStorage.setItem('lo_lang', ml() ? 'en' : 'ml'); L(); home(); }; const confirmLang = () => { toast(T('Send or go back first', 'ആദ്യം അയക്കുകയോ തിരികെ പോകുകയോ ചെയ്യുക')); return false; };
-addEventListener('hashchange', () => { if (location.hash === '#p' && !P) prob(); }); addEventListener('online', sync); setInterval(() => { if (!document.hidden) sync(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (location.hash === '#p' && !P) prob(); sync(); } });
-location.hash === '#p' && ME ? prob() : home(); sync();
+const go = () => { W = ls('lo_tst_on'); if (location.hash === '#f' && ME && W && !P) { history.replaceState(null, '', location.pathname); finish(); return true; } if (location.hash === '#p' && !P && ME) { FIN = false; prob(); return true; } return false; }; addEventListener('hashchange', go); addEventListener('online', sync); setInterval(() => { if (!document.hidden) sync(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { go(); sync(); } });
+go() || home(); sync();
 </script>
 </body></html>
