@@ -226,7 +226,7 @@ left:['Move earlier','മുന്നോട്ട്'],right:['Move later','പ�
 const ls={get(k){try{return localStorage.getItem('loscan.'+k)}catch{return null}},set(k,v){try{localStorage.setItem('loscan.'+k,v)}catch{}}};
 const IN=/^#in(-qr)?$/.test(location.hash)&&window.parent!==window;
 let lo=null;try{lo=localStorage.getItem('lo_lang')}catch{}
-let lang=(ls.get('lang')||lo||(IN?'ml':'en'))==='ml'?1:0;   // own choice, else the one made in ListOut
+let lang=(ls.get('lang')||lo||'en')==='ml'?1:0;   // own choice, else the one made in ListOut
 const t=(k,...a)=>L[k][lang].replace(/\{(\d)\}/g,(_,i)=>a[i]);
 
 /* ---------- state, kept on this device ---------- */
