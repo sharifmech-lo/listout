@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="ListOut Scan">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
-<meta name="claude:search" content="A phone document scanner app. Take many photos one after another, or pick images and PDFs, then crop, straighten, clean, rotate and reorder the pages and combine them into one PDF. Also turns PDF pages into JPG images, merges and splits PDFs, and puts two sides of a card on one A4 sheet. Orange and white, in English and Malayalam. Similar to CamScanner, PDF merger, image to PDF, PDF to JPG converter.">
+<meta name="claude:search" content="A phone document scanner app. Take many photos one after another, or pick images and PDFs, then crop, straighten, clean, rotate and reorder the pages and combine them into one PDF. Also scans QR codes, turns PDF pages into JPG images, merges and splits PDFs, and puts two sides of a card on one A4 sheet. Orange and white, in English and Malayalam. Similar to CamScanner, PDF merger, image to PDF, PDF to JPG converter.">
 <link href="https://fonts.googleapis.com/css2?family=Anek+Malayalam:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f2ef,#171513);--card:light-dark(#fff,#25211e);--ink:light-dark(#1c1917,#f5f1ec);--mute:light-dark(#625a53,#b3a89f);--line:light-dark(#dcd6cf,#3d3732);--or:#f97316;--on:#1c1917;--bad:light-dark(#b42318,#ff8f80)}
@@ -92,6 +92,7 @@ footer .big{font-size:18px;min-height:50px}
   <button id="cam"><svg class="i"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg><span data-t="cam"></span></button>
   <button id="gal"><svg class="i"><path d="M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4"/><circle cx="16" cy="8.500" r="1.500"/></svg><span data-t="gal"></span></button>
   <button id="pdf"><svg class="i"><path d="M5 2h9l5 5v15H5zM14 2v5h5M9 13h6M9 17h6"/></svg><span data-t="pdf"></span></button>
+  <button id="qrb"><svg class="i"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM13.500 13.500h2.500v2.500"/></svg><span data-t="qr"></span></button>
  </div>
 </footer>
 <input id="fcam" type="file" accept="image/*" capture="environment" hidden>
@@ -168,9 +169,29 @@ svg.ov circle{cursor:grab;touch-action:none}
  </form>
  <div id="exr" hidden><h2 data-t="ready"></h2><ul id="files"></ul><p id="exmsg"></p><button type="button" class="go" id="exshare" style="width:100%;min-height:50px;margin-bottom:10px" data-t="share" hidden></button><div class="row"><button type="button" class="x" data-t="close"></button><button type="button" id="exall" style="flex:2"></button></div></div>
 </dialog>
+<style>
+#qrs{margin:0;background:#000}#qrs video{width:100%;height:100%;object-fit:cover;display:block}
+#qrs .fr{position:absolute;left:50%;top:50%;width:min(66vw,46vh,320px);aspect-ratio:1;transform:translate(-50%,-50%);border:4px solid var(--or);border-radius:18px;box-shadow:0 0 0 2000px #0006;pointer-events:none}
+#qrs .no{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#1c1917}
+#qrs .no button{min-height:56px;font-size:18px;padding:8px 24px}
+#qrh{min-height:44px;margin:0;padding:10px 16px;text-align:center}
+.kv{margin:0 0 14px}.kv dt{color:var(--mute);font-size:14px}.kv dd{margin:0 0 8px;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+#qra{display:grid;gap:8px;margin-bottom:10px}#qra a,#qra button{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:10px;background:var(--bg);color:var(--ink);font-weight:600;text-decoration:none;padding:6px 14px;text-align:center}#qra .go{background:var(--or);color:var(--on)}
+#qrold{list-style:none;margin:0 0 14px;padding:0}#qrold button{width:100%;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--line);font-weight:400;padding:10px 0;overflow-wrap:anywhere}
+</style>
+<dialog id="qr" class="full" aria-labelledby="qrn">
+ <div class="bar"><button id="qrx" data-t="close"></button><b id="qrn" data-t="qrt"></b><button id="qrlist" data-t="old"></button></div>
+ <div class="stage" id="qrs"><video id="qrv" playsinline muted></video><div class="fr"></div><div class="no" id="qrno" hidden><span id="qrwhy"></span><button class="go" id="qrshot" data-t="qrphoto"></button></div></div>
+ <p id="qrh" role="status"></p>
+ <div class="bar" id="qrslow" hidden><button class="go" id="qrshot2" style="flex:1;min-height:50px" data-t="qrphoto"></button></div>
+ <div class="bar"><button id="qrl" style="flex:1" data-t="light" aria-pressed="false" hidden></button><button id="qrc" style="flex:1" data-t="lens" hidden></button><button id="qrp" style="flex:1" data-t="qrgal"></button></div>
+</dialog>
+<dialog id="qrr" class="sheet" aria-labelledby="qrk"><h2 id="qrk"></h2><dl class="kv" id="qrd"></dl><div id="qra"></div><ul id="qrold"></ul><p id="qrm" role="status"></p><div class="row"><button type="button" id="qrrx" data-t="close"></button><button type="button" id="qragain" data-t="again2"></button></div></dialog>
+<input id="fqr1" type="file" accept="image/*" capture="environment" hidden><input id="fqr2" type="file" accept="image/*" hidden>
 <dialog id="pw" class="sheet" aria-labelledby="pwh"><form id="pwf"><h2 id="pwh" data-t="locked"></h2><p id="pwn"></p><label for="pwi" data-t="pass"></label><input id="pwi" type="password" autocomplete="off"><div class="row"><button type="button" id="pwx" data-t="skip"></button><button class="go" data-t="open"></button></div></form></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden data-t="undo"></button></div>
 
+<script src="../lib/qr-read.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -194,9 +215,16 @@ wrong:['Wrong password. Try again.','പാസ്‌വേഡ് തെറ്റ
 save:['Save','സേവ്'],share:['Share (WhatsApp, Gmail …)','അയക്കുക (WhatsApp, Gmail …)'],shared:['Shared','അയച്ചു'],savepdf:['Save PDF','PDF സേവ് ചെയ്യുക'],zip:['Save all (ZIP)','എല്ലാം (ZIP)'],saved:['Sent to your phone to save','സേവ് ചെയ്യാൻ ഫോണിന് കൊടുത്തു'],
 nosave:['This app view cannot save files. Open this page in Chrome or Safari; you may need to add the pages again there.','ഇവിടെ ഫയൽ സേവ് ചെയ്യാൻ പറ്റില്ല. ഈ പേജ് Chrome-ലോ Safari-യിലോ തുറക്കുക; അവിടെ പേജുകൾ വീണ്ടും ചേർക്കേണ്ടി വരും.'],
 again:['Not saved. Tap Save to try again.','സേവ് ആയില്ല. വീണ്ടും Save അമർത്തുക.'],fail:['Something went wrong. Try the Small file quality.','എന്തോ തകരാർ. "ചെറിയ ഫയൽ" ക്വാളിറ്റി വെച്ച് നോക്കുക.'],
+qr:['QR scan','QR സ്കാൻ'],qrt:['Scan a QR code','QR കോഡ് സ്കാൻ ചെയ്യുക'],old:['Earlier','പഴയത്'],light:['Light','ലൈറ്റ്'],lens:['Change camera','ക്യാമറ മാറ്റുക'],qrgal:['From a picture','ചിത്രത്തിൽ നിന്ന്'],qrphoto:['Take a photo of the QR','QR-ന്റെ ഫോട്ടോ എടുക്കുക'],again2:['Scan another','അടുത്തത് സ്കാൻ ചെയ്യുക'],
+q_aim:['Hold the QR inside the square','QR ചതുരത്തിനുള്ളിൽ പിടിക്കുക'],q_slow:['Not read yet? Move the phone a little back, or take a photo.','വായിക്കുന്നില്ലേ? ഫോൺ അൽപം പിന്നോട്ട് മാറ്റുക, അല്ലെങ്കിൽ ഫോട്ടോ എടുക്കുക.'],q_slow2:['Not read yet? Tap Change camera, move a little back, or take a photo.','വായിക്കുന്നില്ലേ? "ക്യാമറ മാറ്റുക" അമർത്തുക, അൽപം പിന്നോട്ട് മാറ്റുക, അല്ലെങ്കിൽ ഫോട്ടോ എടുക്കുക.'],q_look:['Looking for a QR in the picture…','ചിത്രത്തിൽ QR നോക്കുന്നു…'],q_none:['No QR found. Take a clear, close photo of the QR only.','QR കണ്ടില്ല. QR മാത്രം വ്യക്തമായി അടുത്ത് നിന്ന് ഫോട്ടോ എടുക്കുക.'],
+q_deny:['The camera is not allowed for this app. Take a photo of the QR instead, or allow the camera in the phone settings.','ഈ ആപ്പിന് ക്യാമറ അനുവദിച്ചിട്ടില്ല. പകരം QR-ന്റെ ഫോട്ടോ എടുക്കാം, അല്ലെങ്കിൽ ഫോൺ സെറ്റിങ്സിൽ ക്യാമറ അനുവദിക്കുക.'],q_cam:['The live camera does not open here. Take a photo of the QR instead.','ഇവിടെ ലൈവ് ക്യാമറ തുറക്കുന്നില്ല. പകരം QR-ന്റെ ഫോട്ടോ എടുക്കുക.'],
+k_url:['Link','ലിങ്ക്'],k_lo:['ListOut link','ListOut ലിങ്ക്'],k_upi:['Payment QR','പേയ്‌മെന്റ് QR'],k_wifi:['Wi-Fi','Wi-Fi'],k_tel:['Phone number','ഫോൺ നമ്പർ'],k_card:['Contact','കോൺടാക്റ്റ്'],k_text:['Text','ടെക്സ്റ്റ്'],k_old:['Scanned earlier','മുമ്പ് സ്കാൻ ചെയ്തവ'],
+site:['Website','വെബ്സൈറ്റ്'],addr:['Full address','മുഴുവൻ അഡ്രസ്സ്'],payto:['Pays to','പണം പോകുന്നത്'],upiid:['UPI ID','UPI ID'],amt:['Amount','തുക'],net:['Network','നെറ്റ്‌വർക്ക്'],wpass:['Password','പാസ്‌വേഡ്'],nm:['Name','പേര്'],ph:['Phone','ഫോൺ'],
+openl:['Open link','ലിങ്ക് തുറക്കുക'],pay:['Open payment app','പേയ്‌മെന്റ് ആപ്പ് തുറക്കുക'],call:['Call','വിളിക്കുക'],copy:['Copy','കോപ്പി'],copyp:['Copy password','പാസ്‌വേഡ് കോപ്പി'],copied:['Copied','കോപ്പി ചെയ്തു'],nocopy:['Could not copy. Hold the text to copy it.','കോപ്പി ആയില്ല. ടെക്സ്റ്റിൽ അമർത്തിപ്പിടിച്ച് കോപ്പി ചെയ്യുക.'],noold:['Nothing scanned yet.','ഒന്നും സ്കാൻ ചെയ്തിട്ടില്ല.'],clr:['Clear this list','ഈ ലിസ്റ്റ് മായ്ക്കുക'],
+safe:['Check the website name before you open it.','തുറക്കുന്നതിന് മുമ്പ് വെബ്സൈറ്റിന്റെ പേര് നോക്കുക.'],paysafe:['Check the name in the payment app before you pay.','പണം അയക്കുന്നതിന് മുമ്പ് പേയ്‌മെന്റ് ആപ്പിൽ പേര് നോക്കുക.'],
 left:['Move earlier','മുന്നോട്ട്'],right:['Move later','പിന്നോട്ട്'],pick:['Select page {0}','പേജ് {0} സെലക്ട്']};
 const ls={get(k){try{return localStorage.getItem('loscan.'+k)}catch{return null}},set(k,v){try{localStorage.setItem('loscan.'+k,v)}catch{}}};
-const IN=location.hash==='#in'&&window.parent!==window;
+const IN=/^#in(-qr)?$/.test(location.hash)&&window.parent!==window;
 let lo=null;try{lo=localStorage.getItem('lo_lang')}catch{}
 let lang=(ls.get('lang')||lo||(IN?'ml':'en'))==='ml'?1:0;   // own choice, else the one made in ListOut
 const t=(k,...a)=>L[k][lang].replace(/\{(\d)\}/g,(_,i)=>a[i]);
@@ -552,12 +580,63 @@ async function zip(list){
  return new Blob([...parts,C,e.buffer],{type:'application/zip'});
 }
 
+/* ---------- QR scan (owner, 28 Dec 2026) ---------- */
+let qst=null,qrun=0,qon=false;
+const qstop=()=>{qrun++;if(window.LOQR)LOQR.end(qst);qst=null;$('qrv').srcObject=null;qon=false};
+async function qstart(id){
+ qstop();const my=qrun,dead=()=>my!==qrun||!$('qr').open;$('qrno').hidden=$('qrslow').hidden=true;$('qrl').hidden=$('qrc').hidden=true;$('qrh').textContent=t('q_aim');
+ try{const st=await LOQR.camera($('qrv'),id);if(dead())return LOQR.end(st);qst=st}
+ catch(e){if(dead())return;$('qrno').hidden=false;$('qrh').textContent='';$('qrwhy').textContent=t(e&&e.name==='NotAllowedError'?'q_deny':'q_cam');return}
+ LOQR.lenses().then(l=>{if(!dead())$('qrc').hidden=l.length<2});
+ try{const c=qst.getVideoTracks()[0].getCapabilities?.()||{};$('qrl').hidden=!c.torch}catch{}
+ $('qrl').className='';const t0=Date.now();
+ while(!dead()){const x=await LOQR.frame($('qrv'));if(dead())return;if(x)return found(x);
+  if(Date.now()-t0>7000){$('qrh').textContent=t($('qrc').hidden?'q_slow':'q_slow2');$('qrslow').hidden=false}await new Promise(r=>setTimeout(r,120))}
+}
+async function openQr(){if(!window.LOQR)return toast(t('lib'));if($('qrr').open)$('qrr').close();if(!$('qr').open)$('qr').showModal();await qstart()}
+async function qpic(f){if(!f)return;qstop();$('qrh').textContent=t('q_look');let x='';try{x=await LOQR.photo(f)}catch{}if(!$('qr').open)return;if(x)return found(x);await qstart2()}
+async function qstart2(){toast(t('q_none'));await qstart()}
+$('qrb').onclick=openQr;$('qragain').onclick=openQr;$('qrx').onclick=()=>$('qr').close();$('qr').onclose=qstop;$('qrrx').onclick=()=>$('qrr').close();
+$('qrshot').onclick=$('qrshot2').onclick=()=>{$('fqr1').value='';$('fqr1').click()};$('qrp').onclick=()=>{$('fqr2').value='';$('fqr2').click()};
+$('fqr1').onchange=$('fqr2').onchange=e=>qpic(e.target.files[0]);
+$('qrc').onclick=async()=>{const id=await LOQR.next(qst);if(id)qstart(id)};
+$('qrl').onclick=async()=>{try{await qst.getVideoTracks()[0].applyConstraints({advanced:[{torch:!qon}]});qon=!qon;$('qrl').className=qon?'go':'';$('qrl').setAttribute('aria-pressed',qon)}catch{}};
+document.addEventListener('visibilitychange',()=>{if(!$('qr').open)return;if(document.hidden)qstop();else if(!qst)qstart()});
+const olds=()=>{try{return JSON.parse(ls.get('qr')||'[]')}catch{return[]}};
+$('qrlist').onclick=()=>{$('qr').close();const L=olds();$('qrk').textContent=t('k_old');$('qrd').replaceChildren();$('qra').replaceChildren();$('qrm').textContent=L.length?'':t('noold');
+ $('qrold').replaceChildren(...L.map(x=>{const li=document.createElement('li'),b=document.createElement('button');b.textContent=x.length>120?x.slice(0,120)+'…':x;b.onclick=()=>result1(x);li.append(b);return li}));
+ if(L.length){const b=document.createElement('button');b.textContent=t('clr');b.onclick=()=>{ls.set('qr','[]');$('qrlist').onclick()};$('qra').append(b)}
+ if(!$('qrr').open)$('qrr').showModal()};
+function found(x){try{navigator.vibrate?.(80)}catch{}$('qr').close();if(!/^WIFI:/i.test(x))ls.set('qr',JSON.stringify([x,...olds().filter(o=>o!==x)].slice(0,20)));result1(x)}
+/* What the code holds is shown first; nothing opens by itself. Only web, UPI and phone links can be opened. */
+function kind(x){
+ let m;
+ if(/^https?:\/\//i.test(x)){try{const u=new URL(x),lo=u.origin===location.origin&&u.pathname.startsWith(new URL('../',location.href.split('#')[0]).pathname);return{k:lo?'lo':'url',d:[['site',u.hostname],['addr',x]],a:[['openl',u.href]],copy:x,n:lo?'':'safe'}}catch{}}
+ if(/^upi:\/\/pay\?/i.test(x)){const q=new URLSearchParams(x.slice(x.indexOf('?')+1)),am=q.get('am');return{k:'upi',d:[['payto',q.get('pn')],['upiid',q.get('pa')],['amt',am&&+am?'₹'+am:'']],a:[['pay',x]],copy:q.get('pa')||x,n:'paysafe'}}
+ if(/^WIFI:/i.test(x)){const f=k=>{m=x.match(new RegExp('[:;]'+k+':((?:\\\\.|[^;\\\\])*)'));return m?m[1].replace(/\\(.)/g,'$1'):''};return{k:'wifi',d:[['net',f('S')],['wpass',f('P')]],copy:f('P'),cl:'copyp'}}
+ if(m=x.match(/^tel:([+\d\s()-]{3,20})$/i))return{k:'tel',d:[['ph',m[1]]],a:[['call','tel:'+m[1].replace(/[^+\d]/g,'')]],copy:m[1]};
+ if(/^BEGIN:VCARD/i.test(x)){const f=k=>{m=x.match(new RegExp('^'+k+'(?:;[^:\\r\\n]*)?:(.*)$','im'));return m?m[1].trim():''},p=f('TEL');return{k:'card',d:[['nm',f('FN')||f('N').split(';').filter(Boolean).reverse().join(' ')],['ph',p]],a:/^[+\d\s()-]{3,20}$/.test(p)?[['call','tel:'+p.replace(/[^+\d]/g,'')]]:[],copy:p||x}}
+ return{k:'text',d:[['k_text',x]],copy:x};
+}
+function result1(x){
+ const r=kind(x);$('qrk').textContent=t('k_'+r.k);$('qrold').replaceChildren();$('qrm').textContent=r.n?t(r.n):'';
+ $('qrd').replaceChildren(...r.d.filter(d=>d[1]).flatMap(([k,v])=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=t(k);b.textContent=v;return[a,b]}));
+ const A=(r.a||[]).map(([k,h],i)=>{const a=document.createElement('a');a.textContent=t(k);a.href=h;a.className=i?'':'go';
+  if(r.k==='lo'&&IN)a.onclick=e=>{e.preventDefault();const p=parent;p.location.href=h;setTimeout(()=>p.location.reload(),50)};   // a ListOut QR opens in the ListOut that is already open
+  else if(/^http/i.test(h)){a.target='_blank';a.rel='noopener noreferrer'}return a});
+ if(r.copy){const b=document.createElement('button');b.textContent=t(r.cl||'copy');b.className=A.length?'':'go';b.onclick=async()=>{try{await navigator.clipboard.writeText(r.copy);$('qrm').textContent=t('copied')}catch{$('qrm').textContent=t('nocopy')}};A.push(b)}
+ if(r.k!=='wifi'&&navigator.share){const b=document.createElement('button');b.textContent=t('share');b.onclick=()=>navigator.share({text:x}).catch(()=>{});A.push(b)}
+ $('qra').replaceChildren(...A);if(!$('qrr').open)$('qrr').showModal();
+}
+
 /* ---------- start ---------- */
 function words(){document.documentElement.lang=lang?'ml':'en';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$('lang').textContent=lang?'English':'മലയാളം';draw()}
 $('lang').onclick=()=>{lang=1-lang;ls.set('lang',lang?'ml':'en');words()};
 if(IN){$('out-x').hidden=false;$('out-x').onclick=()=>parent.postMessage('lo-scan-close',location.origin)}
 else if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 words();restore();
+if(/^#(in-)?qr$/.test(location.hash))setTimeout(openQr);
+addEventListener('hashchange',()=>{if(location.hash==='#qr')openQr()});
 }
 </script>
 <script src="../lib/install.js" data-app="ListOut Scan" data-at="after:header"></script>

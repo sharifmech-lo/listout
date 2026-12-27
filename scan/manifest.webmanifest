@@ -2,7 +2,7 @@
  "id": "/listout/scan/",
  "name": "ListOut Scan",
  "short_name": "LO Scan",
- "description": "Photos and PDFs into one PDF",
+ "description": "Photos and PDFs into one PDF, and a QR scanner",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
@@ -33,6 +33,18 @@
   {
    "platform": "webapp",
    "url": "https://sharifmech-lo.github.io/listout/scan/manifest.webmanifest"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "QR scan",
+   "url": "./#qr",
+   "icons": [
+    {
+     "src": "icons/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
   }
  ]
 }
