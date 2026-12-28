@@ -16465,7 +16465,7 @@ function lxSentDone() { const t = lxClearAfterSend(); try { showSent(); } catch 
     if (sent.length) lxConnect(sent);
     lxSentDone();
     toast((sent.length ? '✅ Sent to LO Connect: ' + names + ' · ' : '') + 'Opening WhatsApp…');
-    const url = q[0].url; setTimeout(() => { location.href = url; }, 350);
+    const url = q[0].url; setTimeout(() => { if (window.top !== window) window.open(url, '_blank'); else location.href = url; }, 350);   // inside ListOut Test WhatsApp opens beside it
     return;
    }
    if (!q.length && sent.length) { lxConnect(sent); lxSentDone(); toast('✅ List sent to ' + names); return; }
@@ -21504,15 +21504,6 @@ window.LOADS_CFG = {
     at.before(h);
   }
   setTimeout(toolsEntry, 2700); setTimeout(toolsEntry, 5700);
-  // a tester's phone only: the way back to the testing page (owner, 28 Dec 2026)
-  function testEntry() {
-    if (document.getElementById('lx-totest') || !(localStorage.getItem('lo_tst_me') || localStorage.getItem('lo_tst_on'))) return;
-    const at = document.getElementById('lx-mybr-tools') || document.getElementById('lx-plan-tools') || document.getElementById('lx-ph-tools') || document.getElementById('lx-sug-tools'); if (!at) return;
-    const h = document.createElement('div'); h.id = 'lx-totest'; h.className = 'lx-notr notranslate';
-    h.innerHTML = `<div class="tp-hdr">🧪 ListOut Test</div><div class="tp-line"><button type="button" class="btn btn-outline btn-block" onclick="location.href='test/'">🧪 ${T('Go to the testing page', 'ടെസ്റ്റിംഗ് പേജിലേക്ക് പോകുക')}</button></div>`;
-    at.before(h);
-  }
-  setTimeout(testEntry, 2900); setTimeout(testEntry, 6000);
 
   function inject() {
     if (document.getElementById('lx-mypref')) return;
@@ -21777,7 +21768,7 @@ window.LOADS_CFG = {
 <script src="lib/trade-items.js"></script>
 <script src="lib/units.js"></script>
 <script src="lib/site-place.js"></script>
-<script src="lib/contact-pick.js" defer></script><script src="lib/test-bar.js" defer></script>
+<script src="lib/contact-pick.js" defer></script>
 <script src="lib/trade-calc.js"></script>
 <script src="lib/plan-core.js"></script>
 <script src="lib/plan-read.js"></script>

@@ -16,10 +16,11 @@ label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}input:not([
 .li{border-top:1px solid var(--ln);padding:10px 0;font-size:15px}.rs{border-top:1px solid var(--ln);padding:10px 0}.rs b{display:block;margin-bottom:6px}.ch.s button{padding:7px 11px;font-size:14px}
 #dr{position:fixed;inset:0;background:#0f172a;z-index:20;display:flex;flex-direction:column}#dr canvas{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:none}#dr .bar{display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#1e293b;flex-wrap:wrap}#dr .bar button{flex:1 1 60px;min-height:46px;border:0;border-radius:10px;background:#334155;color:#fff;font:inherit;font-size:14px}#dr .bar .on{background:var(--v)}#dr .bar .ok{background:#15803d;font-weight:700}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));background:#0f172a;color:#fff;border-radius:12px;padding:12px 16px;text-align:center;z-index:30;display:none}ol{padding-left:22px;margin:8px 0}li{margin:5px 0}.w{background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:10px 12px;font-size:14px}video{width:100%;max-height:300px;border-radius:10px;background:#000;margin-top:8px}
+#fr{position:fixed;inset:0;z-index:10;background:var(--v);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 3px 3px}#fr iframe{flex:1;width:100%;min-height:0;border:0;background:#fff}#fr .fb{display:flex;gap:6px;align-items:center;padding:5px 5px 6px;color:#fff}#fr .fb b{flex:1;min-width:0;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fr .fb button{border:0;border-radius:10px;min-height:44px;padding:6px 11px;font:700 14px/1.2 system-ui,sans-serif;background:rgba(255,255,255,.2);color:#fff;cursor:pointer}#fr .fb .pr{background:#ea580c}
 </style>
 </head>
 <body>
-<header><b>🧪 ListOut Test</b><button id="main"></button><button id="lang"></button></header><main id="m"></main><div id="toast" role="status"></div>
+<header><b>🧪 ListOut Test</b><button id="lang"></button></header><main id="m"></main><div id="fr" hidden></div><div id="toast" role="status"></div>
 <script src="../lib/test-bar.js"></script><script src="../lib/test-parts.js"></script>
 <script type="module">
 const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' }, B = 'https://www.gstatic.com/firebasejs/12.19.0/', VOICE = 'https://listout-voice.sharifmech.workers.dev';
@@ -66,7 +67,16 @@ const brs = w => { let L = (w.br || []).slice(); while (JSON.stringify(L).length
 const brk = w => (w.br || []).reduce((n, x) => n + ((x[1] || Date.now()) - x[0]), 0) / 6e4, eff = (w, e) => Math.max(0, ((e || w.e || Date.now()) - w.s) / 6e4 - brk(w)), onBrk = () => W && (W.br || []).some(x => !x[1]);
 const wDoc = (w, st) => ({ name: ME.name, phone: ME.phone, app: w.app, parts: w.parts, proj: w.proj || '', d: day(w.s), s: w.s, e: w.e || 0, br: brs(w), brk: Math.round(brk(w)), eff: Math.round(eff(w)), res: w.res || {}, note: w.note || '', st });
 const saveW = () => { ls('lo_tst_on', W); send('tstw', wDoc(W, 'on'), null, W.id); };
-const offT = () => window.loTst && window.loTst.isOff(); let tick = 0, NEW = { app: 'listout', parts: [], proj: '' };
+// ---------- the app being tested opens here, inside the testing app, with a violet frame (owner, 28 Dec 2026). The usual apps on the phone show nothing of the testing
+let FA = '', FBACK = false; const frOn = () => !$('fr').hidden, frHide = () => { $('fr').hidden = true; };
+function frShow(a) {
+ const f = $('fr'); if (FA !== a) { FA = a; f.innerHTML = `<div class="fb"><b id="ft"></b><button class="pr" data-f="p"></button><button data-f="h"></button></div><iframe title="${esc(APPS[a][0])}" allow="microphone; camera; geolocation; clipboard-read; clipboard-write; web-share; fullscreen; notifications" src="${APPS[a][1]}"></iframe>`;
+  f.querySelector('iframe').onload = e => { try { const w = e.target.contentWindow; window.loTstWatch(w); w.document.addEventListener('click', ev => { const l = ev.target.closest && ev.target.closest('a[href]'); if (l && /^http/.test(l.protocol) && l.host !== location.host && !l.target) l.target = '_blank'; }, true); } catch (er) { } };   // WhatsApp and other sites cannot open inside a frame
+  f.querySelector('[data-f=p]').onclick = () => { FBACK = true; frHide(); prob(); }; f.querySelector('[data-f=h]').onclick = () => { frHide(); home(); }; }
+ f.querySelector('[data-f=p]').textContent = '⚠️ ' + T('Problem', 'പ്രശ്നം'); f.querySelector('[data-f=h]').textContent = '🧪 ' + T('My work', 'എന്റെ ജോലി'); f.hidden = false; frTime();
+}
+const frTime = () => { if (!frOn() || !$('ft')) return; const w = ls('lo_tst_on'), t = w ? eff(w) : 0; $('ft').textContent = (w ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + ' · ' : '') + APPS[FA][0]; }; setInterval(frTime, 3000);
+let tick = 0, NEW = { app: 'listout', parts: [], proj: '' };
 function me() {
  const u = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, x = ME || { name: u('lo_user_name'), phone: ten(u('lo_user_phone')), dob: /^\d{4}-\d\d-\d\d$/.test(u('lo_user_dob')) ? u('lo_user_dob') : '', place: u('lo_user_place'), kn: '', trade: '' };
  const fresh = !ME && !x.name;
@@ -85,10 +95,11 @@ function chips(el, sel, one, cb) { el.onclick = e => { const b = e.target.closes
 const pchips = (a, sel) => APPS[a][2].map(p => `<button type="button" data-v="${p[0]}" class="${sel.includes(p[0]) ? 'on' : ''}">${T(p[1], p[2])}</button>`).join('');
 const achips = a => Object.keys(APPS).filter(k => !APPS[k][3]).map(k => `<button type="button" data-v="${k}" class="${a === k ? 'on' : ''}">${APPS[k][0]}</button>`).join('');
 function home() {
+ if (FBACK && FA) { FBACK = false; W = ls('lo_tst_on'); return frShow(FA); } FBACK = false;
  scrollTo(0, 0); clearInterval(tick); FIN = false; if (location.hash) history.replaceState(null, '', location.pathname); if (!ME) return me(); W = ls('lo_tst_on');
  const H = hist(), td = H.filter(x => x.d === day(Date.now())).reduce((n, x) => n + x.eff, 0), tot = H.reduce((n, x) => n + x.eff, 0);
  m.innerHTML = `<div class="c w" id="uns" hidden></div>` + (W ? `<div class="c"><p class="mu" style="text-align:center;margin:0">${APPS[W.app][0]} · ${T('started', 'തുടങ്ങിയത്')} ${hm(W.s)}</p><div class="tm" id="tm"></div><p id="ts" style="text-align:center"></p>
-  <div class="g" style="margin-top:12px">${APPS[W.app][1] ? `<a class="b p" id="opn" href="${APPS[W.app][1]}" target="_blank">${T('Open the app', 'ആപ്പ് തുറക്കുക')}</a>` : '<span></span>'}<button class="b" id="br"></button></div>
+  <div class="g" style="margin-top:12px">${APPS[W.app][1] ? `<button class="b p" id="opn">${T('Open the app', 'ആപ്പ് തുറക്കുക')}</button>` : '<span></span>'}<button class="b" id="br"></button></div>
   <button class="b o" id="pr">⚠️ ${T('Report a problem', 'പ്രശ്നം അറിയിക്കുക')}</button><button class="b r" id="fi">${T('Finish work', 'ജോലി അവസാനിപ്പിക്കുക')}</button></div>
   <div class="c"><h2>${T('What you are testing', 'നിങ്ങൾ ടെസ്റ്റ് ചെയ്യുന്നത്')}</h2><div class="ch" id="pt">${pchips(W.app, W.parts)}</div></div>`
  : `<div class="c"><h2>${T('Hello', 'നമസ്കാരം')} ${esc(ME.name.split(' ')[0])}</h2><p class="mu">${T('Choose what you will test, then press Start.', 'എന്താണ് ടെസ്റ്റ് ചെയ്യുന്നത് എന്ന് തിരഞ്ഞെടുത്ത് "തുടങ്ങുക" അമർത്തുക.')}</p>
@@ -98,17 +109,18 @@ function home() {
  + `<div class="c"><h2>${T('My hours', 'എന്റെ മണിക്കൂറുകൾ')}</h2><p>${T('Today', 'ഇന്ന്')}: <b>${mins(td)}</b> · ${T('Total', 'ആകെ')}: <b>${mins(tot)}</b></p>${H.slice(0, 8).map(x => `<div class="li"><b>${dm(x.s)}</b> · ${hm(x.s)} – ${hm(x.e)} · ${APPS[x.app] ? APPS[x.app][0] : ''}<br><span class="mu">${T('Break', 'ബ്രേക്ക്')} ${mins(x.brk)} · ${T('Worked', 'ജോലി ചെയ്തത്')} <b>${mins(x.eff)}</b></span></div>`).join('')}<button class="b" id="ed">${T('My details', 'എന്റെ വിവരങ്ങൾ')}</button></div>`;
  unsent(); $('ed').onclick = me; $('pr').onclick = () => prob();
  if (W) {
-  const show = () => { fresh(); const w = eff(W), b = onBrk(), ab = autoB(); $('tm').textContent = Math.floor(w / 60) + ':' + String(Math.floor(w % 60)).padStart(2, '0'); $('ts').innerHTML = (b ? `<b style="color:#ea580c">${offT() ? T('Testing is off', 'ടെസ്റ്റിംഗ് നിർത്തിയിരിക്കുന്നു') : ab ? T('Paused: nothing was done for 30 seconds', 'നിർത്തി: 30 സെക്കൻഡായി ഒന്നും ചെയ്തില്ല') : T('On a break', 'ബ്രേക്കിലാണ്')}</b> · ` : '') + T('Break', 'ബ്രേക്ക്') + ' ' + mins(brk(W)); $('br').textContent = b ? T('▶ Back to work', '▶ ജോലി തുടരുക') : T('⏸ Break', '⏸ ബ്രേക്ക്'); };
+  const show = () => { fresh(); const w = eff(W), b = onBrk(), ab = autoB(); $('tm').textContent = Math.floor(w / 60) + ':' + String(Math.floor(w % 60)).padStart(2, '0'); $('ts').innerHTML = (b ? `<b style="color:#ea580c">${ab ? T('Paused: nothing was done for 30 seconds', 'നിർത്തി: 30 സെക്കൻഡായി ഒന്നും ചെയ്തില്ല') : T('On a break', 'ബ്രേക്കിലാണ്')}</b> · ` : '') + T('Break', 'ബ്രേക്ക്') + ' ' + mins(brk(W)); $('br').textContent = b ? T('▶ Back to work', '▶ ജോലി തുടരുക') : T('⏸ Break', '⏸ ബ്രേക്ക്'); };
   show(); tick = setInterval(show, 1000); chips($('pt'), W.parts, false, saveW);
-  if ($('opn')) $('opn').onclick = () => { if (onBrk() || offT()) { window.loTst.on(); fresh(); saveW(); show(); } };
-  $('br').onclick = () => { fresh(); try { localStorage.removeItem('lo_tst_off'); } catch (e) { } if (onBrk()) W.br.find(x => !x[1])[1] = Date.now(); else (W.br = W.br || []).push([Date.now(), 0]); saveW(); show(); }; $('fi').onclick = finish;
+  if ($('opn')) $('opn').onclick = () => { fresh(); const x = (W.br || []).find(q => !q[1]); if (x) { x[1] = Date.now(); saveW(); } clearInterval(tick); frShow(W.app); };
+  $('br').onclick = () => { fresh(); if (onBrk()) W.br.find(x => !x[1])[1] = Date.now(); else (W.br = W.br || []).push([Date.now(), 0]); saveW(); show(); }; $('fi').onclick = finish;
   if (Date.now() - W.s > 5 * 36e5) toast(T('Work has been running for over 5 hours. Did you forget to finish?', '5 മണിക്കൂറിൽ കൂടുതലായി. അവസാനിപ്പിക്കാൻ മറന്നോ?'));
  } else {
   const A = [NEW.app]; $('pj').oninput = e => { NEW.proj = e.target.value; }; chips($('pt'), NEW.parts, false); chips($('ap'), A, true, v => { NEW.app = v; NEW.parts = []; home(); });
-  $('sta').onclick = () => { if (!NEW.parts.length) return toast(T('Choose at least one part', 'ഒരു ഭാഗമെങ്കിലും തിരഞ്ഞെടുക്കുക')); W = { id: id(), app: NEW.app, parts: NEW.parts.slice(), proj: $('pj').value.trim().slice(0, 80), s: Date.now(), br: [] }; try { localStorage.removeItem('lo_tst_off'); } catch (e) { } NEW.parts = []; NEW.proj = ''; saveW(); home(); };
+  $('sta').onclick = () => { if (!NEW.parts.length) return toast(T('Choose at least one part', 'ഒരു ഭാഗമെങ്കിലും തിരഞ്ഞെടുക്കുക')); W = { id: id(), app: NEW.app, parts: NEW.parts.slice(), proj: $('pj').value.trim().slice(0, 80), s: Date.now(), br: [] }; NEW.parts = []; NEW.proj = ''; saveW(); FA = ''; $('fr').innerHTML = ''; if (APPS[W.app][1]) frShow(W.app); else home(); };
  }
 }
 function finish() {
+ frHide(); FBACK = false;
  FIN = true; fresh(); clearInterval(tick); const e0 = autoB() ? autoB()[0] : Date.now(),   // forgotten: the end is the time it stopped by itself
   res = Object.assign({}, W.res); W.parts.forEach(p => { res[p] = res[p] || ''; });
  m.innerHTML = `<div class="c"><h2>${T('Finish work', 'ജോലി അവസാനിപ്പിക്കുക')}</h2><label for="et">${T('Finished at', 'അവസാനിപ്പിച്ച സമയം')}</label><input id="et" type="datetime-local" value="${day(e0)}T${new Date(e0).toTimeString().slice(0, 5)}"><p id="su"></p>
@@ -162,7 +174,7 @@ async function recScreen(tell) { const s = await navigator.mediaDevices.getDispl
 const PC = 880000;
 // ---------- a problem
 function prob() {
- clearInterval(tick); if (!ME) return me(); const fr = ls('lo_tst_from'); W = ls('lo_tst_on'); const a = fr && Date.now() - fr.at < 36e5 && APPS[fr.app] ? fr.app : W ? W.app : NEW.app; ls('lo_tst_from', null);
+ clearInterval(tick); if (!ME) return me(); W = ls('lo_tst_on'); const a = W ? W.app : NEW.app;
  P = { app: a, part: W && W.app === a && W.parts.length === 1 ? W.parts[0] : '', kind: '', ph: [], v: null }; AUD = []; const desk = navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent), ios = /iPhone|iPad/.test(navigator.userAgent);
  m.innerHTML = `<div class="c"><h2>⚠️ ${T('Report a problem', 'പ്രശ്നം അറിയിക്കുക')}</h2><label>${T('App', 'ആപ്പ്')}</label><div class="ch" id="ap">${achips(a)}</div><label>${T('Which part?', 'ഏത് ഭാഗം?')}</label><div class="ch" id="pt"></div>
  <label>${T('What kind?', 'എങ്ങനെയുള്ള പ്രശ്നം?')}</label><div class="ch" id="kd">${Object.keys(KIND).filter(k => !KIND[k][3]).map(k => `<button type="button" data-v="${k}">${T(...KIND[k])}</button>`).join('')}</div>
@@ -185,9 +197,7 @@ function prob() {
   P = null; toast(T('Thank you. Saved.', 'നന്ദി. സേവ് ചെയ്തു.')); home(); };
  scrollTo(0, 0);
 }
-const L = () => { $('lang').textContent = ml() ? 'English' : 'മലയാളം'; $('main').textContent = T('⇄ Main app', '⇄ ആപ്പ്'); document.documentElement.lang = ml() ? 'ml' : 'en'; }; L();
-// ⇄ the usual app, without testing: in this same window, so that an installed window that stayed on this page is the app again
-$('main').onclick = () => { if (P && !confirmLang()) return; clearInterval(tick); m.innerHTML = `<div class="c"><h2>⇄ ${T('Use the app without testing', 'ടെസ്റ്റിംഗ് ഇല്ലാതെ ആപ്പ് ഉപയോഗിക്കുക')}</h2><p class="mu">${ls('lo_tst_on') ? T('The working time stands still until you come back here and press "Back to work".', 'തിരികെ ഇവിടെ വന്ന് "ജോലി തുടരുക" അമർത്തുന്നത് വരെ ജോലി സമയം നിൽക്കും.') : T('Which app?', 'ഏത് ആപ്പ്?')}</p>${[['ListOut', '../'], ['LO Connect', '../connect/'], ['ListOut Vendors', '../vendors/'], ['ListOut Scan', '../scan/']].map((a, i) => `<a class="b ${i ? '' : 'p'}" data-go href="${a[1]}">${a[0]}</a>`).join('')}<button class="b" id="bk">${T('Back', 'തിരികെ')}</button></div>`; m.querySelectorAll('[data-go]').forEach(a => a.onclick = () => window.loTst.off()); $('bk').onclick = home; };
+const L = () => { $('lang').textContent = ml() ? 'English' : 'മലയാളം'; document.documentElement.lang = ml() ? 'ml' : 'en'; }; L();
 $('lang').onclick = () => { if (P && !confirmLang()) return; localStorage.setItem('lo_lang', ml() ? 'en' : 'ml'); L(); home(); }; const confirmLang = () => { toast(T('Send or go back first', 'ആദ്യം അയക്കുകയോ തിരികെ പോകുകയോ ചെയ്യുക')); return false; };
 const go = () => { W = ls('lo_tst_on'); if (location.hash === '#f' && ME && W && !P) { history.replaceState(null, '', location.pathname); finish(); return true; } if (location.hash === '#p' && !P && ME) { FIN = false; prob(); return true; } return false; }; addEventListener('hashchange', go); addEventListener('online', sync); setInterval(() => { if (!document.hidden) sync(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { go(); sync(); } });
 go() || home(); sync();
