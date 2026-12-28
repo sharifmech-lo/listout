@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang') && !localStorage.getItem('lx_lang_new')) { if (['lo_user_name', 'lo_saved_lists', 'lo_acc', 'so_shop'].some(function (k) { return localStorage.getItem(k); })) localStorage.setItem('lo_lang', 'ml'); localStorage.setItem('lx_lang_new', '1'); } } catch (e) {}</script>
 
-<meta name="lo-build" content="20261229-0045">
+<meta name="lo-build" content="20261229-0430">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -3065,7 +3065,7 @@ A.accToggleUser = async uid => { const { F, db } = await authMods(); const r = F
 A.accOut = () => confirmBox('Sign out of this device?', 'The shop data is removed from this device. It stays safe in your shop account.', 'Sign out', async () => {
   try { if (ACC && ACC.login && ld('lo_login', null) == null) gateKeep(ACC.login); } catch (e) { }
   try { const { Au, auth } = await authMods(); if (_accUnsub) _accUnsub(); await Au.signOut(auth); } catch (e) { }
-  Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+  Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map', 'lo_erp_last', 'lo_erp_wait'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } }); try { await ERPC.wipe(); } catch (e) { }
   location.reload();
 });
 // Partner and Admin (owner, 17 Dec 2026): every right ticked. An admin has all of LO Connect – sales, quotations, rates, orders,
@@ -4230,8 +4230,10 @@ async function erpState() {
   if (!ACC || !ACC.code) { ERP.link = null; return ERP; }
   try { const { F, db } = await authMods();
     const [l, st] = await Promise.all([F.getDoc(F.doc(db, 'shops', ACC.code, 'erpcfg', 'link')), F.getDoc(F.doc(db, 'shops', ACC.code, 'erpst', 'state'))]);
-    ERP.link = l.exists() ? l.data() : null; ERP.at = st.exists() ? st.data().at || 0 : 0; ERP.online = ERP.at > Date.now() - 3 * 60000; window.LC_ERP_LINKED = !!ERP.link;
-  } catch (e) { }
+    ERP.link = l.exists() ? l.data() : null; ERP.at = st.exists() ? st.data().at || 0 : 0; ERP.online = ERP.at > Date.now() - 3 * 60000; window.LC_ERP_LINKED = !!ERP.link; ERP.seen = Date.now(); try { localStorage.setItem('lo_erp_last', JSON.stringify({ c: ACC.code, l: ERP.link, at: ERP.at })); } catch (e) { }
+    if (ERP.link && !erpState.p) { erpState.p = 1; setTimeout(() => ERPC.pull(), 1500); }
+  } catch (e) {   // no internet: what this phone knew last
+    try { const x = JSON.parse(localStorage.getItem('lo_erp_last') || 'null'); if (x && x.c === ACC.code && x.l) { ERP.link = ERP.link || x.l; ERP.at = Math.max(ERP.at || 0, x.at || 0); window.LC_ERP_LINKED = true; } } catch (e2) { } ERP.online = false; ERP.seen = Date.now(); }
   return ERP;
 }
 /* 16 Dec 2026 (owner): with LO Connect ERP linked, the ERP is the shop's database here too. Its items, rates and stock arrive as
@@ -4287,7 +4289,7 @@ async function erpUnzip(b64) {
 // the ERP's screens, from the cloud (kept on this phone until the ERP changes them)
 async function erpFiles() {
   const { F, db } = await authMods();
-  const meta = await F.getDoc(F.doc(db, 'shops', ACC.code, 'erpui', 'meta'));
+  let meta; try { meta = await F.getDoc(F.doc(db, 'shops', ACC.code, 'erpui', 'meta')); } catch (e) { const c = JSON.parse(localStorage.getItem('lo_erpui') || 'null'); if (c) return c; throw e; }
   if (!meta.exists()) throw new Error('The ERP has not connected yet');
   const m = meta.data();
   try { const c = JSON.parse(localStorage.getItem('lo_erpui') || 'null'); if (c && c.v === m.v) return c; } catch (e) { }
@@ -4297,13 +4299,81 @@ async function erpFiles() {
   return out;
 }
 // one ERP call through the cloud: { status, json }
+/* The ERP's data stays on this phone (owner, 21 and 29 Dec 2026): with the shop PC off, people, rates, stock and the documents of 90 days
+   are still here, as they were when the PC was last on – never an empty screen – and every such answer carries the time (stale).
+   From the ERP: shops/{code}/sinca (price list, copy) and sincacost/cb (purchases). Other screens: the last answer this phone got. */
+const ERPC = (() => {
+  const own = () => (ACC ? ACC.code + '|' + (ACC.uid || ACC.login || ACC.name || '') : ''); let D = null, busy = null, last = 0, SEEN = null;
+  const load = async () => { if (D && D.own === own()) return D; const x = await IDB.get('erpcopy').catch(() => null); D = x && x.own === own() ? x : { own: own() }; return D; };
+  async function pull() {   // what changed in the cloud since this phone last looked
+    if (!ACC || !ACC.code || !window.LC_ERP_LINKED) return; if (busy) return busy;
+    return busy = (async () => { try {
+      const { F, db } = await authMods(), at = (...a) => F.doc(db, 'shops', ACC.code, ...a), d = await load(), mt = await F.getDoc(at('sinca', 'copy')); if (!mt.exists()) return; const M = mt.data(); let ch = false;
+      for (const [k, coll, ok] of [['cp', 'sinca', true], ['cd', 'sinca', true], ['cb', 'sincacost', accCan('costs')]]) {
+        if (!ok) { if (d[k]) { delete d[k]; ch = true; } continue; } if (!M[k] || (d[k] && d[k].ver === M[k].v)) continue;
+        let z = '', good = true; for (let i = 0; i < M[k].parts; i++) { const x = await F.getDoc(at(coll, k + '_' + i)); if (!x.exists() || x.data().v !== M[k].v) { good = false; break; } z += x.data().z; }
+        if (good) { d[k] = Object.assign(JSON.parse(await erpUnzip(z)), { ver: M[k].v }); ch = true; } }
+      if (M.at) d.at = Math.max(M.at, ERP.at || 0); if (ch || M.at) await IDB.set('erpcopy', d); last = Date.now();
+    } catch (e) { console.log('erp copy', e && (e.code || e.message)); } finally { busy = null; } })();
+  }
+  const has = (x, q) => String(x || '').toLowerCase().includes(q), n = v => Number(v) || 0;
+  const it = r => ({ id: r.i || (/^LO-(\d+)$/.exec(r.id) || [])[1] * 1 || null, code: r.code || r.id, label: r.name, name: r.name, brand: r.brand, unit: r.unit, gst_rate: r.tax, sale_rate: r.sell, mrp: r.mrp || null, stock: r.stk, rack: r.rk || '', ...(accCan('costs') && (r.pur || r.avg) ? { last_purchase_rate: r.pur || r.avg, avg_cost: r.avg || r.pur } : {}) });
+  function items(q, lim, cat, br) {
+    const T_ = stoks(q || ''), bn = br && D.cp ? String((D.cp.brands.find(b => String(b.id) === String(br)) || {}).name || '').toLowerCase() : '', cs = cat && D.cp ? new Set([String(cat)]) : null;
+    if (cs) for (let k = 0; k < 6; k++) D.cp.cats.forEach(c => { if (cs.has(String(c.parent_id))) cs.add(String(c.id)); });
+    const out = []; for (const r of SC) { if (bn && String(r.brand || '').toLowerCase() !== bn) continue; if (cs && !cs.has(String(r.ct))) continue;
+      let sc = 0; if (T_.length) { const w = r.t || (r.t = new Set(stoks(r.name + ' ' + (r.brand || '')))); let miss = 0;
+        for (const t of T_) { if (w.has(t)) sc += 3; else { let h = 0; if (t.length >= 2 && !/^\d+$/.test(t)) for (const y of w) if (y.startsWith(t)) { h = 2; break; } else if (t.length > 3 && y.includes(t)) h = 1; if (h) sc += h; else miss++; } }
+        if (String(r.code || '').toLowerCase() === String(q).trim().toLowerCase()) { sc = 99; miss = 0; } if (miss) continue; }
+      out.push([sc + (n(r.stk) > 0 ? .5 : 0) - r.name.length / 1000, r]); }
+    return out.sort((a, b) => b[0] - a[0]).slice(0, lim).map(x => it(x[1]));
+  }
+  const bal = p => ({ party_id: p.id, name: p.name, kind: p.kind, balance: n(p.bal), receivable: n(p.bal) > .005 ? n(p.bal) : 0, payable: n(p.bal) < -.005 ? -n(p.bal) : 0 });
+  const docs = () => [...((D.cd && D.cd.v) || []), ...((D.cb && D.cb.v) || [])].sort((a, b) => b.id - a.id), head = v => { const h = Object.assign({}, v); delete h.lines; return h; };
+  // the answer from this phone, or undefined when the phone does not have it
+  async function answer(p) {
+    await load(); const u = new URL('http://x' + p), g = k => u.searchParams.get(k) || '', P = u.pathname, q = g('q').trim().toLowerCase(); let m;
+    if (P === '/api/items/search' || P === '/api/items/browse' || P === '/api/items') { if (!SC.length) return; if (P === '/api/items/browse' && !q && !g('cat') && !g('brand_id')) return []; return items(g('q'), n(g('limit')) || 20, g('cat'), g('brand_id')); }
+    if (D.cp) {
+      if (P === '/api/categories') return D.cp.cats; if (P === '/api/items/browse-brands') { const c = {}; SC.forEach(r => { const b = String(r.brand || '').toLowerCase(); if (b) c[b] = (c[b] || 0) + 1; }); return D.cp.brands.map(b => ({ id: b.id, name: b.name, n: c[b.name.toLowerCase()] || 0 })).filter(b => b.n).sort((a, b) => b.n - a.n).slice(0, 40); }
+      if (P === '/api/parties') { const side = g('side'), kind = g('kind'); return D.cp.p.filter(x => (!kind || x.kind === kind) && (!side || (side === 'suppliers') === (x.kind === 'supplier')) && (!q || has(x.name, q) || has(x.phone, q) || has(JSON.stringify(x.contacts || ''), q)) && (!g('due') || Math.abs(n(x.bal)) >= .01)).sort((a, b) => g('due') ? Math.abs(n(b.bal)) - Math.abs(n(a.bal)) : 0).slice(0, 200).map(x => Object.assign({ balance: n(x.bal) }, x)); }
+      if ((m = /^\/api\/parties\/(\d+)\/(balance|usual-ref)$/.exec(P))) { const x = D.cp.p.find(y => y.id === +m[1]); return x ? m[2] === 'balance' ? bal(x) : x.ref || null : undefined; } }
+    if (D.cd) {
+      if (P === '/api/vouchers') { const t = g('type').split(',').filter(Boolean); return docs().filter(v => (!t.length || t.includes(v.type)) && (!g('party_id') || v.party_id === +g('party_id')) && (!q || has(v.no, q) || has(v.party, q))).slice(0, 200).map(head); }
+      if ((m = /^\/api\/vouchers\/(\d+)$/.exec(P))) { const v = docs().find(x => x.id === +m[1]); return v ? Object.assign({ lines: [] }, v) : undefined; }
+      if (P === '/api/listout/inbox') return (D.cd.inbox || []).filter(x => !g('status') || x.status === g('status')); }
+  }
+  const seenKey = 'erpseen';
+  const seen = async () => { if (SEEN && SEEN.own === own()) return SEEN; const x = await IDB.get(seenKey).catch(() => null); return SEEN = x && x.own === own() ? x : { own: own(), m: {} }; };
+  async function keep(p, json) { try { const x = await seen(), t = JSON.stringify(json); if (t.length > 200000) return; x.m[p] = { at: Date.now(), t }; const k = Object.keys(x.m); if (k.length > 250) k.sort((a, b) => x.m[a].at - x.m[b].at).slice(0, k.length - 220).forEach(y => delete x.m[y]); clearTimeout(keep.t); keep.t = setTimeout(() => IDB.set(seenKey, x).catch(() => { }), 1500); } catch (e) { } }
+  async function get(p) { let j; try { j = await answer(p); } catch (e) { console.log('copy', e); } if (j !== undefined) return { status: 200, json: j, stale: asOf() }; const x = (await seen()).m[p]; return x ? { status: 200, json: JSON.parse(x.t), stale: x.at } : null; }
+  const asOf = () => Math.max(ERP.at || 0, (D && D.at) || 0, (typeof scMeta !== 'undefined' && scMeta && scMeta.src === 'erp' && scMeta.at) || 0);
+  const wipe = () => { D = null; SEEN = null; return Promise.all(['erpcopy', seenKey, 'sinca'].map(k => IDB.set(k, null).catch(() => { }))); };
+  setInterval(() => { if (!document.hidden && Date.now() - last > 10 * 60000) pull(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 3 * 60000) pull(); });
+  return { pull, get, keep, asOf, wipe, load, info: async () => { const d = await load(); return { people: d.cp ? d.cp.p.length : 0, docs: docs().length, items: SC.length, at: asOf() }; } };
+})();
+// asked of the ERP; when the shop PC is off (or silent for 12 seconds) a question is answered from this phone's copy, with stale = the time of the data
 async function erpCall(m, p, b) {
+  const G = String(m).toUpperCase() === 'GET';
+  if (G) { if (Date.now() - (ERP.seen || 0) > 45000) await Promise.race([erpState(), new Promise(r => setTimeout(r, 4000))]);
+    if (!ERP.online) { const c = await ERPC.get(p).catch(() => null); if (c) return c; } }
+  let real; try { real = erpAsk(m, p, b); } catch (e) { real = Promise.resolve({ status: 503, json: { error: e.message } }); }
+  real = real.catch(e => ({ status: 503, off: true, json: { error: e.code || e.message } })).then(r => { if (G && r.status < 300) ERPC.keep(p, r.json); return r; });
+  if (!G) return real;
+  const first = await Promise.race([real, new Promise(r => setTimeout(() => r(null), 12000))]); if (first && first.status < 500) return first;
+  const c = await ERPC.get(p).catch(() => null); if (c) return c; const r = await real; if (r.status >= 500 && !ERP.online) r.json = { error: lcT_('The shop PC is off, and this was never opened on this phone before.', 'ഷോപ്പ് PC ഓഫ് ആണ്; ഇത് ഈ ഫോണിൽ മുമ്പ് തുറന്നിട്ടില്ല.') }; return r;
+}
+const lcT_ = (en, m) => (localStorage.getItem('lo_lang') || 'en') === 'ml' ? m : en;
+async function erpAsk(m, p, b) {
   const { F, db, Au, auth } = await authMods();
   const uid = auth.currentUser && auth.currentUser.uid; if (!uid) return { status: 401, json: { error: 'Sign in to the shop account first' } };
   const data = { uid, m, p, st: 'new', at: Date.now() }; if (b != null) data.b = typeof b === 'string' ? b : JSON.stringify(b);
   const ref = await F.addDoc(F.collection(db, 'shops', ACC.code, 'erpq'), data);
   return await new Promise(res => {
-    let un = null; const t = setTimeout(() => { if (un) un(); res({ status: 504, json: { error: ERP.online ? 'The shop PC did not answer in time' : 'The shop PC is offline – is it on and online?' } }); }, ERP.online ? 60000 : 25000);
+    let un = null; const t = setTimeout(async () => { if (un) un();
+      // not answered: the request is taken back, so that it does not run later by itself and make a second bill (29 Dec 2026)
+      let gone = false; try { gone = await Promise.race([F.runTransaction(db, async x => { const d = await x.get(ref); if (!d.exists()) return true; if (d.data().st !== 'new') return false; x.delete(ref); return true; }), new Promise(r => setTimeout(() => r(null), 5000))]); } catch (e) { gone = null; }
+      const G = String(m).toUpperCase() === 'GET'; res({ status: 504, off: gone === true, json: { error: gone === true || G ? lcT_('The shop PC is off or not connected.', 'ഷോപ്പ് PC ഓഫ് ആണ്, അല്ലെങ്കിൽ കണക്ട് ആയിട്ടില്ല.') : lcT_('The shop PC did not answer in time. Look in the bills first: it may have been saved.', 'ഷോപ്പ് PC സമയത്ത് മറുപടി തന്നില്ല. ആദ്യം ബില്ലുകളിൽ നോക്കുക: സേവ് ആയിട്ടുണ്ടാകാം.') } }); }, ERP.online ? 60000 : 25000);
     un = F.onSnapshot(ref, async d => {
       const x = d.data(); if (!x || x.st !== 'done') return;
       clearTimeout(t); un();
@@ -4332,7 +4402,7 @@ function erpShow(files, call) {
     if (e.source !== f.contentWindow || !e.data || !e.data.loQ) return;
     const q = e.data; busy++; net();
     const r = await call(q.m, q.p, q.b).catch(er => ({ status: 500, json: { error: er.message } }));
-    busy--; net();
+    busy--; net(); if (r.stale) { const n = $('erp-net'); if (n) n.textContent = '· ' + lcT_('PC off: last data, ', 'PC ഓഫ്: അവസാന ഡാറ്റ, ') + new Date(r.stale).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
     f.contentWindow && f.contentWindow.postMessage({ loR: 1, id: q.id, status: r.status, json: r.json }, '*');
   };
   addEventListener('message', onMsg);
@@ -4344,7 +4414,7 @@ A.erpOpen = async () => {
   try { await erpState(); const files = await erpFiles(); erpShow(files, erpCall); if (!ERP.online) toast('The shop PC looks offline – screens may not load'); }
   catch (e) { toast('Could not open the ERP: ' + (e.code || e.message)); }
 };
-window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState, get erp() { return ERP; }, open: () => A.erpOpen() };
+window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState, get erp() { return ERP; }, copy: ERPC, open: () => A.erpOpen() };
 /* ---------- Attendance punch with the phone's GPS (owner, 19 Dec 2026) ----------
    The ERP opened on a phone as http://<PC>:8080 gets no location: browsers give GPS only to https pages. LO Connect is https, so the
    punch is made here and sent to the ERP through the cloud link (the ERP checks the 20 m circle and marks the day). Best of 3 readings. */
@@ -8470,7 +8540,7 @@ const lcdCanManage = () => !!ACC && (ACC.main || accCan('logins'));
 async function lcdOut() {   // removed by the owner: sign out and take the shop's data off this device
   try { localStorage.removeItem('lc_dev_reg'); } catch (e) { }
   try { const { Au, auth } = await authMods(); if (_accUnsub) _accUnsub(); await Au.signOut(auth); } catch (e) { }
-  Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+  Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map', 'lo_erp_last', 'lo_erp_wait'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } }); try { await ERPC.wipe(); } catch (e) { }
   location.reload();
 }
 async function lcdCheck(force) {
@@ -10023,9 +10093,15 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
   const linked = () => !!window.LC_ERP_LINKED;
   async function call(m, p, b) {
     const r = await E().call(m, p, b);
-    if (!r || r.status >= 300) throw new Error((r && r.json && (r.json.error || r.json.message)) || 'ERP ' + (r ? r.status : '?'));
-    return r.json;
+    if (!r || r.status >= 300) throw Object.assign(new Error((r && r.json && (r.json.error || r.json.message)) || 'ERP ' + (r ? r.status : '?')), { off: !!(r && r.off) });
+    if (m === 'GET') note(r.stale || 0); return r.json;
   }
+  /* the note on top of every page that shows this phone's copy (owner, 29 Dec 2026: show it, and say that it may not be right now) */
+  const when = t => { if (!t) return ''; const d = new Date(t), td = new Date().toDateString() === d.toDateString(); return (td ? T('today', 'ഇന്ന്') : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })) + ' ' + d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); };
+  const noteTxt = t => '🔴 ' + T('Shop PC is off. This is the last data' + (when(t) ? ', from ' + when(t) : '') + '. Rates, stock and balances may have changed since.', 'ഷോപ്പ് PC ഓഫ് ആണ്. ഇത് അവസാനത്തെ ഡാറ്റയാണ്' + (when(t) ? ' (' + when(t) + ')' : '') + '. റേറ്റ്, സ്റ്റോക്ക്, ബാലൻസ് അതിനുശേഷം മാറിയിട്ടുണ്ടാകാം.');
+  function note(t) { const c = $('ew-c'); if (!c) return; let n = $('ew-note'); if (!t) { if (n) n.remove(); return; } if (!n) { c.insertAdjacentHTML('beforebegin', '<div id="ew-note" role="status" style="background:#fef2f2;color:#991b1b;border-bottom:1px solid #fecaca;font:700 13px/1.4 system-ui,sans-serif;padding:8px 12px"></div>'); n = $('ew-note'); } n.textContent = noteTxt(t); }
+  // bills and estimates typed while the PC is off wait on this phone; a person sends each one when the PC is on
+  const waits = () => { try { return JSON.parse(localStorage.getItem('lo_erp_wait') || '[]'); } catch (e) { return []; } }, setWaits = L => localStorage.setItem('lo_erp_wait', JSON.stringify(L));
   const NAME = { sale: ['Sale bill', 'സെയിൽ ബിൽ'], estimate: ['Estimate', 'എസ്റ്റിമേറ്റ്'], sales_order: ['Sales order', 'സെയിൽസ് ഓർഡർ'], purchase: ['Purchase', 'പർച്ചേസ്'],
     sale_return: ['Sales return', 'സെയിൽസ് റിട്ടേൺ'], purchase_return: ['Purchase return', 'പർച്ചേസ് റിട്ടേൺ'], enquiry: ['ListOut list', 'ListOut ലിസ്റ്റ്'], purchase_order: ['Purchase order', 'പർച്ചേസ് ഓർഡർ'] };
   const tn = t => T(...(NAME[t] || [t, t]));
@@ -10046,7 +10122,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
       $('ew-b').onclick = () => { const b = back; if (b) b(); else close(); };
       $('ew-h').onclick = close;
     }
-    $('ew-t').textContent = title; $('ew-c').innerHTML = html; $('ew-c').scrollTop = 0;
+    $('ew-t').textContent = title; $('ew-c').innerHTML = html; $('ew-c').scrollTop = 0; { const e = E() && E().erp; note(e && e.link && !e.online && title !== T('LO Connect · ERP work', 'LO Connect · ERP ജോലികൾ') ? (E().copy ? E().copy.asOf() : 1) || 1 : 0); }
     back = onBack || null;
     return $('ew-c');
   }
@@ -10066,17 +10142,40 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     ['ret', '↩️', ['Sales return', 'സെയിൽസ് റിട്ടേൺ']],
     ['appr', '✅', ['Approvals', 'അപ്രൂവലുകൾ']],
     ['prices', '🏷', ['Rates & stock', 'റേറ്റും സ്റ്റോക്കും']],
+    ['ppl', '👥', ['Customers & suppliers', 'കസ്റ്റമർ, സപ്ലയർ']],
     ['recent', '📄', ['Bills & documents', 'ബില്ലുകളും ഡോക്യുമെന്റുകളും']],
     ['full', '🖥', ['Full ERP screens', 'മുഴുവൻ ERP സ്ക്രീനുകൾ']]];
   function home() {
     const e = E().erp || {};
-    const c = page(T('LO Connect · ERP work', 'LO Connect · ERP ജോലികൾ'), `
-      <div class="mu" style="margin:0 0 10px">${e.online ? '🟢 ' + T('Shop PC online – saved straight in the ERP', 'ഷോപ്പ് PC ഓൺലൈൻ – നേരിട്ട് ERP-ൽ സേവ് ആകും') : '🔴 ' + T('Shop PC looks offline – turn it on to save', 'ഷോപ്പ് PC ഓഫ്‌ലൈൻ ആണെന്ന് തോന്നുന്നു – സേവ് ചെയ്യാൻ ഓൺ ആക്കുക')}</div>
+    const W_ = waits(), c = page(T('LO Connect · ERP work', 'LO Connect · ERP ജോലികൾ'), `
+      <div class="mu" style="margin:0 0 10px">${e.online ? '🟢 ' + T('Shop PC online – saved straight in the ERP', 'ഷോപ്പ് PC ഓൺലൈൻ – നേരിട്ട് ERP-ൽ സേവ് ആകും') : '🔴 ' + T('Shop PC is off: you can look at everything; a new bill waits on this phone until the PC is on.', 'ഷോപ്പ് PC ഓഫ് ആണ്: എല്ലാം നോക്കാം; പുതിയ ബിൽ PC ഓൺ ആകുന്നത് വരെ ഈ ഫോണിൽ കാത്തിരിക്കും.') + '<br>' + T('Last data: ', 'അവസാന ഡാറ്റ: ') + (when(E().copy ? E().copy.asOf() : e.at) || '–')}</div>
+      ${W_.length ? box(`<b>⏳ ${T('Waiting for the shop PC', 'ഷോപ്പ് PC-ക്ക് കാത്തിരിക്കുന്നവ')} (${W_.length})</b>` + W_.map((x, i) => `<div class="row" style="align-items:center;gap:6px;margin-top:8px"><button data-wo="${i}" class="btn bo" style="flex:1;text-align:left">${tn(x.type === 'quotation' ? 'estimate' : x.type)} · ${esc(x.party ? x.party.name : T('Cash customer', 'ക്യാഷ് കസ്റ്റമർ'))} · ${rs(x.lines.reduce((s, l) => s + Number(l.qty || 0) * Number(l.rate || 0), 0))}<br><span class="mu" style="font-size:12px">${when(x.wat)}</span></button><button data-wx="${i}" aria-label="${T('Delete', 'മായ്ക്കുക')}" class="btn bo" style="flex:0 0 auto;color:#dc2626">✕</button></div>`).join('')) : ''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${TILES.map(([k, i, n]) => `<button data-k="${k}" class="card" style="margin:0;text-align:left;padding:14px 12px;min-height:84px;cursor:pointer;border:1.5px solid var(--line,#F0E4C2)">
         <div style="font-size:26px;line-height:1">${i}</div><div style="font-weight:800;margin-top:6px">${T(...n)}</div></button>`).join('')}</div>`);
     c.querySelectorAll('[data-k]').forEach(b => b.onclick = () => GO[b.dataset.k]());
+    c.querySelectorAll('[data-wo]').forEach(b => b.onclick = () => { itemPick.f = null; D = JSON.parse(JSON.stringify(W_[b.dataset.wo])); draw(); });
+    c.querySelectorAll('[data-wx]').forEach(b => b.onclick = () => { if (!confirm(T('Delete this one? It is not in the ERP.', 'ഇത് മായ്ക്കണോ? ഇത് ERP-ൽ ഇല്ല.'))) return; const id = W_[b.dataset.wx].wid; setWaits(waits().filter(x => x.wid !== id)); home(); });
+    if (E().state && Date.now() - (e.seen || 0) > 45000) { const was = !!e.online; E().state().then(() => { if (!!(E().erp || {}).online !== was && $('ew-c') === c && c.querySelector('[data-k]')) home(); }).catch(() => { }); }
   }
-  const GO = {
+  /* customers and suppliers: details, balance, their documents (owner, 29 Dec 2026) */
+  function people(side) {
+    side = side || 'customers'; const c = page(T('Customers & suppliers', 'കസ്റ്റമർ, സപ്ലയർ'), `<div class="row" style="gap:6px;margin-bottom:8px">${[['customers', T('Customers', 'കസ്റ്റമർ')], ['suppliers', T('Suppliers', 'സപ്ലയർ')]].map(([k, n]) => `<button data-sd="${k}" class="btn ${k === side ? 'bp' : 'bo'}" style="flex:1">${n}</button>`).join('')}</div>
+      <input id="pl-q" type="search" placeholder="${T('Name or phone', 'പേര് അല്ലെങ്കിൽ ഫോൺ')}" style="margin-bottom:8px"><div id="pl-r" class="mu">${T('Loading…', 'ലോഡ് ചെയ്യുന്നു…')}</div>`, home);
+    let tm, seq = 0; const run = async () => { const my = ++seq, q = $('pl-q').value.trim(); try { const rows = (await load(() => call('GET', '/api/parties?balance=1&side=' + side + (q ? '&q=' + encodeURIComponent(q) : '')))) || []; if (my !== seq || !$('pl-r')) return;
+      $('pl-r').innerHTML = rows.length ? rows.slice(0, 100).map((p, i) => `<button data-i="${i}" class="card" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;cursor:pointer"><div class="row"><b style="flex:1">${esc(p.name)}</b>${balTxt(p.balance)}</div><div class="mu" style="font-size:13px">${esc([p.phone, p.place].filter(Boolean).join(' · '))}</div></button>`).join('') + (rows.length > 100 ? `<div class="mu">${T('More: type the name', 'കൂടുതൽ: പേര് ടൈപ്പ് ചെയ്യുക')}</div>` : '') : T('No one found', 'ആരെയും കണ്ടില്ല');
+      $('pl-r').querySelectorAll('[data-i]').forEach(b => b.onclick = () => person(rows[b.dataset.i], side)); } catch (e) { if ($('pl-r')) $('pl-r').textContent = e.message; } };
+    c.querySelectorAll('[data-sd]').forEach(b => b.onclick = () => people(b.dataset.sd)); $('pl-q').oninput = () => { clearTimeout(tm); tm = setTimeout(run, 350); }; run();
+  }
+  const balTxt = b => { b = Number(b || 0); return Math.abs(b) < .01 ? '' : `<b style="white-space:nowrap;color:${b > 0 ? '#dc2626' : '#15803d'}">${rs(Math.abs(b))} <span style="font-size:12px">${b > 0 ? T('to get', 'കിട്ടാനുണ്ട്') : T('to give', 'കൊടുക്കാനുണ്ട്')}</span></b>`; };
+  async function person(p, side) {
+    const ph = String(p.phone || '').replace(/\D/g, '').slice(-10), row = (l, v) => v ? `<div class="row" style="padding:4px 0"><span class="mu" style="flex:0 0 110px">${l}</span><span style="flex:1">${esc(v)}</span></div>` : '';
+    const c = page(p.name, box(`${balTxt(p.balance) || `<span class="mu">${T('No balance', 'ബാക്കി ഇല്ല')}</span>`}<div style="margin-top:6px">${row(T('Phone', 'ഫോൺ'), p.phone)}${row(T('Place', 'സ്ഥലം'), p.place)}${row(T('Address', 'വിലാസം'), p.address)}${row('GSTIN', p.gstin)}${row(T('Credit days', 'ക്രെഡിറ്റ് ദിവസം'), p.credit_days)}</div>${ph ? `<div class="row" style="gap:8px;margin-top:8px"><a class="btn bp" style="flex:1;text-align:center" href="tel:+91${ph}">📞 ${T('Call', 'വിളിക്കുക')}</a><a class="btn bo" style="flex:1;text-align:center" target="_blank" rel="noopener" href="https://wa.me/91${ph}">WhatsApp</a></div>` : ''}`)
+      + `<div class="h" style="margin:4px 0 8px">${T('Bills & documents', 'ബില്ലുകളും ഡോക്യുമെന്റുകളും')}</div><div id="pn-r" class="mu">${T('Loading…', 'ലോഡ് ചെയ്യുന്നു…')}</div>`, () => people(side));
+    try { const rows = (await load(() => call('GET', '/api/vouchers?party_id=' + p.id))) || []; if (!$('pn-r')) return;
+      $('pn-r').innerHTML = rows.length ? rows.slice(0, 60).map(r => `<button data-id="${r.id}" class="card" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;cursor:pointer"><div class="row"><b style="flex:1">${esc(tn(r.type))} ${esc(r.no || '')}</b><b>${rs(r.total)}</b></div><div class="mu" style="font-size:13px">${esc(String(r.date || '').slice(0, 10))} · ${esc(r.status || '')}</div></button>`).join('') : T('Nothing here', 'ഒന്നുമില്ല');
+      $('pn-r').querySelectorAll('[data-id]').forEach(b => b.onclick = () => view(+b.dataset.id, () => person(p, side))); } catch (e) { if ($('pn-r')) $('pn-r').textContent = e.message; }
+  }
+  const GO = { ppl: () => people(),
     sale: () => entry('sale'), quotation: () => entry('quotation'), purchase: () => entry('purchase'),
     toBill: () => docList(['quotation', 'sales_order'], T('Estimates → bill', 'എസ്റ്റിമേറ്റ് → ബിൽ'), true),
     rfq, ret: retStart, appr: approvals, prices, recent: () => docList(['sale', 'purchase', 'sale_return', 'quotation', 'sales_order'], T('Bills & documents', 'ബില്ലുകളും ഡോക്യുമെന്റുകളും')),
@@ -10226,7 +10325,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
         Object.assign(l, { item_id: it.id, label: it.label, rate: r, cost: it.last_purchase_rate != null ? Number(it.last_purchase_rate) : (it.cost_rate != null ? Number(it.cost_rate) : null) }); draw(); }); });
     // quick add (owner, 25 Dec 2026): type → pick → the line goes under the field, the qty is ready to type, Enter comes back here for the next
     const eq = $('en-q'), er = $('en-res'); let qt, qs = 0;
-    const addIt = it => { const at = D.at != null ? Math.min(D.at, D.lines.length) : D.lines.length; D.at = null; D.lines.splice(at, 0, { item_id: it.id, label: it.label || it.name, unit: it.unit, qty: 1, gst: Number(it.gst_rate || 0), len: pipeLen(it), cost: it.last_purchase_rate != null ? Number(it.last_purchase_rate) : null,
+    const addIt = it => { const at = D.at != null ? Math.min(D.at, D.lines.length) : D.lines.length; D.at = null; D.lines.splice(at, 0, { item_id: it.id, code: it.code, label: it.label || it.name, unit: it.unit, qty: 1, gst: Number(it.gst_rate || 0), len: pipeLen(it), cost: it.last_purchase_rate != null ? Number(it.last_purchase_rate) : null,
       rate: t === 'purchase' ? (it.last_purchase_rate != null ? Number(it.last_purchase_rate) : '') : Math.round(Number(it.sale_rate || 0) * (1 + Number(it.gst_rate || 0) / 100) * 100) / 100 });
       draw(); setTimeout(() => { const x = document.querySelector('[data-q="' + at + '"]'); if (x) { x.focus(); x.select(); } }, 30); };
     eq.oninput = () => { clearTimeout(qt); const s = eq.value.trim(); if (s.length < 2) { er.innerHTML = ''; return; } qt = setTimeout(async () => { const my = ++qs; er.innerHTML = '<div class="mu" style="padding:6px 2px">' + T('Searching…', 'തിരയുന്നു…') + '</div>';
@@ -10241,16 +10340,21 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     if (!lines.length) return say(T('Add an item', 'ഐറ്റം ചേർക്കുക'));
     if (D.type === 'purchase' && !D.party) return say(T('Choose the supplier', 'സപ്ലയറെ തിരഞ്ഞെടുക്കുക'));
     if (lines.some(l => l.rate === '' || isNaN(Number(l.rate)))) return say(T('Enter the rate on every line', 'എല്ലാ വരിയിലും റേറ്റ് നൽകുക'));
+    const hold = () => { const id = D.wid || 'w' + Date.now(), x = Object.assign(JSON.parse(JSON.stringify(D)), { wid: id, wat: Date.now() }); delete x.bal; setWaits([x, ...waits().filter(y => y.wid !== id)].slice(0, 100)); D = null;
+      const c = page(T('Kept on this phone', 'ഈ ഫോണിൽ സൂക്ഷിച്ചു'), box(`<div style="font-size:40px">⏳</div><div class="h">${T('Not in the ERP yet', 'ഇതുവരെ ERP-ൽ ആയിട്ടില്ല')}</div><div class="mu">${T('The shop PC is off. When it is on, open ERP work → Waiting for the shop PC, check the rates and press Save. The bill number comes then.', 'ഷോപ്പ് PC ഓഫ് ആണ്. ഓൺ ആകുമ്പോൾ ERP ജോലികൾ → ഷോപ്പ് PC-ക്ക് കാത്തിരിക്കുന്നവ തുറന്ന്, റേറ്റ് നോക്കി സേവ് അമർത്തുക. ബിൽ നമ്പർ അപ്പോൾ കിട്ടും.')}</div>`, 'text-align:center') + btn('hd-h', '⌂ ' + T('ERP work home', 'ERP ജോലികൾ'), 'bp')); $('hd-h').onclick = home; };
+    if (E().state) await E().state().catch(() => { }); if (E().erp && E().erp.link && !E().erp.online) return hold();
     const b = $('en-save'); b.disabled = true; b.textContent = T('Saving at the shop PC…', 'ഷോപ്പ് PC-യിൽ സേവ് ചെയ്യുന്നു…');
     try {
+      for (const l of lines) if (!l.item_id && l.code) { const f = ((await call('GET', '/api/items/search?limit=8&q=' + encodeURIComponent(l.code))) || []).find(x => x.code === l.code); if (f) l.item_id = f.id; }
+      if (lines.some(l => !l.item_id)) throw new Error(T('An item could not be found in the ERP. Choose it again.', 'ഒരു ഐറ്റം ERP-ൽ കണ്ടില്ല. വീണ്ടും തിരഞ്ഞെടുക്കുക.'));
       const v = await load(() => call('POST', '/api/vouchers/trade', { type: D.type, party_id: D.party ? D.party.id : undefined,
         pay_mode: D.type === 'sale' || D.type === 'purchase' ? D.pay : undefined, ref: D.ref || undefined, source: 'lo-connect',
         ...(D.type !== 'purchase' ? { ref_by: D.refBy ? D.refBy.id : null, taken_by: (D.taken || '').trim() || null } : {}),
         lines: lines.map(l => { const L = l.inLen ? l.len : 1, rIn = Number(l.rate) / L; return { item_id: l.item_id, qty: Math.round(Number(l.qty) * L * 1000) / 1000, unit: l.unit || undefined, rate: D.type === 'purchase' ? Math.round(rIn * 10000) / 10000 : Math.round(rIn / (1 + Number(l.gst || 0) / 100) * 10000) / 10000,
           ...((l.rm || '').trim() || l.inLen ? { description: l.label + (l.inLen ? ' – ' + l.qty + ' length × ' + l.len + ' m' : '') + ((l.rm || '').trim() ? ' – ' + l.rm.trim() : '') } : {}) }; }) }));
       (v.warnings || []).forEach(w => say(w.message || w));
-      D = null; done(v);
-    } catch (e) { b.disabled = false; b.textContent = '💾 ' + T('Save in the ERP', 'ERP-ൽ സേവ് ചെയ്യുക'); say(T('Not saved: ', 'സേവ് ആയില്ല: ') + e.message); }
+      if (D.wid) { const id = D.wid; setWaits(waits().filter(x => x.wid !== id)); } D = null; done(v);
+    } catch (e) { if (e.off) return hold(); b.disabled = false; b.textContent = '💾 ' + T('Save in the ERP', 'ERP-ൽ സേവ് ചെയ്യുക'); say(T('Not saved: ', 'സേവ് ആയില്ല: ') + e.message); }
   }
 
   /* ---------- after a save: share, then home ---------- */
@@ -10385,7 +10489,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
 
   /* ---------- rates and stock ---------- */
   function prices() {
-    const c = page(T('Rates & stock', 'റേറ്റും സ്റ്റോക്കും'), `<input id="pr-q" type="search" placeholder="${T('Search an item', 'ഐറ്റം തിരയുക')}" style="margin-bottom:8px"><div id="pr-r" class="mu">${T('Rates and stock straight from the ERP.', 'റേറ്റും സ്റ്റോക്കും നേരിട്ട് ERP-ൽ നിന്ന്.')}</div>`, home);
+    const c = page(T('Rates & stock', 'റേറ്റും സ്റ്റോക്കും'), `<input id="pr-q" type="search" placeholder="${T('Search an item', 'ഐറ്റം തിരയുക')}" style="margin-bottom:8px"><div id="pr-r" class="mu">${T('Rates and stock from the ERP.', 'റേറ്റും സ്റ്റോക്കും ERP-ൽ നിന്ന്.')}</div>`, home);
     let tm, seq = 0;
     $('pr-q').oninput = () => { clearTimeout(tm); tm = setTimeout(async () => { const s = $('pr-q').value.trim(), my = ++seq; if (s.length < 2) return;
       try { const rows = await load(() => call('GET', '/api/items/search?limit=30&q=' + encodeURIComponent(s))); if (my !== seq) return;
@@ -10404,13 +10508,13 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     if (!linked() || !window.LC_PRO) { if (el) el.remove(); return; }
     if (!el) { host.insertAdjacentHTML('afterbegin', '<div class="card" id="erpw-card" style="padding:10px 12px"></div>'); el = $('erpw-card'); }
     el.innerHTML = `<div class="row" style="align-items:center;margin-bottom:8px"><div class="h" style="flex:1">🧾 ${T('ERP work', 'ERP ജോലികൾ')}</div><button class="btn bo" data-ek="home" style="flex:0 0 auto;padding:6px 10px">${T('All', 'എല്ലാം')} ›</button></div>
-      <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px">${TILES.slice(0, 7).map(([k, i, n]) => `<button data-ek="${k}" style="flex:0 0 auto;border:1.5px solid var(--line,#F0E4C2);background:var(--card,#fff);color:var(--ink);border-radius:12px;padding:8px 10px;font:700 13px system-ui,sans-serif;white-space:nowrap">${i} ${T(...n)}</button>`).join('')}</div>`;
+      <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px">${TILES.slice(0, 9).map(([k, i, n]) => `<button data-ek="${k}" style="flex:0 0 auto;border:1.5px solid var(--line,#F0E4C2);background:var(--card,#fff);color:var(--ink);border-radius:12px;padding:8px 10px;font:700 13px system-ui,sans-serif;white-space:nowrap">${i} ${T(...n)}</button>`).join('')}</div>`;
     el.querySelectorAll('[data-ek]').forEach(b => b.onclick = () => b.dataset.ek === 'home' ? home() : GO[b.dataset.ek]());
   }
   // Lite (not Pro): view and send only – no Cash bill / GST invoice on a list
   function basic() {
     document.body.classList.toggle('lc-basic', !window.LC_PRO);   // 21 Dec 2026: Lite = no bills (lc-lite hides them too)
-    if (!$('lc-basic-css')) document.head.insertAdjacentHTML('beforeend', '<style id="lc-basic-css">body.lc-basic [data-a="bill"][data-i="cash"],body.lc-basic [data-a="bill"][data-i="inv"]{display:none!important}</style>');
+    if (!$('lc-basic-css')) document.head.insertAdjacentHTML('beforeend', '<style id="lc-basic-css">body:has(#ew) #lc-push-b{display:none!important}body.lc-basic [data-a="bill"][data-i="cash"],body.lc-basic [data-a="bill"][data-i="inv"]{display:none!important}</style>');
   }
   async function tick() { try { if (E() && E().state) await E().state(); } catch (e) { } basic(); card(); }
   window.lcErpWork = { go: k => GO[k] && GO[k](), home, entry, rfq, approvals, prices, view, refresh: tick };
