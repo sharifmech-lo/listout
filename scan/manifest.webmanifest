@@ -2,7 +2,7 @@
  "id": "/listout/scan/",
  "name": "ListOut Scan",
  "short_name": "LO Scan",
- "description": "Photos and PDFs into one PDF, and a QR scanner",
+ "description": "Photos, screenshots and PDFs into one PDF, and a QR scanner",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
@@ -46,5 +46,23 @@
     }
    ]
   }
- ]
+ ],
+ "share_target": {
+  "action": "./share",
+  "method": "POST",
+  "enctype": "multipart/form-data",
+  "params": {
+   "title": "title",
+   "files": [
+    {
+     "name": "f",
+     "accept": [
+      "image/*",
+      "application/pdf",
+      ".pdf"
+     ]
+    }
+   ]
+  }
+ }
 }
