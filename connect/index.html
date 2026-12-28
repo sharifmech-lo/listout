@@ -9177,7 +9177,7 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
 #lcv .t{font:900 30px system-ui;margin:8px 0}#lcv .r{display:flex;gap:8px;margin-top:10px}#lcv .r .btn{flex:1}#lcv p{color:#475569;font-size:13.5px;margin:4px 0}`;
   document.head.appendChild(st);
   const box = h => { let o = $('lcv'); if (!o) { o = document.createElement('div'); o.id = 'lcv'; document.body.appendChild(o); } o.innerHTML = '<div>' + h + '</div>'; return o; }, shut = () => { const o = $('lcv'); if (o) o.remove(); };
-  const row = x => ({ name: LOV.nameOf(x.e, x.size), size: x.size || ((x.e.sizes || []).filter(s => s && s !== '-').length === 1 ? x.e.sizes[0] : ''), brand: x.brand || '', qty: x.qty || 0, unit: x.e.unit || 'Nos', note: LOV.need(x) ? '?' : '' });
+  const row = x => ({ name: LOV.nameOf(x.e, x.size), size: x.size || ((x.e.sizes || []).filter(s => s && s !== '-').length === 1 ? x.e.sizes[0] : ''), brand: x.brand || '', qty: x.qty || 0, unit: LOV.unitOf(x.e, x.u), note: LOV.need(x) ? '?' : '' });
   // 24 Dec 2026 (owner): a line with no brand said gets the customer's usual brand for that kind of item (most of his lines; pipes and fittings of one material together; a one-off change does not count),
   // else the shop's default brand for that kind of item (⭐ Preferred brands; Chakkingal: Supreme for PVC, PPR, CPVC). A brand said in the voice wins.
   function autoBrand(x, e) {
