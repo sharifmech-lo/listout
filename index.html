@@ -21504,6 +21504,15 @@ window.LOADS_CFG = {
     at.before(h);
   }
   setTimeout(toolsEntry, 2700); setTimeout(toolsEntry, 5700);
+  // a tester's phone only: the way back to the testing page (owner, 28 Dec 2026)
+  function testEntry() {
+    if (document.getElementById('lx-totest') || !(localStorage.getItem('lo_tst_me') || localStorage.getItem('lo_tst_on'))) return;
+    const at = document.getElementById('lx-mybr-tools') || document.getElementById('lx-plan-tools') || document.getElementById('lx-ph-tools') || document.getElementById('lx-sug-tools'); if (!at) return;
+    const h = document.createElement('div'); h.id = 'lx-totest'; h.className = 'lx-notr notranslate';
+    h.innerHTML = `<div class="tp-hdr">🧪 ListOut Test</div><div class="tp-line"><button type="button" class="btn btn-outline btn-block" onclick="location.href='test/'">🧪 ${T('Go to the testing page', 'ടെസ്റ്റിംഗ് പേജിലേക്ക് പോകുക')}</button></div>`;
+    at.before(h);
+  }
+  setTimeout(testEntry, 2900); setTimeout(testEntry, 6000);
 
   function inject() {
     if (document.getElementById('lx-mypref')) return;
