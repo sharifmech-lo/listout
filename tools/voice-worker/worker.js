@@ -17,9 +17,12 @@
 // Push notifications (27 Dec 2026): /push/sub and /push/send – Web Push straight from this Worker, no Firebase Blaze.
 //   Nothing to set: the Worker makes its own VAPID key pair the first time and keeps it in KV (PUSH_KV if bound, else VOICE_KV).
 //   No person ever sees the private key. (VAPID_PUBLIC + secret VAPID_PRIVATE, if set, are used instead.)
+// Voice use for LO Admin (28 Dec 2026): /admin/usage (admin login only) gives seconds, counts, waiting time and cost per user; the admin's phone gets a push
+//   when 50 / 80 / 95 / 100 % of the month's total is used, when Sarvam stops answering or is slow, and once a day yesterday's total.
+//   Nothing to set. RATE_MIN (default 0.49 rupees a minute, Sarvam), USD_INR (100), ADMIN_HASH (SHA-256 of the admin's login email).
 //   The message text is fixed here by its type ("New list received – open LO Connect"); no names or contents travel in a push.
 
-const DEF = { FREE_MIN: 20, TRIAL_MIN: 10, PRO_MIN: 300, FREE_PARSE: 100, TRIAL_PARSE: 30, OVER_MIN: 0, OVER_PARSE: 0, PRO_PARSE: 1500, FREE_PLAN: 5, TRIAL_PLAN: 5, PRO_PLAN: 40, OVER_PLAN: 0, MONTH_PLAN: 500, WARN_PCT: 80, TRIAL_DAYS: 30, MONTH_SEC: 120000, MONTH_PARSE: 20000, FB_PROJECT: 'listout-c95a3', MODEL: 'claude-haiku-5-5',
+const DEF = { FREE_MIN: 20, TRIAL_MIN: 10, PRO_MIN: 300, FREE_PARSE: 100, TRIAL_PARSE: 30, OVER_MIN: 0, OVER_PARSE: 0, PRO_PARSE: 1500, FREE_PLAN: 5, TRIAL_PLAN: 5, PRO_PLAN: 40, OVER_PLAN: 0, MONTH_PLAN: 500, WARN_PCT: 80, TRIAL_DAYS: 30, MONTH_SEC: 120000, MONTH_PARSE: 20000, RATE_MIN: 0.49, USD_INR: 100, SLOW_MS: 8000, ADMIN_HASH: '21fb29d43f7ba86e1895d1b11fcef2912091fa3db3bdf13b4d57f94bf1d5ae18', FB_PROJECT: 'listout-c95a3', MODEL: 'claude-haiku-5-5',
   ORIGINS: 'https://sharifmech-lo.github.io,http://localhost:8765' };
 const cfg = (env, k) => (env && env[k] != null && env[k] !== '' ? env[k] : DEF[k]);
 
@@ -40,8 +43,11 @@ export default {
       if (path === '/push/key') return out({ key: (await vapidKeys(env)).pub });
       if (path === '/push/sub') return out(await pushSub(req, env, pay));
       if (path === '/push/send') return out(await pushSend(req, env, pay, ctx));
-      if (path === '/voice') return out(await doVoice(req, env, uid));
-      if (path === '/parse') return out(await doParse(req, env, uid));
+      if (path === '/warm') return out(await warm(env, uid));
+      if (path === '/admin/usage') { if (!await isAdmin(env, pay)) return out({ error: 'admin', msg: 'Admin only' }, 403); return out(await usage(env)); }
+      if (path === '/admin/test') { if (!await isAdmin(env, pay)) return out({ error: 'admin', msg: 'Admin only' }, 403); return out(await pushTo(env, 'a:admin', ['🔔 LO Admin', 'Notifications work on this phone'], 'voice-test')); }
+      if (path === '/voice') { const job = doVoice(req, env, uid, ctx); if (ctx) ctx.waitUntil(job.catch(() => { })); return out(await job); }   // counted even when the phone stops waiting
+      if (path === '/parse') { const job = doParse(req, env, uid, ctx); if (ctx) ctx.waitUntil(job.catch(() => { })); return out(await job); }
       if (path === '/plan') return out(await doPlan(req, env, uid));
       return out({ error: 'not found' }, 404);
     } catch (e) {
@@ -71,45 +77,107 @@ const userMaxOf = (env, kind, tier) => kind === 'sec' ? 60 * +cfg(env, PFX[tier]
 // the trial's allowance is one pot for the whole trial; free and Pro start again every month
 const userKey = (uid, kind, tier) => tier === 'trial' ? `t:${uid}:${kind}` : `u:${uid}:${kind}:${ist().slice(0, 7)}`;
 const UPSELL = ' Pro gives more voice every month – tap Upgrade to Pro.';
+// Limits are read first, the work starts at once, and the counters are written after it (no waiting for KV writes).
+// MEM keeps the newest numbers of this Worker copy, because KV can give an older number for up to a minute.
+const MEM = new Map();
+const newer = (k, v) => { const m = MEM.get(k); return m && m.at > Date.now() - 36e5 && m.v > v ? m.v : v; };
+const keep = (k, v) => { if (MEM.size > 5000) MEM.clear(); MEM.set(k, { v, at: Date.now() }); };
 async function take(env, uid, kind, n, tier) {
   const kv = env.VOICE_KV; if (!kv) throw fail(500, 'setup', 'VOICE_KV is not bound');
   const uk = userKey(uid, kind, tier), mk = `m:${kind}:${ist().slice(0, 7)}`;
   const userMax = userMaxOf(env, kind, tier), monMax = +cfg(env, kind === 'sec' ? 'MONTH_SEC' : 'MONTH_PARSE');
-  const [uu, mu] = await Promise.all([kv.get(uk), kv.get(mk)]).then(a => a.map(x => +x || 0));
+  const [u0, m0] = await Promise.all([kv.getWithMetadata(uk), kv.get(mk)]), uu = newer(uk, +u0.value || 0), mu = newer(mk, +m0 || 0);
   if (mu + n > monMax) throw fail(429, 'month', 'Voice is resting for this month. Please type the items.');
   if (uu + n > userMax) throw fail(429, 'user_limit', (tier === 'over' ? 'Your voice trial is over. Voice is part of Pro.' : tier === 'trial' ? 'The trial\'s voice minutes are used up.' : kind === 'sec' ? 'This month\'s voice minutes are used up. They come back on the 1st.' : 'This month\'s voice lists are used up. They come back on the 1st.') + (tier === 'pro' ? '' : UPSELL));
-  await Promise.all([kv.put(uk, String(uu + n), { expirationTtl: (tier === 'trial' ? 400 : 40) * 86400 }), kv.put(mk, String(mu + n), { expirationTtl: 40 * 86400 })]);
-  return userMax - uu - n; // left
+  keep(uk, uu + n); keep(mk, mu + n);
+  return { left: userMax - uu - n, uk, mk, n, kind, tier, was: mu, max: monMax, meta: u0.metadata || {} };
 }
-async function left(env, uid, tier) { const kv = env.VOICE_KV; const v = kv ? +(await kv.get(userKey(uid, 'sec', tier))) || 0 : 0; return Math.max(0, userMaxOf(env, 'sec', tier) - v); }
+// after the work: x = { ok, ms (Sarvam or AI), wait (what the phone measured the last time), use (AI tokens), app }
+// kept beside the user's counter: d = { day: [seconds or lists, times] }, c times, e errors, s/sn service time, w/wn waiting time on the phone, a app, tk tokens
+async function done(env, T, x) {
+  const kv = env.VOICE_KV;
+  if (!x.ok) { const m = MEM.get(T.uk), g = MEM.get(T.mk); if (m) m.v -= T.n; if (g) g.v -= T.n; }   // not heard: the person's minutes are not used
+  const n = x.ok ? T.n : 0, uv = (MEM.get(T.uk) || { v: n }).v, mv = (MEM.get(T.mk) || { v: n }).v;
+  const old = MEM.get('meta|' + T.uk), M = Object.assign({ d: {} }, old && (old.v.c || 0) >= (T.meta.c || 0) ? old.v : T.meta), day = ist().slice(T.tier === 'trial' ? 5 : 8, 10);
+  M.d = Object.assign({}, M.d); if (x.ok) { const o = M.d[day] || [0, 0]; M.d[day] = [o[0] + n, o[1] + 1]; M.c = (M.c || 0) + 1; } else M.e = (M.e || 0) + 1;
+  const D = Object.keys(M.d).sort(); while (D.length > 31) delete M.d[D.shift()];
+  if (x.ms) { M.s = (M.s || 0) + Math.round(x.ms); M.sn = (M.sn || 0) + 1; } if (x.wait > 0 && x.wait < 60000) { M.w = (M.w || 0) + Math.round(x.wait); M.wn = (M.wn || 0) + 1; }
+  if (x.app) M.a = String(x.app).slice(0, 10);
+  if (x.use) { const k = M.tk || [0, 0, 0, 0], u = x.use; M.tk = [k[0] + (u.input_tokens || 0), k[1] + (u.cache_creation_input_tokens || 0), k[2] + (u.cache_read_input_tokens || 0), k[3] + (u.output_tokens || 0)]; }
+  M.v = uv; keep('meta|' + T.uk, M);
+  await Promise.all([kv.put(T.uk, String(uv), { expirationTtl: (T.tier === 'trial' ? 400 : 40) * 86400, metadata: M }), x.ok ? kv.put(T.mk, String(mv), { expirationTtl: 40 * 86400 }) : null]);
+  if (T.kind === 'sec') await tellAdmin(env, T, x).catch(() => { });
+}
+async function warm(env, uid) {   // called while the person is still speaking: the login keys and this user's counters are ready before the sound comes
+  const kv = env.VOICE_KV; if (kv) await Promise.all([kv.get(`pro:${uid}`), kv.getWithMetadata(userKey(uid, 'sec', 'free')), kv.get(`m:sec:${ist().slice(0, 7)}`)]); return { ok: true };
+}
+// ---------- for LO Admin ----------
+async function isAdmin(env, pay) {
+  const e = String((pay && pay.email) || '').toLowerCase(); if (!e) return false;
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(e)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  return h === String(cfg(env, 'ADMIN_HASH')).toLowerCase();
+}
+async function usage(env) {
+  const kv = env.VOICE_KV; if (!kv) throw fail(500, 'setup', 'VOICE_KV is not bound'); const mon = ist().slice(0, 7), U = {}; let old = 0, more = false;
+  const row = (uid, tier) => U[uid] = U[uid] || { uid, tier, sec: 0, c: 0, e: 0, s: 0, sn: 0, w: 0, wn: 0, parse: 0, d: {}, tk: [0, 0, 0, 0], a: '' };
+  for (const pre of ['u:', 't:']) { let cur, page = 0; do {
+    const L = await kv.list({ prefix: pre, cursor: cur }); cur = L.list_complete ? null : L.cursor; if (cur && ++page >= 10) { more = true; cur = null; }
+    for (const k of L.keys) { const m = /^(u|t):(.+):(sec|parse)(?::(\d{4}-\d\d))?$/.exec(k.name); if (!m || (m[1] === 'u' && m[4] !== mon)) continue;
+      let M = k.metadata, r = row(m[2], m[1] === 't' ? 'trial' : 'user');
+      if (!M) { if (old++ > 200) { more = true; continue; } const v = +(await kv.get(k.name)) || 0; if (m[1] === 't') continue; if (m[3] === 'sec') r.sec += v; else r.parse += v; continue; }   // counted before this version: the total only
+      const own = newer('meta|' + k.name, 0); if (own && own.c >= (M.c || 0)) M = own;
+      const days = Object.entries(M.d || {}).map(([d, v]) => [m[1] === 't' ? d : mon.slice(5) + '-' + d, v]).filter(x => x[0].slice(0, 2) === mon.slice(5));
+      if (m[3] === 'sec') { days.forEach(([d, v]) => { const o = r.d[d.slice(3)] || [0, 0]; r.d[d.slice(3)] = [o[0] + v[0], o[1] + v[1]]; r.c += v[1]; r.sec += m[1] === 't' ? v[0] : 0; }); if (m[1] === 'u') r.sec += Math.max(+M.v || 0, days.reduce((a, x) => a + x[1][0], 0)); r.e += M.e || 0; ['s', 'sn', 'w', 'wn'].forEach(f => r[f] += M[f] || 0); r.a = M.a || r.a; }
+      else { r.parse += days.reduce((a, x) => a + x[1][0], 0); (M.tk || []).forEach((v, i) => r.tk[i] += v); } } } while (cur); }
+  const [tot, tp, tpl] = (await Promise.all(['sec', 'parse', 'plan'].map(k => kv.get(`m:${k}:${mon}`)))).map(x => +x || 0), users = Object.values(U).filter(r => r.sec || r.parse || r.e).sort((a, b) => b.sec - a.sec);
+  const sec = Math.max(newer(`m:sec:${mon}`, tot), users.reduce((a, r) => a + r.sec, 0));
+  return { v: 2, month: mon, day: ist().slice(8, 10), sec, parse: Math.max(tp, users.reduce((a, r) => a + r.parse, 0)), plan: tpl, maxSec: +cfg(env, 'MONTH_SEC'), maxParse: +cfg(env, 'MONTH_PARSE'), freeMin: +cfg(env, 'FREE_MIN'), proMin: +cfg(env, 'PRO_MIN'),
+    rate: +cfg(env, 'RATE_MIN'), inr: +cfg(env, 'USD_INR'), price: [0.1, 0.125, 0.01, 0.5], more, users: users.slice(0, 300) };
+}
+let LASTDAY = '';
+async function tellAdmin(env, T, x) {
+  const kv = env.VOICE_KV, say = (t, b, tag) => pushTo(env, 'a:admin', [t, b], tag), once = async (k, h) => { if (await kv.get(k)) return false; await kv.put(k, '1', { expirationTtl: h * 3600 }); return true; };
+  if (!x.ok) { const why = /credit|quota|402|insufficient/i.test(x.err || '') ? 'Sarvam credit may be over – recharge' : /401|403|key/i.test(x.err || '') ? 'Sarvam key is refused' : /429|rate/i.test(x.err || '') ? 'Too many voices at one time (Sarvam limit)' : 'Sarvam did not answer';
+    if (await once('adm:err', 3)) await say('⚠️ Voice is not working', why + '. Open LO Admin → Voice', 'voice-err'); return; }
+  if (x.ms > +cfg(env, 'SLOW_MS') && await once('adm:slow', 3)) await say('🐢 Voice is slow now', 'Sarvam took ' + (x.ms / 1000).toFixed(1) + ' seconds for a recording', 'voice-slow');
+  const pc = v => v * 100 / T.max, hit = [100, 95, 80, 50].find(p => pc(T.was) < p && pc(T.was + T.n) >= p);
+  if (hit) await say(`🎙 ${hit}% of this month's voice is used`, `${Math.round((T.was + T.n) / 60)} of ${Math.round(T.max / 60)} minutes, about ₹${((T.was + T.n) / 60 * +cfg(env, 'RATE_MIN')).toFixed(0)}`, 'voice-use');
+  const day = ist().slice(0, 10); if (LASTDAY === day) return; LASTDAY = day; const prev = await kv.get('adm:day'); if (prev === day) return; await kv.put('adm:day', day);
+  if (!prev || prev.slice(0, 7) !== day.slice(0, 7)) return;   // yesterday's total, at the first voice of the day (on the 1st there is none: the month starts again)
+  const U = await usage(env), d = prev.slice(8), S = U.users.reduce((a, r) => { const v = r.d[d]; return v ? [a[0] + v[0], a[1] + v[1], a[2] + 1] : a; }, [0, 0, 0]);
+  if (S[1]) await say(`🎙 Voice on ${d}/${prev.slice(5, 7)}: ${S[1]} times`, `${(S[0] / 60).toFixed(1)} minutes, ${S[2]} people, about ₹${(S[0] / 60 * U.rate).toFixed(2)}`, 'voice-day');
+}
+async function left(env, uid, tier) { const kv = env.VOICE_KV; const v = kv ? +(await kv.get(userKey(uid, 'sec', tier))) || 0 : 0; return Math.max(0, userMaxOf(env, 'sec', tier) - newer(userKey(uid, 'sec', tier), v)); }
 function warnOf(env, leftSec, tier) {
   const max = userMaxOf(env, 'sec', tier); if (leftSec > max * (1 - +cfg(env, 'WARN_PCT') / 100)) return '';
   return `Only ${Math.ceil(leftSec / 60)} voice minutes left` + (tier === 'trial' ? ' in your trial.' : ' this month.') + (tier === 'pro' ? '' : UPSELL);
 }
 // ---------- /voice : audio + catalogue -> text + items ----------
-async function doVoice(req, env, uid) {
+async function doVoice(req, env, uid, ctx) {
   const fd = await req.formData(), file = fd.get('file');
   if (!file || typeof file === 'string') throw fail(400, 'nofile', 'No audio');
   if (file.size > 2e6) throw fail(400, 'big', 'Recording too long (max 30 seconds)');
   const sec = Math.min(30, Math.max(1, Math.ceil(+fd.get('dur') || 30)));
-  const tier = await tierOf(env, uid, String(fd.get('app') || 'listout'));
-  const leftSec = await take(env, uid, 'sec', sec, tier);
-  const text = await sarvam(env, file, fd.get('keyterms'));
-  if (!text.trim()) return { text: '', items: [], unknown: [], left: leftSec, tier, warn: warnOf(env, leftSec, tier) };
+  const app = String(fd.get('app') || 'listout'), t0 = Date.now(), tier = await tierOf(env, uid, app);
+  const T = await take(env, uid, 'sec', sec, tier), leftSec = T.left, t1 = Date.now(), end = x => { const p = done(env, T, { app, wait: +fd.get('lat') || 0, ...x }).catch(() => { }); return ctx ? ctx.waitUntil(p) : p; };
+  let text; try { text = await sarvam(env, file, fd.get('keyterms')); } catch (e) { await end({ ok: false, err: e.message }); throw e; }
+  const t2 = Date.now(); await end({ ok: true, ms: t2 - t1 }); const base = { left: leftSec, tier, warn: warnOf(env, leftSec, tier) };
+  if (!text.trim()) return { text: '', items: [], unknown: [], ...base, ms: { limit: t1 - t0, stt: t2 - t1 } };
   const cat = String(fd.get('cat') || '');
-  const r = cat ? await claude(env, text, cat, fd.get('brand')) : { items: [], unknown: [] };
-  return { text, ...r, left: leftSec, tier, warn: warnOf(env, leftSec, tier) };
+  const { use, ...r } = cat ? await claude(env, text, cat, fd.get('brand')) : { items: [], unknown: [] };
+  return { text, ...r, ...base, ms: { limit: t1 - t0, stt: t2 - t1, ai: Date.now() - t2 } };   // where the time went
 }
 
 // ---------- /parse : typed or corrected text + catalogue -> items ----------
-async function doParse(req, env, uid) {
+async function doParse(req, env, uid, ctx) {
   const b = await req.json();
   const text = String(b.text || '').slice(0, 2000), cat = String(b.cat || '');
   if (!text.trim() || !cat) throw fail(400, 'empty', 'Nothing to read');
-  const tier = await tierOf(env, uid, String(b.app || 'listout'));
-  await take(env, uid, 'parse', 1, tier);
-  const lf = await left(env, uid, tier);
-  return { text, ...(await claude(env, text, cat, b.brand)), left: lf, tier, warn: warnOf(env, lf, tier) };
+  const app = String(b.app || 'listout'), tier = await tierOf(env, uid, app), [T, lf] = await Promise.all([take(env, uid, 'parse', 1, tier), left(env, uid, tier)]), t0 = Date.now();
+  const end = x => { const p = done(env, T, { app, ...x }).catch(() => { }); return ctx ? ctx.waitUntil(p) : p; };
+  let R; try { R = await claude(env, text, cat, b.brand); } catch (e) { await end({ ok: false, err: e.message }); throw e; }
+  const { use, ...r } = R, ms = Date.now() - t0; await end({ ok: true, ms, use });
+  return { text, ...r, left: lf, tier, warn: warnOf(env, lf, tier), ms: { ai: ms } };
 }
 
 async function sarvam(env, file, keyterms) {
@@ -251,7 +319,7 @@ async function claudeAll(env, text, cat) {
   const items = (Array.isArray(inp.items) ? inp.items : []).filter(x => Number.isInteger(x.i)).slice(0, 100)
     .map(x => ({ i: x.i, size: String(x.size || ''), brand: String(x.brand || ''), qty: +x.qty || 0, said: String(x.said || '').slice(0, 80) }));
   const unknown = (Array.isArray(inp.unknown) ? inp.unknown : []).slice(0, 50).map(x => ({ said: String(x.said || '').slice(0, 80), qty: +x.qty || 0 }));
-  return { items, unknown };
+  return { items, unknown, use: j.usage || null };
 }
 
 // ---------- Firebase ID token check (RS256, Google's public keys) ----------
@@ -293,6 +361,7 @@ async function pushSub(req, env, pay) {
   const T = ['u:' + pay.sub], ph = /^(\d{10})@ph\.listout\.app$/.exec(pay.email || ''); if (ph) T.push('p:' + ph[1]);
   if (app === 'connect' && /^[A-Z0-9]{4,10}$/.test(b.code || '')) T.push('c:' + b.code);
   if (app === 'vendors' && /^[A-Z0-9]{4,10}$/.test(b.code || '')) T.push('v:' + b.code);
+  if (app === 'admin') { if (!await isAdmin(env, pay)) throw fail(403, 'admin', 'Admin only'); T.length = 0; T.push('a:admin'); }
   for (const t of T) { const k = 'ps:' + t; let L = []; try { L = JSON.parse(await kv.get(k) || '[]'); } catch (e) { }
     L = L.filter(x => x.e !== s.endpoint); if (!b.off) L.unshift({ e: s.endpoint, k: { p256dh: s.keys.p256dh, auth: s.keys.auth }, a: app, t: Date.now() }); await kv.put(k, JSON.stringify(L.slice(0, 6))); }
   return { ok: true, to: T.filter(t => !t.startsWith('u:')) };
@@ -306,13 +375,16 @@ async function vapidKeys(env) {
   const j = { pub: u64(await crypto.subtle.exportKey('raw', k.publicKey)), priv: jw.d }; await kv.put('vapid:keys', JSON.stringify(j)); return (VK = j);
 }
 async function pushSend(req, env, pay, ctx) {
-  const kv = PKV(env); if (!kv) return { ok: false, why: 'not set up' }; const V = await vapidKeys(env);
   const b = await req.json().catch(() => ({})), to = String(b.to || ''), ty = PUSH_TXT[b.type] ? b.type : null;
   if (!ty || !/^(p:\d{10}|c:[A-Z0-9]{4,10}|v:[A-Z0-9]{4,10}|u:[\w-]{6,128})$/.test(to)) throw fail(400, 'bad', 'Bad push');
   const anon = (pay.firebase || {}).sign_in_provider === 'anonymous', day = new Date().toISOString().slice(0, 10), sk = pay.sub + day, n = (SENT.get(sk) || 0) + 1;
   if (SENT.size > 5000) SENT.clear(); SENT.set(sk, n); if (n > (anon ? 30 : 400)) return { ok: false, why: 'limit' };
+  return pushTo(env, to, PUSH_TXT[ty], ty, ctx);
+}
+async function pushTo(env, to, [t, body], ty, ctx) {
+  const kv = PKV(env); if (!kv) return { ok: false, why: 'not set up' };
   let L = []; try { L = JSON.parse(await kv.get('ps:' + to) || '[]'); } catch (e) { } if (!L.length) return { ok: true, sent: 0 };
-  const [t, body] = PUSH_TXT[ty], dead = [];
+  const V = await vapidKeys(env), dead = [];
   const one = async x => { try { const msg = JSON.stringify({ t, b: body, url: PUSH_URL[x.a] || '/listout/', tag: 'lo-' + ty });
     const r = await fetch(x.e, { method: 'POST', headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'normal', Topic: ty,
       Authorization: await vapidAuth(x.e, V.pub, V.priv, env.VAPID_SUBJECT || 'mailto:support@listout.co') }, body: await pushEncrypt(x.k, msg) });

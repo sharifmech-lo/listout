@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang') && !localStorage.getItem('lx_lang_new')) { if (['lo_user_name', 'lo_saved_lists', 'lo_acc', 'so_shop'].some(function (k) { return localStorage.getItem(k); })) localStorage.setItem('lo_lang', 'ml'); localStorage.setItem('lx_lang_new', '1'); } } catch (e) {}</script>
 
-<meta name="lo-build" content="20261228-0650">
+<meta name="lo-build" content="20261229-0045">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9197,9 +9197,20 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
     const n = L.filter(x => x.note).length; toast(L.length + ' items' + (n ? ' · fill the size / quantity in the red ones' : ''));
   }
   // Cancel stops the wait at any time; no answer in 15 s: once more without the AI list maker, then the reason (26 Dec 2026)
+  // 28 Dec 2026 (owner: the wait is long): only the sound is sent and ListOut's reader makes the list; the AI is asked only about the lines it is not sure of
+  let LAT = 0;
+  const tok = async () => { const { auth } = await authMods(); if (!auth.currentUser) throw new Error('Sign in to your shop account to use voice.'); return auth.currentUser.getIdToken(); };
+  const form = (blob, type, dur) => { const fd = new FormData(); fd.append('file', blob, 'voice.' + (/mp4|aac/.test(type) ? 'm4a' : 'webm')); fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'shop'); fd.append('keyterms', KEYS); if (LAT) { fd.append('lat', String(LAT)); LAT = 0; } return fd; };
+  const post = async (path, body, js, signal) => { const r = await fetch(URL_ + path, { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + await tok() }, js ? { 'Content-Type': 'application/json' } : {}), body: js ? JSON.stringify(body) : body, signal }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.msg || 'Voice service error ' + r.status); return j; };
+  async function read(j, ctl) {
+    const text = String(j.text || ''), L = LOV.parse(text), sure = L.rows.filter(r => r.sure), rest = L.rows.filter(r => !r.sure), ask = [...rest.map(r => r.txt), ...L.miss.map(m => m.txt || m.said), ...(L.drop || []).filter(m => m.qty).map(m => m.txt || m.said)].filter(Boolean);
+    if (!L.rows.length && !ask.length && text.trim().split(/\s+/).length > 1) ask.push(text); if (!ask.length) return L;
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000), t = ask.join(', '); ctl.stop = () => ac.abort();
+    try { const a = await post('/parse', { text: t, cat: LOV.cat(), app: 'shop' }, 1, ac.signal); if (!(a.items || []).length) return L; const r = LOV.check(a.items, a.unknown, t); r.rows.forEach(x => { if (!x.brand && L.brandFor) x.brand = L.brandFor(x.e); }); return { rows: sure.concat(r.rows), miss: r.miss || [] }; } catch (e) { return L; } finally { clearTimeout(tm); }
+  }
   async function send(blob, type, dur, ctl) {
     const { auth } = await authMods(); if (!auth.currentUser) throw new Error('Sign in to your shop account to use voice.'); const tk = await auth.currentUser.getIdToken();
-    const go = async cat => { const fd = new FormData(); fd.append('file', blob, 'voice.' + (/mp4|aac/.test(type) ? 'm4a' : 'webm')); fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'shop'); fd.append('keyterms', KEYS); if (cat) fd.append('cat', LOV.cat());
+    const go = async cat => { const fd = form(blob, type, dur);
       if (ctl.off) throw new Error('cancelled'); const ac = new AbortController(); let slow = false; const tm = setTimeout(() => { slow = true; ac.abort(); }, 15000); ctl.stop = () => ac.abort();
       try { const r = await fetch(URL_ + '/voice', { method: 'POST', headers: { Authorization: 'Bearer ' + tk }, body: fd, signal: ac.signal }), j = await r.json().catch(e => { if (ac.signal.aborted) throw e; return {}; }); if (!r.ok) throw new Error(j.msg || 'Voice service error ' + r.status); return j; }
       catch (e) { if (slow) throw Object.assign(new Error('The voice service is slow now. Please try again.'), { slow: 1 }); throw e; } finally { clearTimeout(tm); } };
@@ -9220,14 +9231,15 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
     try { await ready(); } catch (e) { return fail(e.message); }
     if (!navigator.mediaDevices || !window.MediaRecorder) return fail('This phone cannot record here. Please update the browser.');
     let sm; try { sm = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return fail('Allow the microphone for LO Connect, then try again.'); }
-    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '', mr = new MediaRecorder(sm, mime ? { mimeType: mime } : undefined), ch = [], t0 = Date.now(); let ok = true;
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '', mr = new MediaRecorder(sm, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 32000 })), ch = [], t0 = Date.now(); let ok = true, early = null;
+    post('/warm', {}, 1).catch(() => { }); const PR = LOV.parts ? LOV.parts(sm, mime, (b, d, ty) => post('/voice', form(b, ty, d)), 30) : null;   // read in pieces while speaking
     mr.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
     const o = box('<div class="dot"></div><b style="font-size:18px">Listening…</b><p>PVC pipe 1 inch 4 length, elbow 1 inch 10…<br>മലയാളമോ ഇംഗ്ലീഷോ കലർത്തി പറയാം</p><div class="t" id="lcv-t">0:00</div><div class="r"><button class="btn bo" data-v="x">Cancel</button><button class="btn bp" data-v="d">■ Done</button></div>');
-    const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), e = $('lcv-t'); if (e) e.textContent = '0:' + pad(s); if (s >= 30) stop(true); }, 250), stop = k => { ok = k; clearInterval(tick); if (mr.state !== 'inactive') mr.stop(); sm.getTracks().forEach(t => t.stop()); };
+    const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), e = $('lcv-t'); if (e) e.textContent = '0:' + pad(s); if (s >= 30) stop(true); }, 250), stop = k => { ok = k; clearInterval(tick); if (PR && !early) { if (k) { early = PR.finish(); if (early) early.catch(() => { }); } else PR.cancel(); } if (mr.state !== 'inactive') mr.stop(); sm.getTracks().forEach(t => t.stop()); };
     o.onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v === 'x') { stop(false); shut(); } if (v === 'd') stop(true); };
     mr.onstop = async () => { if (!ok) return; const type = (mr.mimeType || mime || 'audio/webm').split(';')[0].trim().toLowerCase(), blob = new Blob(ch, { type }), dur = Math.max(1, Math.round((Date.now() - t0) / 1000)); if (blob.size < 500) { shut(); toast('Nothing heard. Hold the phone closer and try again.'); return; }
       const ctl = {}; box('<div class="spin"></div><b style="font-size:17px">Making the list…</b><div class="r"><button class="btn bo" data-v="x">Cancel</button></div>').onclick = e => { if (e.target.dataset && e.target.dataset.v === 'x') { ctl.off = true; if (ctl.stop) ctl.stop(); shut(); } };
-      try { const j = await send(blob, type, dur, ctl); if (ctl.off) return; shut(); put(LOV.check(j.items, j.unknown, j.text)); } catch (e) { if (!ctl.off) fail(e.message); } };
+      const t1 = Date.now(); try { let j = null; if (early) j = await Promise.race([early, new Promise(r => { const q = setTimeout(() => r(null), 9000); ctl.stop = () => { clearTimeout(q); r(null); }; })]).catch(() => null); if (ctl.off) return; if (!j) j = await send(blob, type, dur, ctl); if (ctl.off) return; const R = await read(j, ctl); if (ctl.off) return; LAT = Date.now() - t1; shut(); put(R); } catch (e) { if (!ctl.off) fail(e.message); } };
     mr.start(500);
   }
   window.lcVoiceRec = rec; window.lcVoiceText = async t => { await ready(); put(LOV.parse(t)); };

@@ -9,7 +9,7 @@
 <!-- always light, also when the phone is in dark mode (owner, 16 Dec 2026) -->
 <meta name="theme-color" content="#13213f">
 <link rel="icon" type="image/png" href="../icons/favicon-32.png">
-<script src="../lib/test-parts.js"></script><script src="../lib/test-days.js"></script><script src="testers.js"></script><script src="../lib/contact-pick.js" defer></script><script src="../lib/install.js" data-app="LO Admin" data-at="after:body>header"></script><link rel="manifest" href="manifest.webmanifest">
+<script src="../lib/test-parts.js"></script><script src="../lib/test-days.js"></script><script src="testers.js"></script><script src="../lib/push.js"></script><script src="voice.js"></script><script src="../lib/contact-pick.js" defer></script><script src="../lib/install.js" data-app="LO Admin" data-at="after:body>header"></script><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,7 +72,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 
 <main id="app" hidden>
  <div class="tabs" role="tablist">
-  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="sug">💡 Suggestions</button><button data-t="test">🧪 Testers</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="sug">💡 Suggestions</button><button data-t="voice">🎙 Voice</button><button data-t="test">🧪 Testers</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -159,13 +159,14 @@ const [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B +
 const app = Ap.initializeApp(CFG, 'lo-admin'), auth = Au.getAuth(app), db = F.getFirestore(app);
 if (auth.authStateReady) await auth.authStateReady();
 
-let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = location.hash === '#sug' ? 'sug' : 'lines', Q = '';
+let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = location.hash === '#sug' ? 'sug' : location.hash === '#voice' ? 'voice' : 'lines', Q = '';
 const isAdm = () => auth.currentUser && !auth.currentUser.isAnonymous && ADMINS.includes(String(auth.currentUser.email || '').toLowerCase());
 async function start() {
   if (!isAdm()) { $('gate').hidden = false; $('app').hidden = true; $('b-out').hidden = true; if (auth.currentUser && !auth.currentUser.isAnonymous) $('i-err').textContent = 'This login is not the ListOut admin.'; return; }
   $('gate').hidden = true; $('app').hidden = false; $('b-out').hidden = false; $('h-sub').textContent = auth.currentUser.email;
   $('view').innerHTML = '<div class="mu">Loading…</div>';
   await load(); draw(); news();
+  if (window.LOPush) { LOPush.init({ app: 'admin', token: async () => auth.currentUser && auth.currentUser.getIdToken() }); loVoice.init(VOX()); }
   if (!window._admPoll) window._admPoll = setInterval(async () => { if (document.hidden && !('Notification' in window)) return; try { await load(); if (!document.getElementById('q') || document.activeElement !== document.getElementById('q')) draw(); news(true); } catch (e) { } }, 3 * 60 * 1000);
 }
 try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) { }
@@ -267,9 +268,11 @@ const nm = (k, fb) => (D.adm[k] && D.adm[k].name) || fb || '';
 const note = k => (D.adm[k] && D.adm[k].note) || '';
 const ST = { notgiven: ['Not given', 'n'], given: ['Given', 'y'], used: ['Account made', 'g'], stopped: ['Stopped', 'r'] };
 const filt = (L, f) => !Q ? L : L.filter(x => f(x).toLowerCase().includes(Q.toLowerCase()));
+const VOX = () => ({ token: () => auth.currentUser.getIdToken(), users: () => D.users, toast });
 function draw() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   const v = $('view'), search = `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search name, phone, place, code" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="reload">Refresh</button>${TAB === 'codes' ? '<button class="btn bn" data-a="newCodes">Add codes</button><button class="btn bo" data-a="csv">Download for Excel</button>' : ''}</div>`;
+  if (TAB === 'voice') { loVoice.open(v, VOX()); return; } loVoice.close();   // 🎙 28 Dec 2026: admin/voice.js
   if (TAB === 'test') { if (!v.querySelector('#tst-v')) loTst.open(v, { F, db, toast }); return; }   // 🧪 27 Dec 2026: admin/testers.js
   if (TAB === 'money') { v.innerHTML = moView(); return; }
   { const n = sugGroups().filter(g => !g[0].ok).length, b = document.querySelector('[data-t="sug"]'); if (b) b.textContent = '💡 Suggestions' + (n ? ' (' + n + ')' : ''); }
