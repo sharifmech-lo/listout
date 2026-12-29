@@ -16287,14 +16287,19 @@ async function lxMyDel(mid) { if (!(await lxConfirm('Remove this item from under
    // so the quotation is fetched again for up to ~20 s; the watcher is started again when the app comes back to the screen or the
    // internet comes back (a phone that slept keeps a dead connection), on any error, and every 2 minutes while open.
    const getLink = async (id, n) => { for (let k = 0; k < (n || 8); k++) { try { const d = await F.getDoc(F.doc(db, 'links', id)); if (d.exists()) return d; } catch (e) { } await new Promise(ok => setTimeout(ok, 2500)); } return null; };
+   // a message already shown once on this phone is never shown again (owner, 29 Dec 2026: an order of 23 Dec kept coming back on
+   // every start, because its message could not be taken off the cloud); it is only tried to be taken off again, quietly
+   const DONE_K = 'lo_reply_done', done = (() => { try { return new Set(JSON.parse(localStorage.getItem(DONE_K) || '[]')); } catch (e) { return new Set(); } })();
+   const markDone = id => { done.add(id); try { localStorage.setItem(DONE_K, JSON.stringify([...done].slice(-500))); } catch (e) { } };
    const take = docs => docs.forEach(doc => {
      if (seen.has(doc.id)) return; seen.add(doc.id);
+     if (done.has(doc.id)) { F.deleteDoc(doc.ref).catch(() => { }); return; }
      const r = doc.data(), ref = doc.ref;
      getLink(r.q).then(d => { let what = ''; if (d) { const q = JSON.parse(d.data().p);
-      if (q.kd === 'pts') { const b4 = lxScore().total, x = lxPtsAdd(q), up = lxScore().total - b4; F.deleteDoc(ref).catch(() => { }); if (x > 0 || up > 0) { const w = [up > 0 ? lxT(up + ' successful lines', 'വിജയിച്ച ലൈൻ ' + up) : '', x > 0 ? lxT(x * LX_PT.line + ' points', x * LX_PT.line + ' പോയിന്റ്') : ''].filter(Boolean).join(' · ') + ' (' + q.q + ')'; setTimeout(() => window.lxScoreStrip && lxScoreStrip(), 50); notify(r, w); banner(r, () => window.lxMyPlan && lxMyPlan(), w); } return; }
+      if (q.kd === 'pts') { const b4 = lxScore().total, x = lxPtsAdd(q), up = lxScore().total - b4; markDone(doc.id); F.deleteDoc(ref).catch(() => { }); if (x > 0 || up > 0) { const w = [up > 0 ? lxT(up + ' successful lines', 'വിജയിച്ച ലൈൻ ' + up) : '', x > 0 ? lxT(x * LX_PT.line + ' points', x * LX_PT.line + ' പോയിന്റ്') : ''].filter(Boolean).join(' · ') + ' (' + q.q + ')'; setTimeout(() => window.lxScoreStrip && lxScoreStrip(), 50); notify(r, w); banner(r, () => window.lxMyPlan && lxMyPlan(), w); } return; }
       q.dt = q.dt || new Date().toLocaleDateString('en-IN'); lxQuoteStore(q, r.q); what = q.kd === 'bp' ? 'a question about brands' : q.kd === 'msg' ? 'a message' : q.kd === 'rcpt' ? 'a payment receipt' : q.kd === 'bill' ? 'an invoice (' + (q.bt || 'bill') + ')' : q.k === 'order' ? 'an order confirmation' : 'a quotation'; } notify(r, what); banner(r, () => { location.hash = 'q=' + r.q; }, what);
-      if (d) F.deleteDoc(ref).catch(() => { }); else seen.delete(doc.id); })   // not found yet: kept, tried again next time
-      .catch(() => { notify(r); banner(r, () => { location.hash = 'q=' + r.q; }); });
+      if (d) { markDone(doc.id); F.deleteDoc(ref).catch(() => { }); } else seen.delete(doc.id); })   // not found yet: kept, tried again next time
+      .catch(() => { markDone(doc.id); notify(r); banner(r, () => { location.hash = 'q=' + r.q; }); });
    });
    const Q = F.query(F.collection(db, 'replies'), F.where('to', '==', uid));
    let un = null, last = 0;
