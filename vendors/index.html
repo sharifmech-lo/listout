@@ -91,6 +91,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
    <form id="f-cnew">
     <!-- 23 Dec 2026 (owner): no access code needed; a code from ListOut (supplier form) only fills the details -->
     <details id="cn-invd" style="margin:4px 0 8px"><summary class="mu" style="cursor:pointer">I have a code from ListOut (optional)</summary><input id="cn-inv" aria-label="Code from ListOut" autocapitalize="characters" autocomplete="off" placeholder="LV-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:1px"></details>
+    <a id="cn-form" href="join/" hidden style="display:block;margin:6px 0;font-weight:700;color:var(--b)">📝 Fill the shop’s supplier form instead (products, brands, routes)</a>
     <label for="cn-biz">Business name</label><input id="cn-biz" required placeholder="e.g. Bright Line Electrical Agencies">
     <div class="g2"><div><label for="cn-ph">WhatsApp number</label><input id="cn-ph" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 digits"></div><div><label for="cn-place">Place</label><input id="cn-place"></div></div>
     <label for="cn-name">Your name</label><input id="cn-name" required>
@@ -3379,8 +3380,9 @@ function lvAddSheet() {
 }
 // connecting a shop is never forced (owner, 23 Dec 2026, 7:52 pm): no pop-up at the start, only one button on Home until a shop is connected
 const lvNoShop = () => !!(CLOUD && FB && ME && can('shops') && !S.shops.some(x => x.lc));
+setTimeout(() => { try { const p = JSON.parse(localStorage.getItem('lv_pending_shop') || 'null'), f = $('cn-form'); if (p && p.c && f) { f.href = 'join/?by=' + p.c.toLowerCase(); f.hidden = false; } } catch (e) { } }, 300);
 // a shop's QR opened this app (…/vendors/#shop=CODE), or the supplier came through the shop's QR and its form: connected once signed in
-{ const m = location.hash.match(/[#&]shop=([A-Z0-9]{6})\b/i), K = 'lv_pending_shop'; if (m) { try { localStorage.setItem(K, JSON.stringify({ c: m[1].toUpperCase(), at: Date.now() })); } catch (e) { } history.replaceState(null, '', location.pathname + location.search); }
+{ const m = (location.hash + '&' + location.search.slice(1)).match(/[#&]shop=([A-Z0-9]{6})\b/i), K = 'lv_pending_shop'; if (m) { try { localStorage.setItem(K, JSON.stringify({ c: m[1].toUpperCase(), at: Date.now() })); } catch (e) { } if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
   let n = 0, busy = false; setInterval(async () => {
     let x = null; try { x = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { } if (!x || busy) return;
     if (Date.now() - x.at > 14 * 864e5) { localStorage.removeItem(K); return; }
