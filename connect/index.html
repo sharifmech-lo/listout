@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261229-1900">
+<meta name="lo-build" content="20261229-1930">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -125,6 +125,8 @@ main{padding:12px;max-width:680px;margin:0 auto}
 .stat b{display:block;font-size:22px;font-weight:900;line-height:1.1}.stat span{font-size:12px;color:var(--muted);font-weight:700}
 .eq{cursor:pointer}
 .alert{border-color:#fdba74;background:var(--orl)}
+#due-d summary::-webkit-details-marker{display:none}.due-c{font-size:20px;transition:transform .15s}#due-d[open] .due-c{transform:rotate(90deg)}
+@media(max-width:999px){#tab-inbox #erpw-card{display:none}}  /* on a phone the ERP work is on Home */
 </style>
 <section class="tab on" id="tab-inbox">
  <div id="today-card"></div>
@@ -861,14 +863,17 @@ function calc(e) {
 const ST = { new: ['NEW', 'b-new'], quoted: ['QUOTED', 'b-q'], confirmed: ['CONFIRMED', 'b-c'], lost: ['CLOSED', 'b-l'] };
 function ago(t) { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' hr ago'; return new Date(t).toLocaleDateString('en-IN'); }
 
+// the lists come first in Lists: purchase orders that are due are one line there, opened by a tap (owner's screens, 29 Dec 2026, 6:43 pm)
+var dueOpen = false;
 function renderToday() {
   const t = todayISO(), wd = new Date().getDay();
   const sups = S.v.filter(v => (v.days || []).includes(wd));
   const due = S.o.filter(o => poOpen(o) && o.expDate && o.expDate <= t);
+  const late = due.filter(o => o.expDate < t).length;
   if (!sups.length && !due.length) { $('today-card').innerHTML = ''; return; }
-  $('today-card').innerHTML = `<div class="card alert"><div class="h">Today</div>
+  $('today-card').innerHTML = `<div class="card alert">${sups.length ? '<div class="h">Today</div>' : ''}
    ${sups.length ? `<div class="mu" style="margin-top:4px">Order day for:</div><div>${sups.map(v => `<button class="chipb" data-a="poFor" data-i="${esc(v.id)}">${esc(v.name)} +</button>`).join('')}</div>` : ''}
-   ${due.length ? `<div class="mu" style="margin-top:6px">Deliveries due:</div><div>${due.map(o => `<button class="chipb ${o.expDate < t ? 'late' : 'dl'}" data-a="openPo" data-i="${esc(o.id)}">${esc(o.no)} · ${esc((getSup(o.sid) || {}).name || '')}${o.expDate < t ? ' · late' : ''}</button>`).join('')}</div>` : ''}</div>`;
+   ${due.length ? `<details id="due-d" ${dueOpen ? 'open' : ''} ontoggle="dueOpen=this.open" style="margin-top:4px"><summary style="cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px;list-style:none;font-weight:800">🚚 <span style="flex:1">${due.length} ${due.length > 1 ? 'deliveries' : 'delivery'} due${late ? ` · <span style="color:var(--rd)">${late} late</span>` : ''}</span><span aria-hidden="true" class="due-c">›</span></summary><div>${due.map(o => `<button class="chipb ${o.expDate < t ? 'late' : 'dl'}" data-a="openPo" data-i="${esc(o.id)}">${esc(o.no)} · ${esc((getSup(o.sid) || {}).name || '')}${o.expDate < t ? ' · late' : ''}</button>`).join('')}</div></details>` : ''}</div>`;
 }
 // order tracking (owner, 19 Dec 2026): how it comes, transport name, LR / vehicle no., expected and actual arrival
 const nowLocal = () => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
@@ -5387,7 +5392,7 @@ A.skExport = async () => {
   let last = '';
   function draw(force) {
     if (!sec.classList.contains('on')) return; const p = pro(), L = !p, sales = can('sales'), buy = can('purchase'), nl = newL().length, tb = toBill().length, rt = rets().filter(e => e.status === 'new').length, ls = p ? lowStock() : 0, on = !!(window.loErp && loErp.erp && loErp.erp.online);
-    const wait = [[nl, 'new', T('lists to quote', 'റേറ്റ് കൊടുക്കാനുള്ള ലിസ്റ്റ്')], p && [tb, 'bill', T('orders to bill', 'ബിൽ ആക്കാനുള്ള ഓർഡർ')], p && [rt, 'ret', T('returns to check', 'നോക്കാനുള്ള റിട്ടേൺ')], p && [ls, 'low', T('items low', 'സ്റ്റോക്ക് കുറഞ്ഞ ഐറ്റം')], [parseInt((($('nt-dot') || {}).textContent || '').replace(/\D/g, ''), 10) || 0, 'net', T('from other shops', 'മറ്റു ഷോപ്പുകളിൽ നിന്ന്')]].filter(x => x && x[0]);
+    const wait = [[nl, 'new', T(nl > 1 ? 'lists to quote' : 'list to quote', 'റേറ്റ് കൊടുക്കാനുള്ള ലിസ്റ്റ്')], p && [tb, 'bill', T('orders to bill', 'ബിൽ ആക്കാനുള്ള ഓർഡർ')], p && [rt, 'ret', T('returns to check', 'നോക്കാനുള്ള റിട്ടേൺ')], p && [ls, 'low', T('items low', 'സ്റ്റോക്ക് കുറഞ്ഞ ഐറ്റം')], [parseInt((($('nt-dot') || {}).textContent || '').replace(/\D/g, ''), 10) || 0, 'net', T('from other shops', 'മറ്റു ഷോപ്പുകളിൽ നിന്ന്')]].filter(x => x && x[0]);
     const recent = S.e.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 4), ST2 = { new: [T('To quote', 'റേറ്റ് വേണം'), 'n'], quoted: [T('Quoted', 'റേറ്റ് കൊടുത്തു'), 'q'], confirmed: [T('Order', 'ഓർഡർ'), 'o'], lost: [T('Closed', 'അടച്ചു'), 'l'] };
     const h = `${sales ? `<div class="hm-s"><button type="button" data-h="find">${ic('find', 18)}<span>${T('Search customer, electrician, site', 'കസ്റ്റമർ, ഇലക്ട്രീഷ്യൻ, സൈറ്റ് തിരയുക')}</span></button><button type="button" data-h="scan" aria-label="${T('Scan a list', 'ലിസ്റ്റ് സ്കാൻ ചെയ്യുക')}">${ic('scan', 20)}</button></div>` : ''}
      ${sales ? `<div>${head(T('Make a new', 'പുതിയത് ഉണ്ടാക്കുക'))}<div class="hm-m">${Object.keys(MK).filter(k => k === 'est' || L || can('bills')).map(k => `<button type="button" data-h="mk:${k}"><i>${ic(k)}</i><span><b>${T(MK[k][0], MK[k][1])}</b><small>${T(MK[k][2], MK[k][3])}</small></span>${L && k !== 'est' ? `<em aria-label="Pro">${ic('lock', 14)}</em>` : ''}</button>`).join('')}</div></div>` : ''}
@@ -5424,7 +5429,10 @@ A.skExport = async () => {
     ret: () => { if (!pro()) return lcProSheet(); const L = rets(); if (linked()) return lcErpWork.go('ret'); L.length ? sheet(T('Returns', 'റിട്ടേൺ'), '', '', L, id => id && openEnq(id)) : toast(T('No return has come. An electrician sends it from ListOut.', 'റിട്ടേൺ ഒന്നും വന്നിട്ടില്ല. ഇലക്ട്രീഷ്യൻ ListOut-ൽ നിന്നാണ് അയക്കുക.')); } };
   sec.addEventListener('click', ev => { const b = ev.target.closest('[data-h]'); if (!b) return; const [k, a, i] = b.dataset.h.split(/:(.*)/s), v = a && a.split(':');
     if (k === 'mk') return make(a); if (k === 'o') return openEnq(a); if (k === 'e') return a === 'purchase' ? lcErpWork.entry('purchase') : lcErpWork.go(a);
-    if (k === 'w') { if (a === 'low') { A.tab('stock'); return A.skFilter('low'); } if (a === 'ret') return go.ret(); if (a === 'net') return A.netOpen(); A.tab('inbox'); return A.filter(a === 'new' ? 'new' : 'confirmed'); }
+    if (k === 'w') { if (a === 'low') { A.tab('stock'); return A.skFilter('low'); } if (a === 'ret') return go.ret(); if (a === 'net') return A.netOpen();
+      const W = a === 'new' ? newL() : toBill(); A.tab('inbox'); A.filter(a === 'new' ? 'new' : 'confirmed');
+      if (W.length === 1) return openEnq(W[0].id);   // only one is waiting: it opens at once (owner, 29 Dec 2026, 6:43 pm)
+      setTimeout(() => { const f = $('filters'), y = f && f.closest('.card').getBoundingClientRect().top + scrollY - 70; if (y > 0) scrollTo(0, y); }, 60); return; }
     if (k === 'a') { const lite = v[0] === 'cGo' || v[0] === 'watch' || v[1] === 'stock' || v[1] === 'settings'; return lite && !pro() ? lcProSheet() : A[v[0]](v[1]); } if (go[k]) go[k](); });
   { const _t = A.tab; A.tab = function (n) { const r = _t.apply(this, arguments); sec.classList.toggle('on', n === 'home'); nb.classList.toggle('on', n === 'home'); document.body.classList.toggle('hm-on', n === 'home'); if (n === 'home') draw(true); return r; }; }
   { const _r = renderAll; renderAll = function () { const r = _r.apply(this, arguments); draw(); return r; }; } { const _r = renderEnqs; renderEnqs = function () { const r = _r.apply(this, arguments); draw(); return r; }; }
