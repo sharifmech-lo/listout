@@ -72,12 +72,12 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
   <button type="button" class="btn bo gvid" style="width:100%;margin:10px 0" onclick="vidOpen()">▶ Watch the 2-minute demo (മലയാളം)</button>
   <div class="card" id="g-cin" hidden>
    <h2 style="font-size:22px">Sign in</h2>
-   <div class="mu">Your business account works on every phone. Staff: ask the owner for the business code.</div>
+   <div class="mu">Owner: only your mobile number and password. No code is needed.</div>
    <form id="f-cin">
-    <label for="ci-code">Business code <span style="font-weight:400">(owner: leave empty)</span></label><input id="ci-code" autocapitalize="characters" maxlength="6" placeholder="6 letters, e.g. K7MQ2D" style="text-transform:uppercase;letter-spacing:2px">
-    <label for="ci-u">Owner: mobile number or email · Staff: username</label><input id="ci-u" name="username" autocapitalize="none" autocomplete="username" required>
+    <label for="ci-u" id="ci-ul">Your mobile number (or email)</label><input id="ci-u" name="username" autocapitalize="none" autocomplete="username" required>
     <label for="ci-p">Password</label><input id="ci-p" name="password" type="password" autocomplete="current-password" required><label class="tick" style="border:0;color:var(--ink);font-weight:500"><input type="checkbox" onchange="document.getElementById('ci-p').type=this.checked?'text':'password'"> Show password</label>
     <label class="tick" style="border:0;color:var(--ink);font-weight:500"><input type="checkbox" id="ci-rem" checked> Remember me on this phone</label>
+    <details id="ci-staff" style="margin:8px 0 4px" ontoggle="document.getElementById('ci-ul').textContent=this.open?'Your username':'Your mobile number (or email)'"><summary class="mu" style="cursor:pointer;min-height:32px">I am staff – I have a 6-letter business code</summary><label for="ci-code">Business code (the owner gives it)</label><input id="ci-code" autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="6 letters, e.g. K7MQ2D" style="text-transform:uppercase;letter-spacing:2px"></details>
     <div class="err" id="ci-err"></div>
     <button class="btn bp" style="width:100%;margin-top:4px" id="ci-go">Sign in</button>
    </form>
@@ -818,7 +818,7 @@ function showGate(t, local) {
     ['g-login', 'g-none', 'g-setup'].forEach(id => { $(id).hidden = true; });
     $('gt-in').classList.toggle('on', GT === 'in'); $('gt-new').classList.toggle('on', GT === 'new');
     $('g-cin').hidden = GT !== 'in'; $('g-cnew').hidden = GT !== 'new';
-    const c = ld('lv_cloud_last', null); if (c === 0) $('ci-rem').checked = false; if (c && !$('ci-code').value) { $('ci-code').value = c.code || ''; $('ci-u').value = c.login || ''; }
+    const c = ld('lv_cloud_last', null); if (c === 0) $('ci-rem').checked = false; if (c && !$('ci-code').value) { $('ci-code').value = c.code || ''; $('ci-u').value = c.login || ''; $('ci-staff').open = !!c.login && !loginOf(c.login); }
     $('ci-local').hidden = !has; $('ci-local').textContent = has ? 'Open the business saved only on this phone (' + (biz.name || 'no name') + ')' : '';
     const loc = has && S.users.some(u => u.role === 'owner'); $('cn-upw').hidden = !loc; $('cn-up').checked = loc; $('cn-upn').textContent = biz.name || '';
     if (loc && !$('cn-biz').value) { $('cn-biz').value = biz.name || ''; $('cn-ph').value = biz.phone || ''; $('cn-place').value = biz.place || ''; }
@@ -867,7 +867,10 @@ function credKeep(code, login, pw) {
 }
 $('f-cin').addEventListener('submit', async ev => {
   ev.preventDefault(); $('ci-err').textContent = ''; const b = $('ci-go'); b.disabled = true; b.textContent = 'Signing in…';
-  try { await cloudSignIn($('ci-code').value, $('ci-u').value, $('ci-p').value); if ($('ci-rem').checked) credKeep(CLOUD.code, $('ci-u').value.trim(), $('ci-p').value); else sv('lv_cloud_last', 0); $('ci-p').value = ''; }
+  const lv = $('ci-code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''), st = $('ci-staff').open, was = ld('lv_cloud_last', null) || {};
+  // the long LV-XXXX-XXXX code is for making the account, not for signing in (owner, 29 Dec 2026, 6:20 pm)
+  if (st && /^LV[A-Z0-9]{8}$/.test(lv)) { $('gt-new').click(); $('cn-invd').open = true; $('cn-inv').value = lv; $('cn-inv').dispatchEvent(new Event('change', { bubbles: true })); toast('This code is for a new business. Make a password here and tap Create business account.'); b.disabled = false; b.textContent = 'Sign in'; return; }
+  try { await cloudSignIn(st ? lv : was.login === $('ci-u').value.trim() ? was.code : '', $('ci-u').value, $('ci-p').value); if ($('ci-rem').checked) credKeep(CLOUD.code, $('ci-u').value.trim(), $('ci-p').value); else sv('lv_cloud_last', 0); $('ci-p').value = ''; }
   catch (e) { $('ci-err').textContent = authErr(e); try { if (FB && FB.auth.currentUser && !FB.auth.currentUser.isAnonymous && !CLOUD) await FB.Au.signOut(FB.auth); } catch (x) { } }
   b.disabled = false; b.textContent = 'Sign in';
 });
@@ -901,7 +904,18 @@ async function lvPendingCode() {
   try { const c = localStorage.getItem('lv_pending_code'); if (c) return c; } catch (e) { }
   try { const id = localStorage.getItem('vreg_id'); if (!id) return ''; const { F, db } = await fbLoad(); const r = await F.getDoc(F.doc(db, 'vreg', id)); return r.exists() && r.data().code ? r.data().code : ''; } catch (e) { return ''; }
 }
+// the supplier form asked for the password itself (owner, 29 Dec 2026): the account is made at once with the details of the form
+const LVMK = (() => { try { const x = JSON.parse(sessionStorage.getItem('lv_mk') || 'null'); sessionStorage.removeItem('lv_mk'); return x && Date.now() - x.t < 120000 ? x : null; } catch (e) { return null; } })();
+if (LVMK) setTimeout(async () => { try {
+  if (!$('gate').offsetParent) return; $('gt-new').click(); if (!$('cn-inv')) return;
+  if (location.hash) history.replaceState(null, '', location.pathname); $('cn-invd').open = true; $('cn-inv').value = LVMK.c; $('cn-em').value = LVMK.u; $('cn-pw').value = LVMK.p; LVMK.p = '';
+  const b = $('cn-go'); b.disabled = true; b.textContent = 'Creating…'; await vregLook(); b.disabled = false; b.textContent = 'Create business account';
+  // a business kept only on this phone, or something missing: the owner looks and taps Create himself
+  if (!$('cn-upw').hidden || !$('cn-biz').value || ph10($('cn-ph').value).length !== 10 || !$('cn-name').value) return b.scrollIntoView({ block: 'center' });
+  $('f-cnew').requestSubmit(); b.scrollIntoView({ block: 'center' });
+} catch (e) { } }, 500);
 setTimeout(async () => { try {
+  if (LVMK) return;
   if (!$('gt-new') || !$('cn-inv') || !$('gate').offsetParent) return;
   const code = await lvPendingCode(); if (!code) return;
   try { const { F, db } = await fbLoad(); const d = await F.getDoc(F.doc(db, 'invites', code)); if (!d.exists() || d.data().usedBy) { localStorage.removeItem('lv_pending_code'); return; } } catch (e) { }
@@ -968,7 +982,7 @@ async function invOnline(c) {
 async function invCheck(c) { const n = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (n.length < 8) return -1; try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lo-vendors:' + n)); const h = Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join(''); return INV_H.indexOf(h); } catch (e) { return -1; } }
 function codeSheet(code, first) {
   const b = sheet(first ? 'Your business is online' : 'Business code');
-  b.innerHTML = `<div class="mu">Your business code is</div><div class="ttl" style="font-size:44px;letter-spacing:6px;margin:6px 0 10px;color:var(--b)">${esc(code)}</div><div>Staff sign in on their own phones with this code, their username and password. You sign in with your email and password.</div>
+  b.innerHTML = `<div class="mu">Your business code is</div><div class="ttl" style="font-size:44px;letter-spacing:6px;margin:6px 0 10px;color:var(--b)">${esc(code)}</div><div>Staff sign in on their own phones with this code, their username and password. <b>You sign in with your own mobile number (or email) and password: no code needed.</b></div>
    <div class="g2" style="margin-top:12px"><button class="btn bo" data-a="copyCode" data-i="${esc(code)}">Copy code</button><button class="btn bp" data-a="${first && !S.products.length ? 'supplyFirst' : 'close'}">${first && !S.products.length ? 'Next: what I supply' : 'Done'}</button></div>`;
 }
 $('gt-new').addEventListener('click', () => showGate('new'));
@@ -2457,7 +2471,7 @@ function rulePerms(perms, owner) {
 const appPerms = list => (list || []).filter(p => PERMS.some(x => x[0] === p));
 function authErr(e) {
   const c = String(e && (e.code || e.message) || '');
-  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong username or password. Tap “Show password” and check capital and small letters.';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong username or password. Tap “Show password” and check it. No account yet? Tap New business.';
   if (/email-already-in-use/.test(c)) return 'This mobile number or email already has an account – use Sign in';
   if (/weak-password/.test(c)) return 'Password: at least 6 characters';
   if (/invalid-email/.test(c)) return 'This email is not valid';
@@ -2465,7 +2479,7 @@ function authErr(e) {
   if (/too-many-requests/.test(c)) return 'Too many tries – wait a few minutes';
   if (/permission/.test(c)) return 'No access to this business';
   if (/nobiz/.test(c)) return 'No business found for this login. Type the business code.';
-  if (/needcode/.test(c)) return 'Staff: type the 6-letter business code too (the owner sees it in Settings). Owner: sign in with your email. No business yet? Tap New business.';
+  if (/needcode/.test(c)) return 'Staff: type the 6-letter business code too (the owner sees it in Settings). Owner: sign in with your mobile number. No business yet? Tap New business.';
   if (/nocode/.test(c)) return 'No business with this code';
   if (/inactive/.test(c)) return 'This login is switched off. Ask the owner.';
   return 'Could not sign in (' + c.replace(/^auth\//, '') + ')';
