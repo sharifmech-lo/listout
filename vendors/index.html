@@ -76,7 +76,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
    <form id="f-cin">
     <label for="ci-code">Business code <span style="font-weight:400">(owner with email can leave empty)</span></label><input id="ci-code" autocapitalize="characters" maxlength="6" placeholder="6 letters, e.g. K7MQ2D" style="text-transform:uppercase;letter-spacing:2px">
     <label for="ci-u">Owner: mobile number or email · Staff: username</label><input id="ci-u" name="username" autocapitalize="none" autocomplete="username" required>
-    <label for="ci-p">Password</label><input id="ci-p" name="password" type="password" autocomplete="current-password" required>
+    <label for="ci-p">Password</label><input id="ci-p" name="password" type="password" autocomplete="current-password" required><label class="tick" style="border:0;color:var(--ink);font-weight:500"><input type="checkbox" onchange="document.getElementById('ci-p').type=this.checked?'text':'password'"> Show password</label>
     <label class="tick" style="border:0;color:var(--ink);font-weight:500"><input type="checkbox" id="ci-rem" checked> Remember me on this phone</label>
     <div class="err" id="ci-err"></div>
     <button class="btn bp" style="width:100%;margin-top:4px" id="ci-go">Sign in</button>
@@ -95,7 +95,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mu);margin:10px 0
     <div class="g2"><div><label for="cn-ph">WhatsApp number</label><input id="cn-ph" type="tel" inputmode="numeric" maxlength="10" required placeholder="10 digits"></div><div><label for="cn-place">Place</label><input id="cn-place"></div></div>
     <label for="cn-name">Your name</label><input id="cn-name" required>
     <label for="cn-em">Your mobile number (or email) – to sign in</label><input id="cn-em" autocapitalize="none" autocomplete="username" required placeholder="10-digit mobile number">
-    <label for="cn-pw">Password (6 or more)</label><input id="cn-pw" type="password" minlength="6" autocomplete="new-password" required>
+    <label for="cn-pw">Password (6 or more)</label><input id="cn-pw" type="password" minlength="6" autocomplete="new-password" required><label class="tick" style="border:0;color:var(--ink);font-weight:500"><input type="checkbox" onchange="document.getElementById('cn-pw').type=this.checked?'text':'password'"> Show password</label>
     <label class="tick" style="border:0" id="cn-upw" hidden><input type="checkbox" id="cn-up" checked> <span>Bring in the business saved on this phone (<b id="cn-upn"></b>)</span></label>
     <div class="err" id="cn-err"></div>
     <button class="btn bp" style="width:100%;margin-top:4px" id="cn-go">Create business account</button>
@@ -2457,7 +2457,7 @@ function rulePerms(perms, owner) {
 const appPerms = list => (list || []).filter(p => PERMS.some(x => x[0] === p));
 function authErr(e) {
   const c = String(e && (e.code || e.message) || '');
-  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong username or password';
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong username or password. Tap “Show password” and check capital and small letters.';
   if (/email-already-in-use/.test(c)) return 'This email already has an account – use Sign in';
   if (/weak-password/.test(c)) return 'Password: at least 6 characters';
   if (/invalid-email/.test(c)) return 'This email is not valid';
