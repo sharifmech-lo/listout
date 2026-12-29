@@ -4,7 +4,7 @@
 <script>/* ?lang=en or ?lang=ml in the link sets the language of all the apps (owner, 17 Dec 2026: testers get English) */
 try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ml') localStorage.setItem('lo_lang', q); } catch (e) {}
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
-try { if (!localStorage.getItem('lo_lang') && !localStorage.getItem('lx_lang_new')) { if (['lo_user_name', 'lo_saved_lists', 'lo_acc', 'so_shop'].some(function (k) { return localStorage.getItem(k); })) localStorage.setItem('lo_lang', 'ml'); localStorage.setItem('lx_lang_new', '1'); } } catch (e) {}</script>
+try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3525,7 +3525,7 @@ window.LOADS_CFG = {
 /* 16 Dec 2026: trial badge (owner: trial till 31 March 2027) – a small "Trial" pill in the header; tap for what it means. */
 (function () {
   const END = '2027-03-31', endTxt = '31 March 2027';
-  const ml = () => { try { return (localStorage.getItem('lo_lang') || 'en') === 'ml'; } catch (e) { return false; } };
+  const ml = () => false;   // this app is in English only for now, so nothing in it changes with ListOut's language
   if (new Date() > new Date(END + 'T23:59:59')) return;
   const days = Math.max(0, Math.ceil((new Date(END + 'T23:59:59') - new Date()) / 86400000));
   function info() {
@@ -3571,7 +3571,7 @@ window.LOADS_CFG = {
     if(d.length===11&&d.charAt(0)==='0')d=d.slice(1);
     return d.slice(0,10);}
   function fix(e){var v=e.value,c=clean(v);if(v!==c)e.value=c;
-    try{e.setCustomValidity(c&&c.length!==10?'10 അക്ക മൊബൈൽ നമ്പർ നൽകുക / Enter a 10-digit mobile number':'')}catch(x){}}
+    try{e.setCustomValidity(c&&c.length!==10?'Enter a 10-digit mobile number':'')}catch(x){}}
   document.addEventListener('focusin',function(ev){var e=ev.target;if(!isPh(e))return;e.inputMode='numeric';e.maxLength=18;},true);
   document.addEventListener('input',function(ev){if(isPh(ev.target))fix(ev.target);},true);
   document.addEventListener('focusout',function(ev){var e=ev.target;if(!isPh(e))return;fix(e);e.maxLength=10;},true);
