@@ -907,7 +907,7 @@ setTimeout(async () => { try {
   try { const { F, db } = await fbLoad(); const d = await F.getDoc(F.doc(db, 'invites', code)); if (!d.exists() || d.data().usedBy) { localStorage.removeItem('lv_pending_code'); return; } } catch (e) { }
   $('gt-new').click(); $('cn-invd').open = true; if (!$('cn-inv').offsetParent || $('cn-inv').value) return;
   $('cn-inv').value = code; $('cn-inv').dispatchEvent(new Event('change', { bubbles: true })); if (location.hash) history.replaceState(null, '', location.pathname);
-  toast('Your code ' + code.slice(0, 2) + '-' + code.slice(2, 6) + '-' + code.slice(6) + ' is filled in – set your email and password');
+  toast('Your code ' + code.slice(0, 2) + '-' + code.slice(2, 6) + '-' + code.slice(6) + ' is filled in – now make a password and tap Create business account');
 } catch (e) { } }, 1200);
 // 📝 a business made from a supplier form sent with "basic details" only: a reminder on Home at each opening of the app (17 Dec 2026)
 let VRS = null;
@@ -2458,7 +2458,7 @@ const appPerms = list => (list || []).filter(p => PERMS.some(x => x[0] === p));
 function authErr(e) {
   const c = String(e && (e.code || e.message) || '');
   if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong username or password. Tap “Show password” and check capital and small letters.';
-  if (/email-already-in-use/.test(c)) return 'This email already has an account – use Sign in';
+  if (/email-already-in-use/.test(c)) return 'This mobile number or email already has an account – use Sign in';
   if (/weak-password/.test(c)) return 'Password: at least 6 characters';
   if (/invalid-email/.test(c)) return 'This email is not valid';
   if (/network|unavailable|failed to fetch|noweb/i.test(c)) return 'No internet – connect and try again';
