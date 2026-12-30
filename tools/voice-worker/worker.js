@@ -14,6 +14,9 @@
 // OVER_PLAN (0), MONTH_PLAN (default 500 plans a month for everybody together)
 //   MONTH_SEC (default 120000 = 2000 min a month for everybody together), MONTH_PARSE (default 20000),
 //   FB_PROJECT (default listout-c95a3), MODEL (default claude-haiku-5-5), ORIGINS (comma list)
+// Written / printed list scan (31 Dec 2026): /scan, up to 6 pages a request. Test period: SCAN_PAGES (default 5 pages a month for everyone),
+//   SCAN_TEST_UIDS (comma list of user ids who get more, e.g. Technical Traders), SCAN_TEST_MAX (default 300 pages a month for them),
+//   MONTH_SCAN (default 5000 pages a month for everybody together). Sound first: items are matched by how they sound.
 // Push notifications (27 Dec 2026): /push/sub and /push/send – Web Push straight from this Worker, no Firebase Blaze.
 //   Nothing to set: the Worker makes its own VAPID key pair the first time and keeps it in KV (PUSH_KV if bound, else VOICE_KV).
 //   No person ever sees the private key. (VAPID_PUBLIC + secret VAPID_PRIVATE, if set, are used instead.)
@@ -49,6 +52,8 @@ export default {
       if (path === '/voice') { const job = doVoice(req, env, uid, ctx); if (ctx) ctx.waitUntil(job.catch(() => { })); return out(await job); }   // counted even when the phone stops waiting
       if (path === '/parse') { const job = doParse(req, env, uid, ctx); if (ctx) ctx.waitUntil(job.catch(() => { })); return out(await job); }
       if (path === '/plan') return out(await doPlan(req, env, uid));
+      if (path === '/scan') return out(await doScan(req, env, uid, ctx));
+      if (path === '/scan/status') return out(await scanStatus(req, env, uid));
       return out({ error: 'not found' }, 404);
     } catch (e) {
       const st = e.status || 500;
@@ -240,6 +245,84 @@ async function doPlan(req, env, uid) {
   const n = v => Math.round((+v || 0) * 10) / 10, line = d => ({ m: +d.m || 0, x1: n(d.x1), y1: n(d.y1), x2: n(d.x2), y2: n(d.y2) }), L = v => Array.isArray(v) ? v : [], c = p.counts || {}, q = v => Math.max(0, Math.min(99, Math.round(+v || 0)));
   return { plan: p.plan !== false, dims: L(p.dims).slice(0, 80).map(line), bar: p.bar && p.bar.m ? line(p.bar) : null, rooms: L(p.rooms).slice(0, 60).map(x => ({ name: String(x.name || '').slice(0, 40), type: ROOMS.includes(x.type) ? x.type : 'oth', x0: n(x.x0), y0: n(x.y0), x1: n(x.x1), y1: n(x.y1) })),
     counts: { doors_out: q(c.doors_out), doors_in: q(c.doors_in), windows: q(c.windows), vents: q(c.vents) }, walls: b.walls ? L(p.walls).slice(0, 200).filter(x => Array.isArray(x) && x.length === 4).map(x => x.map(n)) : [], left: Math.max(0, max - uu - 1), use: j.usage ? { i: j.usage.input_tokens, o: j.usage.output_tokens } : null };
+}
+
+// ---------- /scan : written or printed list (photos / PDF pages) -> items (31 Dec 2026) ----------
+const SCAN_RULES = `You read a material list written by hand or printed, for an electrical or plumbing shop in Kerala. The pages are photos; some text may also come from a PDF text layer.
+People write the same item in many ways: different spellings, Malayalam or English, short forms, mistakes, mixed script. SOUND matters most: match each word by how it sounds first, and only then by spelling.
+For every item give: name (the item in plain English words as the trade says it), size (as written, e.g. 1", 20 mm, 2.5 sq mm, or ""), brand (only if written, or ""), qty (the number; 0 if none), unit (Nos, Mtr, Coil, Roll, Box or ""), said (the words as written), sure (true only if the sound and the item are clear).
+Ignore anything that is not an item (names, dates, totals, greetings). Do not invent items. If a line is unclear, still give it with sure = false.
+Always answer with the put_scan tool.`;
+const SCAN_TOOL = { name: 'put_scan', description: 'The items read from the list pages.', input_schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: {
+  name: { type: 'string' }, size: { type: 'string' }, brand: { type: 'string' }, qty: { type: 'number' }, unit: { type: 'string' }, said: { type: 'string' }, sure: { type: 'boolean' }, y: { type: 'number', description: 'where the line is on the picture: 0 = top, 100 = bottom' } },
+  required: ['name', 'qty', 'said', 'sure'] } } }, required: ['items'] } };
+
+async function doScan(req, env, uid, ctx) {
+  if (!env.ANTHROPIC_KEY) throw fail(500, 'setup', 'ANTHROPIC_KEY is missing');
+  const kv = env.VOICE_KV; if (!kv) throw fail(500, 'setup', 'VOICE_KV is not bound');
+  const b = await req.json(), pages = (Array.isArray(b.pages) ? b.pages : []).map(String).slice(0, 6), text = String(b.text || '').slice(0, 20000);
+  if (!pages.length) throw fail(400, 'nofile', 'No pages');
+  for (const img of pages) if (img.length < 1000 || img.length > 2.8e6 || !/^[A-Za-z0-9+/=]+$/.test(img.slice(0, 200))) throw fail(400, 'big', 'A page is too big or not a picture');
+  const testUids = String(env.SCAN_TEST_UIDS || '').split(',').map(s => s.trim()).filter(Boolean), testing = testUids.includes(uid);
+  const max = testing ? (+env.SCAN_TEST_MAX || 300) : (+env.SCAN_PAGES || 5), monMax = +env.MONTH_SCAN || 5000;
+  const mon = ist().slice(0, 7), uk = `u:${uid}:scan:${mon}`, mk = `m:scan:${mon}`;
+  const [uu, mu] = (await Promise.all([kv.get(uk), kv.get(mk)])).map(x => +x || 0);
+  if (mu >= monMax) throw fail(429, 'month', 'Reading lists is resting for this month. Please type the list.');
+  if (uu + pages.length > max) throw fail(429, 'user_limit', `This month's list pages are used up (${Math.max(0, max - uu)} left). Please type the list.`);
+  // counted before the AI is asked, so that many requests at one time cannot pass the limit
+  await Promise.all([kv.put(uk, String(uu + pages.length), { expirationTtl: 40 * 86400 }), kv.put(mk, String(mu + pages.length), { expirationTtl: 40 * 86400 })]);
+  // the reading runs in the background; the app gets a job id now and a notification when it is done (31 Dec 2026)
+  const id = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+  await kv.put('job:' + id, JSON.stringify({ status: 'working', uid }), { expirationTtl: 86400 });
+  const work = (async () => {
+    let res;
+    try { res = { status: 'done', ...(await runScan(env, pages, text)) }; }
+    catch (e) { res = { status: 'failed', msg: e.message || 'Could not read the list. Type it.' }; }
+    await kv.put('job:' + id, JSON.stringify({ ...res, uid, testing }), { expirationTtl: 86400 });
+    const ok = res.status === 'done';
+    await pushTo(env, 'u:' + uid, ok ? ['ListOut', `List is ready: ${res.items.length} items` + (res.failed ? `, ${res.failed} page(s) to retake` : '') + '. Tap to check.'] : ['ListOut', res.msg], 'scan', ctx).catch(() => { });
+  })();
+  if (ctx) ctx.waitUntil(work); else await work;
+  return { job: id, status: 'working', pages: pages.length, left: Math.max(0, max - uu - pages.length), testing };
+}
+
+// the job's state for the user who started it only
+async function scanStatus(req, env, uid) {
+  const kv = env.VOICE_KV; if (!kv) throw fail(500, 'setup', 'VOICE_KV is not bound');
+  const b = await req.json().catch(() => ({})), id = String(b.job || '');
+  if (!/^[0-9a-f]{24}$/.test(id)) throw fail(400, 'bad', 'Bad job');
+  let j = null; try { j = JSON.parse(await kv.get('job:' + id) || 'null'); } catch (e) { }
+  if (!j || j.uid !== uid) throw fail(404, 'nojob', 'No such job');
+  if (j.status === 'working') return { status: 'working' };
+  const { uid: _u, ...rest } = j; return rest;
+}
+
+// the AI reading: each page is read on its own, with retries, so one bad page does not lose the rest (31 Dec 2026)
+async function callScan(env, imgs, text) {
+  const content = imgs.map(img => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }));
+  content.push({ type: 'text', text: (text ? 'PDF text:\n' + text + '\n\n' : '') + (imgs.length ? 'Read the list in the picture above. Read every line, even if the writing is small or unclear (mark those sure: false). Call put_scan.' : 'Read the list above. Call put_scan.') });
+  let last = 'AI did not answer';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, 1500 * attempt));
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: String(env.SCAN_MODEL || cfg(env, 'MODEL')), max_tokens: 8000, system: SCAN_RULES, tools: [SCAN_TOOL], tool_choice: { type: 'tool', name: 'put_scan' }, messages: [{ role: 'user', content }] }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 429 || r.status >= 500) { last = 'AI is busy'; continue; }
+    if (!r.ok) throw fail(502, 'ai', 'AI service: ' + ((j.error && j.error.message) || r.status));
+    const t = (j.content || []).find(c => c.type === 'tool_use' && c.name === 'put_scan'), p = t && t.input;
+    if (!p) { last = 'The list could not be read'; continue; }
+    return (Array.isArray(p.items) ? p.items : []).slice(0, 200).map(x => ({ name: String(x.name || '').slice(0, 80), size: String(x.size || '').slice(0, 20), brand: String(x.brand || '').slice(0, 40), qty: +x.qty || 0, unit: String(x.unit || '').slice(0, 10), said: String(x.said || '').slice(0, 80), sure: x.sure === true, y: Math.max(0, Math.min(100, +x.y || 0)) }));
+  }
+  throw fail(502, 'ai', last);
+}
+
+async function runScan(env, pages, text) {
+  const groups = pages.length ? pages.map(img => [img]) : [[]];
+  const results = await Promise.all(groups.map((g, i) => callScan(env, g, i === 0 ? text : '').then(items => ({ items }), e => ({ err: e.message }))));
+  const items = []; let failed = 0;
+  results.forEach((r, i) => { if (r.err) failed++; else items.push(...r.items.map(x => ({ ...x, page: i + 1 }))); });
+  if (!items.length) throw fail(502, 'ai', failed ? 'The list could not be read. Please take a clearer photo of it and try again.' : 'No items were found in this list. Please take a clearer photo and try again.');
+  return { items, failed, pages: pages.length };
 }
 
 const RULES = `You turn what a Kerala electrician or plumber said (Malayalam, English, or both mixed; written by speech recognition, so expect spelling mistakes) into a material list.
