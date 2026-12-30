@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261230-0800">
+<meta name="lo-build" content="20261230-0910">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -890,14 +890,19 @@ function renderStats() {
 }
 // 17 Dec 2026: what a card in the Inbox shows is kept, so tapping it always opens that list even if this phone's list was replaced meanwhile
 const CARD_E = new Map();
+// who sent it and when, on every list (owner, 30 Dec 2026, 8:49 am): the electrician, or the shop's own staff who typed it in; the time it was sent
+const sentAt = e => new Date(e.sentAt || e.received).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const sentBy = e => { const f = String(e.from || '').replace(/ · staff$/, ''); return e.stf ? (f && f !== e.stf ? f + ' · entered by ' + e.stf + ' (staff)' : e.stf + ' (staff)') : f || (e.fromPhone ? '' : 'name not given'); };
+const sentLine = e => `👷 Sent by <b>${esc([sentBy(e), e.fromPhone].filter(Boolean).join(' · '))}</b><br>🕒 ${esc(sentAt(e))}`;
 function enqCard(e) {
   CARD_E.set(String(e.id), e);
   // 19 Dec 2026 (owner): a list already opened on another phone is not NEW any more – it shows as PENDING (still to quote)
   const priced = e.items.filter(i => i.price !== '').length, s = (e.status === 'new' && e.seenAt) ? ['PENDING', 'b-l'] : (ST[e.status] || ST.new);
   return `<div class="card eq" data-a="openEnq" data-i="${esc(e.id)}"><div class="row" style="align-items:flex-start">
-   <div style="flex:1"><div class="h">${esc(e.customer || e.from || 'Enquiry')}</div>
-    <div class="mu">${esc([e.from && e.customer ? 'via ' + e.from : '', e.site, e.quoteNo].filter(Boolean).join(' · '))}</div>
-    <div class="mu">${e.items.length} items · ${priced} priced · ${ago(e.received)}</div></div>
+   <div style="flex:1"><div class="h">${e.customer ? esc(e.customer) : '<span class="mu">No customer name</span>'}</div>
+    ${e.site || e.quoteNo ? `<div class="mu">${esc([e.site, e.quoteNo].filter(Boolean).join(' · '))}</div>` : ''}
+    <div style="font-size:13.5px;line-height:1.45">${sentLine(e)}${Date.now() - (e.sentAt || e.received) < 864e5 ? ` <span class="mu">(${ago(e.sentAt || e.received)})</span>` : ''}</div>
+    <div class="mu">${e.items.length} items · ${priced} priced</div></div>
    <div style="flex:0 0 auto;text-align:right"><span class="badge ${s[1]}">${s[0]}</span><div class="amt" style="margin-top:6px">${priced ? esc(rs(calc(e).total)) : ''}</div></div></div></div>`;
 }
 function renderEnqs() {
@@ -959,7 +964,7 @@ function renderEnq() {
   const unp = e.items.filter(i => i.price === '' && i.avail).length, noStock = e.items.filter(i => !i.avail).length, showG = shop.gstMode === 'add';
   $('ev-body').innerHTML = `
   <details class="card ehd" id="ehd-box"${EHD_OPEN.has(e.id) ? ' open' : ''}>
-   <summary class="ehd-sum"><b>👤 ${esc(e.customer || 'No customer name – tap to add')}</b><span class="mu">${esc(['by ' + (e.from || 'ListOut'), e.fromPhone, { new: 'To quote', quoted: 'Quoted', confirmed: 'Order confirmed', lost: 'Closed' }[e.status] || ''].filter(Boolean).join(' · '))}</span></summary>
+   <summary class="ehd-sum"><b>👤 ${esc(e.customer || 'No customer name – tap to add')}</b><span class="mu">${esc(['by ' + (sentBy(e) || 'ListOut'), e.fromPhone, sentAt(e), { new: 'To quote', quoted: 'Quoted', confirmed: 'Order confirmed', lost: 'Closed' }[e.status] || ''].filter(Boolean).join(' · '))}</span></summary>
    <div class="g2" style="margin-top:8px"><div><label style="margin-top:0" for="e-customer">Customer</label><input id="e-customer" data-c="e" data-f="customer" value="${esc(e.customer)}"></div>
    <div><label style="margin-top:0" for="e-site">Site</label><input id="e-site" data-c="e" data-f="site" value="${esc(e.site)}"></div>
 </div>
@@ -2462,7 +2467,7 @@ function lcFb() {
   return _lcFbP;
 }
 function shortId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 8)); return Array.from(r, x => a[x % 32]).join(''); }
-function v2ToDraft(o) { return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) }; }
+function v2ToDraft(o) { return { staff: (o.st && o.st.n) || '', customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) }; }
 
 /* --- short list links: #e=ID opens the list sent from ListOut --- */
 function lcOpenCode(id) {
@@ -2983,7 +2988,8 @@ startInbox = async function () {
         mark(id);
         if (had.has(e.id)) return;                                         // same list already here
         clearTimeout(pend['e_' + e.id]); S.e = S.e.filter(x => x !== e); e.id = 'x' + id; S.e.unshift(e);   // one id on every device
-        e.direct = 1; e.lxBy = v.by || ''; save('e', e); renderAll(); notifyNew(1, dd.from || v.fn || '');
+        e.direct = 1; e.lxBy = v.by || ''; if (!e.from && v.fn) e.from = v.fn; if (dd.staff) e.stf = dd.staff; if (at) { e.sentAt = at; e.received = Math.min(at, Date.now()); S.e.sort((a, b) => b.received - a.received); }   // the time it was sent, not when this phone got it
+        save('e', e); renderAll(); notifyNew(1, [sentBy(e) || e.fromPhone, e.customer && 'customer ' + e.customer, sentAt(e)].filter(Boolean).join(' · '));
       } catch (er) { }
     });
     renderOnline();
@@ -6792,7 +6798,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const w = document.createElement('div'); w.id = 'lc-opop-' + e.id; w.className = 'lc-opop';
     w.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9998;width:min(360px,calc(100vw - 32px));background:#fff;border:2px solid #16a34a;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.25);padding:14px';
     w.innerHTML = `<div style="font-weight:900;font-size:16px;color:#15803d">🛒 New sales order${e.convAt ? ' (from estimate ' + esc(e.quoteNo || '') + ')' : ''}</div>
-      <div style="margin:4px 0 8px;color:#334155">From <b>${esc(e.from || 'ListOut')}</b>${e.customer ? ' · customer <b>' + esc(e.customer) + '</b>' : ''}<br>${e.items.length} items${c.total ? ' · <b>' + esc(rs(c.total)) + '</b>' : ''}${n ? ' · <span style="color:var(--rd)">' + n + ' not priced</span>' : ''}</div>
+      <div style="margin:4px 0 8px;color:#334155">From <b>${esc(sentBy(e) || e.fromPhone || 'ListOut')}</b>${e.customer ? ' · customer <b>' + esc(e.customer) + '</b>' : ''} · ${esc(sentAt(e))}<br>${e.items.length} items${c.total ? ' · <b>' + esc(rs(c.total)) + '</b>' : ''}${n ? ' · <span style="color:var(--rd)">' + n + ' not priced</span>' : ''}</div>
       <div class="g2"><button class="btn bo" data-op="later">Later</button><button class="btn bg" data-op="open">Open the order</button></div>`;
     w.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('[data-op]'); if (!b) return; w.remove(); if (b.dataset.op === 'open') { try { A.tab && A.tab('inbox'); } catch (er) { } openEnq(e.id); } });
     document.body.appendChild(w);
@@ -8966,7 +8972,9 @@ function lciModal(id, k) {
 function lcPeopleLast() {
     try {
       const e = getEnq(openId), body = $('ev-body'); if (!e || !body) return;
-      $('ev-sub').textContent = 'by ' + (e.from || 'ListOut');
+      $('ev-title').textContent = e.customer || 'No customer name'; $('ev-sub').textContent = e.site || '';
+      if (!$('ev-who')) { const w = document.createElement('div'); w.id = 'ev-who'; w.className = 'card'; w.style.cssText = 'padding:10px 14px;font-size:14.5px;line-height:1.5'; body.prepend(w); }
+      $('ev-who').innerHTML = `👤 Customer: <b>${esc(e.customer || 'no name given')}</b>${e.phone ? ' · ' + esc(e.phone) : ''}<br>${sentLine(e)}`;
       const ehd = $('ehd-box'); if (ehd) body.appendChild(ehd);
       const bc = $('lc-buyer');
       if (bc) {
@@ -10556,8 +10564,9 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     const run = async st => { c.querySelectorAll('[data-st]').forEach(b => b.className = 'btn ' + (b.dataset.st === st ? 'bp' : 'bo'));
       try { const rows = await load(() => call('GET', '/api/listout/inbox' + (st ? '?status=' + st : '')));
         $('rq-r').innerHTML = rows.length ? rows.map(r => `<button data-v="${r.voucher_id}" class="card" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:10px 12px;cursor:pointer">
-          <div class="row"><b style="flex:1">${esc(r.customer || r.from_name || '')}</b><span class="mu">${esc(r.status || '')}</span></div>
-          <div class="mu" style="font-size:13px">${esc([r.from_name, r.site, String(r.received_at || '').slice(0, 10)].filter(Boolean).join(' · '))} · ${r.lines} ${T('lines', 'വരികൾ')}${Number(r.unmatched) ? ' · <span style="color:#dc2626">⚠ ' + r.unmatched + ' ' + T('not matched', 'മാച്ച് ആയിട്ടില്ല') + '</span>' : ''}${r.total ? ' · ' + rs(r.total) : ''}</div></button>`).join('')
+          <div class="row"><b style="flex:1">${esc(r.customer || T('No customer name', 'കസ്റ്റമറുടെ പേരില്ല'))}</b><span class="mu">${esc(r.status || '')}</span></div>
+          <div style="font-size:13.5px">${sentLine({ from: r.from_name, fromPhone: r.from_phone, stf: r.staff, received: r.sent_at || r.received_at })}</div>
+          <div class="mu" style="font-size:13px">${r.site ? esc(r.site) + ' · ' : ''}${r.lines} ${T('lines', 'വരികൾ')}${Number(r.unmatched) ? ' · <span style="color:#dc2626">⚠ ' + r.unmatched + ' ' + T('not matched', 'മാച്ച് ആയിട്ടില്ല') + '</span>' : ''}${r.total ? ' · ' + rs(r.total) : ''}</div></button>`).join('')
           : T('No lists', 'ലിസ്റ്റുകളില്ല');
         $('rq-r').querySelectorAll('[data-v]').forEach(b => b.onclick = () => view(+b.dataset.v, rfq));
       } catch (e) { $('rq-r').textContent = e.message; } };
