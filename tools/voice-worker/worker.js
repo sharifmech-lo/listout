@@ -280,7 +280,7 @@ async function doScan(req, env, uid, ctx) {
     catch (e) { res = { status: 'failed', msg: e.message || 'Could not read the list. Type it.' }; }
     await kv.put('job:' + id, JSON.stringify({ ...res, uid, testing }), { expirationTtl: 86400 });
     const ok = res.status === 'done';
-    await pushTo(env, 'u:' + uid, ok ? ['ListOut', `List is ready: ${res.items.length} items. Tap to check.`] : ['ListOut', res.msg], 'scan', ctx).catch(() => { });
+    await pushTo(env, 'u:' + uid, ok ? ['ListOut', `List is ready: ${res.items.length} items` + (res.failed ? `, ${res.failed} page(s) to retake` : '') + '. Tap to check.'] : ['ListOut', res.msg], 'scan', ctx).catch(() => { });
   })();
   if (ctx) ctx.waitUntil(work); else await work;
   return { job: id, status: 'working', pages: pages.length, left: Math.max(0, max - uu - pages.length), testing };
@@ -297,18 +297,32 @@ async function scanStatus(req, env, uid) {
   const { uid: _u, ...rest } = j; return rest;
 }
 
-// the AI reading of the pages (no limits here: doScan counted them already)
+// the AI reading: each page is read on its own, with retries, so one bad page does not lose the rest (31 Dec 2026)
+async function callScan(env, imgs, text) {
+  const content = imgs.map(img => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }));
+  content.push({ type: 'text', text: (text ? 'PDF text:\n' + text + '\n\n' : '') + (imgs.length ? 'Read the list in the picture above. Read every line, even if the writing is small or unclear (mark those sure: false). Call put_scan.' : 'Read the list above. Call put_scan.') });
+  let last = 'AI did not answer';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, 1500 * attempt));
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: String(env.SCAN_MODEL || cfg(env, 'MODEL')), max_tokens: 8000, system: SCAN_RULES, tools: [SCAN_TOOL], tool_choice: { type: 'tool', name: 'put_scan' }, messages: [{ role: 'user', content }] }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 429 || r.status >= 500) { last = 'AI is busy'; continue; }
+    if (!r.ok) throw fail(502, 'ai', 'AI service: ' + ((j.error && j.error.message) || r.status));
+    const t = (j.content || []).find(c => c.type === 'tool_use' && c.name === 'put_scan'), p = t && t.input;
+    if (!p) { last = 'The list could not be read'; continue; }
+    return (Array.isArray(p.items) ? p.items : []).slice(0, 200).map(x => ({ name: String(x.name || '').slice(0, 80), size: String(x.size || '').slice(0, 20), brand: String(x.brand || '').slice(0, 40), qty: +x.qty || 0, unit: String(x.unit || '').slice(0, 10), said: String(x.said || '').slice(0, 80), sure: x.sure === true }));
+  }
+  throw fail(502, 'ai', last);
+}
+
 async function runScan(env, pages, text) {
-  const content = pages.map(img => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }));
-  content.push({ type: 'text', text: (text ? 'PDF text:\n' + text + '\n\n' : '') + 'Read the list in the pages above. Call put_scan.' });
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: String(env.SCAN_MODEL || cfg(env, 'MODEL')), max_tokens: 6000, system: SCAN_RULES, tools: [SCAN_TOOL], tool_choice: { type: 'tool', name: 'put_scan' }, messages: [{ role: 'user', content }] }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw fail(502, 'ai', 'AI service: ' + ((j.error && j.error.message) || r.status));
-  const t = (j.content || []).find(c => c.type === 'tool_use' && c.name === 'put_scan'), p = t && t.input;
-  if (!p) throw fail(502, 'ai', 'The list could not be read. Please type it.');
-  const items = (Array.isArray(p.items) ? p.items : []).slice(0, 200).map(x => ({ name: String(x.name || '').slice(0, 80), size: String(x.size || '').slice(0, 20), brand: String(x.brand || '').slice(0, 40), qty: +x.qty || 0, unit: String(x.unit || '').slice(0, 10), said: String(x.said || '').slice(0, 80), sure: x.sure === true }));
-  return { items };
+  const groups = pages.length ? pages.map(img => [img]) : [[]];
+  const results = await Promise.all(groups.map((g, i) => callScan(env, g, i === 0 ? text : '').then(items => ({ items }), e => ({ err: e.message }))));
+  const items = []; let failed = 0;
+  results.forEach(r => { if (r.err) failed++; else items.push(...r.items); });
+  if (!items.length) throw fail(502, 'ai', failed ? 'The list could not be read. Please take a clearer photo of it and try again.' : 'No items were found in this list. Please take a clearer photo and try again.');
+  return { items, failed, pages: pages.length };
 }
 
 const RULES = `You turn what a Kerala electrician or plumber said (Malayalam, English, or both mixed; written by speech recognition, so expect spelling mistakes) into a material list.

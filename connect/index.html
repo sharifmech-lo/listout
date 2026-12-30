@@ -682,7 +682,7 @@ async function scanPages(blobs, text, prog) {
     await new Promise(r => setTimeout(r, 3000));
     const sr = await fetch(window.LO_SCAN_URL + '/scan/status', { method: 'POST', headers: H, body: JSON.stringify({ job: first.job }) });
     const sj = await sr.json().catch(() => ({}));
-    if (sj.status === 'done') return { items: sj.items || [], left: first.left };
+    if (sj.status === 'done') return { items: sj.items || [], failed: sj.failed || 0, left: first.left };
     if (sj.status === 'failed') throw new Error(sj.msg || 'Could not read the list. Type it.');
   }
   throw new Error('Still reading. You will get a notification when it is ready.');
@@ -1506,7 +1506,7 @@ const A = {
         if (r.text && !r.images.length) { const b = parseLoose(r.text); if (b.items.length && b.items.length >= b.lines * 0.5) { pr.textContent = ''; openDraft(b, 'pdf'); return; } }
         // written or printed pages (31 Dec 2026): read by the ListOut Worker, Pro / test users only; sure items first, doubtful ones marked 'check'
         if (window.LO_SCAN_URL && r.images.length) { pr.textContent = 'Reading the list…'; try { const j = await scanPages(r.images, r.text, pr); pr.textContent = ''; let its = j.items.map(x => ({ name: x.name, size: x.size, brand: x.brand, qty: x.qty, unit: x.unit, note: x.sure ? '' : 'check' })); try { if (window.lcScanMatch) its = await window.lcScanMatch(its); } catch (e) { }
-          openDraft({ items: its }, 'scan'); if (j.left <= 1) toast('List pages left this month: ' + j.left); } catch (e) { pr.textContent = e.message || 'Could not read the list. Type it.'; } return; }
+          openDraft({ items: its }, 'scan'); if (j.failed) toast(j.failed + ' page(s) could not be read. Take those again.'); if (j.left <= 1) toast('List pages left this month: ' + j.left); } catch (e) { pr.textContent = e.message || 'Could not read the list. Type it.'; } return; }
         if (!SAMPLE) { const a = parseListOut(r.text); if (a.items.length) { pr.textContent = ''; openDraft(a, 'pdf'); } else pr.textContent = 'Reading photos and handwritten lists needs AI. Open this app in Claude.'; return; }
         if (r.images.length && !IMG) { pr.textContent = 'AI cannot read pictures in this view.'; return; }
         pr.textContent = 'Reading with AI…';
