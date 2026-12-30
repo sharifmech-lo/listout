@@ -8030,7 +8030,7 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
     c.innerHTML = `<div class="h">📲 Your shop QR – electricians and suppliers connect in one scan</div>
       <div class="mu">Put it on your counter. Whoever scans it with the phone camera says who he is and installs the right app. <b>Electrician, plumber:</b> ListOut, with your shop saved in it; their lists come straight to your Inbox. <b>Supplier, dealer:</b> ListOut Vendors, connected to your shop after signing in.</div>
       <div id="qr-box" style="width:180px;margin:10px auto"></div><div class="mu" style="text-align:center;word-break:break-all;font-size:12px">${esc(link())}</div>
-      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn bp" id="qr-print" style="flex:1">📄 Table board 6 × 4 (PDF)</button><button class="btn bo" id="qr-share" style="flex:1">Share link</button></div>`;
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn bp" id="qr-print" style="flex:1">📄 Table board 4 × 6 (PDF)</button><button class="btn bo" id="qr-share" style="flex:1">Share link</button></div>`;
     loadQR().then(() => { const b = $('qr-box'); if (b) b.innerHTML = svg(link(), 180); }).catch(() => { });
   }
   // touch the shop's name at the top: its QR, big, to show to the person at the counter (owner, 23 Dec 2026)
@@ -8044,41 +8044,39 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
       <div id="qrpop-q" style="width:min(260px,100%);aspect-ratio:1;margin:10px auto"></div>
       <div style="font-size:15px;font-weight:700">Shop code: <b class="notranslate" style="font-size:22px;letter-spacing:2px">${esc(cod())}</b></div>
       <div style="color:#555;font-size:13.5px;margin:6px 0 14px">Scan with the phone camera to connect with this shop</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bp" id="qr-share" style="flex:1">Share link</button><button class="btn bo" id="qrpop-card" style="flex:1;color:#111;background:#fff">📄 Table board 6 × 4 (PDF)</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn bp" id="qr-share" style="flex:1">Share link</button><button class="btn bo" id="qrpop-card" style="flex:1;color:#111;background:#fff">📄 Table board 4 × 6 (PDF)</button></div>
       <button class="btn bo" id="qrpop-x" style="width:100%;margin-top:8px;color:#111;background:#fff">Close</button></div>`;
     document.body.appendChild(o); const key = e => { if (e.key === 'Escape') shut(); }, shut = () => { o.remove(); document.removeEventListener('keydown', key); try { last && last.focus(); } catch (e) { } };
     document.addEventListener('keydown', key); o.addEventListener('click', e => { if (e.target === o || e.target.id === 'qrpop-x') shut(); else if (e.target.id === 'qrpop-card') { shut(); loadQR().then(printCard); } }); o.querySelector('#qrpop-x').focus();
     loadQR().then(() => { const b = $('qrpop-q'); if (b) b.innerHTML = svg(link(), 260); }).catch(() => { const b = $('qrpop-q'); if (b) b.textContent = 'The QR needs internet the first time'; });
   }
   { const h = $('h-shop'); h.style.cursor = 'pointer'; h.tabIndex = 0; h.setAttribute('role', 'button'); h.title = 'Shop QR'; h.addEventListener('click', pop); h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pop(); } }); }
-  // the board for the counter, 6 x 4 inch: only "scan", the shop's name and the QR (owner, 30 Dec 2026, 4:23 pm; lib/shop-board.js, also used by LO Admin)
+  // the board for the counter, upright 4 x 6 inch: the three apps' logos, the shop's name and the QR (owner, 30 Dec 2026, 4:23 pm; lib/shop-board.js, also used by LO Admin)
   let BDL = null; const loadBoard = () => BDL || (BDL = loadQR().then(() => window.LOBoard || new Promise((res, rej) => { const s = document.createElement('script'); s.src = '../lib/shop-board.js'; s.onload = () => res(window.LOBoard); s.onerror = () => { BDL = null; rej(new Error('board')); }; document.head.appendChild(s); })));
   const me = () => ({ name: shop.name || '', place: shop.place || '', code: cod(), link: link() });
   function printCard() {
-    let o = $('qrprint'), size = 'l'; if (o) o.remove(); const last = document.activeElement;
+    let o = $('qrprint'); if (o) o.remove(); const last = document.activeElement;
     o = document.createElement('div'); o.id = 'qrprint'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Table board');
     o.style.cssText = 'position:fixed;inset:0;z-index:9500;background:#e5e7eb;color:#111;overflow:auto;padding:14px';
-    o.innerHTML = `<div style="max-width:640px;margin:0 auto;text-align:center"><div style="font-size:19px;font-weight:800">Table board – 6 × 4 inch</div>
-      <div style="display:flex;gap:8px;justify-content:center;margin:10px 0">${[['l', '▭ Lying 6 × 4'], ['p', '▯ Upright 4 × 6']].map(([k, t]) => `<button type="button" data-bs="${k}" style="font-size:15px;padding:9px 14px;border-radius:10px;border:2px solid #1c2b4a;font-weight:700">${t}</button>`).join('')}</div>
-      <canvas id="qrprint-c" role="img" aria-label="Board of ${esc(shop.name || 'the shop')}" style="max-width:100%;max-height:62vh;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.25);background:#fff"></canvas>
+    o.innerHTML = `<div style="max-width:640px;margin:0 auto;text-align:center"><div style="font-size:19px;font-weight:800">Table board – 4 × 6 inch</div>
+      <canvas id="qrprint-c" role="img" aria-label="Board of ${esc(shop.name || 'the shop')}" style="margin-top:10px;max-width:100%;max-height:66vh;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.25);background:#fff"></canvas>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn bp" id="qrprint-dl">⬇ Download PDF</button>${shareOk() ? '<button type="button" class="btn bp" id="qrprint-sh">📤 Share PDF</button>' : ''}<button type="button" class="btn bo" id="qrprint-x" style="background:#fff;color:#111">Close</button></div>
       <div style="font-size:13px;color:#444;margin-top:8px">When printing choose “Actual size / 100%”.</div></div>`;
     document.body.appendChild(o);
-    const show = () => { o.querySelectorAll('[data-bs]').forEach(b => { const on = b.dataset.bs === size; b.setAttribute('aria-pressed', on); b.style.background = on ? '#1c2b4a' : '#fff'; b.style.color = on ? '#fff' : '#1c2b4a'; });
-      loadBoard().then(B => B.draw(o.querySelector('#qrprint-c'), me(), size, 200)).catch(() => toast('The board needs internet the first time')); };
+    loadBoard().then(B => B.draw(o.querySelector('#qrprint-c'), me(), 200)).catch(() => toast('The board needs internet the first time'));
     const shut = () => { o.remove(); try { last && last.focus(); } catch (e) { } };
-    o.addEventListener('click', e => { const b = e.target.closest('[data-bs]'); if (b) { size = b.dataset.bs; show(); } }); o.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+    o.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
     o.querySelector('#qrprint-x').onclick = shut; o.querySelector('#qrprint-x').focus();
     // owner (16 Dec 2026): the card as a PDF to download or share, not "Print"
-    o.querySelector('#qrprint-dl').onclick = () => cardPdf(size, false);
-    const sh = o.querySelector('#qrprint-sh'); if (sh) sh.onclick = () => cardPdf(size, true); show();
+    o.querySelector('#qrprint-dl').onclick = () => cardPdf(false);
+    const sh = o.querySelector('#qrprint-sh'); if (sh) sh.onclick = () => cardPdf(true);
   }
   function shareOk() { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } }
-  async function cardPdf(size, share) {
-    const name = ('LO Connected Shop board ' + (size === 'p' ? '4x6' : '6x4') + ' ' + (shop.name || cod())).replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
+  async function cardPdf(share) {
+    const name = ('LO Connected Shop board 4x6 ' + (shop.name || cod())).replace(/[^\w .-]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
     try {
       toast('Making the PDF…');
-      const blob = await (await loadBoard()).pdf([me()], size);
+      const blob = await (await loadBoard()).pdf([me()]);
       if (share) { try { await navigator.share({ files: [new File([blob], name, { type: 'application/pdf' })], title: shop.name || 'Shop QR' }); } catch (e) { if (e && e.name !== 'AbortError') { await saveFile(name, blob); toast('PDF saved'); } } }
       else { await saveFile(name, blob); toast('PDF saved – ' + name); }
     } catch (e) { toast('Could not make the PDF – check the internet and try again'); }
