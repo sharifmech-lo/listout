@@ -1482,6 +1482,8 @@ const A = {
     busy(btn, async () => {
       try {
         const r = await readFilesTo(files, pr);
+        // printed PDF with a text layer (31 Dec 2026): read on the phone, no AI, no cost
+        if (r.text && !r.images.length) { const b = parseLoose(r.text); if (b.items.length && b.items.length >= b.lines * 0.5) { pr.textContent = ''; openDraft(b, 'pdf'); return; } }
         if (!SAMPLE) { const a = parseListOut(r.text); if (a.items.length) { pr.textContent = ''; openDraft(a, 'pdf'); } else pr.textContent = 'Reading photos and handwritten lists needs AI. Open this app in Claude.'; return; }
         if (r.images.length && !IMG) { pr.textContent = 'AI cannot read pictures in this view.'; return; }
         pr.textContent = 'Reading with AI…';
