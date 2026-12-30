@@ -1902,7 +1902,7 @@ LF1: offer / new products / order-day list (you → shops)
 }
 
 /* ================= INDUSTRY CATALOGUE: electrical, plumbing, hardware ================= */
-// [item name, unit, sizes, hsn?]. HSN and GST are usual values; check them with your accountant.
+// [item name, unit, sizes, hsn?, gst? (18 when not given)]. HSN and GST are usual values; check them with your accountant.
 const SZ = { sq: ['0.5 sqmm', '0.75 sqmm', '1 sqmm', '1.5 sqmm', '2.5 sqmm', '4 sqmm', '6 sqmm'], sqb: ['10 sqmm', '16 sqmm', '25 sqmm'], in: ['1/2"', '3/4"', '1"', '1 1/4"', '1 1/2"', '2"'], hose: ['1/2"', '3/4"', '1"', '1 1/4"', '1 1/2"', '2"', '2 1/2"', '3"', '4"'], cond: ['20 mm', '25 mm', '32 mm'], swr: ['75 mm', '110 mm', '160 mm'], scr: ['3/4"', '1"', '1 1/4"', '1 1/2"', '2"', '2 1/2"', '3"'], plug: ['5 mm', '6 mm', '7 mm', '8 mm', '10 mm', '12 mm', '14 mm'] };
 const CAT = [
  { id: 'el', n: 'Electrical', subs: [
@@ -1946,6 +1946,8 @@ const CAT = [
    ['Brass ball valve', 'Nos', SZ.in], ['Gate valve', 'Nos', SZ.in], ['Foot valve', 'Nos', ['1"', '1 1/4"', '1 1/2"', '2"']], ['Non-return valve', 'Nos', ['1"', '1 1/4"', '1 1/2"']], ['Float valve', 'Nos', ['1/2"', '3/4"', '1"']], ['Ball cock (float valve) PVC', 'Nos', ['1/2"', '3/4"', '1"', '1 1/4"', '1 1/2"']], ['Ball cock (float valve) brass', 'Nos', ['1/2"', '3/4"', '1"', '1 1/4"', '1 1/2"']]] },
   { id: 'pl-tank', n: 'Water tanks', hsn: '3925', brands: ['Sintex', 'Supreme', 'Vectus', 'Plasto', 'Penguin'], items: [
    ['Water tank 3 layer', 'Nos', ['500 L', '750 L', '1000 L', '1500 L', '2000 L']]] },
+  { id: 'pl-heat', n: 'Water heaters', hsn: '8516', brands: ['V-Guard', 'Racold', 'AO Smith', 'Havells', 'Crompton', 'Bajaj', 'Jaquar', 'Venus', 'Usha', 'Orient', 'Haier', 'Supreme'], items: [
+   ['Water heater storage (electric)', 'Nos', ['6 L', '10 L', '15 L', '20 L', '25 L', '35 L', '50 L', '70 L', '80 L', '100 L', '150 L', '200 L', '300 L']], ['Water heater storage horizontal (electric)', 'Nos', ['10 L', '15 L', '25 L', '35 L', '50 L', '80 L', '100 L']], ['Water heater instant (electric)', 'Nos', ['1 L', '3 L', '5 L', '6 L']], ['Water heater gas (LPG)', 'Nos', ['5 L', '6 L', '7 L', '8 L', '10 L'], '8419'], ['Water heater solar', 'Nos', ['100 LPD', '125 LPD', '150 LPD', '200 LPD', '250 LPD', '300 LPD', '500 LPD', '1000 LPD'], '8419', 5], ['Water heater heat pump', 'Nos', ['100 L', '150 L', '200 L', '300 L', '500 L'], '8418']] },
   { id: 'pl-pump', n: 'Pumps', hsn: '8413', brands: ['Crompton', 'Kirloskar', 'CRI', 'Texmo', 'V-Guard', 'Lubi', 'Havells'], items: [
    ['Self-priming monoblock pump', 'Nos', ['0.5 HP', '1 HP']], ['Openwell submersible pump', 'Nos', ['0.5 HP', '1 HP', '1.5 HP']], ['Borewell submersible pump', 'Nos', ['1 HP', '1.5 HP', '2 HP']], ['Pressure booster pump', 'Nos', ['0.5 HP', '1 HP']]] },
   { id: 'pl-acc', n: 'Plumbing accessories', hsn: '3917', brands: ['Astral', 'Ashirvad', 'Pidilite', 'Unik', 'Watertec', 'Star', 'Sharon', 'Supreme', 'Hycount', 'Shinewell'], items: [
@@ -1982,7 +1984,7 @@ const CAT = [
 ];
 const SUBS = {}; CAT.forEach(c => c.subs.forEach(x => { x.grp = c.n; SUBS[x.id] = x; }));
 const myTpl = () => biz.tpl || [];              // the supplier's own item templates
-function subItems(sid) { return (SUBS[sid] ? SUBS[sid].items.map(i => ({ name: i[0], unit: i[1], sizes: i[2], hsn: i[3] || SUBS[sid].hsn, gst: 18 })) : []).concat(myTpl().filter(t => t.sub === sid)); }
+function subItems(sid) { return (SUBS[sid] ? SUBS[sid].items.map(i => ({ name: i[0], unit: i[1], sizes: i[2], hsn: i[3] || SUBS[sid].hsn, gst: i[4] ?? 18 })) : []).concat(myTpl().filter(t => t.sub === sid)); }
 function supplyBrands(sid) { const s = (biz.supply || {})[sid]; return s && s.length ? s : (SUBS[sid] ? SUBS[sid].brands : []); }
 
 /* "What do you supply?" */
