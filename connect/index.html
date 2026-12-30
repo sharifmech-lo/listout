@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261229-1930">
+<meta name="lo-build" content="20261230-0540">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -550,7 +550,7 @@ const unsSave = () => svl('lc_unsynced', [...UNS].slice(-500));
 function rPut(key, obj) { if (!COL) return; UNS.add(key); unsSave(); clearTimeout(pend[key]); pend[key] = setTimeout(() => { const v = JSON.parse(JSON.stringify(obj)); queue(() => Promise.resolve(COL.doc(key).set(v)).then(() => { UNS.delete(key); unsSave(); })); }, 500); }
 function rDel(key) { if (!COL) return; clearTimeout(pend[key]); UNS.delete(key); unsSave(); queue(() => COL.doc(key).delete()); }
 // 23 Dec 2026 (owner): deleted on one device = deleted on every device. A deleted list is not written again by a phone that still had it open.
-function save(k, obj) { svl(K[k], S[k]); if (k === 'e' && obj && DELE.has(obj.id) && !S.e.some(x => x.id === obj.id)) return; if (obj) rPut(k + '_' + obj.id, Object.assign({ _k: k }, obj)); }
+function save(k, obj) { if (k === 'o' && obj && obj.cart && obj.status !== 'draft') cartSent(obj); svl(K[k], S[k]); if (k === 'e' && obj && DELE.has(obj.id) && !S.e.some(x => x.id === obj.id)) return; if (obj) rPut(k + '_' + obj.id, Object.assign({ _k: k }, obj)); }
 const DELE = new Set(ld('lc_del_e', []));   // lists deleted on purpose (any device), so a list from ListOut is never brought back after a delete
 const delMark = id => { DELE.add(id); svl('lc_del_e', [...DELE].slice(-800)); };
 // 17 Dec 2026: a deleted list is not wiped – it is kept as a "deleted" record (del = time, delBy = who) in the cloud and in
@@ -868,7 +868,7 @@ var dueOpen = false;
 function renderToday() {
   const t = todayISO(), wd = new Date().getDay();
   const sups = S.v.filter(v => (v.days || []).includes(wd));
-  const due = S.o.filter(o => poOpen(o) && o.expDate && o.expDate <= t);
+  const due = S.o.filter(o => poDue(o) && o.expDate <= t);
   const late = due.filter(o => o.expDate < t).length;
   if (!sups.length && !due.length) { $('today-card').innerHTML = ''; return; }
   $('today-card').innerHTML = `<div class="card alert">${sups.length ? '<div class="h">Today</div>' : ''}
@@ -1020,7 +1020,8 @@ function markQuoted(e) { ensureQNo(e); if (e.status === 'new') e.status = 'quote
 
 /* ---------- supplier orders (purchase orders) ---------- */
 let openPo = null, poF = 'open', pickCb = null;
-const PST = { draft: ['DRAFT', 'b-l', 'Draft'], sent: ['SENT', 'b-new', 'Sent to supplier'], confirmed: ['CONFIRMED', 'b-q', 'Confirmed by supplier'], dispatched: ['ON THE WAY', 'b-new', 'Delivery note received'], partial: ['PART RECEIVED', 'b-ai', 'Part received'], delivered: ['RECEIVED', 'b-c', 'Fully received'], cancelled: ['CANCELLED', 'b-no', 'Cancelled'] };
+const PST = { draft: ['CART', 'b-l', 'Cart, not sent yet'], sent: ['SENT', 'b-new', 'Sent to supplier'], confirmed: ['CONFIRMED', 'b-q', 'Confirmed by supplier'], dispatched: ['ON THE WAY', 'b-new', 'Delivery note received'], partial: ['PART RECEIVED', 'b-ai', 'Part received'], delivered: ['RECEIVED', 'b-c', 'Fully received'], cancelled: ['CANCELLED', 'b-no', 'Cancelled'] };
+const poDue = o => o.status !== 'draft' && !o.rate && poOpen(o) && o.expDate;   // a cart that is not sent is not late
 const poOpen = o => ['draft', 'sent', 'confirmed', 'dispatched', 'partial'].includes(o.status);
 const poTotal = o => o.items.reduce((s, it) => s + (it.price === '' ? 0 : num(it.price) * num(it.qty)), 0);
 function nextOrderDay(v) { const d = v.days || []; if (!d.length) return ''; for (let i = 0; i < 7; i++) { const s = addDays(todayISO(), i); if (d.includes(parseD(s).getDay())) return s; } return ''; }
@@ -1030,17 +1031,38 @@ function newPo(sid, items) {
   shop.poNext = (shop.poNext || 1) + 1; putShop();
   S.o.unshift(o); save('o', o); return o;
 }
+/* One supplier = one cart (owner, 30 Dec 2026, 5:26 am): whatever is ordered from a supplier goes into its one cart (the draft order)
+   until that is sent. The same item again only adds to its quantity. Rate requests are not carts. */
+const cartsOf = sid => S.o.filter(o => o.sid === sid && o.status === 'draft' && !o.rate).sort((a, b) => (a.created || 0) - (b.created || 0));
+const cartKey = it => [it.name, it.size, it.brand, it.unit || 'Nos', it.note || ''].map(x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ')).join('|');
+function cartPut(o, items) {
+  items.forEach(it => { const h = o.items.find(x => cartKey(x) === cartKey(it) && !!x.cq === !!it.cq);
+    if (!h) { o.items.push(it); return; }
+    h.qty = r2(num(h.qty) + num(it.qty)); if (it.price !== '' && it.price != null) h.price = it.price; if (it.vid) h.vid = it.vid; if (it.gst != null && h.gst == null) h.gst = it.gst;
+    if (it.free) h.free = num(h.free) + num(it.free); if (it.cq) { h.cq = Object.assign({}, h.cq); Object.keys(it.cq).forEach(c => { h.cq[c] = r2(num(h.cq[c]) + num(it.cq[c])); }); } });
+}
+const cartNote = (o, n) => { n = String(n || '').trim(); if (n && !String(o.note || '').split(' · ').includes(n)) o.note = [o.note, n].filter(Boolean).join(' · '); };
+function cartPo(sid, items, note) {
+  let o = cartsOf(sid)[0]; if (!o) o = newPo(sid, []); o.cart = 1; cartPut(o, items || []); cartNote(o, note); fixPo(o); save('o', o); return o;
+}
+// the cart is an order only when it goes out: its dates count from that day
+function cartSent(o) { delete o.cart; const t = todayISO(), v = getSup(o.sid) || {}; if (o.orderDate === t) return; o.orderDate = t; if (!o.expDate || o.expDate <= t) o.expDate = addDays(t, v.lead !== '' && v.lead != null ? num(v.lead) : 1); }
+function cartJoin(sid) {
+  const L = cartsOf(sid); if (L.length < 2) return null; const o = L[0]; o.cart = 1;
+  L.slice(1).forEach(x => { cartPut(o, x.items.map(it => Object.assign({}, it))); String(x.note || '').split(' · ').forEach(n => cartNote(o, n)); });
+  save('o', o); L.slice(1).forEach(x => remove('o', x.id)); return o;
+}
 function pickSupplier(cb) {
   pickCb = cb;
   $('pick-list').innerHTML = S.v.length ? S.v.slice().sort((a, b) => a.name.localeCompare(b.name)).map(v => `<button class="sug" data-a="pickSup" data-i="${esc(v.id)}"><b>${esc(v.name)}</b><br><span class="mu">${esc([v.brands, v.cats].filter(Boolean).join(' · ') || v.phone || '')}</span></button>`).join('') : '<div class="empty">No suppliers yet. Add your first supplier.</div>';
   $('pick-modal').classList.add('open');
 }
 function weekHTML() {
-  const t = todayISO(), late = S.o.filter(o => poOpen(o) && o.expDate && o.expDate < t);
+  const t = todayISO(), late = S.o.filter(o => poDue(o) && o.expDate < t);
   let h = late.length ? `<div class="wk"><b style="color:var(--rd)">Late</b><div>${late.map(o => `<button class="chipb late" data-a="openPo" data-i="${esc(o.id)}">${esc(o.no)} · ${esc((getSup(o.sid) || {}).name || '')}</button>`).join('')}</div></div>` : '';
   for (let i = 0; i < 7; i++) {
     const d = addDays(t, i), wd = parseD(d).getDay();
-    const sups = S.v.filter(v => (v.days || []).includes(wd)), dels = S.o.filter(o => poOpen(o) && o.expDate === d);
+    const sups = S.v.filter(v => (v.days || []).includes(wd)), dels = S.o.filter(o => poDue(o) && o.expDate === d);
     h += `<div class="wk ${i ? '' : 'today'}"><b>${i ? fmtD(d) : 'Today'}</b><div>${sups.map(v => `<button class="chipb" data-a="poFor" data-i="${esc(v.id)}">Order: ${esc(v.name)}</button>`).join('')}${dels.map(o => `<button class="chipb dl" data-a="openPo" data-i="${esc(o.id)}">Delivery: ${esc(o.no)} · ${esc((getSup(o.sid) || {}).name || '')}</button>`).join('')}${!sups.length && !dels.length ? '<span class="mu">—</span>' : ''}</div></div>`;
   }
   return h;
@@ -1050,9 +1072,10 @@ function renderOrders() {
   const F = [['open', 'Open'], ['delivered', 'Received'], ['all', 'All']];
   $('po-filters').innerHTML = F.map(f => `<button class="${poF === f[0] ? 'on' : ''}" data-a="poFilter" data-i="${f[0]}">${f[1]}</button>`).join('');
   const list = S.o.filter(o => poF === 'all' || (poF === 'open' ? poOpen(o) : !poOpen(o)));
-  $('po-list').innerHTML = list.length ? list.map(poCard).join('') : '<div class="empty">No supplier orders here.</div>';
+  const many = [...new Set(S.o.filter(o => o.status === 'draft' && !o.rate).map(o => o.sid))].filter(sid => cartsOf(sid).length > 1);
+  $('po-list').innerHTML = (poF === 'delivered' ? '' : many.map(sid => `<div class="card alert"><div class="row" style="align-items:center;gap:8px"><div style="flex:1"><b>${esc((getSup(sid) || {}).name || 'Supplier')}</b><div class="mu">${cartsOf(sid).length} carts, not sent yet</div></div><button class="btn bp bs" style="flex:0 0 auto" data-a="cartJoin" data-i="${esc(sid)}">Put in one cart</button></div></div>`).join('')) + (list.length ? list.map(poCard).join('') : '<div class="empty">No supplier orders here.</div>');
   slDraw();
-  const n = S.o.filter(o => poOpen(o) && o.expDate && o.expDate <= todayISO()).length;
+  const n = S.o.filter(o => poDue(o) && o.expDate <= todayISO()).length;
   $('nv-odot').innerHTML = n ? `<span class="dot">${n}</span>` : '';
 }
 // 17 Dec 2026: every supplier in the Suppliers tab (ListOut Vendors businesses marked LV)
@@ -1066,8 +1089,8 @@ document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'sl
 function poCard(o) {
   const s = PST[o.status] || PST.draft, v = getSup(o.sid) || {}, tot = poTotal(o);
   return `<div class="card eq" data-a="openPo" data-i="${esc(o.id)}"><div class="row" style="align-items:flex-start">
-   <div style="flex:1"><div class="h">${esc(v.name || 'Supplier')}</div><div class="mu">${esc(o.no)} · ${o.items.length} items · ordered ${esc(fmtD(o.orderDate))}</div>
-    <div class="mu">${o.status === 'delivered' ? 'Received ' + esc(fmtD(o.deliv.date)) : o.trkArr ? '🚚 Arrived ' + esc(fmtTrk(o.trkArr)) : o.trkEta ? '🚚 ' + esc([o.trkBy, o.trkName].filter(Boolean).join(' · ')) + (o.trkBy || o.trkName ? ' · ' : '') + 'ETA ' + esc(fmtTrk(o.trkEta)) + (o.trkEta < nowLocal() ? ' · late' : '') : 'Delivery ' + esc(fmtD(o.expDate) || '—')}</div></div>
+   <div style="flex:1"><div class="h">${esc(v.name || 'Supplier')}</div><div class="mu">${esc(o.no)} · ${o.items.length} item${o.items.length === 1 ? '' : 's'}${o.status === 'draft' ? '' : ' · ordered ' + esc(fmtD(o.orderDate))}</div>
+    <div class="mu">${o.status === 'delivered' ? 'Received ' + esc(fmtD(o.deliv.date)) : o.trkArr ? '🚚 Arrived ' + esc(fmtTrk(o.trkArr)) : o.trkEta ? '🚚 ' + esc([o.trkBy, o.trkName].filter(Boolean).join(' · ')) + (o.trkBy || o.trkName ? ' · ' : '') + 'ETA ' + esc(fmtTrk(o.trkEta)) + (o.trkEta < nowLocal() ? ' · late' : '') : o.status === 'draft' ? 'Not sent yet' : 'Delivery ' + esc(fmtD(o.expDate) || '—')}</div></div>
    <div style="flex:0 0 auto;text-align:right"><span class="badge ${s[1]}">${s[0]}</span><div class="amt" style="margin-top:6px">${tot ? esc(rs(tot)) : ''}</div></div></div></div>`;
 }
 function openPoV(id) { openPo = id; $('po-view').classList.add('open'); renderPo(); $('po-view').scrollTop = 0; }
@@ -1489,7 +1512,7 @@ const A = {
   },
   orderMissing() {
     const e = getEnq(openId), items = e.items.filter(i => !i.avail).map(i => { const p = bestMatch(i); return { name: i.name, size: i.size, brand: i.brand, qty: i.qty, unit: i.unit, price: p && p.cost ? p.cost : '', recv: '' }; });
-    pickSupplier(sid => { const o = newPo(sid, items); o.note = 'For ' + (e.customer || e.quoteNo || 'customer order'); save('o', o); renderOrders(); openPoV(o.id); toast('Order ' + o.no + ' made'); });
+    pickSupplier(sid => { const o = cartPo(sid, items, 'For ' + (e.customer || e.quoteNo || 'customer order')); renderOrders(); openPoV(o.id); toast('In the cart of ' + ((getSup(sid) || {}).name || 'the supplier')); });
   },
   itemIns(a) { const [c, i] = String(a).split('|'); itemCtx = c; editItem = -1; insAt = +i; openItem(c === 'o' ? { name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '' } : { name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '', gst: '' }); },
   itemNew() { insAt = null; itemCtx = 'e'; editItem = -1; openItem({ name: '', size: '', brand: '', qty: 1, unit: 'Nos', price: '', gst: '' }); },
@@ -1524,8 +1547,8 @@ const A = {
   pdf(_, btn) { busy(btn, async () => { try { await quotePdf(getEnq(openId)); } catch (err) { toast('Could not make the PDF'); } }); },
   copyQ() { const e = getEnq(openId); markQuoted(e); copy(quoteText(e), 'Estimate copied'); renderEnq(); },
   /* orders */
-  poNew() { pickSupplier(sid => { const o = newPo(sid, []); renderOrders(); openPoV(o.id); }); },
-  poFor(sid) { const o = newPo(sid, []); $('sup-view').classList.remove('open'); renderOrders(); openPoV(o.id); },
+  poNew() { pickSupplier(sid => { const o = cartPo(sid, []); renderOrders(); openPoV(o.id); }); },
+  poFor(sid) { const o = cartPo(sid, []); $('sup-view').classList.remove('open'); renderOrders(); openPoV(o.id); },
   pickSup(sid) { $('pick-modal').classList.remove('open'); const cb = pickCb; pickCb = null; if (cb) cb(sid); },
   pickNewSup() { $('pick-modal').classList.remove('open'); openSupV(null); },
   poFilter(f) { poF = f; renderOrders(); },
@@ -1535,7 +1558,8 @@ const A = {
   poCopy() { const o = getPo(openPo); if (o.status === 'draft') { o.status = 'sent'; save('o', o); } copy(poText(o), 'Order copied'); renderPo(); },
   poPdf(_, btn) { busy(btn, async () => { try { await poPdf(getPo(openPo)); } catch (err) { toast('Could not make the PDF'); } }); },
   poReceived() { const o = getPo(openPo); o.items.forEach(it => { if (it.recv === '') it.recv = num(it.qty); }); if (!o.deliv.date) o.deliv.date = todayISO(); o.status = o.items.every(x => num(x.recv) >= num(x.qty)) ? 'delivered' : 'partial'; save('o', o); renderPo(); toast(o.status === 'delivered' ? 'Marked as received' : 'Some items are still pending'); },
-  poDup() { const s = getPo(openPo), o = newPo(s.sid, s.items.map(it => ({ name: it.name, size: it.size, brand: it.brand, qty: it.qty, unit: it.unit, price: it.price, recv: '' }))); openPoV(o.id); toast('New order ' + o.no); },
+  cartJoin(sid) { const v = getSup(sid) || {}, n = cartsOf(sid).length; if (n < 2) return; confirmBox('Put ' + n + ' carts in one?', 'All items for ' + (v.name || 'this supplier') + ' go into one cart. The same item is added up. Orders already sent are not touched.', 'One cart', () => { const o = cartJoin(sid); renderOrders(); renderToday(); if (o) openPoV(o.id); toast('Now one cart'); }); },
+  poDup() { const s = getPo(openPo), o = cartPo(s.sid, s.items.map(it => ({ name: it.name, size: it.size, brand: it.brand, qty: it.qty, unit: it.unit, price: it.price, recv: '' }))); renderOrders(); openPoV(o.id); toast('In the cart of ' + ((getSup(s.sid) || {}).name || 'the supplier')); },
   poDel() { confirmBox('Delete this order?', 'The supplier order will be removed.', 'Delete', () => { remove('o', openPo); A.closePo(); toast('Deleted'); }); },
   readLV() { const t = $('lv-box').value.trim(); if (!t) { toast('Paste the supplier message first'); return; } if (!lvApply(t)) toast('No ListOut Vendors code in this message'); else $('lv-box').value = ''; },
   /* contacts */
@@ -4733,8 +4757,10 @@ A.skExport = async () => {
     const v = getSup(PL.vid), ids = Object.keys(PL.q).filter(id => num(PL.q[id]) > 0);
     if (!ids.length) { toast('Type a quantity for at least one item'); return; }
     const items = ids.map(id => { const x = v.pl.i.find(y => y.id === id); const q = num(PL.q[id]); return x && { name: x.name, size: x.size, brand: x.brand, qty: q, unit: x.unit, price: PLR(x, q), recv: '', vid: x.id, gst: x.gst, free: PLF(x, q) }; }).filter(Boolean);
-    const o = newPo(v.id, items); o.fromPl = v.pl.d; save('o', o);
-    PL.q = {}; $('pl-modal').classList.remove('open'); A.tab('orders'); renderAll(); openPoV(o.id); toast('Order ' + o.no + ' ready – ' + (canApp(v) ? 'tap Send in app' : 'send it on WhatsApp'));
+    const o = cartPo(v.id, items); o.fromPl = v.pl.d;
+    // quantity rates and free goods count on the whole cart
+    o.items.forEach(it => { const x = it.vid && v.pl.i.find(y => y.id === it.vid); if (x) { it.price = PLR(x, it.qty); it.free = PLF(x, it.qty); } }); save('o', o);
+    PL.q = {}; $('pl-modal').classList.remove('open'); A.tab('orders'); renderAll(); openPoV(o.id); toast('Cart of ' + v.name + ' ready – ' + (canApp(v) ? 'tap Send in app' : 'send it on WhatsApp'));
   };
   // goods received (LG1) back to the supplier
   function lg1(o) { return 'LG1:' + b64({ v: 1, k: 'grn', po: o.no, dn: (o.dn || {}).no || '', d: o.deliv.date || todayISO(), n: o.deliv.note || '', s: { n: shop.name, p: ph10(shop.phone) }, i: o.items.filter(it => it.dq != null || it.recv !== '').map(it => [it.name, it.size || '', it.brand || '', num(it.recv), it.unit || 'Nos', it.vid || '']) }); }
@@ -4971,7 +4997,7 @@ A.skExport = async () => {
     const sh = m.firstElementChild, vs = S.v.slice().sort((a, b) => a.name.localeCompare(b.name));
     if (SPL.made.length) {
       const L = SPL.made.map(getPo).filter(Boolean), apps = L.filter(o => canApp(getSup(o.sid))), left = L.filter(o => !SPL.wa[o.id]);
-      sh.innerHTML = `<div class="ttl">✂️ ${L.length} purchase order${L.length === 1 ? '' : 's'} made</div><div class="mu">${apps.length ? apps.length + ' supplier' + (apps.length === 1 ? ' is' : 's are') + ' on ListOut Vendors: Send all puts the order in their app. ' : ''}Every supplier also gets WhatsApp – one tap each.</div>
+      sh.innerHTML = `<div class="ttl">🛒 In the cart of ${L.length} supplier${L.length === 1 ? '' : 's'}</div><div class="mu">${apps.length ? apps.length + ' supplier' + (apps.length === 1 ? ' is' : 's are') + ' on ListOut Vendors: Send all puts the order in their app. ' : ''}Every supplier also gets WhatsApp – one tap each.</div>
         <button class="btn bp bb" style="margin-top:10px" data-a="splSend">📤 Send all${left.length ? ' (opens WhatsApp for ' + esc((getSup(left[0].sid) || {}).name || '') + ')' : ''}</button>
         ${L.map(o => { const v = getSup(o.sid) || {}; return `<div class="card" style="margin-top:8px"><div class="row" style="gap:8px;align-items:center"><div style="flex:1"><b>${esc(v.name || 'Supplier')}</b><div class="mu">${esc(o.no)} · ${o.items.length} item${o.items.length === 1 ? '' : 's'} · ${o.appAt ? '✓ in their app' : canApp(v) ? 'on ListOut Vendors' : 'WhatsApp only'}${SPL.wa[o.id] ? ' · ✓ WhatsApp opened' : ''}</div></div>
           <a class="btn bg bs" style="flex:0 0 auto" href="${esc(wa(v.phone, poText(o)))}" target="_blank" rel="noopener" data-a="splWa" data-i="${esc(o.id)}">WhatsApp</a><button class="btn bo bs" style="flex:0 0 auto" data-a="splOpen" data-i="${esc(o.id)}">Open</button></div></div>`; }).join('')}
@@ -4981,11 +5007,11 @@ A.skExport = async () => {
       const keys = [...G.keys()].sort((a, b) => (a === 'x') - (b === 'x') || (a === '') - (b === '') || ((getSup(a) || {}).name || '').localeCompare((getSup(b) || {}).name || ''));
       const nPo = keys.filter(k => k && k !== 'x').length, none = (G.get('') || []).length;
       const opt = it => `<option value="">– choose supplier –</option>${vs.map(v => `<option value="${esc(v.id)}"${it.sid === v.id ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}<option value="x"${it.sid === 'x' ? ' selected' : ''}>Leave out</option>`;
-      sh.innerHTML = `<div class="ttl">✂️ ${SPL.items.length} item${SPL.items.length === 1 ? '' : 's'} → ${nPo} purchase order${nPo === 1 ? '' : 's'}</div><div class="mu">Each item goes to its usual supplier. Change the supplier of any item, then make the orders.${SPL.ex ? ' ' + esc((getSup(SPL.ex) || {}).name || '') + ' is left out here.' : ''}</div>
+      sh.innerHTML = `<div class="ttl">✂️ ${SPL.items.length} item${SPL.items.length === 1 ? '' : 's'} → ${nPo} supplier${nPo === 1 ? '' : 's'}</div><div class="mu">Each item goes to its usual supplier. Change the supplier of any item. Each supplier has one cart; these items are added to it.${SPL.ex ? ' ' + esc((getSup(SPL.ex) || {}).name || '') + ' is left out here.' : ''}</div>
         ${keys.map(k => { const v = getSup(k); return `<div class="card" style="margin-top:8px${k === '' ? ';border-color:var(--rd)' : ''}"><b>${k === 'x' ? 'Left out' : k === '' ? '⚠️ No usual supplier yet – choose one' : esc(v.name) + (canApp(v) ? ' <span class="mu">· on ListOut Vendors</span>' : '')}</b>
           ${G.get(k).map(i => { const it = SPL.items[i]; return `<div class="row" style="gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0"><div style="flex:1">${esc([it.name, it.size, bOf(it)].filter(Boolean).join(' '))}<div class="mu">${esc(num(it.qty) + ' ' + (it.unit || 'Nos'))}</div></div><select data-spl="${i}" style="flex:0 0 46%;max-width:46%" aria-label="Supplier for ${esc(it.name)}">${opt(it)}</select></div>`; }).join('')}</div>`; }).join('')}
         ${!vs.length ? '<div class="card">Add your suppliers under Suppliers first.</div>' : ''}
-        <div class="g2" style="margin-top:10px"><button class="btn bo" data-a="closeModal" data-i="spl-modal">Cancel</button><button class="btn bp" data-a="splMake"${nPo ? '' : ' disabled'}>Make ${nPo} order${nPo === 1 ? '' : 's'}${none ? ' (' + none + ' left out)' : ''}</button></div>`;
+        <div class="g2" style="margin-top:10px"><button class="btn bo" data-a="closeModal" data-i="spl-modal">Cancel</button><button class="btn bp" data-a="splMake"${nPo ? '' : ' disabled'}>🛒 Put in cart${none ? ' (' + none + ' left out)' : ''}</button></div>`;
     }
     m.classList.add('open');
   }
@@ -4994,10 +5020,13 @@ A.skExport = async () => {
   const enqNote = e => 'For ' + (e.customer || e.quoteNo || 'customer order');
   A.orderMissing = () => { const e = getEnq(openId); if (e) splitOpen(enqItems(e, false), enqNote(e), ''); };
   A.orderAll = () => { const e = getEnq(openId); if (e) splitOpen(enqItems(e, true), enqNote(e), ''); };
-  A.splMake = () => {
+  A.splMake = (_, __, again) => {
+    const twice = again !== 1 && SPL.note && [...new Set(SPL.items.map(it => it.sid).filter(x => x && x !== 'x'))].filter(sid => cartsOf(sid).some(o => String(o.note || '').split(' · ').includes(SPL.note)));
+    if (twice && twice.length) $('spl-modal').classList.remove('open');
+    if (twice && twice.length) return confirmBox('Already in the cart', 'This list (' + SPL.note + ') was put in the cart of ' + twice.map(sid => (getSup(sid) || {}).name).join(', ') + ' before. Add its items again?', 'Add again', () => A.splMake(0, 0, 1));
     const G = new Map(); SPL.items.forEach(it => { if (!it.sid || it.sid === 'x') return; if (!G.has(it.sid)) G.set(it.sid, []); G.get(it.sid).push({ name: it.name, size: it.size || '', brand: it.brand || '', qty: num(it.qty), unit: it.unit || 'Nos', price: it.price === undefined ? '' : it.price, recv: '' }); });
-    SPL.made = [...G].map(([sid, items]) => { const o = newPo(sid, items); o.note = SPL.note; save('o', o); return o.id; });
-    renderOrders(); splitR(); toast(SPL.made.length + ' purchase order(s) made – check and send');
+    SPL.made = [...G].map(([sid, items]) => { return cartPo(sid, items, SPL.note).id; });
+    renderOrders(); splitR(); toast('In the cart of ' + SPL.made.length + ' supplier' + (SPL.made.length === 1 ? '' : 's') + ' – check and send');
   };
   A.splWa = id => { const o = getPo(id); if (!o) return; SPL.wa[id] = 1; if (o.status === 'draft') { o.status = 'sent'; save('o', o); } const v = getSup(o.sid); if (canApp(v) && !o.appAt) inboxSend(v.lc, lp1(o)).then(() => { o.appAt = Date.now(); save('o', o); splitR(); }).catch(() => { }); renderOrders(); setTimeout(splitR, 50); };
   A.splOpen = id => { $('spl-modal').classList.remove('open'); openPoV(id); };
