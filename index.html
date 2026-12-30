@@ -20802,7 +20802,7 @@ try { Object.assign(LX_ML_UI, { '⭐ My plan & points': '⭐ എന്റെ പ
  async function check(manual) {
   try {
    const t = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
-   const m = t.match(/<meta name="lo-build" content="20261230-1430"]+)"/), srv = m ? m[1] : '';
+   const m = t.match(/<meta name="lo-build" content="([^"]+)"/), srv = m ? m[1] : '';
    if (srv && srv !== mine) show(srv, t); else if (manual) alert('You have the latest version (' + mine + ').');
   } catch (e) { if (manual) alert('Could not check – no internet?'); }
  }
