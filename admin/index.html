@@ -287,7 +287,7 @@ function draw() {
   if (TAB === 'vendors' || TAB === 'shops') {
     const L = filt(D.shops.filter(s => TAB === 'vendors' ? s.vendor : !s.vendor), s => [s.id, s.name, nm('s_' + s.id), s.place, s.phone, s.assoc && s.assoc.name, s.assoc && s.assoc.unit].join(' ')).sort((a, b) => (b.last || 0) - (a.last || 0));
     const act = L.filter(s => s.last && Date.now() - s.last < 7 * 864e5).length;
-    v.innerHTML = `<div class="stats"><div class="stat"><span>${TAB === 'vendors' ? 'Supplier businesses' : 'LO Connect shops'}</span><b>${L.length}</b></div><div class="stat"><span>Used this week</span><b class="grn">${act}</b></div><div class="stat"><span>Logins</span><b>${L.reduce((n, s) => n + (D.mem[s.id] || []).length, 0)}</b></div></div>${search}
+    v.innerHTML = `<div class="stats"><div class="stat"><span>${TAB === 'vendors' ? 'Supplier businesses' : 'LO Connect shops'}</span><b>${L.length}</b></div><div class="stat"><span>Used this week</span><b class="grn">${act}</b></div><div class="stat"><span>Logins</span><b>${L.reduce((n, s) => n + (D.mem[s.id] || []).length, 0)}</b></div></div>${TAB === 'shops' && L.length ? '<div style="margin:0 0 10px"><button class="btn bp" data-a="bdOpen" style="width:100%">🖨 Table boards 6 × 4 inch (PDF)</button></div>' : ''}${search}
      <div class="tw"><table class="stack"><thead><tr><th>Business</th><th>Code</th><th>Place</th><th>WhatsApp</th><th>Owner</th><th>Logins</th>${TAB === 'shops' || TAB === 'vendors' ? '<th>Edition</th>' : ''}${TAB === 'vendors' ? '<th>Access code</th>' : ''}<th>Made</th><th>Last active</th></tr></thead><tbody>${L.map(s => { const m = D.mem[s.id] || [], o = m.find(x => x.id === s.owner) || m.find(x => x.role === 'owner') || {}; return `<tr class="cl" data-a="bizOpen" data-i="${esc(s.id)}"><td><b>${esc(nm('s_' + s.id, s.name))}</b>${nm('s_' + s.id) && nm('s_' + s.id) !== s.name ? `<div class="mu">${esc(s.name)}</div>` : ''}${note('s_' + s.id) ? `<div class="mu">${esc(note('s_' + s.id))}</div>` : ''}</td><td class="code">${esc(s.id)}</td><td data-l="Place">${esc(s.place || '')}${s.assoc && s.assoc.name ? `<div class="mu">🤝 ${esc([s.assoc.name, s.assoc.unit, s.assoc.role, s.assoc.no ? 'No. ' + s.assoc.no : ''].filter(Boolean).join(' · '))}</div>` : s.assoc === 'no' ? '<div class="mu">No association</div>' : ''}</td><td data-l="WhatsApp">${esc(s.phone || '')}</td><td data-l="Owner">${esc(o.name || '')}<div class="mu">${esc(o.login || '')}</div></td><td data-l="Logins">${m.length}</td>${TAB === 'shops' || TAB === 'vendors' ? `<td data-l="Edition">${(D.max || new Set()).has(s.id) ? '<b style="color:#b45309">⭐ Pro Max</b>' : (D.pro || new Set()).has(s.id) ? '<b style="color:#b45309">⭐ Pro</b>' : '<span class="mu">Lite</span>'}<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${['lite', 'pro'].concat(TAB === 'vendors' ? ['max'] : []).filter(t => t !== ((D.max || new Set()).has(s.id) ? 'max' : (D.pro || new Set()).has(s.id) ? 'pro' : 'lite')).map(t => `<button class="btn bs" data-a="lcProSet" data-i="${esc(s.id)}" data-s="${t}">Make ${{ lite: 'Lite', pro: 'Pro', max: 'Pro Max' }[t]}</button>`).join('')}</div></td>` : ''}${TAB === 'vendors' ? `<td data-l="Access code" class="code">${s.inv ? esc(fmtCode(s.inv.id)) : ''}</td>` : ''}<td data-l="Made">${esc(when(s.at))}</td><td data-l="Last active">${s.last ? `<span class="${Date.now() - s.last < 7 * 864e5 ? 'grn' : ''}">${esc(ago(s.last))}</span>` : '<span class="mu">not yet</span>'}</td></tr>`; }).join('') || '<tr><td colspan="10" class="mu">None yet.</td></tr>'}</tbody></table></div>`;
   }
   if (TAB === 'ads') {   // 📣 Ads (15 Dec 2026): shops send ads from LO Connect; the admin marks them paid and puts them live. Brand ads are made here.
@@ -509,7 +509,39 @@ function pwHelp() {
 }
 // 📁 Resources (owner, 18 Dec 2026): documents for the marketing team, shown in ListOut Field → 📁 Resources.
 // They live only in Firestore (fres) – never in this public page. Add them one by one, or import a resources file (JSON) here.
+// 🖨 the shops' table boards, 6 x 4 inch, all or only the ticked ones, one PDF with a board on each page (owner, 30 Dec 2026, 4:24 pm)
+let BD = null; const bdLoad = (() => { let p = null; const js = u => new Promise((res, rej) => { const s = document.createElement('script'); s.src = u; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  return () => p || (p = (window.qrcode ? Promise.resolve() : js('../lib/qrcode.js')).then(() => js('../lib/shop-board.js')).then(() => window.LOBoard).catch(e => { p = null; throw e; })); })();
+const bdShops = () => D.shops.filter(s => !s.vendor && /^[A-Z0-9]{6}$/.test(s.id) && s.name).sort((a, b) => a.name.localeCompare(b.name));
+const bdOne = s => ({ name: s.name, place: s.place || '', code: s.id, link: new URL('../#shop=' + s.id, location.href).href });
+const bdShown = () => bdShops().filter(s => !BD.q || [s.name, s.place, s.id, s.phone].join(' ').toLowerCase().includes(BD.q));
+function bdList() {
+  const e = document.getElementById('bd-list'); if (!e) return; const L = bdShown();
+  e.innerHTML = L.map(s => `<label style="display:flex;gap:10px;align-items:center;font-weight:600;color:var(--ink,#111);padding:9px 2px;border-bottom:1px solid #e5e7eb;margin:0"><input type="checkbox" data-bd="${s.id}" ${BD.on.has(s.id) ? 'checked' : ''} style="width:20px;height:20px;min-height:0;flex:0 0 auto"><span style="flex:1;min-width:0">${esc(s.name)}<span class="mu" style="display:block;font-weight:400">${esc([s.place, s.id].filter(Boolean).join(' · '))}</span></span></label>`).join('') || '<div class="mu">No shop found.</div>';
+  bdCount();
+}
+function bdCount() { const n = BD.on.size, b = document.getElementById('bd-go'); if (b) { b.disabled = !n || BD.busy; b.textContent = BD.busy || (n ? `⬇ Download ${n} board${n > 1 ? 's' : ''} (PDF)` : 'Tick a shop'); }
+  document.querySelectorAll('[data-bds]').forEach(x => { const on = x.dataset.bds === BD.size; x.setAttribute('aria-pressed', on); x.className = 'btn ' + (on ? 'bp' : 'bo'); });
+  const c = document.getElementById('bd-cv'), f = bdShops().find(s => BD.on.has(s.id)) || bdShops()[0]; if (c && f && !BD.busy) bdLoad().then(B => B.draw(c, bdOne(f), BD.size, 150)).catch(() => toast('The board could not be loaded – check the internet')); }
+document.addEventListener('input', e => { if (e.target.id === 'bd-q') { BD.q = e.target.value.trim().toLowerCase(); bdList(); } });
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.bd; if (k) { if (e.target.checked) BD.on.add(k); else BD.on.delete(k); bdCount(); } });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-bds]'); if (b && !BD.busy) { BD.size = b.dataset.bds; bdCount(); } });
 const A = {
+  bdOpen() {
+    BD = { on: new Set(bdShops().map(s => s.id)), q: '', size: 'l', busy: '' };
+    sheet('Table boards', `<div style="display:flex;gap:8px"><button type="button" class="btn bp" data-bds="l" style="flex:1">▭ Lying 6 × 4</button><button type="button" class="btn bo" data-bds="p" style="flex:1">▯ Upright 4 × 6</button></div>
+      <div style="text-align:center;margin:10px 0"><canvas id="bd-cv" role="img" aria-label="Sample board" style="max-width:100%;max-height:30vh;border:1px solid #d1d5db;border-radius:6px"></canvas></div>
+      <input id="bd-q" placeholder="Find a shop: name, place, code" aria-label="Find a shop"><div style="display:flex;gap:8px;margin:8px 0"><button class="btn bo" data-a="bdAll" data-i="1" style="flex:1">☑ Tick all</button><button class="btn bo" data-a="bdAll" data-i="" style="flex:1">☐ Untick all</button></div>
+      <div id="bd-list" style="max-height:34vh;overflow:auto"></div><button class="btn bp" id="bd-go" data-a="bdGo" style="width:100%;margin-top:10px"></button><div class="mu" style="margin-top:6px">One PDF, one board on each page, each page 6 × 4 inch. When printing choose “Actual size / 100%”.</div>`);
+    bdList();
+  },
+  bdAll(v) { bdShown().forEach(s => { if (v) BD.on.add(s.id); else BD.on.delete(s.id); }); bdList(); },
+  async bdGo() {
+    const L = bdShops().filter(s => BD.on.has(s.id)).map(bdOne); if (!L.length || BD.busy) return; BD.busy = 'Making the PDF…'; bdCount();
+    try { const B = await bdLoad(), blob = await B.pdf(L, BD.size, (i, n) => { BD.busy = `Making ${i} of ${n}…`; const b = document.getElementById('bd-go'); if (b) b.textContent = BD.busy; });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'LO Connected Shop boards ' + (BD.size === 'p' ? '4x6' : '6x4') + (L.length === 1 ? ' ' + (L[0].name.replace(/[^\w .-]+/g, '').trim() || L[0].code) : ' - ' + L.length + ' shops') + '.pdf'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000); toast(L.length + ' board' + (L.length > 1 ? 's' : '') + ' – PDF ready');
+    } catch (e) { toast('The PDF could not be made. Tick fewer shops and try again.'); } BD.busy = ''; bdCount();
+  },
   async pwWa() { const wa = ph10($('pw-wa').value); try { await F.setDoc(F.doc(db, 'cfg', 'support'), { wa, at: F.serverTimestamp() }, { merge: true }); D.support = { wa }; toast('Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
   async pwGive(v) { const [rid, code] = String(v).split('|'), r = (D.reclaim || []).find(x => x.id === rid), z = D.shops.find(x => x.id === code); if (!r || !z) return;
     if (!confirm('Give ' + (z.name || code) + ' to the new login of ' + r.ph + '?')) return;
