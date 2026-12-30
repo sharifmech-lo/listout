@@ -687,6 +687,47 @@ async function scanPages(blobs, text, prog) {
   }
   throw new Error('Still reading. You will get a notification when it is ready.');
 }
+
+// check screen (31 Dec 2026): the picture on the left, the items on the right, one line highlighted at a time; desktop friendly
+function openCompare(blobs, items, onOk) {
+  let ov = document.getElementById('scan-cmp');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'scan-cmp'; document.body.appendChild(ov); }
+  const urls = blobs.map(b => URL.createObjectURL(b)), rows = items.map(x => ({ ...x }));
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let page = 0, cur = -1;
+  const close = () => { document.removeEventListener('keydown', key); urls.forEach(u => URL.revokeObjectURL(u)); ov.innerHTML = ''; };
+  ov.innerHTML = '<style>#scan-cmp{position:fixed;inset:0;z-index:9999;background:rgba(10,14,25,.6);display:flex;align-items:center;justify-content:center;padding:12px}' +
+    '#scan-cmp .sc-box{background:#fff;color:#1b2233;border-radius:14px;width:min(1200px,100%);max-height:94vh;display:flex;flex-direction:column;overflow:hidden}' +
+    '#scan-cmp .sc-h{padding:10px 16px;border-bottom:1px solid #e4e8f0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}' +
+    '#scan-cmp .sc-main{display:grid;grid-template-columns:1fr 1fr;min-height:0;flex:1}@media (max-width:760px){#scan-cmp .sc-main{grid-template-columns:1fr}}' +
+    '#scan-cmp .sc-img{position:relative;overflow:auto;background:#f3f5f9;padding:8px;max-height:72vh}#scan-cmp .sc-img img{display:block;width:100%;height:auto}' +
+    '#scan-cmp .sc-band{position:absolute;left:8px;right:8px;height:30px;background:rgba(255,200,0,.35);border:2px solid #f0a500;border-radius:6px;pointer-events:none;display:none}' +
+    '#scan-cmp .sc-list{overflow:auto;max-height:72vh;padding:8px}#scan-cmp .sc-row{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}' +
+    '#scan-cmp .sc-row:hover{background:#f5f7fb}#scan-cmp .sc-row.on{background:#fff6d6;border-color:#f0a500}#scan-cmp .sc-row.chk{border-left:4px solid #e0a000}' +
+    '#scan-cmp .sc-said{font-size:12px;color:#667}#scan-cmp .sc-f{padding:10px 16px;border-top:1px solid #e4e8f0;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}' +
+    '#scan-cmp button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #cfd6e4;background:#fff;color:#1b2233;font-weight:600;cursor:pointer}#scan-cmp button.p{background:#2f6fe4;color:#fff;border-color:#2f6fe4}</style>' +
+    '<div class="sc-box" role="dialog" aria-label="Check the list"><div class="sc-h"><b>Check the list: picture on the left, items on the right</b>' +
+    '<span><button id="sc-prev">‹ page</button> <span id="sc-pg"></span> <button id="sc-next">page ›</button></span></div>' +
+    '<div class="sc-main"><div class="sc-img"><div style="position:relative"><img id="sc-pic" alt=""><div class="sc-band" id="sc-band"></div></div></div><div class="sc-list" id="sc-rows"></div></div>' +
+    '<div class="sc-f"><button id="sc-no">Take the photo again</button><button class="p" id="sc-ok">Confirm and open the list</button></div></div>';
+  const pic = document.getElementById('sc-pic'), band = document.getElementById('sc-band');
+  const showPage = n => { page = Math.max(0, Math.min(urls.length - 1, n)); pic.src = urls[page] || ''; document.getElementById('sc-pg').textContent = (page + 1) + ' / ' + urls.length; moveBand(); };
+  const moveBand = () => { const r = rows[cur]; if (!r || cur < 0 || (r.page || 1) - 1 !== page) { band.style.display = 'none'; return; } band.style.display = 'block'; band.style.top = ((+r.y || 0) / 100 * (pic.clientHeight || 0)) + 'px'; };
+  const select = i => { cur = Math.max(0, Math.min(rows.length - 1, i)); document.querySelectorAll('#sc-rows .sc-row').forEach((el, k) => el.classList.toggle('on', k === cur));
+    const r = rows[cur]; if (r && r.page && r.page - 1 !== page) showPage(r.page - 1); else moveBand();
+    const el = document.querySelectorAll('#sc-rows .sc-row')[cur]; if (el) el.scrollIntoView({ block: 'nearest' }); };
+  document.getElementById('sc-rows').innerHTML = rows.map((r, i) => '<div class="sc-row' + (r.note ? ' chk' : '') + '" data-i="' + i + '"><div><b>' + esc(r.name) + '</b> ' + esc(r.size) + ' ' + esc(r.brand) +
+    (r.note ? ' <span style="color:#a06a00">· check</span>' : '') + '<div class="sc-said">' + (r.said ? 'written: ' + esc(r.said) : '') + '</div></div><div style="white-space:nowrap">' + esc(r.qty || '') + ' ' + esc(r.unit || '') + '</div></div>').join('') || '<div class="sc-said" style="padding:10px">No items</div>';
+  document.getElementById('sc-rows').addEventListener('click', e => { const el = e.target.closest('.sc-row'); if (el) select(+el.dataset.i); });
+  pic.addEventListener('load', moveBand);
+  document.getElementById('sc-prev').onclick = () => showPage(page - 1);
+  document.getElementById('sc-next').onclick = () => showPage(page + 1);
+  document.getElementById('sc-no').onclick = () => { close(); const f = document.getElementById('f-prog'); if (f) f.textContent = 'Take the photo again, then tap Convert to list.'; };
+  document.getElementById('sc-ok').onclick = () => { const out = rows.map(({ page: _p, y: _y, said: _s, ...x }) => x); close(); onOk(out); };
+  const key = e => { if (!ov.innerHTML) return; if (e.key === 'ArrowDown') { select(cur + 1); e.preventDefault(); } else if (e.key === 'ArrowUp') { select(cur - 1); e.preventDefault(); } else if (e.key === 'Escape') { close(); } };
+  document.addEventListener('keydown', key);
+  showPage(0); select(0);
+}
 async function readFilesTo(files, prog) {
   const images = []; let text = '';
   for (const f of files) {
@@ -1505,8 +1546,8 @@ const A = {
         // printed PDF with a text layer (31 Dec 2026): read on the phone, no AI, no cost
         if (r.text && !r.images.length) { const b = parseLoose(r.text); if (b.items.length && b.items.length >= b.lines * 0.5) { pr.textContent = ''; openDraft(b, 'pdf'); return; } }
         // written or printed pages (31 Dec 2026): read by the ListOut Worker, Pro / test users only; sure items first, doubtful ones marked 'check'
-        if (window.LO_SCAN_URL && r.images.length) { pr.textContent = 'Reading the list…'; try { const j = await scanPages(r.images, r.text, pr); pr.textContent = ''; let its = j.items.map(x => ({ name: x.name, size: x.size, brand: x.brand, qty: x.qty, unit: x.unit, note: x.sure ? '' : 'check' })); try { if (window.lcScanMatch) its = await window.lcScanMatch(its); } catch (e) { }
-          openDraft({ items: its }, 'scan'); if (j.failed) toast(j.failed + ' page(s) could not be read. Take those again.'); if (j.left <= 1) toast('List pages left this month: ' + j.left); } catch (e) { pr.textContent = e.message || 'Could not read the list. Type it.'; } return; }
+        if (window.LO_SCAN_URL && r.images.length) { pr.textContent = 'Reading the list…'; try { const j = await scanPages(r.images, r.text, pr); pr.textContent = ''; let its = j.items.map(x => ({ name: x.name, size: x.size, brand: x.brand, qty: x.qty, unit: x.unit, note: x.sure ? '' : 'check', page: x.page, y: x.y, said: x.said })); try { if (window.lcScanMatch) its = await window.lcScanMatch(its); } catch (e) { }
+          pr.textContent = ''; openCompare(r.images, its, out => openDraft({ items: out }, 'scan')); if (j.failed) toast(j.failed + ' page(s) could not be read. Take those again.'); if (j.left <= 1) toast('List pages left this month: ' + j.left); } catch (e) { pr.textContent = e.message || 'Could not read the list. Type it.'; } return; }
         if (!SAMPLE) { const a = parseListOut(r.text); if (a.items.length) { pr.textContent = ''; openDraft(a, 'pdf'); } else pr.textContent = 'Reading photos and handwritten lists needs AI. Open this app in Claude.'; return; }
         if (r.images.length && !IMG) { pr.textContent = 'AI cannot read pictures in this view.'; return; }
         pr.textContent = 'Reading with AI…';
@@ -9407,7 +9448,7 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
   }
   window.lcVoiceRec = rec; window.lcVoiceText = async t => { await ready(); put(LOV.parse(t)); };
   // scanned list items (31 Dec 2026): each item matched to the catalogue by the same sound-tolerant matcher as voice; sure = no 'check'
-  window.lcScanMatch = async items => { await ready(); return items.map(x => { const r = (LOV.parse(`${x.name} ${x.size || ''} ${x.brand || ''} ${x.qty || ''}`.trim()).rows || [])[0]; if (!r) return { ...x, note: 'check' }; return { name: r.e.name, size: r.size || x.size || '', brand: r.brand || x.brand || '', qty: x.qty, unit: r.u || x.unit || '', note: r.sure ? '' : 'check' }; }); };
+  window.lcScanMatch = async items => { await ready(); return items.map(x => { const r = (LOV.parse(`${x.name} ${x.size || ''} ${x.brand || ''} ${x.qty || ''}`.trim()).rows || [])[0]; if (!r) return { ...x, note: 'check' }; return { name: r.e.name, size: r.size || x.size || '', brand: r.brand || x.brand || '', qty: x.qty, unit: r.u || x.unit || '', note: r.sure ? '' : 'check', page: x.page, y: x.y, said: x.said }; }); };
   // the buttons: beside the search in Lists, the Voice tile in Add list, and "Speak more" while checking the list
   const mk = (id, h, css) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'btn bo bs'; b.dataset.vl = '1'; b.style.cssText = css || ''; b.innerHTML = h; return b; };
   const ico = $('lcode-ico'); if (ico) { const b = mk('lcv-ico', '🎙', 'flex:0 0 auto;font-size:18px;padding:6px 10px'); b.title = 'Speak a list'; b.setAttribute('aria-label', 'Speak a list'); ico.after(b); }

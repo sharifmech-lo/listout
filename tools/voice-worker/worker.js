@@ -254,7 +254,7 @@ For every item give: name (the item in plain English words as the trade says it)
 Ignore anything that is not an item (names, dates, totals, greetings). Do not invent items. If a line is unclear, still give it with sure = false.
 Always answer with the put_scan tool.`;
 const SCAN_TOOL = { name: 'put_scan', description: 'The items read from the list pages.', input_schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: {
-  name: { type: 'string' }, size: { type: 'string' }, brand: { type: 'string' }, qty: { type: 'number' }, unit: { type: 'string' }, said: { type: 'string' }, sure: { type: 'boolean' } },
+  name: { type: 'string' }, size: { type: 'string' }, brand: { type: 'string' }, qty: { type: 'number' }, unit: { type: 'string' }, said: { type: 'string' }, sure: { type: 'boolean' }, y: { type: 'number', description: 'where the line is on the picture: 0 = top, 100 = bottom' } },
   required: ['name', 'qty', 'said', 'sure'] } } }, required: ['items'] } };
 
 async function doScan(req, env, uid, ctx) {
@@ -311,7 +311,7 @@ async function callScan(env, imgs, text) {
     if (!r.ok) throw fail(502, 'ai', 'AI service: ' + ((j.error && j.error.message) || r.status));
     const t = (j.content || []).find(c => c.type === 'tool_use' && c.name === 'put_scan'), p = t && t.input;
     if (!p) { last = 'The list could not be read'; continue; }
-    return (Array.isArray(p.items) ? p.items : []).slice(0, 200).map(x => ({ name: String(x.name || '').slice(0, 80), size: String(x.size || '').slice(0, 20), brand: String(x.brand || '').slice(0, 40), qty: +x.qty || 0, unit: String(x.unit || '').slice(0, 10), said: String(x.said || '').slice(0, 80), sure: x.sure === true }));
+    return (Array.isArray(p.items) ? p.items : []).slice(0, 200).map(x => ({ name: String(x.name || '').slice(0, 80), size: String(x.size || '').slice(0, 20), brand: String(x.brand || '').slice(0, 40), qty: +x.qty || 0, unit: String(x.unit || '').slice(0, 10), said: String(x.said || '').slice(0, 80), sure: x.sure === true, y: Math.max(0, Math.min(100, +x.y || 0)) }));
   }
   throw fail(502, 'ai', last);
 }
@@ -320,7 +320,7 @@ async function runScan(env, pages, text) {
   const groups = pages.length ? pages.map(img => [img]) : [[]];
   const results = await Promise.all(groups.map((g, i) => callScan(env, g, i === 0 ? text : '').then(items => ({ items }), e => ({ err: e.message }))));
   const items = []; let failed = 0;
-  results.forEach(r => { if (r.err) failed++; else items.push(...r.items); });
+  results.forEach((r, i) => { if (r.err) failed++; else items.push(...r.items.map(x => ({ ...x, page: i + 1 }))); });
   if (!items.length) throw fail(502, 'ai', failed ? 'The list could not be read. Please take a clearer photo of it and try again.' : 'No items were found in this list. Please take a clearer photo and try again.');
   return { items, failed, pages: pages.length };
 }
