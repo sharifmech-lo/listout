@@ -52,7 +52,8 @@ export default {
       if (path === '/voice') { const job = doVoice(req, env, uid, ctx); if (ctx) ctx.waitUntil(job.catch(() => { })); return out(await job); }   // counted even when the phone stops waiting
       if (path === '/parse') { const job = doParse(req, env, uid, ctx); if (ctx) ctx.waitUntil(job.catch(() => { })); return out(await job); }
       if (path === '/plan') return out(await doPlan(req, env, uid));
-      if (path === '/scan') return out(await doScan(req, env, uid));
+      if (path === '/scan') return out(await doScan(req, env, uid, ctx));
+      if (path === '/scan/status') return out(await scanStatus(req, env, uid));
       return out({ error: 'not found' }, 404);
     } catch (e) {
       const st = e.status || 500;
@@ -256,7 +257,7 @@ const SCAN_TOOL = { name: 'put_scan', description: 'The items read from the list
   name: { type: 'string' }, size: { type: 'string' }, brand: { type: 'string' }, qty: { type: 'number' }, unit: { type: 'string' }, said: { type: 'string' }, sure: { type: 'boolean' } },
   required: ['name', 'qty', 'said', 'sure'] } } }, required: ['items'] } };
 
-async function doScan(req, env, uid) {
+async function doScan(req, env, uid, ctx) {
   if (!env.ANTHROPIC_KEY) throw fail(500, 'setup', 'ANTHROPIC_KEY is missing');
   const kv = env.VOICE_KV; if (!kv) throw fail(500, 'setup', 'VOICE_KV is not bound');
   const b = await req.json(), pages = (Array.isArray(b.pages) ? b.pages : []).map(String).slice(0, 6), text = String(b.text || '').slice(0, 20000);
@@ -270,6 +271,34 @@ async function doScan(req, env, uid) {
   if (uu + pages.length > max) throw fail(429, 'user_limit', `This month's list pages are used up (${Math.max(0, max - uu)} left). Please type the list.`);
   // counted before the AI is asked, so that many requests at one time cannot pass the limit
   await Promise.all([kv.put(uk, String(uu + pages.length), { expirationTtl: 40 * 86400 }), kv.put(mk, String(mu + pages.length), { expirationTtl: 40 * 86400 })]);
+  // the reading runs in the background; the app gets a job id now and a notification when it is done (31 Dec 2026)
+  const id = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+  await kv.put('job:' + id, JSON.stringify({ status: 'working', uid }), { expirationTtl: 86400 });
+  const work = (async () => {
+    let res;
+    try { res = { status: 'done', ...(await runScan(env, pages, text)) }; }
+    catch (e) { res = { status: 'failed', msg: e.message || 'Could not read the list. Type it.' }; }
+    await kv.put('job:' + id, JSON.stringify({ ...res, uid, testing }), { expirationTtl: 86400 });
+    const ok = res.status === 'done';
+    await pushTo(env, 'u:' + uid, ok ? ['ListOut', `List is ready: ${res.items.length} items. Tap to check.`] : ['ListOut', res.msg], 'scan', ctx).catch(() => { });
+  })();
+  if (ctx) ctx.waitUntil(work); else await work;
+  return { job: id, status: 'working', pages: pages.length, left: Math.max(0, max - uu - pages.length), testing };
+}
+
+// the job's state for the user who started it only
+async function scanStatus(req, env, uid) {
+  const kv = env.VOICE_KV; if (!kv) throw fail(500, 'setup', 'VOICE_KV is not bound');
+  const b = await req.json().catch(() => ({})), id = String(b.job || '');
+  if (!/^[0-9a-f]{24}$/.test(id)) throw fail(400, 'bad', 'Bad job');
+  let j = null; try { j = JSON.parse(await kv.get('job:' + id) || 'null'); } catch (e) { }
+  if (!j || j.uid !== uid) throw fail(404, 'nojob', 'No such job');
+  if (j.status === 'working') return { status: 'working' };
+  const { uid: _u, ...rest } = j; return rest;
+}
+
+// the AI reading of the pages (no limits here: doScan counted them already)
+async function runScan(env, pages, text) {
   const content = pages.map(img => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }));
   content.push({ type: 'text', text: (text ? 'PDF text:\n' + text + '\n\n' : '') + 'Read the list in the pages above. Call put_scan.' });
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -279,7 +308,7 @@ async function doScan(req, env, uid) {
   const t = (j.content || []).find(c => c.type === 'tool_use' && c.name === 'put_scan'), p = t && t.input;
   if (!p) throw fail(502, 'ai', 'The list could not be read. Please type it.');
   const items = (Array.isArray(p.items) ? p.items : []).slice(0, 200).map(x => ({ name: String(x.name || '').slice(0, 80), size: String(x.size || '').slice(0, 20), brand: String(x.brand || '').slice(0, 40), qty: +x.qty || 0, unit: String(x.unit || '').slice(0, 10), said: String(x.said || '').slice(0, 80), sure: x.sure === true }));
-  return { items, pages: pages.length, left: Math.max(0, max - uu - pages.length), testing };
+  return { items };
 }
 
 const RULES = `You turn what a Kerala electrician or plumber said (Malayalam, English, or both mixed; written by speech recognition, so expect spelling mistakes) into a material list.
