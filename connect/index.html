@@ -1496,7 +1496,8 @@ const A = {
         // printed PDF with a text layer (31 Dec 2026): read on the phone, no AI, no cost
         if (r.text && !r.images.length) { const b = parseLoose(r.text); if (b.items.length && b.items.length >= b.lines * 0.5) { pr.textContent = ''; openDraft(b, 'pdf'); return; } }
         // written or printed pages (31 Dec 2026): read by the ListOut Worker, Pro / test users only; sure items first, doubtful ones marked 'check'
-        if (window.LO_SCAN_URL && r.images.length) { pr.textContent = 'Reading the list…'; try { const j = await scanPages(r.images, r.text); pr.textContent = ''; openDraft({ items: j.items.map(x => ({ name: x.name, size: x.size, brand: x.brand, qty: x.qty, unit: x.unit, note: x.sure ? '' : 'check' })) }, 'scan'); if (j.left <= 1) toast('List pages left this month: ' + j.left); } catch (e) { pr.textContent = e.message || 'Could not read the list. Type it.'; } return; }
+        if (window.LO_SCAN_URL && r.images.length) { pr.textContent = 'Reading the list…'; try { const j = await scanPages(r.images, r.text); pr.textContent = ''; let its = j.items.map(x => ({ name: x.name, size: x.size, brand: x.brand, qty: x.qty, unit: x.unit, note: x.sure ? '' : 'check' })); try { if (window.lcScanMatch) its = await window.lcScanMatch(its); } catch (e) { }
+          openDraft({ items: its }, 'scan'); if (j.left <= 1) toast('List pages left this month: ' + j.left); } catch (e) { pr.textContent = e.message || 'Could not read the list. Type it.'; } return; }
         if (!SAMPLE) { const a = parseListOut(r.text); if (a.items.length) { pr.textContent = ''; openDraft(a, 'pdf'); } else pr.textContent = 'Reading photos and handwritten lists needs AI. Open this app in Claude.'; return; }
         if (r.images.length && !IMG) { pr.textContent = 'AI cannot read pictures in this view.'; return; }
         pr.textContent = 'Reading with AI…';
@@ -9396,6 +9397,8 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
     mr.start(500);
   }
   window.lcVoiceRec = rec; window.lcVoiceText = async t => { await ready(); put(LOV.parse(t)); };
+  // scanned list items (31 Dec 2026): each item matched to the catalogue by the same sound-tolerant matcher as voice; sure = no 'check'
+  window.lcScanMatch = async items => { await ready(); return items.map(x => { const r = (LOV.parse(`${x.name} ${x.size || ''} ${x.brand || ''} ${x.qty || ''}`.trim()).rows || [])[0]; if (!r) return { ...x, note: 'check' }; return { name: r.e.name, size: r.size || x.size || '', brand: r.brand || x.brand || '', qty: x.qty, unit: r.u || x.unit || '', note: r.sure ? '' : 'check' }; }); };
   // the buttons: beside the search in Lists, the Voice tile in Add list, and "Speak more" while checking the list
   const mk = (id, h, css) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'btn bo bs'; b.dataset.vl = '1'; b.style.cssText = css || ''; b.innerHTML = h; return b; };
   const ico = $('lcode-ico'); if (ico) { const b = mk('lcv-ico', '🎙', 'flex:0 0 auto;font-size:18px;padding:6px 10px'); b.title = 'Speak a list'; b.setAttribute('aria-label', 'Speak a list'); ico.after(b); }
