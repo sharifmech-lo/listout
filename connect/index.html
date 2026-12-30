@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261230-0930">
+<meta name="lo-build" content="20261230-1045">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -5497,7 +5497,10 @@ A.skExport = async () => {
       setTimeout(() => { const f = $('filters'), y = f && f.closest('.card').getBoundingClientRect().top + scrollY - 70; if (y > 0) scrollTo(0, y); }, 60); return; }
     if (k === 'a') { const lite = v[0] === 'cGo' || v[0] === 'watch' || v[1] === 'stock' || v[1] === 'settings'; return lite && !pro() ? lcProSheet() : A[v[0]](v[1]); } if (go[k]) go[k](); });
   { const _t = A.tab; A.tab = function (n) { const r = _t.apply(this, arguments); sec.classList.toggle('on', n === 'home'); nb.classList.toggle('on', n === 'home'); document.body.classList.toggle('hm-on', n === 'home'); if (n === 'home') draw(true); return r; }; }
-  { const _r = renderAll; renderAll = function () { const r = _r.apply(this, arguments); draw(); return r; }; } { const _r = renderEnqs; renderEnqs = function () { const r = _r.apply(this, arguments); draw(); return r; }; }
+  // Lists page on a phone: while a list waits, the lists come first. In a new shop "Import your price list" and the totals filled the screen and the list was out of sight below (owner, 30 Dec 2026, 10:35 am)
+  { const st = document.createElement('style'); st.textContent = '@media(max-width:899px){body.lc-wait #tab-inbox.on{display:flex;flex-direction:column}body.lc-wait #tab-inbox.on>*{order:3;min-width:0}body.lc-wait #tab-inbox.on>.lc-find{order:1}body.lc-wait #tab-inbox.on>#enq-list{order:2;margin-bottom:12px}}'; document.head.appendChild(st);
+    const f = $('filters') && $('filters').closest('.card'); if (f) f.classList.add('lc-find'); }
+  { const _r = renderAll; renderAll = function () { const r = _r.apply(this, arguments); try { document.body.classList.toggle('lc-wait', S.e.some(isPend)); } catch (er) { } draw(); return r; }; } { const _r = renderEnqs; renderEnqs = function () { const r = _r.apply(this, arguments); draw(); return r; }; }
   setInterval(() => { if (!document.hidden) { draw(); erpLists(); } }, 4000);
   window.lcHome = { on: () => !bigScreen(), start: () => { if (!bigScreen() && can('sales') && $('tab-inbox').classList.contains('on') && !document.querySelector('.full.open') && !/enq=|[?&#](o|l|q|code|list)=/.test(location.href)) A.tab('home'); } };
   DESK.addEventListener && DESK.addEventListener('change', () => { if (bigScreen() && sec.classList.contains('on')) A.tab('inbox'); });
