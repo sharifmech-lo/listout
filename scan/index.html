@@ -79,6 +79,7 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 #prog i b{display:block;height:100%;width:0;background:var(--or)}
 footer{flex:none;background:var(--card);border-top:1px solid var(--line);padding:10px 12px max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 footer>div{display:flex;gap:8px;width:100%;max-width:640px;margin:0 auto}
+footer>div[hidden]{display:none}
 footer button{flex:1;background:var(--bg)}
 footer .add button{min-width:0;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;line-height:1.2}
 footer .go{background:var(--or)}
@@ -88,12 +89,16 @@ footer .big{font-size:18px;min-height:50px}
 <footer>
  <div id="selbar" hidden><button id="selrot" data-t="rot"></button><button id="seldel" data-t="del"></button><button id="selno" data-t="unsel"></button></div>
  <div id="out" hidden><button id="mkimg" class="big" data-t="toimg"></button><button id="mkpdf" class="big go"></button></div>
- <div class="add">
-  <button id="cam"><svg class="i"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg><span data-t="cam"></span></button>
-  <button id="gal"><svg class="i"><path d="M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4"/><circle cx="16" cy="8.500" r="1.500"/></svg><span data-t="gal"></span></button>
+ <!-- owner, 31 Dec 2026, 5:22 am: only the camera and gallery in front; the other tools are extras, one tap away -->
+ <div class="add" id="xt" hidden>
   <button id="pdf"><svg class="i"><path d="M5 2h9l5 5v15H5zM14 2v5h5M9 13h6M9 17h6"/></svg><span data-t="pdf"></span></button>
   <button id="qrb"><svg class="i"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM13.500 13.500h2.500v2.500"/></svg><span data-t="qr"></span></button>
   <button id="ssb"><svg class="i"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM9 9V7h2M15 9V7h-2M9 14v2h2M15 14v2h-2"/></svg><span data-t="ssn"></span></button>
+ </div>
+ <div class="add">
+  <button id="cam" class="go"><svg class="i"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg><span data-t="cam"></span></button>
+  <button id="gal"><svg class="i"><path d="M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4"/><circle cx="16" cy="8.500" r="1.500"/></svg><span data-t="gal"></span></button>
+  <button id="more" aria-expanded="false" aria-controls="xt"><svg class="i"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span data-t="more"></span></button>
  </div>
 </footer>
 <input id="fcam" type="file" accept="image/*" capture="environment" hidden>
@@ -221,7 +226,7 @@ again:['Not saved. Tap Save to try again.','സേവ് ആയില്ല. വ
 ss:['Screenshot','സ്ക്രീൻഷോട്ട്'],ssn:['Screen shot','സ്ക്രീൻ ഷോട്ട്'],ss_pick:['Pick the screenshot','സ്ക്രീൻഷോട്ട് എടുത്തിടുക'],ss_cap:['Choose the window and take it','വിൻഡോ തിരഞ്ഞെടുത്ത് എടുക്കുക'],ss_pc:['Pick the open window or screen. Its picture comes here as a page.','തുറന്നിരിക്കുന്ന വിൻഡോയോ സ്ക്രീനോ തിരഞ്ഞെടുക്കുക. അതിന്റെ ചിത്രം ഇവിടെ പേജ് ആയി വരും.'],
 ss1:['Open the app you want a picture of.','ചിത്രം വേണ്ട ആപ്പ് തുറക്കുക.'],ss2a:['Press Power and Volume down together.','Power, Volume down ബട്ടണുകൾ ഒരുമിച്ച് അമർത്തുക.'],ss2i:['Press the side button and Volume up together.','സൈഡ് ബട്ടണും Volume up-ഉം ഒരുമിച്ച് അമർത്തുക.'],
 ss3a:['Tap Share on the small picture, then ListOut Scan (the app must be installed). It opens here by itself.','വരുന്ന ചെറിയ ചിത്രത്തിൽ Share തൊട്ട് ListOut Scan തിരഞ്ഞെടുക്കുക (ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്തിരിക്കണം). അത് തനിയെ ഇവിടെ തുറക്കും.'],ss3b:['Or come back here and tap the button below.','അല്ലെങ്കിൽ ഇവിടെ തിരികെ വന്ന് താഴത്തെ ബട്ടൺ തൊടുക.'],ss_got:['{0} added','{0} എണ്ണം ചേർത്തു'],
-qr:['QR scan','QR സ്കാൻ'],qrt:['Scan a QR code','QR കോഡ് സ്കാൻ ചെയ്യുക'],old:['Earlier','പഴയത്'],light:['Light','ലൈറ്റ്'],lens:['Change camera','ക്യാമറ മാറ്റുക'],qrgal:['From a picture','ചിത്രത്തിൽ നിന്ന്'],qrphoto:['Take a photo of the QR','QR-ന്റെ ഫോട്ടോ എടുക്കുക'],again2:['Scan another','അടുത്തത് സ്കാൻ ചെയ്യുക'],
+more:['More','കൂടുതൽ'],qr:['QR scan','QR സ്കാൻ'],qrt:['Scan a QR code','QR കോഡ് സ്കാൻ ചെയ്യുക'],old:['Earlier','പഴയത്'],light:['Light','ലൈറ്റ്'],lens:['Change camera','ക്യാമറ മാറ്റുക'],qrgal:['From a picture','ചിത്രത്തിൽ നിന്ന്'],qrphoto:['Take a photo of the QR','QR-ന്റെ ഫോട്ടോ എടുക്കുക'],again2:['Scan another','അടുത്തത് സ്കാൻ ചെയ്യുക'],
 q_aim:['Hold the QR inside the square','QR ചതുരത്തിനുള്ളിൽ പിടിക്കുക'],q_slow:['Not read yet? Move the phone a little back, or take a photo.','വായിക്കുന്നില്ലേ? ഫോൺ അൽപം പിന്നോട്ട് മാറ്റുക, അല്ലെങ്കിൽ ഫോട്ടോ എടുക്കുക.'],q_slow2:['Not read yet? Tap Change camera, move a little back, or take a photo.','വായിക്കുന്നില്ലേ? "ക്യാമറ മാറ്റുക" അമർത്തുക, അൽപം പിന്നോട്ട് മാറ്റുക, അല്ലെങ്കിൽ ഫോട്ടോ എടുക്കുക.'],q_look:['Looking for a QR in the picture…','ചിത്രത്തിൽ QR നോക്കുന്നു…'],q_none:['No QR found. Take a clear, close photo of the QR only.','QR കണ്ടില്ല. QR മാത്രം വ്യക്തമായി അടുത്ത് നിന്ന് ഫോട്ടോ എടുക്കുക.'],
 q_deny:['The camera is not allowed for this app. Take a photo of the QR instead, or allow the camera in the phone settings.','ഈ ആപ്പിന് ക്യാമറ അനുവദിച്ചിട്ടില്ല. പകരം QR-ന്റെ ഫോട്ടോ എടുക്കാം, അല്ലെങ്കിൽ ഫോൺ സെറ്റിങ്സിൽ ക്യാമറ അനുവദിക്കുക.'],q_cam:['The live camera does not open here. Take a photo of the QR instead.','ഇവിടെ ലൈവ് ക്യാമറ തുറക്കുന്നില്ല. പകരം QR-ന്റെ ഫോട്ടോ എടുക്കുക.'],
 k_url:['Link','ലിങ്ക്'],k_lo:['ListOut link','ListOut ലിങ്ക്'],k_upi:['Payment QR','പേയ്‌മെന്റ് QR'],k_wifi:['Wi-Fi','Wi-Fi'],k_tel:['Phone number','ഫോൺ നമ്പർ'],k_card:['Contact','കോൺടാക്റ്റ്'],k_text:['Text','ടെക്സ്റ്റ്'],k_old:['Scanned earlier','മുമ്പ് സ്കാൻ ചെയ്തവ'],
@@ -602,7 +607,7 @@ async function qstart(id){
 async function openQr(){if(!window.LOQR)return toast(t('lib'));if($('qrr').open)$('qrr').close();if(!$('qr').open)$('qr').showModal();await qstart()}
 async function qpic(f){if(!f)return;qstop();$('qrh').textContent=t('q_look');let x='';try{x=await LOQR.photo(f)}catch{}if(!$('qr').open)return;if(x)return found(x);await qstart2()}
 async function qstart2(){toast(t('q_none'));await qstart()}
-$('qrb').onclick=openQr;$('qragain').onclick=openQr;$('qrx').onclick=()=>$('qr').close();$('qr').onclose=qstop;$('qrrx').onclick=()=>$('qrr').close();
+$('more').onclick=()=>{const h=$('xt').hidden;$('xt').hidden=!h;$('more').setAttribute('aria-expanded',h)};$('qrb').onclick=openQr;$('qragain').onclick=openQr;$('qrx').onclick=()=>$('qr').close();$('qr').onclose=qstop;$('qrrx').onclick=()=>$('qrr').close();
 $('qrshot').onclick=$('qrshot2').onclick=()=>{$('fqr1').value='';$('fqr1').click()};$('qrp').onclick=()=>{$('fqr2').value='';$('fqr2').click()};
 $('fqr1').onchange=$('fqr2').onchange=e=>qpic(e.target.files[0]);
 $('qrc').onclick=async()=>{const id=await LOQR.next(qst);if(id)qstart(id)};
