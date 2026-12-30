@@ -10029,10 +10029,12 @@ body.lc-noquote #ev-sum .g3 { display:none !important }`;
   const memo = c => 'lc_pro_' + c;
   // shops that are always Pro, whatever lcPro says (owner, 24 Dec 2026: Chakkingal Traders gets everything)
   const ALWAYS = new Set(['V4Q3U4']);
-  let PRO = false;
+  // 30 Dec 2026 (owner): every shop runs as Pro, shown as Pro trial. Change this to false to go back to the paid switch.
+  const ALL_PRO_TRIAL = true;
+  let PRO = ALL_PRO_TRIAL;
   try { PRO = !!code() && (ALWAYS.has(code()) || localStorage.getItem(memo(code())) === '1'); } catch (e) { }
   window.LC_PRO = PRO;
-  window.lcIsPro = () => PRO || ALWAYS.has(code()) || (() => { try { return !!code() && localStorage.getItem(memo(code())) === '1'; } catch (e) { return false; } })();
+  window.lcIsPro = () => ALL_PRO_TRIAL || PRO || ALWAYS.has(code()) || (() => { try { return !!code() && localStorage.getItem(memo(code())) === '1'; } catch (e) { return false; } })();
 
   // what Lite does not have (tapping one shows the Pro sheet)
   const PRO_TABS = ['orders', 'stock', 'contacts'];
@@ -10117,7 +10119,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
       b.onclick = e => { e.stopPropagation(); sheet(); };
       at.insertAdjacentElement('afterend', b);
     }
-    b.className = 'notranslate ' + (PRO ? 'pro' : 'lt'); b.textContent = PRO ? '⭐ PRO' : 'LT';
+    b.className = 'notranslate ' + (PRO ? 'pro' : 'lt'); b.textContent = PRO ? (ALL_PRO_TRIAL ? '⭐ PRO TRIAL' : '⭐ PRO') : 'LT';
     b.title = PRO ? 'LO Connect Pro' : 'LO Connect Lite';
   }
   function apply() {
@@ -10130,6 +10132,7 @@ body.lc-lite #nv-orders,body.lc-lite #nv-stock{opacity:.55}
     try { window.lcErpWork && window.lcErpWork.refresh(); } catch (e) { }
   }
   async function check() {
+    if (ALL_PRO_TRIAL) { PRO = true; apply(); return; }
     const c = code();
     if (!c) { if (PRO) { PRO = false; } apply(); return; }
     if (ALWAYS.has(c)) { const was = PRO; PRO = true; try { localStorage.setItem(memo(c), '1'); } catch (e) { } apply(); if (!was) try { toast(T('⭐ Your shop is now LO Connect Pro', '⭐ നിങ്ങളുടെ ഷോപ്പ് ഇപ്പോൾ LO Connect Pro ആണ്')); } catch (e) { } return; }

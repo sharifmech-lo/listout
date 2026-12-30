@@ -3606,7 +3606,9 @@ window.LOADS_CFG = {
 (function () {
   const code = () => { try { return (typeof CLOUD !== 'undefined' && CLOUD && CLOUD.code) || ''; } catch (e) { return ''; } };
   const memo = c => 'lv_pro_' + c;
-  let PRO = false; try { PRO = !!code() && localStorage.getItem(memo(code())) === '1'; } catch (e) { }
+  // 30 Dec 2026 (owner): every business runs as Pro, shown as Pro trial. Set to false to go back to the paid switch.
+  const ALL_PRO_TRIAL = true;
+  let PRO = ALL_PRO_TRIAL; try { if (!ALL_PRO_TRIAL) PRO = !!code() && localStorage.getItem(memo(code())) === '1'; } catch (e) { }
   window.lvIsPro = () => PRO;
   const PRO_ACTS = new Set(['skAsk', 'skView', 'stmShare', 'stmRep', 'orderAccept', 'convert', 'rcptSent', 'dnRecv', 'orderTeam']);
   const NAMES = { skAsk: 'See the shop\'s stock', skView: 'Shop stock and minimum stock', stmShare: 'Shared account statement', stmRep: 'Shared account statement', orderAccept: 'Take orders in the app',
@@ -3617,7 +3619,7 @@ window.LOADS_CFG = {
   function pill() {
     const h = document.querySelector('header .t h1'); if (!h || !code()) { const o = document.getElementById('lv-ed'); if (o && !code()) o.remove(); return; }
     let b = document.getElementById('lv-ed'); if (!b) { b = document.createElement('button'); b.id = 'lv-ed'; b.type = 'button'; b.onclick = e => { e.stopPropagation(); sheet(); }; h.appendChild(b); }
-    b.className = PRO ? 'pro' : 'lt'; b.textContent = PRO ? '⭐ PRO' : 'LT'; b.title = PRO ? 'ListOut Vendors Pro' : 'ListOut Vendors Lite';
+    b.className = PRO ? 'pro' : 'lt'; b.textContent = PRO ? (ALL_PRO_TRIAL ? '⭐ PRO TRIAL' : '⭐ PRO') : 'LT'; b.title = PRO ? 'ListOut Vendors Pro' : 'ListOut Vendors Lite';
   }
   function sheet(what) {
     const w = document.createElement('div');
@@ -3657,6 +3659,7 @@ window.LOADS_CFG = {
     ev.stopImmediatePropagation(); ev.preventDefault(); sheet(NAMES[el.dataset.a]);
   }, true);
   async function check() {
+    if (ALL_PRO_TRIAL) { PRO = true; pill(); return; }
     const c = code(); if (!c) { PRO = false; pill(); return; }
     try { const { F, db } = FB; const d = await F.getDoc(F.doc(db, 'lcPro', c)); const on = d.exists() && d.data().on === true;
       if (on !== PRO) { const was = PRO; PRO = on; if (on && !was) toast('⭐ Your business is now ListOut Vendors Pro'); try { render(); } catch (e) { } }
