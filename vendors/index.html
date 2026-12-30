@@ -3316,7 +3316,7 @@ const onWeb = () => /^https?:$/.test(location.protocol) && !/claude\.(ai|site)|c
 function PWA_BTN() {
   if (standalone() || !onWeb()) return '';
   if (BIP) return '<div class="m"><b>Install the phone app</b><div class="mu">ListOut Vendors on your home screen, full screen, works offline.</div></div><button class="btn bb" style="flex:none" data-a="pwaInstall">Install</button>';
-  if (isIOS()) return '<div class="m"><b>Add to Home Screen</b><div class="mu">In Safari tap Share, then “Add to Home Screen”.</div></div>';
+  if (isIOS()) return '<div class="m"><b>Add to Home Screen</b><div class="mu">Safari: tap Share at the bottom. Chrome: tap Share at the top right, in the address bar. Then “Add to Home Screen”.</div></div>';
   return '';
 }
 function pwaInit() {
