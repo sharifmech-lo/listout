@@ -171,6 +171,7 @@ main{padding:12px;max-width:680px;margin:0 auto}
   <div class="h">Photo of a list, or a PDF</div>
   <div class="mu">Handwritten notes, printed lists, ListOut PDFs. Up to 6 photos or pages.</div>
   <input type="file" id="f-in" accept="image/*,application/pdf" multiple style="margin-top:8px">
+  <label class="btn bo" style="margin-top:8px;text-align:center;color:var(--ink)">📷 Take a photo of the list<input type="file" id="f-cam" accept="image/*" capture="environment" hidden></label>
   <button class="btn bp bb" style="margin-top:8px" data-a="readFiles">Convert to list</button>
   <div class="prog" id="f-prog"></div>
  </div>
@@ -2784,6 +2785,15 @@ function takeFiles(list) {
   A.readFiles(null, $('pane-file').querySelector('[data-a=readFiles]'));
 }
 function takeText(t) { A.tab('add'); A.pane('text'); $('t-box').value = t; A.readText(); }
+// camera photo (31 Dec 2026): adds to the files already chosen, up to 6 pages
+$('f-cam').addEventListener('change', ev => {
+  const cam = Array.from(ev.target.files || []); ev.target.value = '';
+  if (!cam.length) return;
+  const all = Array.from($('f-in').files || []).concat(cam).slice(0, 6);
+  if (all.length < Array.from($('f-in').files || []).length + cam.length) toast('Up to 6 pages: some were left out');
+  const dt = new DataTransfer(); all.forEach(f => dt.items.add(f)); $('f-in').files = dt.files;
+  $('f-prog').textContent = all.length + ' file(s) ready';
+});
 window.addEventListener('dragenter', ev => { if (!hasList(ev.dataTransfer)) return; dragN++; $('drop-ov').classList.add('on'); });
 window.addEventListener('dragover', ev => { if (hasList(ev.dataTransfer)) ev.preventDefault(); });
 window.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; $('drop-ov').classList.remove('on'); } });
