@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261230-0910">
+<meta name="lo-build" content="20261230-0930">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -893,6 +893,16 @@ const CARD_E = new Map();
 // who sent it and when, on every list (owner, 30 Dec 2026, 8:49 am): the electrician, or the shop's own staff who typed it in; the time it was sent
 const sentAt = e => new Date(e.sentAt || e.received).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const sentBy = e => { const f = String(e.from || '').replace(/ · staff$/, ''); return e.stf ? (f && f !== e.stf ? f + ' · entered by ' + e.stf + ' (staff)' : e.stf + ' (staff)') : f || (e.fromPhone ? '' : 'name not given'); };
+// who opened it (every person once, with the time). Opened and nothing done: it stays pending in that person's name (owner, 30 Dec 2026, 8:54 am)
+const hm = t => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const ERPL = ld('lc_erp_lists', {}) || {};   // what the shop's ERP did with each list: { s: status, no, o: [[name, time]] }
+const erpOf = e => ERPL[String(e.id).replace(/^x/, '')] || null;
+const opensOf = e => { const L = (e.opn || (e.seenAt ? [[e.seenBy || '', e.seenAt]] : [])).slice(); ((erpOf(e) || {}).o || []).forEach(o => { if (!L.some(x => x[0] === o[0])) L.push(o); }); return L.sort((a, b) => a[1] - b[1]); };
+const isPend = e => e.status === 'new' && !((erpOf(e) || {}).s && erpOf(e).s !== 'new');
+const openedLine = e => { const L = opensOf(e), x = erpOf(e), p = isPend(e);
+  if (x && x.s && x.s !== 'new' && e.status === 'new') return `<span style="color:#166534">✓ Done in the ERP: ${esc(x.s)}${x.no ? ' · ' + esc(x.no) : ''}</span>`;
+  if (!L.length) return p ? '<b style="color:var(--rd)">👁 Nobody opened it yet</b>' : '';
+  return `👁 Opened by ${L.slice(-3).map(o => `<b>${esc(o[0] || 'this phone')}</b> ${esc(hm(o[1]))}`).join(', ')}${p ? ' · <b style="color:var(--rd)">no action yet</b>' : ''}`; };
 const sentLine = e => `👷 Sent by <b>${esc([sentBy(e), e.fromPhone].filter(Boolean).join(' · '))}</b><br>🕒 ${esc(sentAt(e))}`;
 function enqCard(e) {
   CARD_E.set(String(e.id), e);
@@ -901,7 +911,7 @@ function enqCard(e) {
   return `<div class="card eq" data-a="openEnq" data-i="${esc(e.id)}"><div class="row" style="align-items:flex-start">
    <div style="flex:1"><div class="h">${e.customer ? esc(e.customer) : '<span class="mu">No customer name</span>'}</div>
     ${e.site || e.quoteNo ? `<div class="mu">${esc([e.site, e.quoteNo].filter(Boolean).join(' · '))}</div>` : ''}
-    <div style="font-size:13.5px;line-height:1.45">${sentLine(e)}${Date.now() - (e.sentAt || e.received) < 864e5 ? ` <span class="mu">(${ago(e.sentAt || e.received)})</span>` : ''}</div>
+    <div style="font-size:13.5px;line-height:1.45">${sentLine(e)}${Date.now() - (e.sentAt || e.received) < 864e5 ? ` <span class="mu">(${ago(e.sentAt || e.received)})</span>` : ''}${openedLine(e) ? '<br>' + openedLine(e) : ''}</div>
     <div class="mu">${e.items.length} items · ${priced} priced</div></div>
    <div style="flex:0 0 auto;text-align:right"><span class="badge ${s[1]}">${s[0]}</span><div class="amt" style="margin-top:6px">${priced ? esc(rs(calc(e).total)) : ''}</div></div></div></div>`;
 }
@@ -4096,6 +4106,9 @@ nav button#nv-contacts,nav button#nv-prices{display:none!important}
   document.getElementById('lcode-ico').addEventListener('click', () => { const c = document.getElementById('lcode-card'); const on = c.style.display === 'none'; c.style.display = on ? '' : 'none'; if (on) { c.scrollIntoView({ block: 'nearest' }); const i = document.getElementById('lcode-in'); if (i) i.focus(); } });
   // a list opened on any phone is marked seen (who and when), for every phone of the shop
   const _oe9 = openEnq; openEnq = function (id) { const r = _oe9.apply(this, arguments);
+    try { const e = getEnq(id), me = (typeof ACC !== 'undefined' && ACC && ACC.name) || ''; if (e && openId != null && String(openId) === String(id) && !(e.opn || []).some(o => o[0] === me)) {
+        e.opn = (e.opn || (e.seenAt ? [[e.seenBy || '', e.seenAt]] : [])).filter(o => o[0] !== me).concat([[me, Date.now()]]).slice(-8); if (e.seenAt) { save('e', e); }
+        if (window.LC_ERP_LINKED && window.LC_PRO && window.loErp && loErp.erp && loErp.erp.online && /^x/.test(e.id)) loErp.call('POST', '/api/listout/opened', { ext: 'lx:' + String(e.id).slice(1) }).catch(() => { }); } } catch (er) { }
     try { const e = getEnq(id); if (e && !e.seenAt && openId != null && String(openId) === String(id)) { e.seenAt = Date.now(); e.seenBy = (typeof ACC !== 'undefined' && ACC && ACC.name) || ''; save('e', e); renderStats(); } } catch (er) { }
     return r; };
   // after a save, never stay on the page (owner, 19 Dec 2026): go to the next step if there is one, else home (Lists)
@@ -5419,12 +5432,25 @@ A.skExport = async () => {
   const nb = document.createElement('button'); nb.id = 'nv-home'; nb.dataset.a = 'tab'; nb.dataset.i = 'home'; nb.className = 'notranslate'; nb.innerHTML = ic('home') + `<span>${T('Home', 'ഹോം')}</span>`;
   document.querySelector('nav').prepend(nb);
   const real = b => !/^est$/i.test(b.k || '') && !/estimat|proforma|return/i.test((b.k || '') + ' ' + ((b.doc && b.doc.bt) || '')), bills = e => (e.bills || []).filter(real), due = e => bills(e).reduce((t, b) => t + num(b.total), 0) - (e.pays || []).reduce((t, p) => t + num(p.amt), 0), who = e => e.customer || e.from || T('List', 'ലിസ്റ്റ്');
-  const newL = () => S.e.filter(e => e.status === 'new' && enqKind(e) === 'rfq'), toBill = () => S.e.filter(e => e.status === 'confirmed' && enqKind(e) !== 'return' && !bills(e).length), rets = () => S.e.filter(e => enqKind(e) === 'return'), owing = () => S.e.filter(e => bills(e).length && due(e) > 0.5);
+  const newL = () => S.e.filter(e => isPend(e) && enqKind(e) === 'rfq'), toBill = () => S.e.filter(e => e.status === 'confirmed' && enqKind(e) !== 'return' && !bills(e).length), rets = () => S.e.filter(e => enqKind(e) === 'return'), owing = () => S.e.filter(e => bills(e).length && due(e) > 0.5);
   function lowStock() { try { const m = stockMap(); let n = 0; Object.keys(SKL).forEach(k => { const q = m.get(k), mn = num(SKL[k]); if (mn && q != null && q <= mn) n++; }); return n; } catch (e) { return 0; } }
   const head = (t, act, l) => `<div class="hm-h"><h2>${t}</h2>${act ? `<button type="button" data-h="${act}">${l}</button>` : ''}</div>`;
   const grid = L => { L = L.filter(Boolean); return L.length ? `<div class="hm-g">${L.map(([h, k, t, n, lk]) => `<button type="button" data-h="${h}">${ic(k, 24)}<span>${t}</span>${lk ? `<i class="hm-l" aria-label="Pro">${ic('lock', 12)}</i>` : n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>` : ''; };
   const group = (t, L) => { const g = grid(L); return g ? `<div>${t}${g}</div>` : ''; };
   let last = '';
+  // ⏳ always on Home: lists nobody answered (who opened each) and orders whose goods are not given yet (owner, 30 Dec 2026, 8:54 am)
+  function pendCard() {
+    const P = S.e.filter(e => isPend(e) && enqKind(e) !== 'order').sort((a, b) => a.received - b.received), O = toBill().concat(S.e.filter(e => isPend(e) && enqKind(e) === 'order')).sort((a, b) => a.received - b.received);
+    if (!P.length && !O.length) return '';
+    const row = (e, t) => { const o = opensOf(e), k = o[o.length - 1]; return `<button type="button" data-h="o:${esc(e.id)}"><span><b>${esc(e.customer || T('No customer name', 'കസ്റ്റമറുടെ പേരില്ല'))}</b><small>👷 ${esc(sentBy(e) || e.fromPhone || '')} · 🕒 ${esc(sentAt(e))}</small><small style="color:#b91c1c;font-weight:700">${t || (k ? '👁 ' + T('Opened by ', 'തുറന്നത്: ') + esc(k[0] || T('this phone', 'ഈ ഫോൺ')) + ' · ' + T('no action yet', 'ഒന്നും ചെയ്തിട്ടില്ല') : T('Nobody opened it yet', 'ആരും തുറന്നിട്ടില്ല'))}</small></span><em class="n">${T('Open', 'തുറക്കുക')}</em></button>`; };
+    const part = (h, L, t, all) => L.length ? `<p style="margin:8px 0 4px;font-weight:800">${h} (${L.length})</p><div class="hm-r">${L.slice(0, 4).map(e => row(e, t)).join('')}</div>${L.length > 4 ? `<button type="button" data-h="${all}" class="btn bo bb" style="margin-top:6px">${T('See all', 'എല്ലാം കാണുക')} ${L.length}</button>` : ''}` : '';
+    return `<div style="border:2px solid #dc2626;border-radius:16px;padding:10px 12px;background:#fff"><h2 style="margin:0;font-size:17px;color:#b91c1c">⏳ ${T('Pending', 'ബാക്കിയുള്ളത്')} (${P.length + O.length})</h2>${part(T('Lists not answered', 'മറുപടി കൊടുക്കാത്ത ലിസ്റ്റ്'), P, '', 'w:new')}${part(T('Orders: goods not given', 'ഓർഡർ: സാധനം കൊടുത്തിട്ടില്ല'), O, T('Not billed / given yet', 'ബില്ലാക്കി കൊടുത്തിട്ടില്ല'), 'w:bill')}</div>`;
+  }
+  // what the ERP did with the lists (opened, quoted, billed): asked for when Home is open, every 5 minutes at most
+  let erpAt = 0; async function erpLists() {
+    if (document.hidden || Date.now() - erpAt < 3e5 || !linked() || !can('sales') || !(window.loErp && loErp.erp && loErp.erp.online)) return; erpAt = Date.now();
+    try { const r = await loErp.call('GET', '/api/listout/state'); if (r.status >= 300 || !Array.isArray(r.json)) return; Object.keys(ERPL).forEach(k => delete ERPL[k]); r.json.forEach(x => { ERPL[String(x.ext).replace(/^lx:/, '')] = { s: x.status, no: x.no || '', o: x.opens || [] }; }); svl('lc_erp_lists', ERPL); renderAll(); } catch (er) { }
+  }
   function draw(force) {
     if (!sec.classList.contains('on')) return; const p = pro(), L = !p, sales = can('sales'), buy = can('purchase'), nl = newL().length, tb = toBill().length, rt = rets().filter(e => e.status === 'new').length, ls = p ? lowStock() : 0, on = !!(window.loErp && loErp.erp && loErp.erp.online);
     const wait = [[nl, 'new', T(nl > 1 ? 'lists to quote' : 'list to quote', 'റേറ്റ് കൊടുക്കാനുള്ള ലിസ്റ്റ്')], p && [tb, 'bill', T('orders to bill', 'ബിൽ ആക്കാനുള്ള ഓർഡർ')], p && [rt, 'ret', T('returns to check', 'നോക്കാനുള്ള റിട്ടേൺ')], p && [ls, 'low', T('items low', 'സ്റ്റോക്ക് കുറഞ്ഞ ഐറ്റം')], [parseInt((($('nt-dot') || {}).textContent || '').replace(/\D/g, ''), 10) || 0, 'net', T('from other shops', 'മറ്റു ഷോപ്പുകളിൽ നിന്ന്')]].filter(x => x && x[0]);
@@ -5432,6 +5458,7 @@ A.skExport = async () => {
     const h = `${sales ? `<div class="hm-s"><button type="button" data-h="find">${ic('find', 18)}<span>${T('Search customer, electrician, site', 'കസ്റ്റമർ, ഇലക്ട്രീഷ്യൻ, സൈറ്റ് തിരയുക')}</span></button><button type="button" data-h="scan" aria-label="${T('Scan a list', 'ലിസ്റ്റ് സ്കാൻ ചെയ്യുക')}">${ic('scan', 20)}</button></div>` : ''}
      ${sales ? `<div>${head(T('Make a new', 'പുതിയത് ഉണ്ടാക്കുക'))}<div class="hm-m">${Object.keys(MK).filter(k => k === 'est' || L || can('bills')).map(k => `<button type="button" data-h="mk:${k}"><i>${ic(k)}</i><span><b>${T(MK[k][0], MK[k][1])}</b><small>${T(MK[k][2], MK[k][3])}</small></span>${L && k !== 'est' ? `<em aria-label="Pro">${ic('lock', 14)}</em>` : ''}</button>`).join('')}</div></div>` : ''}
      <div class="hm-e"><button type="button" data-h="erp"><i>${ic('pc')}</i><span><b>LO Connect ERP</b><small>${linked() ? `<u class="${on ? 'on' : ''}"></u>${on ? T('Shop PC is on', 'ഷോപ്പിലെ PC ഓണാണ്') : T('Shop PC looks off', 'ഷോപ്പിലെ PC ഓഫാണെന്ന് തോന്നുന്നു')}` : L ? T('Billing, stock and accounts. With Pro', 'ബില്ലിംഗ്, സ്റ്റോക്ക്, അക്കൗണ്ട്. Pro-യിൽ') : T('Not connected to this shop yet', 'ഈ ഷോപ്പുമായി കണക്ട് ചെയ്തിട്ടില്ല')}</small></span>${ic('chev', 20)}</button>${linked() ? `<div><button type="button" data-h="e:purchase">${T('Purchase bill', 'പർച്ചേസ് ബിൽ')}</button><button type="button" data-h="e:appr">${T('Approvals', 'അപ്രൂവൽ')}</button><button type="button" data-h="e:recent">${T('All bills', 'എല്ലാ ബില്ലും')}</button></div>` : ''}</div>
+     ${sales ? pendCard() : ''}
      ${sales || p ? `<div>${head(T('Waiting for you', 'ഇപ്പോൾ ചെയ്യാനുള്ളത്'))}${wait.length ? `<div class="hm-w">${wait.map(w => `<button type="button" data-h="w:${w[1]}"><b>${w[0]}</b><small>${w[2]}</small></button>`).join('')}</div>` : `<p class="hm-0">${T('Nothing is waiting now.', 'ഇപ്പോൾ ഒന്നും ബാക്കിയില്ല.')}</p>`}</div>` : ''}
      ${sales ? group(head(T('Sales', 'സെയിൽസ്')), [['lists', 'list', T('ListOut lists', 'ListOut ലിസ്റ്റ്'), nl], ['w:bill', 'order', T('Orders', 'ഓർഡർ'), tb], (L || can('bills')) && ['pay', 'pay', T('Receive money', 'പണം വാങ്ങുക'), 0, L], ['ret', 'ret', T('Returns', 'റിട്ടേൺ'), rt, L]]) : ''}
      ${group(head(T('Buying and stock', 'പർച്ചേസും സ്റ്റോക്കും')), [linked() && !L && ['e:cart', 'po', T('Order cart', 'ഓർഡർ കാർട്ട്')], (L || buy) && ['po', 'po', T('Purchase order', 'പർച്ചേസ് ഓർഡർ'), 0, L], (L || buy) && ['pb', 'inv', T('Purchase bill', 'പർച്ചേസ് ബിൽ'), 0, L], (L || can('crm') || buy) && ['a:cGo:su', 'sup', T('Suppliers', 'സപ്ലയർ'), 0, L], ['a:tab:stock', 'stock', T('Stock', 'സ്റ്റോക്ക്'), ls, L]])}
@@ -5471,7 +5498,7 @@ A.skExport = async () => {
     if (k === 'a') { const lite = v[0] === 'cGo' || v[0] === 'watch' || v[1] === 'stock' || v[1] === 'settings'; return lite && !pro() ? lcProSheet() : A[v[0]](v[1]); } if (go[k]) go[k](); });
   { const _t = A.tab; A.tab = function (n) { const r = _t.apply(this, arguments); sec.classList.toggle('on', n === 'home'); nb.classList.toggle('on', n === 'home'); document.body.classList.toggle('hm-on', n === 'home'); if (n === 'home') draw(true); return r; }; }
   { const _r = renderAll; renderAll = function () { const r = _r.apply(this, arguments); draw(); return r; }; } { const _r = renderEnqs; renderEnqs = function () { const r = _r.apply(this, arguments); draw(); return r; }; }
-  setInterval(() => { if (!document.hidden) draw(); }, 4000);
+  setInterval(() => { if (!document.hidden) { draw(); erpLists(); } }, 4000);
   window.lcHome = { on: () => !bigScreen(), start: () => { if (!bigScreen() && can('sales') && $('tab-inbox').classList.contains('on') && !document.querySelector('.full.open') && !/enq=|[?&#](o|l|q|code|list)=/.test(location.href)) A.tab('home'); } };
   DESK.addEventListener && DESK.addEventListener('change', () => { if (bigScreen() && sec.classList.contains('on')) A.tab('inbox'); });
   const st = document.createElement('style'); st.textContent = `#tab-home{color:var(--ink)}#tab-home.on{display:grid;gap:18px}#tab-home button{font:inherit;color:inherit;cursor:pointer;margin:0}
@@ -8974,7 +9001,7 @@ function lcPeopleLast() {
       const e = getEnq(openId), body = $('ev-body'); if (!e || !body) return;
       $('ev-title').textContent = e.customer || 'No customer name'; $('ev-sub').textContent = e.site || '';
       if (!$('ev-who')) { const w = document.createElement('div'); w.id = 'ev-who'; w.className = 'card'; w.style.cssText = 'padding:10px 14px;font-size:14.5px;line-height:1.5'; body.prepend(w); }
-      $('ev-who').innerHTML = `👤 Customer: <b>${esc(e.customer || 'no name given')}</b>${e.phone ? ' · ' + esc(e.phone) : ''}<br>${sentLine(e)}`;
+      $('ev-who').innerHTML = `👤 Customer: <b>${esc(e.customer || 'no name given')}</b>${e.phone ? ' · ' + esc(e.phone) : ''}<br>${sentLine(e)}${openedLine(e) ? '<br>' + openedLine(e) : ''}`;
       const ehd = $('ehd-box'); if (ehd) body.appendChild(ehd);
       const bc = $('lc-buyer');
       if (bc) {
