@@ -667,6 +667,17 @@ function toJpeg(src, max) {
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
 }
+// sends the page pictures to the ListOut Worker /scan route (31 Dec 2026); signed-in user only
+async function scanPages(blobs, text) {
+  const pages = [];
+  for (const b of blobs) pages.push(await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(b); }));
+  const m = await LC_AUTHMODS(), a = m && m.auth && m.auth.currentUser; if (!a) throw new Error('Sign in to your shop account first.');
+  const tk = await a.getIdToken();
+  const res = await fetch(window.LO_SCAN_URL + '/scan', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: JSON.stringify({ pages, text: text || '', app: 'shop' }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.msg || 'Could not read the list. Type it.');
+  return j;
+}
 async function readFilesTo(files, prog) {
   const images = []; let text = '';
   for (const f of files) {
@@ -1484,6 +1495,8 @@ const A = {
         const r = await readFilesTo(files, pr);
         // printed PDF with a text layer (31 Dec 2026): read on the phone, no AI, no cost
         if (r.text && !r.images.length) { const b = parseLoose(r.text); if (b.items.length && b.items.length >= b.lines * 0.5) { pr.textContent = ''; openDraft(b, 'pdf'); return; } }
+        // written or printed pages (31 Dec 2026): read by the ListOut Worker, Pro / test users only; sure items first, doubtful ones marked 'check'
+        if (window.LO_SCAN_URL && r.images.length) { pr.textContent = 'Reading the list…'; try { const j = await scanPages(r.images, r.text); pr.textContent = ''; openDraft({ items: j.items.map(x => ({ name: x.name, size: x.size, brand: x.brand, qty: x.qty, unit: x.unit, note: x.sure ? '' : 'check' })) }, 'scan'); if (j.left <= 1) toast('List pages left this month: ' + j.left); } catch (e) { pr.textContent = e.message || 'Could not read the list. Type it.'; } return; }
         if (!SAMPLE) { const a = parseListOut(r.text); if (a.items.length) { pr.textContent = ''; openDraft(a, 'pdf'); } else pr.textContent = 'Reading photos and handwritten lists needs AI. Open this app in Claude.'; return; }
         if (r.images.length && !IMG) { pr.textContent = 'AI cannot read pictures in this view.'; return; }
         pr.textContent = 'Reading with AI…';
