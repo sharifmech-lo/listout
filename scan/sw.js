@@ -1,5 +1,5 @@
 // ListOut Scan service worker: newest page when online, saved copy when offline. The PDF files (lib/) never change, so the saved copy is used first.
-const C='lo-scan-v6',INB='loscan-in';
+const C='lo-scan-v5',INB='loscan-in';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','./manifest.webmanifest','../lib/qr-read.js','../lib/jsQR.js','./lib/pdf-lib.min.js','./lib/pdf.min.js','./lib/pdf.worker.min.js','./icons/icon-192.png'])));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x.startsWith('lo-scan-')).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
 // a screenshot, photo or PDF sent with the phone's own Share button to ListOut Scan: kept here until the page has taken it (28 Dec 2026)
