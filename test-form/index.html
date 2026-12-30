@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>മെമ്പർ വിവരം – ListOut</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#FBFBF8; color:#14213D; margin:0; padding:20px; max-width:560px; }
+  h1 { font-size:22px; margin:0 0 6px 0; }
+  .sub { color:#4A5568; font-size:15px; margin:0 0 18px 0; }
+  label.q { display:block; font-weight:600; margin:16px 0 6px 0; font-size:16px; }
+  input[type=text], input[type=tel], input[type=date], select { width:100%; box-sizing:border-box; padding:12px; font-size:16px; border:1px solid #c5cad3; border-radius:8px; background:#fff; }
+  .opts label { font-weight:400; display:flex; align-items:center; gap:8px; margin:8px 0; font-size:16px; }
+  .opts input { width:20px; height:20px; }
+  .hidden { display:none; }
+  button { width:100%; margin-top:22px; padding:14px; font-size:17px; font-weight:600; background:#14213D; color:#fff; border:none; border-radius:10px; }
+  .note { font-size:13px; color:#4A5568; margin-top:16px; }
+</style>
+</head>
+<body>
+<h1>മെമ്പർ വിവരം</h1>
+<p class="sub">ListOut · ഇന്ന് രാത്രി 9:30 മീറ്റിംഗ്</p>
+
+<label class="q" for="name">പേര്</label>
+<input id="name" type="text" placeholder="നിങ്ങളുടെ പേര് ടൈപ്പ് ചെയ്യുക" autocomplete="name">
+
+<label class="q" for="phone">ഫോൺ നമ്പർ (രാജ്യ കോഡോടെ)</label>
+<input id="phone" type="tel" placeholder="+91 XXXXX XXXXX" autocomplete="tel">
+
+<label class="q">കഴിഞ്ഞ ദിവസം ഓഫീസിൽ നടന്ന ListOut ട്രെയിനിങ്ങിന് അറ്റൻഡ് ചെയ്തിട്ടുണ്ടോ?</label>
+<div class="opts">
+  <label><input type="radio" name="att" value="ഉണ്ട്"> ഉണ്ട്</label>
+  <label><input type="radio" name="att" value="ഇല്ല"> ഇല്ല</label>
+</div>
+
+<div id="dateBox" class="hidden">
+  <label class="q" for="trainDate">ട്രെയിനിങ് ഏത് ദിവസം?</label>
+  <input id="trainDate" type="date">
+</div>
+
+<div id="yesBox" class="hidden">
+  <label class="q" for="testTime">മൊബൈൽ ആപ്ലിക്കേഷൻ ടെസ്റ്റിങ്ങിന് ഇന്ന് വരാൻ പറ്റുമോ?</label>
+  <select id="testTime">
+    <option value="">സമയം തിരഞ്ഞെടുക്കുക</option>
+    <option>വൈകുന്നേരം 5 – 6 PM</option>
+    <option>വൈകുന്നേരം 6:30 – 7:30 PM</option>
+    <option>വരാൻ പറ്റില്ല</option>
+  </select>
+</div>
+
+<div id="noBox" class="hidden">
+  <label class="q" for="trainTime">ട്രെയിനിങ്ങിന് ഇന്ന് വരാൻ പറ്റുമോ?</label>
+  <select id="trainTime">
+    <option value="">സമയം തിരഞ്ഞെടുക്കുക</option>
+    <option>വൈകുന്നേരം 5 – 6 PM</option>
+    <option>വൈകുന്നേരം 6:30 – 7:30 PM</option>
+    <option>വരാൻ പറ്റില്ല</option>
+  </select>
+</div>
+
+<button id="send">WhatsApp-ൽ വിവരം അയക്കുക</button>
+<p class="note">അമർത്തിയാൽ വാട്സാപ്പ് തുറക്കും, വിവരം എഴുതിയിരിക്കും. ListOut ഗ്രൂപ്പ് തിരഞ്ഞെടുത്ത് അയക്കുക. ഈ പേജിൽ ഒന്നും സേവ് ആകില്ല.</p>
+
+<script>
+  function v(id) { return document.getElementById(id).value.trim(); }
+  function radio(name) {
+    var r = document.querySelector('input[name="' + name + '"]:checked');
+    return r ? r.value : "";
+  }
+  function refresh() {
+    var a = radio("att");
+    document.getElementById("dateBox").classList.toggle("hidden", a !== "ഉണ്ട്");
+    document.getElementById("yesBox").classList.toggle("hidden", a !== "ഉണ്ട്");
+    document.getElementById("noBox").classList.toggle("hidden", a !== "ഇല്ല");
+  }
+  document.querySelectorAll('input[name="att"]').forEach(function (r) {
+    r.addEventListener("change", refresh);
+  });
+  document.getElementById("send").addEventListener("click", function () {
+    var name = v("name"), phone = v("phone"), att = radio("att");
+    if (!name || !phone || !att) {
+      alert("പേര്, ഫോൺ നമ്പർ, ട്രെയിനിങ് ചോദ്യം ഇവ പൂരിപ്പിക്കുക.");
+      return;
+    }
+    var line;
+    if (att === "ഉണ്ട്") {
+      var t = v("testTime");
+      if (!t) { alert("ടെസ്റ്റിങ് സമയം തിരഞ്ഞെടുക്കുക."); return; }
+      line = "മൊബൈൽ ആപ്ലിക്കേഷൻ ടെസ്റ്റിങ്ങിന് ഇന്ന് വരാൻ: " + t;
+    } else {
+      var tr = v("trainTime");
+      if (!tr) { alert("ട്രെയിനിങ് സമയം തിരഞ്ഞെടുക്കുക."); return; }
+      line = "ട്രെയിനിങ്ങിന് ഇന്ന് വരാൻ: " + tr;
+    }
+    var text = "ListOut മെമ്പർ വിവരം\n" +
+      "പേര്: " + name + "\n" +
+      "ഫോൺ: " + phone + "\n" +
+      "ListOut ട്രെയിനിങ് അറ്റൻഡ് ചെയ്തത്: " + att + "\n" +
+      "ട്രെയിനിങ് ദിവസം: " + (v("trainDate") || "-") + "\n" +
+      line;
+    window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+  });
+</script>
+</body>
+</html>
