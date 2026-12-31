@@ -3244,6 +3244,7 @@ function gateStep(step, msg) {
   if (step === 'new') b.innerHTML = `<div class="mu" style="margin-bottom:4px">This device becomes the <b>admin</b>. You then give each person their own User ID and password.</div>
     <label for="g-sn">Shop name</label><input id="g-sn" value="${esc(shop.name || '')}">
     <div class="g2"><div><label for="g-sp">WhatsApp number</label><input id="g-sp" inputmode="tel" value="${esc(shop.phone || shop.call || '')}"></div><div><label for="g-pl">Place</label><input id="g-pl" value="${esc(shop.place || '')}"></div></div>
+    <div class="gate-logo"><label>Shop logo (optional)</label><div class="g2"><label class="btn bo" style="margin:0">📷 Take a photo<input type="file" id="g-logo-cam" accept="image/*" capture="environment" hidden></label><label class="btn bo" style="margin:0">🖼 From gallery<input type="file" id="g-logo-in" accept="image/*" hidden></label></div><div id="g-logo-pv" style="margin-top:8px">${GATE_LOGO ? `<img src="${GATE_LOGO}" alt="" style="max-height:70px;background:#fff;border-radius:10px;padding:6px">` : '<span class="mu">No logo yet</span>'}</div></div>
     <label for="g-n">Your name</label><input id="g-n" autocomplete="name">
     <label for="g-e">Your mobile number or email (your admin User ID)</label><input id="g-e" autocapitalize="none" autocomplete="username" placeholder="10-digit mobile number" value="${esc(ph10(shop.phone || shop.call || ''))}">
     <div class="g2"><div><label for="g-p1">Password (6+)</label><input id="g-p1" type="password" autocomplete="new-password"></div><div><label for="g-p2">Password again</label><input id="g-p2" type="password" autocomplete="new-password"></div></div>
@@ -3251,6 +3252,9 @@ function gateStep(step, msg) {
   if (msg) b.insertAdjacentHTML('afterbegin', `<div class="gate-err">${esc(msg)}</div>`);
   setTimeout(() => { const i = b.querySelector('input:not([value]):not([type=hidden]), input[value=""]') || b.querySelector('input'); if (i) i.focus(); }, 60);
 }
+let GATE_LOGO = '';
+function lcLogoPrep(dataUrl) { return new Promise((res, rej) => { const im = new Image(); im.onerror = rej; im.onload = () => { const sc = Math.min(1, 600 / im.width, 240 / im.height), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); let u = c.toDataURL('image/png'); if (u.length > 150000) { const g = c.getContext('2d'); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); u = c.toDataURL('image/jpeg', 0.85); } res(u); }; im.src = dataUrl; }); }
+document.addEventListener('change', ev => { const t = ev.target; if (!t || (t.id !== 'g-logo-cam' && t.id !== 'g-logo-in') || !t.files[0]) return; const f = t.files[0]; t.value = ''; const r = new FileReader(); r.onload = async () => { try { GATE_LOGO = await lcLogoPrep(r.result); const pv = $('g-logo-pv'); if (pv) pv.innerHTML = `<img src="${GATE_LOGO}" alt="" style="max-height:70px;background:#fff;border-radius:10px;padding:6px">`; } catch (e) { toast('Could not read that image'); } }; r.readAsDataURL(f); });
 function gateBusy(on) { document.querySelectorAll('#gate-body .btn').forEach(x => { x.disabled = on; }); }
 A.gateBack = () => gateStep('start');
 A.gateNew = () => gateStep('new');
@@ -3284,7 +3288,7 @@ A.gateCreate = async () => {
   const bad = !sn ? 'Enter the shop name' : sp.length !== 10 ? 'Enter a 10-digit WhatsApp number' : !n ? 'Enter your name' : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) ? 'Enter your 10-digit mobile number or email' : p1.length < 6 ? 'Password must be at least 6 characters' : p1 !== p2 ? 'The two passwords are not the same' : '';
   if (bad) { const keep = { 'g-sn': sn, 'g-sp': v('g-sp'), 'g-pl': pl, 'g-n': n, 'g-e': emShow }; gateStep('new', bad); Object.keys(keep).forEach(k => { $(k).value = keep[k]; }); return; }
   gateBusy(true);
-  shop.name = sn; shop.phone = sp; if (!shop.call) shop.call = sp; shop.place = pl; putShop();
+  shop.name = sn; shop.phone = sp; if (!shop.call) shop.call = sp; shop.place = pl; if (GATE_LOGO) shop.logo = GATE_LOGO; putShop();
   try {
     const { Au, auth, F, db } = await authMods();
     const cred = Au.EmailAuthProvider.credential(em, p1);
@@ -6750,10 +6754,10 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     const chak = /chakk?ingal/i.test(shop.name || '') || (ACC && ACC.code === 'V4Q3U4') || shop.code === 'V4Q3U4';
     c.innerHTML = `<div class="h">🖼 Shop logo</div><div class="mu" style="margin:2px 0 8px">Shown on your estimate PDFs, and on the estimate and PDF the electrician gets in ListOut to share with the customer.</div>
       ${shop.logo ? `<div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;text-align:center"><img src="${shop.logo.replace(/"/g, '')}" alt="Shop logo" style="max-height:80px;max-width:100%"></div>` : ''}
-      <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">${shop.logo ? 'Change logo' : '⬆️ Upload logo'}<input type="file" id="logo-in" accept="image/*" hidden></label>${shop.logo ? '<button class="btn bo" id="logo-del" style="color:var(--rd)">Remove</button>' : chak ? '<button class="btn bo" id="logo-chak">Use Chakkingal Traders logo</button>' : '<span></span>'}</div>`;
+      <div class="g2"><label class="btn bp" style="margin:0;color:#fff;font-size:14px">${shop.logo ? 'Change logo' : '⬆️ Upload logo'}<input type="file" id="logo-in" accept="image/*" hidden></label><label class="btn bo" style="margin:0;font-size:14px">📷 Take a photo<input type="file" id="logo-cam" accept="image/*" capture="environment" hidden></label>${shop.logo ? '<button class="btn bo" id="logo-del" style="color:var(--rd)">Remove</button>' : chak ? '<button class="btn bo" id="logo-chak">Use Chakkingal Traders logo</button>' : '<span></span>'}</div>`;
   }
   async function logoSet(src) { try { shop.logo = await logoFrom(src); putShop(); logoCard(); toast('Logo saved'); } catch (er) { toast('Could not read that image'); } }
-  document.addEventListener('change', ev => { if (ev.target && ev.target.id === 'logo-in' && ev.target.files[0]) { const r = new FileReader(); r.onload = () => logoSet(r.result); r.readAsDataURL(ev.target.files[0]); ev.target.value = ''; } });
+  document.addEventListener('change', ev => { if (ev.target && (ev.target.id === 'logo-in' || ev.target.id === 'logo-cam') && ev.target.files[0]) { const r = new FileReader(); r.onload = () => logoSet(r.result); r.readAsDataURL(ev.target.files[0]); ev.target.value = ''; } });
   document.addEventListener('click', ev => { const id = ev.target && ev.target.id; if (id === 'logo-chak') logoSet('../brand/chakkingal-logo.png'); if (id === 'logo-del') { delete shop.logo; putShop(); logoCard(); } });
   { const _ra = renderAll; renderAll = function () { const r = _ra.apply(this, arguments); try { if (!$('logo-card')) logoCard(); } catch (er) { } return r; }; }
   try { logoCard(); } catch (er) { }
