@@ -30,3 +30,7 @@ ListOut finds the walls on the phone; this address reads what is written on the 
 | `MONTH_PLAN` | 500 | plans a month for everybody together |
 
 Test plans and scripts: `tools/plans` (14 drawn plans with known lengths; they are made up, not real houses).
+
+## Find an item by its photo: `/see` (31 Dec 2026)
+
+ListOut sends one small photo; the answer says what the object is, and a brand, code or size only when it can be read on it. No new secret: paste the new `worker.js` and Deploy. The 📷 button in ListOut's search box shows by itself once `/see/status` answers. `FREE_SEE` / `TRIAL_SEE` / `PRO_SEE` = 20 / 20 / 200 photos a month, `MONTH_SEE` = 3000 for everybody together, `SEE_MODEL` = same as `MODEL`.
