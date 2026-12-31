@@ -71,6 +71,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 </div>
 
 <main id="app" hidden>
+ <button class="btn bo" data-a="links" style="width:100%;margin-bottom:8px">🔗 App links: copy all or pick some</button>
  <div class="tabs" role="tablist">
   <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="sug">💡 Suggestions</button><button data-t="voice">🎙 Voice</button><button data-t="test">🧪 Testers</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
@@ -722,6 +723,16 @@ const A = {
     try { await F.setDoc(F.doc(db, 'invites', id), o, { merge: true }); Object.assign(i, o); closeTop(); draw(); toast('Saved'); } catch (e) { toast('Not saved: ' + (e.code || e.message)); }
   },
   async codeSent(id) { const i = D.inv.find(x => x.id === id); if (i.status && i.status !== 'notgiven') return; const o = { status: 'given', given: i.given || today() }; await F.setDoc(F.doc(db, 'invites', id), o, { merge: true }).catch(() => { }); Object.assign(i, o); draw(); },
+  // every app's link in one place: all ticked, untick what is not wanted, copy or send (owner, 31 Dec 2026, 6:36 am)
+  links() {
+    const B = 'https://sharifmech-lo.github.io/', L = [['ListOut', 'electricians, plumbers', 'listout/', 1], ['LO Connect', 'shops', 'listout/connect/', 1], ['ListOut Vendors', 'suppliers', 'listout/vendors/', 1], ['ListOut Scan', 'photo to PDF', 'listout/scan/', 1], ['ProMan', 'property managers', 'proman/', 1], ['ListOut Field', 'our marketing team only', 'listout/field/', 0], ['LO Admin', 'only you', 'listout/admin/', 0]];
+    const m = sheet('App links', `<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn bo" data-lk="all">Tick all</button><button class="btn bo" data-lk="none">Untick all</button></div>${L.map((x, i) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #8883"><label style="flex:1;min-width:0;display:flex;gap:10px;align-items:center;margin:0;min-height:44px;font-weight:500"><input type="checkbox" data-li="${i}" ${x[3] ? 'checked' : ''} style="width:22px;height:22px;flex:none"><span style="min-width:0"><b>${x[0]}</b> <span class="mu">${x[1]}</span><br><span class="mu" style="overflow-wrap:anywhere">${B + x[2]}</span></span></label><button class="btn bo" data-lk="${i}" aria-label="Copy the link of ${x[0]}">Copy</button></div>`).join('')}<div class="row" style="gap:8px;margin-top:10px"><button class="btn bp" data-lk="copy" style="flex:1"></button><button class="btn bg" data-lk="wa">WhatsApp</button></div>`);
+    const w = m || [...document.querySelectorAll('.modal')].pop(), pick = () => [...w.querySelectorAll('[data-li]:checked')].map(c => L[+c.dataset.li]), txt = P => P.map(x => x[0] + ': ' + B + x[2]).join('\n'), draw = () => { const n = pick().length, b = w.querySelector('[data-lk=copy]'); b.textContent = n ? `📋 Copy ${n} link${n > 1 ? 's' : ''}` : 'Tick a link'; b.disabled = !n; };
+    const cp = (t, n) => navigator.clipboard.writeText(t).then(() => toast(n > 1 ? n + ' links copied' : 'Link copied'), () => toast('Copy is blocked here'));
+    w.addEventListener('change', draw); w.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); if (!b) return; const k = b.dataset.lk, P = pick();
+      if (k === 'all' || k === 'none') { w.querySelectorAll('[data-li]').forEach(c => { c.checked = k === 'all'; }); draw(); } else if (k === 'copy') cp(txt(P), P.length); else if (k === 'wa') { if (P.length) window.open('https://wa.me/?text=' + encodeURIComponent(txt(P)), '_blank', 'noopener'); } else cp(B + L[+k][2], 1); });
+    draw();
+  },
   copyMsg(id) { const i = D.inv.find(x => x.id === id); navigator.clipboard.writeText(msg(i)).then(() => toast('Copied'), () => toast('Copy is blocked here')); },
   newCodes() {
     sheet('Add access codes', `<div class="card"><b>Make new codes</b><div class="row" style="margin-top:8px"><input id="n-count" type="number" min="1" max="50" value="10" style="width:100px;flex:none"><button class="btn bn" data-a="makeCodes">Make codes</button></div></div>
