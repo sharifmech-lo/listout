@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261231-0540">
+<meta name="lo-build" content="20261231-0700">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7917,8 +7917,13 @@ ${JSON.stringify(part)}`);
   w.innerHTML = '<b>📍 Share your area?</b><div style="font-size:12.5px;color:#475569;margin:4px 0 10px">Only your approximate area (about 1 km), not your exact place. It helps us bring ListOut and nearby shops to you. You can say no.</div><div style="display:flex;gap:8px"><button type="button" data-a="no" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #e2e8f0;background:#fff;font-weight:800">Not now</button><button type="button" data-a="yes" style="flex:1;padding:10px;border-radius:10px;border:0;background:#f97316;color:#fff;font-weight:900">Allow</button></div>';
   document.body.appendChild(w);
   w.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('[data-a]'); if (!a) return; localStorage.setItem(KA, a.dataset.a === 'yes' ? 'yes' : 'no'); w.remove(); if (a.dataset.a === 'yes') refresh(); });
+  return w;
  }
- setTimeout(() => { try { ask(); refresh(); } catch (e) { } }, 45000);
+ // never over a form: not while signing in, typing, or with any sheet open (owner's photo, 31 Dec 2026, 6:56 am: it covered the password of a new account)
+ let box = null;
+ const busy = () => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+  for (let n = document.elementFromPoint(innerWidth / 2, innerHeight * .4); n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if (c.position === 'fixed' && n.offsetHeight > innerHeight * .5) return true; } return false; };
+ setTimeout(() => { try { refresh(); } catch (e) { } const t = setInterval(() => { try { if (document.hidden) return; if (box && !box.isConnected) box = null; if (window.claude || localStorage.getItem(KA)) { clearInterval(t); return; } const b = busy(); if (box) { if (b) { box.remove(); box = null; } } else if (!b) box = ask(); } catch (e) { } }, 1500); }, 45000);
 })();
 
 window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.indexOf('lc_reg_') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { } };
