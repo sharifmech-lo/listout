@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261231-1915">
+<meta name="lo-build" content="20261231-2015">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2657,10 +2657,29 @@ function writeQuoteLink(e) {
 { const fP = A.pdf; A.pdf = function () { const r = fP.apply(this, arguments); setTimeout(() => { const e = getEnq(openId); if (e) { quoteText(e); writeQuoteLink(e); } }, 600); return r; }; }
 
 /* --- shop online + live inbox --- */
-function beep() { try { const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(0.25, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.5); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.5); } catch (e) { } }
-function notifyNew(n, who) {
-  const body = n === 1 ? 'New list' + (who ? ' from ' + who : '') : n + ' new lists from ListOut';
-  toast('📨 ' + body); if (localStorage.getItem('lc_notif_off') === '1') return;   // switched off in My shop (16 Dec 2026)
+/* One message at a time (owner, 31 Dec 2026, 8:05 pm: on opening the app many messages came together, with the sound again and again, also for lists that had
+   come before). What comes within a moment is put together: only the newest is said, with "+ 3 more", and it rings once. A phone that has not been touched
+   yet holds back every sound and plays them all at the first tap, so such a sound is dropped. */
+let _beepAt = 0;
+function beep() {
+  if (Date.now() - _beepAt < 15000) return; const was = _beepAt; _beepAt = Date.now(); let done = false;
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const drop = () => { if (done) return; done = true; _beepAt = was; ac.close(); };
+    const ring = () => {
+      if (done || ac.state !== 'running') return; done = true;
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(0.25, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.5); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.5); o.onended = () => ac.close();
+    };
+    if (ac.state === 'running') ring(); else { ac.onstatechange = ring; const r = ac.resume(); if (r && r.then) r.then(ring).catch(() => { }); setTimeout(drop, 1000); }   // an iPhone starts the sound a moment later
+  } catch (e) { _beepAt = was; }
+}
+let _sayQ = [], _sayT = null, _sayFrom = 0;
+function lcSay(icon, body, at) {
+  if (!_sayQ.length) _sayFrom = Date.now(); _sayQ.push({ icon, body, at: at || Date.now() }); clearTimeout(_sayT); _sayT = setTimeout(sayNow, Date.now() - _sayFrom > 4000 ? 0 : 1200);
+}
+function sayNow() {
+  const L = _sayQ; _sayQ = []; if (!L.length) return; const x = L.reduce((a, b) => b.at >= a.at ? b : a), body = x.body + (L.length > 1 ? ' (+ ' + (L.length - 1) + ' more)' : '');
+  toast(x.icon + ' ' + body); if (localStorage.getItem('lc_notif_off') === '1') return;   // switched off in My shop (16 Dec 2026)
   beep(); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
   if (window.Notification && Notification.permission === 'granted' && document.hidden) {
     const opt = { body, icon: 'icons/icon-192.png', tag: 'lo-inbox' };
@@ -2668,6 +2687,9 @@ function notifyNew(n, who) {
     else try { new Notification('LO Connect', opt); } catch (e) { }
   }
 }
+function notifyNew(n, who, at) { lcSay('📨', n === 1 ? 'New list' + (who ? ' from ' + who : '') : n + ' new lists from ListOut', at); }
+// opening the app takes away its messages that are still in the phone's bar
+{ const clr = () => { if (document.hidden || !navigator.serviceWorker) return; navigator.serviceWorker.getRegistration().then(r => r && r.getNotifications && r.getNotifications()).then(L => (L || []).forEach(n => { if (/^lo/.test(n.tag || '')) n.close(); })).catch(() => { }); }; document.addEventListener('visibilitychange', clr); setTimeout(clr, 1500); }
 function setNet(s) { netState = s; renderOnline(); }
 async function startInbox() {
   if (!shop.code || _inboxUnsub) return;
@@ -3034,7 +3056,7 @@ async function accStart(code) {
   if (shop.code !== code) { shop.code = code; svl('so_shop', shop); }   // the inbox always follows the account's shop code (not an older code)
   linkAll(); accPerms(); renderAll(); renderAcct(); setSync('on');
   if (_inboxUnsub && _inboxCode !== code) { try { _inboxUnsub(); } catch (e) { } _inboxUnsub = null; }
-  if (!_inboxUnsub) startInbox();
+  _accReady = true; if (!_inboxUnsub) startInbox();
   return true;
 }
 const _setSyncA = setSync; setSync = function (s) { _setSyncA(s); if (ACC) { const c = $('sync'); c.textContent = s === 'on' ? '● ' + (ACC.name || 'Signed in') : 'Offline'; c.className = 'chip' + (s === 'on' ? ' on' : ''); $('bk-note').textContent = 'Saved in your shop account. Every phone and computer signed in to this shop sees the same lists, prices and contacts.'; } };
@@ -3051,13 +3073,19 @@ function accPerms() {
    phones that are off get it when they open, then a device removes it. Each device remembers what it already took in,
    so a list deleted here never comes back. Answers about brands (bpr), goods received (grn) and ListOut Vendors messages
    are still taken in once (by the first device). */
+let _accReady = false, _inboxWait = 0;
 startInbox = async function () {
   if (!shop.code || _inboxUnsub) return;
+  // the shop's own lists first: before they were here, every list of the last 3 days looked new and rang again (31 Dec 2026). accStart calls this when they are; 25 s at most.
+  if ((ld('lo_acc', null) || {}).code && !_accReady) { if (!_inboxWait) _inboxWait = Date.now(); if (Date.now() - _inboxWait < 25000) { clearTimeout(_inboxRt); _inboxRt = setTimeout(() => { if (!_inboxUnsub) startInbox(); }, 26000); return; } }
   let fb; try { fb = await lcFb(); } catch (e) { setNet('err'); return; }
   const { F, db } = fb;
   const SK = 'lc_inbox_seen_' + shop.code;
   let seen; try { seen = JSON.parse(localStorage.getItem(SK) || '[]'); } catch (e) { seen = []; }
   const mark = id => { if (seen.includes(id)) return; seen.push(id); if (seen.length > 600) seen = seen.slice(-500); try { localStorage.setItem(SK, JSON.stringify(seen)); } catch (e) { } };
+  // lists this device has already told about: never a second time, whatever happens to the list later
+  const NK = 'lc_inbox_told_' + shop.code; let told; try { told = JSON.parse(localStorage.getItem(NK) || 'null'); } catch (e) { told = null; } told = new Set(told || seen);
+  const tell = id => { if (told.has(id)) return false; told.add(id); try { localStorage.setItem(NK, JSON.stringify([...told].slice(-600))); } catch (e) { } return true; };
   const KEEP = 3 * 86400000;
   const once = (ref, fn) => F.runTransaction(db, async tx => { const d = await tx.get(ref); if (!d.exists()) return null; tx.delete(ref); return d.data(); }).then(v => { if (v) fn(v); }).catch(() => { });
   _inboxCode = shop.code; _inboxUnsub = F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', shop.code)), snap => {
@@ -3080,7 +3108,7 @@ startInbox = async function () {
         if (had.has(e.id)) return;                                         // same list already here
         clearTimeout(pend['e_' + e.id]); S.e = S.e.filter(x => x !== e); e.id = 'x' + id; S.e.unshift(e);   // one id on every device
         e.direct = 1; e.lxBy = v.by || ''; if (!e.from && v.fn) e.from = v.fn; if (dd.staff) e.stf = dd.staff; if (at) { e.sentAt = at; e.received = Math.min(at, Date.now()); S.e.sort((a, b) => b.received - a.received); }   // the time it was sent, not when this phone got it
-        save('e', e); renderAll(); notifyNew(1, [sentBy(e) || e.fromPhone, e.customer && 'customer ' + e.customer, sentAt(e)].filter(Boolean).join(' · '));
+        save('e', e); renderAll(); if (!lost && tell(id)) notifyNew(1, [sentBy(e) || e.fromPhone, e.customer && 'customer ' + e.customer, sentAt(e)].filter(Boolean).join(' · '), at);
       } catch (er) { }
     });
     renderOnline();
@@ -4997,12 +5025,7 @@ A.skExport = async () => {
 
   /* ---------- v11: supplier documents straight through the inbox, no WhatsApp step ---------- */
   function vNotify(body) {
-    toast('📦 ' + body); try { beep(); } catch (e) { } try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) { }
-    if (window.Notification && Notification.permission === 'granted' && document.hidden) {
-      const opt = { body, icon: 'icons/icon-192.png', tag: 'lo-vendor' };
-      if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('LO Connect', opt) : new Notification('LO Connect', opt)).catch(() => { });
-      else try { new Notification('LO Connect', opt); } catch (e) { }
-    }
+    lcSay('📦', body);
   }
   vendorIn = function (x) {
     const t = String(x.p || ''), who = x.fn || 'Supplier';
