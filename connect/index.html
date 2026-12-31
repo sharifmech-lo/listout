@@ -704,10 +704,10 @@ function openCompare(blobs, items, onOk) {
     '#scan-cmp .sc-band{position:absolute;left:8px;right:8px;height:30px;background:rgba(255,200,0,.35);border:2px solid #f0a500;border-radius:6px;pointer-events:none;display:none}' +
     '#scan-cmp .sc-list{overflow:auto;max-height:72vh;padding:8px}#scan-cmp .sc-row{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}' +
     '#scan-cmp .sc-row:hover{background:#f5f7fb}#scan-cmp .sc-row.on{background:#fff6d6;border-color:#f0a500}#scan-cmp .sc-row.chk{border-left:4px solid #e0a000}' +
-    '#scan-cmp .sc-said{font-size:12px;color:#667}#scan-cmp .sc-f{padding:10px 16px;border-top:1px solid #e4e8f0;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}' +
+    '#scan-cmp .sc-row.off{opacity:.45;text-decoration:line-through}#scan-cmp .sc-ck{width:22px;height:22px;margin:4px 6px 0 0;flex:0 0 auto;accent-color:#2f6fe4}#scan-cmp .sc-hd{display:flex;gap:6px;align-items:center;font-size:13px}#scan-cmp .sc-said{font-size:12px;color:#667}#scan-cmp .sc-f{padding:10px 16px;border-top:1px solid #e4e8f0;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}' +
     '#scan-cmp button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #cfd6e4;background:#fff;color:#1b2233;font-weight:600;cursor:pointer}#scan-cmp button.p{background:#2f6fe4;color:#fff;border-color:#2f6fe4}</style>' +
     '<div class="sc-box" role="dialog" aria-label="Check the list"><div class="sc-h"><b>Check the list: picture on the left, items on the right</b>' +
-    '<span><button id="sc-prev">‹ page</button> <span id="sc-pg"></span> <button id="sc-next">page ›</button></span></div>' +
+    '<span class="sc-hd"><button id="sc-all">Tick all</button><button id="sc-none">Untick all</button><span id="sc-cnt"></span> <button id="sc-prev">‹ page</button> <span id="sc-pg"></span> <button id="sc-next">page ›</button></span></div>' +
     '<div class="sc-main"><div class="sc-img"><div style="position:relative"><img id="sc-pic" alt=""><div class="sc-band" id="sc-band"></div></div></div><div class="sc-list" id="sc-rows"></div></div>' +
     '<div class="sc-f"><button id="sc-no">Take the photo again</button><button class="p" id="sc-ok">Confirm and open the list</button></div></div>';
   const pic = document.getElementById('sc-pic'), band = document.getElementById('sc-band');
@@ -716,15 +716,20 @@ function openCompare(blobs, items, onOk) {
   const select = i => { cur = Math.max(0, Math.min(rows.length - 1, i)); document.querySelectorAll('#sc-rows .sc-row').forEach((el, k) => el.classList.toggle('on', k === cur));
     const r = rows[cur]; if (r && r.page && r.page - 1 !== page) showPage(r.page - 1); else moveBand();
     const el = document.querySelectorAll('#sc-rows .sc-row')[cur]; if (el) el.scrollIntoView({ block: 'nearest' }); };
-  document.getElementById('sc-rows').innerHTML = rows.map((r, i) => '<div class="sc-row' + (r.note ? ' chk' : '') + '" data-i="' + i + '"><div><b>' + esc(r.name) + '</b> ' + esc(r.size) + ' ' + esc(r.brand) +
+  const paint = () => { document.querySelectorAll('#sc-rows .sc-row').forEach((el, k) => { el.classList.toggle('off', !!rows[k].off); const c = el.querySelector('.sc-ck'); if (c) c.checked = !rows[k].off; }); const n = rows.filter(r => !r.off).length; document.getElementById('sc-cnt').textContent = n + ' of ' + rows.length + ' ticked'; };
+  document.getElementById('sc-rows').innerHTML = rows.map((r, i) => '<div class="sc-row' + (r.note ? ' chk' : '') + '" data-i="' + i + '"><input type="checkbox" class="sc-ck" checked><div style="flex:1"><b>' + esc(r.name) + '</b> ' + esc(r.size) + ' ' + esc(r.brand) +
     (r.note ? ' <span style="color:#a06a00">· check</span>' : '') + '<div class="sc-said">' + (r.said ? 'written: ' + esc(r.said) : '') + '</div></div><div style="white-space:nowrap">' + esc(r.qty || '') + ' ' + esc(r.unit || '') + '</div></div>').join('') || '<div class="sc-said" style="padding:10px">No items</div>';
-  document.getElementById('sc-rows').addEventListener('click', e => { const el = e.target.closest('.sc-row'); if (el) select(+el.dataset.i); });
+  paint();
+  document.getElementById('sc-rows').addEventListener('change', e => { const el = e.target.closest('.sc-row'); if (!el || !e.target.classList.contains('sc-ck')) return; const i = +el.dataset.i; rows[i].off = !e.target.checked; paint(); });
+  document.getElementById('sc-rows').addEventListener('click', e => { const el = e.target.closest('.sc-row'); if (el && !e.target.classList.contains('sc-ck')) select(+el.dataset.i); });
+  document.getElementById('sc-all').onclick = () => { rows.forEach(r => { r.off = false; }); paint(); };
+  document.getElementById('sc-none').onclick = () => { rows.forEach(r => { r.off = true; }); paint(); };
   pic.addEventListener('load', moveBand);
   document.getElementById('sc-prev').onclick = () => showPage(page - 1);
   document.getElementById('sc-next').onclick = () => showPage(page + 1);
   document.getElementById('sc-no').onclick = () => { close(); const f = document.getElementById('f-prog'); if (f) f.textContent = 'Take the photo again, then tap Convert to list.'; };
-  document.getElementById('sc-ok').onclick = () => { const out = rows.map(({ page: _p, y: _y, said: _s, ...x }) => x); close(); onOk(out); };
-  const key = e => { if (!ov.innerHTML) return; if (e.key === 'ArrowDown') { select(cur + 1); e.preventDefault(); } else if (e.key === 'ArrowUp') { select(cur - 1); e.preventDefault(); } else if (e.key === 'Escape') { close(); } };
+  document.getElementById('sc-ok').onclick = () => { const out = rows.filter(r => !r.off).map(({ page: _p, y: _y, said: _s, off: _o, ...x }) => x); close(); onOk(out); };
+  const key = e => { if (!ov.innerHTML) return; if (e.key === 'ArrowDown') { select(cur + 1); e.preventDefault(); } else if (e.key === 'ArrowUp') { select(cur - 1); e.preventDefault(); } else if (e.key === ' ' && cur >= 0 && e.target.tagName !== 'INPUT') { rows[cur].off = !rows[cur].off; paint(); e.preventDefault(); } else if (e.key === 'Escape') { close(); } };
   document.addEventListener('keydown', key);
   showPage(0); select(0);
 }
