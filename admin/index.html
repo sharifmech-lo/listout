@@ -73,7 +73,7 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 <main id="app" hidden>
  <button class="btn bo" data-a="links" style="width:100%;margin-bottom:8px">🔗 App links: copy all or pick some</button>
  <div class="tabs" role="tablist">
-  <button data-t="lines" class="on">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="sug">💡 Suggestions</button><button data-t="voice">🎙 Voice</button><button data-t="test">🧪 Testers</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
+  <button data-t="sum" class="on">📋 Summary</button><button data-t="lines">📊 Lines &amp; matching</button><button data-t="biz">📈 Business</button><button data-t="sug">💡 Suggestions</button><button data-t="voice">🎙 Voice</button><button data-t="test">🧪 Testers</button><button data-t="money">💰 Money</button><button data-t="codes">Access codes</button><button data-t="lxcodes">ListOut codes</button><button data-t="ads">📣 Ads</button><button data-t="field">🧭 Marketing</button><button data-t="vreg">🏭 Supplier forms</button><button data-t="proman">🏠 ProMan</button><button data-t="lib">📚 Library</button><button data-t="res">📁 Resources</button><button data-t="vendors">ListOut Vendors</button><button data-t="shops">LO Connect shops</button><button data-t="users">ListOut users</button><button data-t="all">All app logins</button><button data-t="keys">🔑 Other keys</button>
  </div>
  <div id="view"></div>
 </main>
@@ -160,7 +160,7 @@ const [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B +
 const app = Ap.initializeApp(CFG, 'lo-admin'), auth = Au.getAuth(app), db = F.getFirestore(app);
 if (auth.authStateReady) await auth.authStateReady();
 
-let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = location.hash === '#sug' ? 'sug' : location.hash === '#voice' ? 'voice' : 'lines', Q = '';
+let D = { inv: [], shops: [], users: [], adm: {}, mem: {}, seen: {}, pros: {} }, TAB = location.hash === '#sug' ? 'sug' : location.hash === '#voice' ? 'voice' : 'sum', Q = '';
 const isAdm = () => auth.currentUser && !auth.currentUser.isAnonymous && ADMINS.includes(String(auth.currentUser.email || '').toLowerCase());
 async function start() {
   if (!isAdm()) { $('gate').hidden = false; $('app').hidden = true; $('b-out').hidden = true; if (auth.currentUser && !auth.currentUser.isAnonymous) $('i-err').textContent = 'This login is not the ListOut admin.'; return; }
@@ -248,6 +248,7 @@ async function load() {
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
   // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
   try { const [st, pub, ld, gr] = await Promise.all([all('promanStats'), all('promanPublic').catch(() => []), all('promanLeads').catch(() => []), all('promanGrants').catch(() => [])]); D.pm = st.sort((x, y) => (y.last || 0) - (x.last || 0)); D.pmPub = pub; D.pmLeads = ld; D.pmGr = gr; } catch (e) { D.pm = D.pm || []; D.pmPub = D.pmPub || []; D.pmLeads = D.pmLeads || []; }
+  try { D.sw = Object.fromEntries((await all('sreg')).filter(x => x.src === 'login' && x.shop && x.shop.code).map(x => [x.shop.code, x.sw || {}])); } catch (e) { D.sw = D.sw || {}; }   // 🧾 the billing software each shop uses (asked at sign-in, 31 Dec 2026)
   try { D.vreg = (await all('vreg')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.vreg = D.vreg || []; }
   try { D.reclaim = (await all('reclaim')).sort((x, y) => ms_(y.at) - ms_(x.at)); } catch (e) { D.reclaim = D.reclaim || []; }
   try { const d = await F.getDoc(F.doc(db, 'cfg', 'support')); D.support = d.exists() ? d.data() : {}; } catch (e) { D.support = D.support || {}; }
@@ -270,12 +271,54 @@ const note = k => (D.adm[k] && D.adm[k].note) || '';
 const ST = { notgiven: ['Not given', 'n'], given: ['Given', 'y'], used: ['Account made', 'g'], stopped: ['Stopped', 'r'] };
 const filt = (L, f) => !Q ? L : L.filter(x => f(x).toLowerCase().includes(Q.toLowerCase()));
 const VOX = () => ({ token: () => auth.currentUser.getIdToken(), users: () => D.users, toast });
+// 📋 Summary (owner, 31 Dec 2026, 8:39 am): every app – businesses, users, logins, active users – and who they are, sorted by kind. A tap on a number shows its list.
+const SM = { app: 'connect', k: 'biz', days: 7, g: '', by: 'place' };
+const SMA = { connect: ['LO Connect', 'Shops'], listout: ['ListOut', ''], vendors: ['ListOut Vendors', 'Suppliers'], proman: ['ProMan', ''] };
+const SMK = { biz: '', user: 'Users', login: 'Logins', act: 'Active users', quiet: 'Not active' };
+function smData() {
+  const card = Object.fromEntries((D.users || []).map(u => [u.id, u])), dig = p => String(p || '').replace(/\D/g, '').slice(-10), cap = t => { t = String(t || '').trim(); return t ? t[0].toUpperCase() + t.slice(1) : ''; }, out = {};
+  const RL = { owner: 'Owner', partner: 'Partner', admin: 'Admin', device: 'Phone without a login' };
+  for (const app of ['connect', 'vendors']) {
+    const B = (D.shops || []).filter(s => !!s.vendor === (app === 'vendors')), P = [], ids = new Set();
+    B.forEach(s => (D.mem[s.id] || []).forEach(m => { if (m.active === false) return; ids.add(m.id); const se = (D.seen[s.id] || []).find(x => x.id === m.id), u = card[m.id];
+      P.push({ id: m.id, name: nm('u_' + m.id, m.name) || m.login || 'No name', g: m.id === s.owner ? 'Owner' : RL[m.role] || cap(m.role) || 'Staff', biz: nm('s_' + s.id, s.name), code: s.id, phone: (dig(m.login).length === 10 && !/@/.test(m.login || '') ? dig(m.login) : '') || (m.id === s.owner ? s.phone : '') || '', place: s.place || '', last: Math.max(ms(se && se.at), u && u.code === s.id ? ms(u.last) : 0), login: 1 }); }));
+    // phones that use the app with no login of their own
+    (D.users || []).filter(u => u.app === app && !ids.has(u.id) && (u.role === 'device' || !u.role)).forEach(u => P.push({ id: u.id, name: nm('u_' + u.id, u.name) || 'No name', g: RL.device, biz: u.biz || '', code: u.code || '', phone: u.phone || '', place: u.place || '', last: ms(u.last), login: 0 }));
+    out[app] = { P, B: B.map(s => { const last = Math.max(s.last || 0, ...P.filter(p => p.code === s.id).map(p => p.last)); return { id: s.id, name: nm('s_' + s.id, s.name) || s.id, g: SM.by === 'sw' && app === 'connect' ? ((D.sw || {})[s.id] || {}).name || 'Software not told' : s.place || 'No place given', sw: (D.sw || {})[s.id], code: s.id, phone: s.phone || '', place: s.place || '', last, n: P.filter(p => p.code === s.id && p.login).length, biz: 1 }; }) };
+  }
+  // ListOut: one person = one phone number (a new phone or a reinstall makes a second card: the newest is kept)
+  const by = {}; (D.users || []).filter(u => u.app === 'listout').forEach(u => { const k = dig(u.phone) || u.id, o = by[k], x = { id: u.id, name: nm('u_' + u.id, u.name) || 'No name', g: cap(u.trade) || 'Work not given', phone: u.phone || '', place: u.place || '', last: ms(u.last), login: u.acct ? 1 : 0 }; if (!o) by[k] = x; else { const n = x.last > o.last ? x : o, p = n === x ? o : x; n.login = x.login || o.login; if (n.g === 'Work not given') n.g = p.g; by[k] = n; } });
+  out.listout = { P: Object.values(by), B: [] };
+  const PM = { list: 'Owner / manager', agent: 'Booking agent', find: 'Searching', tenant: 'Tenant / guest' };
+  out.proman = { P: (D.pm || []).map(x => ({ id: x.id, name: x.name || 'No name', g: PM[x.mode] || cap(x.mode) || 'Not known', phone: x.phone || '', place: (x.places || []).join(', '), last: ms(x.last), login: 1, pm: 1 })), B: [] };
+  return out;
+}
+const smPick = (o, k) => { const t = Date.now() - SM.days * 864e5; return k === 'biz' ? o.B : o.P.filter(p => k === 'login' ? p.login : k === 'act' ? p.last > t : k === 'quiet' ? !(p.last > t) : true); };
+function smList(all) { const o = all[SM.app]; return filt(smPick(o, SM.k), x => [x.name, x.biz, x.code, x.phone, x.place, x.g].join(' ')).sort((a, b) => b.last - a.last); }
+function smView(search) {
+  const all = smData(), keys = Object.keys(SMA), t0 = Date.now() - SM.days * 864e5;
+  const box = (a, k, l, n, c) => `<button type="button" data-a="smGo" data-i="${a}:${k}" style="flex:1 1 0;min-width:0;border:1.5px solid ${SM.app === a && SM.k === k ? '#f97316' : 'var(--line)'};background:${SM.app === a && SM.k === k ? '#fff7ed' : '#fff'};border-radius:12px;padding:8px 2px;cursor:pointer;text-align:center;font:inherit;color:inherit"><b style="display:block;font-size:23px;line-height:1.15${c ? ';color:' + c : ''}">${n}</b><span class="mu" style="font-size:12px">${l}</span></button>`;
+  const cards = keys.map(a => { const o = all[a], n = k => smPick(o, k).length; return `<div class="card" style="padding:10px 10px 12px"><b style="font-size:16px">${SMA[a][0]}</b><div style="display:flex;gap:6px;margin-top:7px">${SMA[a][1] ? box(a, 'biz', SMA[a][1], n('biz')) : ''}${box(a, 'user', 'Users', n('user'))}${box(a, 'login', 'Logins', n('login'))}${box(a, 'act', 'Active', n('act'), '#15803d')}</div></div>`; }).join('');
+  const L0 = smList(all), G = {}; L0.forEach(x => G[x.g] = (G[x.g] || 0) + 1); if (SM.g && !G[SM.g]) SM.g = '';
+  const gs = Object.entries(G).sort((a, b) => b[1] - a[1]), chip = (on, a, i, l) => `<button type="button" class="btn ${on ? 'bn' : 'bo'}" style="padding:6px 12px;min-height:38px" data-a="${a}" data-i="${esc(i)}">${esc(l)}</button>`;
+  const row = x => `<button type="button" data-a="smOpen" data-i="${esc((x.biz === 1 ? 's:' : x.pm ? 'p:' : 'u:') + x.id)}" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;font:inherit;color:inherit;cursor:pointer"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:${x.last > t0 ? '#16a34a' : '#cbd5e1'}"></span><span style="flex:1;min-width:0"><b>${esc(x.name)}</b>${x.biz === 1 ? ` <span class="code">${esc(x.code)}</span> <span class="mu">${x.n} login${x.n === 1 ? '' : 's'}</span>` : ''}<span class="mu" style="display:block">${esc([x.biz !== 1 && x.biz, x.phone, x.place].filter(Boolean).join(' · '))}</span>${x.sw && x.sw.name ? `<span class="mu" style="display:block">🧾 ${esc([x.sw.name, x.sw.dealer, x.sw.dphone].filter(Boolean).join(' · '))}</span>` : ''}</span><span class="mu" style="flex:none;font-size:12.5px">${x.last ? esc(ago(x.last)) : 'never'}</span></button>`;
+  const show = gs.filter(([g]) => !SM.g || g === SM.g);
+  return `<div class="row" style="align-items:center;gap:6px;margin:0 0 8px"><span class="mu" style="flex:1">Active = used in the last</span>${[7, 30].map(d => chip(SM.days === d, 'smDays', d, d + ' days')).join('')}</div>${cards}
+   <div class="card" id="sm-l"><b style="font-size:17px">${SMA[SM.app][0]} · ${SM.k === 'biz' ? SMA[SM.app][1] : SMK[SM.k]} (${L0.length})</b>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${[SMA[SM.app][1] && 'biz', 'user', 'login', 'act', 'quiet'].filter(Boolean).map(k => chip(SM.k === k, 'smK', k, k === 'biz' ? SMA[SM.app][1] : SMK[k])).join('')}</div>
+    ${SM.app === 'connect' && SM.k === 'biz' ? `<div style="display:flex;gap:6px;margin:0 0 8px">${chip(SM.by === 'place', 'smBy', 'place', '📍 By place')}${chip(SM.by === 'sw', 'smBy', 'sw', '🧾 By software')}</div>` : ''}
+    ${gs.length > 1 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;border-top:1px dashed var(--line);padding-top:8px">${chip(!SM.g, 'smG', '', 'All ' + L0.length)}${gs.slice(0, 14).map(([g, n]) => chip(SM.g === g, 'smG', g, g + ' ' + n)).join('')}</div>` : ''}
+    ${search}${show.map(([g, n]) => `<div style="margin-top:12px;font-weight:800;color:var(--n)">${esc(g)} <span class="mu">(${n})</span></div>${L0.filter(x => x.g === g).slice(0, 300).map(row).join('')}`).join('') || '<div class="mu" style="padding:10px 0">Nobody here yet.</div>'}
+    ${L0.length ? '<button class="btn bo" style="width:100%;margin-top:12px" data-a="smCsv">⬇ Download this list (Excel / CSV)</button>' : ''}</div>
+   <div class="mu" style="margin:4px 2px 14px">Users = people who use the app. Logins = those with their own login. ListOut: one phone number is counted once.</div>`;
+}
 function draw() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   const v = $('view'), search = `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search name, phone, place, code" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="reload">Refresh</button>${TAB === 'codes' ? '<button class="btn bn" data-a="newCodes">Add codes</button><button class="btn bo" data-a="csv">Download for Excel</button>' : ''}</div>`;
   if (TAB === 'voice') { loVoice.open(v, VOX()); return; } loVoice.close();   // 🎙 28 Dec 2026: admin/voice.js
   if (TAB === 'test') { if (!v.querySelector('#tst-v')) loTst.open(v, { F, db, toast }); return; }   // 🧪 27 Dec 2026: admin/testers.js
   if (TAB === 'money') { v.innerHTML = moView(); return; }
+  if (TAB === 'sum') { v.innerHTML = smView(search); return; }
   { const n = sugGroups().filter(g => !g[0].ok).length, b = document.querySelector('[data-t="sug"]'); if (b) b.textContent = '💡 Suggestions' + (n ? ' (' + n + ')' : ''); }
   if (TAB === 'biz') { v.innerHTML = bizView(search); return; }
   if (TAB === 'sug') { v.innerHTML = sugView(search); return; }
@@ -749,16 +792,21 @@ const A = {
   csv() { const rows = [['Code', 'Supplier', 'Contact', 'WhatsApp', 'Place', 'Products', 'Date given', 'Status', 'Used by', 'Business code', 'Used on', 'Note']].concat(D.inv.map(i => [fmtCode(i.id), i.name, i.person, i.phone, i.place, i.products, i.given, (ST[i.status || 'notgiven'] || ST.notgiven)[0], i.usedName, i.usedBy, when(i.usedAt), i.note]));
     const c = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }, blob = new Blob(['﻿' + rows.map(r => r.map(c).join(',')).join('\n')], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ListOut access codes ' + today() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 2000); },
+  smGo(i) { const [a, k] = i.split(':'); SM.app = a; SM.k = k; SM.g = ''; draw(); const l = $('sm-l'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  smK(k) { SM.k = k; SM.g = ''; draw(); }, smBy(b) { SM.by = b; SM.g = ''; draw(); }, smG(g) { SM.g = g || ''; draw(); }, smDays(d) { SM.days = +d; draw(); },
+  smOpen(i) { const k = i[0], id = i.slice(2); if (k === 's') return A.bizOpen(id); if (k === 'u' && D.users.some(u => u.id === id)) return A.userOpen(id); if (k === 'p') return;
+    const x = [].concat(...Object.values(smData()).map(o => o.P)).find(p => p.id === id); if (x && x.code) A.bizOpen(x.code); },
+  smCsv() { const L = smList(smData()).filter(x => !SM.g || x.g === SM.g); moCsv(SMA[SM.app][0] + ' ' + (SM.k === 'biz' ? SMA[SM.app][1] : SMK[SM.k]), [['Name', 'Kind', 'Business', 'Code', 'Phone', 'Place', 'Software now', 'Software contact', 'Last used']].concat(L.map(x => [x.name, x.biz === 1 ? SMA[SM.app][1] : x.g, x.biz === 1 ? x.name : x.biz, x.code, x.phone, x.place, (x.sw || {}).name || '', x.sw ? [x.sw.dealer, x.sw.dphone].filter(Boolean).join(' ') : '', x.last ? new Date(x.last).toLocaleDateString('en-IN') : 'never']))); },
   bizOpen(id) {
     closeTop(); const s = D.shops.find(x => x.id === id), m = D.mem[id] || [], se = D.seen[id] || [];
     const md = sheet(s.name || id, `<div class="mu"><span class="code">${esc(id)}</span> · ${esc([s.place, s.phone].filter(Boolean).join(' · '))} · made ${esc(when(s.at))}${s.inv ? ' · access code <span class="code">' + esc(fmtCode(s.inv.id)) + '</span>' : ''}</div>
       <h3 style="margin:14px 0 6px">Logins</h3><div class="tw"><table><thead><tr><th>Name</th><th>User ID</th><th>Role</th><th>Last used</th></tr></thead><tbody>${m.map(x => { const z = se.find(y => y.id === x.id); return `<tr><td>${esc(x.name)}${x.active === false ? ' <span class="tag r">off</span>' : ''}</td><td>${esc(String(x.login || '').replace(/@.*lo-connect\.app$/, ''))}</td><td>${esc(x.id === s.owner ? 'Owner' : x.role || '')}</td><td>${z ? esc(ago(z.at)) + '<div class="mu">' + esc(String(z.dev || '').slice(0, 40)) + '</div>' : '<span class="mu">not yet</span>'}</td></tr>`; }).join('') || '<tr><td colspan="4" class="mu">No logins (used on one device without an account)</td></tr>'}</tbody></table></div>
-      ${TAB === 'shops' ? `<h3 style="margin:14px 0 6px">Devices</h3><div id="dv-list" class="mu">Loading…</div>
+      ${(TAB === 'shops' || (TAB === 'sum' && !s.vendor)) ? `<h3 style="margin:14px 0 6px">Devices</h3><div id="dv-list" class="mu">Loading…</div>
       <label for="dv-n">Devices allowed (empty = the plan's own: Lite 1, Pro 2)</label><div class="row" style="gap:6px;flex-wrap:wrap"><input id="dv-n" type="number" inputmode="numeric" min="1" max="50" style="flex:1;min-width:90px" value="${esc((((D.lcp || {})[id]) || {}).dev || '')}">${[['Business', 2], ['Plus', 3], ['Max', 5], ['Ultra', 8]].map(x => `<button class="btn bo bs" type="button" data-a="devPick" data-i="${x[1]}">${x[0]} ${x[1]}</button>`).join('')}<button class="btn bp bs" data-a="devSave" data-i="${esc(id)}">Save devices</button></div>` : ''}
       <h3 style="margin:14px 0 6px">Your name and note</h3>${noteForm('s_' + id, s.name)}
       <label for="n-type">Kind</label><select id="n-type"><option value="">${s.kind === 'vendor' ? 'ListOut Vendors' : 'Automatic'}</option><option value="vendor"${(D.adm['s_' + id] || {}).type === 'vendor' ? ' selected' : ''}>ListOut Vendors</option><option value="shop"${(D.adm['s_' + id] || {}).type === 'shop' ? ' selected' : ''}>LO Connect shop</option></select>
       <button class="btn bp" style="width:100%;margin-top:12px" data-a="bizSave" data-i="${esc(id)}">Save</button>`);
-    if (TAB === 'shops') F.getDocs(F.collection(db, 'shops', id, 'devs')).then(q => { const e = md.querySelector('#dv-list'); if (!e) return; const L = q.docs.map(d => d.data()).sort((a, b) => b.at - a.at);
+    if ((TAB === 'shops' || (TAB === 'sum' && !s.vendor))) F.getDocs(F.collection(db, 'shops', id, 'devs')).then(q => { const e = md.querySelector('#dv-list'); if (!e) return; const L = q.docs.map(d => d.data()).sort((a, b) => b.at - a.at);
       e.innerHTML = L.length ? L.map(x => `<div>${esc(x.dev)} · ${esc(x.name)} · ${esc(ago(x.at))}</div>`).join('') : 'No device counted yet'; }).catch(e => { const x = md.querySelector('#dv-list'); if (x) x.textContent = 'Could not read the devices: ' + (e.code || e.message) + ' – publish the devs rule'; });
   },
   devPick(n) { const m = [...document.querySelectorAll('.modal')].pop(); m.querySelector('#dv-n').value = n; },
