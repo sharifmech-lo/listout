@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261231-0700">
+<meta name="lo-build" content="20261231-0800">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9417,10 +9417,10 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
   const form = (blob, type, dur) => { const fd = new FormData(); fd.append('file', blob, 'voice.' + (/mp4|aac/.test(type) ? 'm4a' : 'webm')); fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'shop'); fd.append('keyterms', KEYS); if (LAT) { fd.append('lat', String(LAT)); LAT = 0; } return fd; };
   const post = async (path, body, js, signal) => { const r = await fetch(URL_ + path, { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + await tok() }, js ? { 'Content-Type': 'application/json' } : {}), body: js ? JSON.stringify(body) : body, signal }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.msg || 'Voice service error ' + r.status); return j; };
   async function read(j, ctl) {
-    const text = String(j.text || ''), L = LOV.parse(text), sure = L.rows.filter(r => r.sure), rest = L.rows.filter(r => !r.sure), ask = [...rest.map(r => r.txt), ...L.miss.map(m => m.txt || m.said), ...(L.drop || []).filter(m => m.qty).map(m => m.txt || m.said)].filter(Boolean);
+    const text = String(j.text || ''), L = LOV.parse(text), sure = L.rows.filter(r => r.sure), rest = L.rows.filter(r => !r.sure), Q = [...rest.map(r => ({ t: r.txt, pos: r.pos })), ...L.miss.concat((L.drop || []).filter(m => m.qty)).map(m => ({ t: m.txt || m.said, pos: m.pos }))].filter(x => x.t).sort((a, b) => a.pos - b.pos), ask = Q.map(x => x.t);   // in the order said (31 Dec 2026)
     if (!L.rows.length && !ask.length && text.trim().split(/\s+/).length > 1) ask.push(text); if (!ask.length) return L;
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000), t = ask.join(', '); ctl.stop = () => ac.abort();
-    try { const a = await post('/parse', { text: t, cat: LOV.cat(), app: 'shop' }, 1, ac.signal); if (!(a.items || []).length) return L; const r = LOV.check(a.items, a.unknown, t); r.rows.forEach(x => { if (!x.brand && L.brandFor) x.brand = L.brandFor(x.e); }); return { rows: sure.concat(r.rows), miss: r.miss || [] }; } catch (e) { return L; } finally { clearTimeout(tm); }
+    try { const a = await post('/parse', { text: t, cat: LOV.cat(), app: 'shop' }, 1, ac.signal); if (!(a.items || []).length) return L; const r = LOV.check(a.items, a.unknown, t); if (Q.length) LOV.place(L, Q, r.rows); r.rows.forEach(x => { if (!x.brand && L.brandFor) x.brand = L.brandFor(x.e, x.pos); }); return { rows: sure.concat(r.rows).map((x, k) => [x, x.pos == null ? 1e6 + k : x.pos]).sort((a, b) => a[1] - b[1]).map(x => x[0]), miss: r.miss || [] }; } catch (e) { return L; } finally { clearTimeout(tm); }
   }
   async function send(blob, type, dur, ctl) {
     const { auth } = await authMods(); if (!auth.currentUser) throw new Error('Sign in to your shop account to use voice.'); const tk = await auth.currentUser.getIdToken();
