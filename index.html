@@ -5112,8 +5112,9 @@ const CONSUMABLE_TIE = (def) => ({ name:'Cable Tie', specs:[def, ...['100 mm','1
 const SOLVENT_STAR = { name:'Solvent Cement (Conduit)', specs:['100 ml','50 ml','250 ml'], noGrid:true, brands:['Star Bond','Astral','Supreme','Non Brand'], qty:1, unit:'Nos' };
 const METAL_BOX_ADAPTER = { name:'Metal Box Adapter', specs:['25 → 20 mm','25 → 25 mm'], forceGrid:true, qty:0, unit:'Nos' };
 const SCREW_PLUG = (q) => ({ name:'Screw & Wall Plug', splitPair:true, specs:['1.25" + 6 mm','1" + 6 mm','1.5" + 8 mm'], noGrid:true, units:LX_UNITS_PACK, qty:q, unit:'Nos' });
-const DB_ROWS = { dbRows:true, name:'Distribution Board', brands:EL_DB_BRANDS, types:{ '1':['SPN DB'], '3':['TPN DB','TPN DB with Phase Selector','Row DB (Vertical)','SPN DB'] }, defWays:{ 'SPN DB':'16 Way', 'TPN DB':'8 Way', 'TPN DB with Phase Selector':'8 Way', 'Row DB (Vertical)':'4 Row' } };
-const OPEN_DB_ROWS = { dbRows:true, name:'Open DB', brands:EL_DB_BRANDS, types:{ '1':['Open SPN DB'], '3':['Open TPN DB','Open SPN DB'] }, defWays:{ 'Open SPN DB':'10 Way', 'Open TPN DB':'10 Way' } };
+// single phase can still pick a 3-phase DB (owner, 1 Jan 2027 2:09 pm): SPN stays first / default
+const DB_ROWS = { dbRows:true, name:'Distribution Board', brands:EL_DB_BRANDS, types:{ '1':['SPN DB','TPN DB','TPN DB with Phase Selector','Row DB (Vertical)'], '3':['TPN DB','TPN DB with Phase Selector','Row DB (Vertical)','SPN DB'] }, defWays:{ 'SPN DB':'16 Way', 'TPN DB':'8 Way', 'TPN DB with Phase Selector':'8 Way', 'Row DB (Vertical)':'4 Row' } };
+const OPEN_DB_ROWS = { dbRows:true, name:'Open DB', brands:EL_DB_BRANDS, types:{ '1':['Open SPN DB','Open TPN DB'], '3':['Open TPN DB','Open SPN DB'] }, defWays:{ 'Open SPN DB':'10 Way', 'Open TPN DB':'10 Way' } };
 const EARTH_LINES = [
  { header:'⚡ Earthing' },
  { name:'Earth Rod / Earth Pipe', specs:['2 ft','2.5 ft','3 ft'], opt:{label:'Type', values:['Earth Rod','Earth Pipe']}, optAsName:true, qty:0, unit:'Nos' },
@@ -5549,7 +5550,7 @@ function tpDb(i, k, f, v) {
  if (f === 'brand') setBrandPref('DB', v);
  tpRefreshCount();
 }
-function tpDbAdd(i) { const ln = _tpLines[i]; const r = tpNewDbRow(ln.def); const types = ln.def.types[_tpPhase] || ln.def.types['1']; if (types.length > 1 && ln.rows.length) { r.type = types[types.length - 1]; r.ways = ln.def.defWays[r.type] || DB_WAYS[r.type][0]; } ln.rows.push(r); renderTemplatePicker(); }
+function tpDbAdd(i) { const ln = _tpLines[i]; const r = tpNewDbRow(ln.def); const types = ln.def.types[_tpPhase] || ln.def.types['1']; if (types.length > 1 && ln.rows.length) { r.type = _tpPhase === '3' ? types[types.length - 1] : types[0]; r.ways = ln.def.defWays[r.type] || DB_WAYS[r.type][0]; } ln.rows.push(r); renderTemplatePicker(); }
 function tpDbDel(i, k) { _tpLines[i].rows.splice(k, 1); renderTemplatePicker(); }
 
 // ---- v37: matrix (Co-Box: size rows × Plain / Hole) ----
