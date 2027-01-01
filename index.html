@@ -14400,7 +14400,7 @@ v47AskBrands = function () {
   document.body.appendChild(w);
  });
 };
-function v50KindLine() { return window._v50Kind === 'rfq' ? '💬 REQUEST FOR QUOTATION – Please send your rates' : window._v50Kind === 'return' ? '↩️ SALES RETURN – Material returned to the shop, please credit' : '🛒 ORDER'; }
+function v50KindLine() { return (window._lxTest ? '🧪 TEST – not a real order, please ignore\n' : '') + (window._v50Kind === 'rfq' ? '💬 REQUEST FOR QUOTATION – Please send your rates' : window._v50Kind === 'return' ? '↩️ SALES RETURN – Material returned to the shop, please credit' : '🛒 ORDER'); }
 (function () {
  const _lt = coListText;
  coListText = function () { const t = _lt.apply(this, arguments); return `*${v50KindLine()}*\n${t}`; };
@@ -14799,6 +14799,7 @@ function lcPayload0() {
  lxNoBrand();
  return {
   v: 2, k: window._v50Kind === 'rfq' ? 'rfq' : window._v50Kind === 'return' ? 'return' : 'order', d: typeof ensureDocNumber === 'function' ? ensureDocNumber() : '',
+  ...(window._lxTest ? { t: 1 } : {}),   // a test list: the shop's ERP keeps it apart, never in the accounts
   f: localStorage.getItem('lo_user_name') || '', p: localStorage.getItem('lo_user_phone') || '',
   c: v('cust-name'), cp: v('cust-phone'), s: [v('bldg-cfg'), v('site-loc')].filter(Boolean).join(', '),
   n: window._listNote || '',
@@ -14843,12 +14844,13 @@ function lcLinkText() { return `🔗 *Shop: open this list in LO Connect*\n${lcL
 // send sheet: Order / RFQ, brands, and the LO Connect link switch
 v47AskBrands = function () {
  return new Promise(res => {
-  let kind = window._v50Kind, brands = true, link = lcOn();
+  let kind = window._v50Kind, brands = true, link = lcOn(), test = false;   // test: asked every time, never remembered (owner, 1 Jan 2027)
   const w = document.createElement('div'); w.className = 'v50-kind';
   const paint = () => { w.querySelector('.bx').innerHTML = `<div style="font-size:16px;font-weight:900;margin-bottom:4px;">Send list</div>
    <div class="lbl">Send as</div><div class="row"><button type="button" data-k="order" class="${kind === 'order' ? 'on' : ''}">🛒 Order</button><button type="button" data-k="rfq" class="${kind === 'rfq' ? 'on' : ''}">💬 Request for Quotation</button></div>
    <div class="lbl">Brands</div><div class="row"><button type="button" data-b="1" class="${brands ? 'on' : ''}">✓ With Brands</button><button type="button" data-b="0" class="${!brands ? 'on' : ''}">Without Brands</button></div>
    <div class="lbl">For the shop</div><div class="row"><button type="button" data-l="1" class="${link ? 'on' : ''}" style="flex:1">${link ? '✓ ' : ''}🔗 Add LO Connect link</button></div>
+   <div class="lbl">Is this real?</div><div class="row"><button type="button" data-t="0" class="${!test ? 'on' : ''}">✅ Real ${kind === 'rfq' ? 'request' : 'order'}</button><button type="button" data-t="1" class="${test ? 'on' : ''}">🧪 Only a test</button></div>
    <div style="display:flex;gap:8px;"><button type="button" class="btn btn-outline" style="flex:1;" data-x="0">Cancel</button><button type="button" class="btn btn-primary" style="flex:2;" data-x="1">Send →</button></div>`; };
   w.innerHTML = '<div class="bx"></div>'; paint();
   w.addEventListener('click', e => {
@@ -14856,8 +14858,9 @@ v47AskBrands = function () {
    if (b.dataset.k) { kind = b.dataset.k; paint(); return; }
    if (b.dataset.b) { brands = b.dataset.b === '1'; paint(); return; }
    if (b.dataset.l) { link = !link; paint(); return; }
+   if (b.dataset.t) { test = b.dataset.t === '1'; paint(); return; }
    if (b.dataset.x === '0') { w.remove(); res(false); return; }
-   if (b.dataset.x === '1') { window._v50Kind = kind; try { localStorage.setItem('lo_send_kind', kind); localStorage.setItem('lo_lc_link', link ? '1' : '0'); } catch (er) {} window._v47NoBrand = !brands; w.remove(); res(true); }
+   if (b.dataset.x === '1') { window._v50Kind = kind; window._lxTest = test; try { localStorage.setItem('lo_send_kind', kind); localStorage.setItem('lo_lc_link', link ? '1' : '0'); } catch (er) {} window._v47NoBrand = !brands; w.remove(); res(true); }
   });
   document.body.appendChild(w);
  });
@@ -16556,7 +16559,7 @@ new MutationObserver(() => { lxMbNotes(); clearTimeout(window._lxMbT); window._l
 setTimeout(lxMbDom, 800);
 
 // ===== Send to ticked: one WhatsApp chat opens straight away (no second "tap to send" sheet); the home page starts clean after a send =====
-function lxClearAfterSend() {
+function lxClearAfterSend() { window._lxTest = false;
  try { autoSaveListSnapshot(); } catch (e) { }
  try { const t = window._activeSavedListTitle, sv = JSON.parse(localStorage.getItem('lo_saved_lists') || '[]'), k = sv.findIndex(s => s.title === t); if (k >= 0) { sv[k].sent = true; sv[k].kind = window._v50Kind === 'rfq' ? 'rfq' : window._v50Kind === 'return' ? 'return' : 'order'; sv[k].sentAt = Date.now(); try { if (!sv[k].docNo && typeof ensureDocNumber === 'function') sv[k].docNo = ensureDocNumber(); } catch (e) { } localStorage.setItem('lo_saved_lists', JSON.stringify(sv)); } } catch (e) { }
  const t0 = window._activeSavedListTitle;
