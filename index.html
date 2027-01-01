@@ -15249,10 +15249,11 @@ setTimeout(lcQuoteFromHash, 600);
 (function () {
  if (typeof ELEC_READY_TEMPLATES === 'undefined') return;
  const CUB = 'Cubicle 3 Phase', SET = 'Cubicle with Main Switch (complete set)', MSW = 'Cubicle Main Switch', FIX = ['Surface Mounted (Open)', 'Semi-Concealed', 'Concealed'];
- const sw = p => p.mb === SET || p.ms === MSW;
+ // the complete set already holds the main switch, fuses and links: none of them is asked for with it (owner, 3:27 am)
+ const notSet = p => p.mb !== SET, sw = p => notSet(p) && p.ms === MSW;
  const A = ['63 A', '40 A', '32 A', '50 A', '80 A', '100 A', '125 A'];
  const t = { id: 'conv3', icon: '🔁', title: 'Single Phase to 3 Phase – Meter Board Conversion', short: '3 Phase Conversion', defPhase: '3', desc: 'Meter board, main switch / MCB, fuses, wire, pipe', lines: [
-  { header: '🔁 Meter Board', filled: true, pick: { key: 'mb', label: 'Meter board (choose one)', opts: ['Normal 3 Phase', CUB, SET] } },
+  { header: '🔁 Meter Board', filled: true, pick: { key: 'mb', label: 'Meter board (choose one)', opts: [SET, CUB, 'Normal 3 Phase'] } },
   { name: 'Meter Board – 3 Phase', specs: ['With ELCB Cutting (4 Pole)', 'With ELCB Cutting (2 Pole)', 'Meter Only'], specLabel: 'Type', noGrid: true, when: p => p.mb === 'Normal 3 Phase', dq: 1, qty: 0, unit: 'Nos' },
   { name: 'Cubicle Meter Board – 3 Phase', specs: FIX, specLabel: 'Type', noGrid: true, brands: ['Estera', 'Fimax'], prefKey: 'Cubicle Meter Board', when: p => p.mb === CUB, dq: 1, qty: 0, unit: 'Nos' },
   { name: 'Cubicle Meter Board with Main Switch (Complete Set) – 3 Phase', specs: FIX, specLabel: 'Type', noGrid: true, brands: ['Estera', 'Fimax'], prefKey: 'Cubicle Meter Board', when: p => p.mb === SET, dq: 1, qty: 0, unit: 'Sets' },
@@ -15260,9 +15261,9 @@ setTimeout(lcQuoteFromHash, 600);
   { name: 'Cubicle Main Switch 3 Phase 3 Fuse', specs: ['63 A', '40 A', '32 A', '100 A', '125 A'], noGrid: true, brands: MAINSW_BRANDS, prefKey: 'Cubicle Main Switch', when: p => p.mb !== SET && p.ms === MSW, dq: 1, qty: 0, unit: 'Nos' },
   { name: 'MCB 4-Pole', specs: ['63 A', '40 A', '32 A', '100 A'], noGrid: true, brands: EL_DB_BRANDS, prefKey: 'Switchgear', when: p => p.mb !== SET && p.ms !== MSW, dq: 1, qty: 0, unit: 'Nos' },
   { name: 'HRC Fuse Link (Cylindrical)', specs: A, brands: HRC_BRANDS, prefKey: 'HRC Fuse Link', when: sw, dq: { '63 A': 3 }, qty: 0, unit: 'Nos' },
-  { header: '🔌 Fuse' },
-  { name: 'Fuse Holder', specs: ['63 A', '40 A', '32 A', '100 A', '125 A'], opt: { label: 'Type', values: ['Bakelite Fuse Holder', 'Ceramic Fuse Holder'] }, optAsName: true, brands: FUSE_HOLDER_BRANDS, dq: { '63 A|Bakelite Fuse Holder': 3 }, qty: 0, unit: 'Nos' },
-  { name: 'HRC Fuse Link (Bolted)', specs: A, brands: HRC_BRANDS, prefKey: 'HRC Fuse Link', dq: { '63 A': 3 }, qty: 0, unit: 'Nos' },
+  { header: '🔌 Fuse', when: notSet },
+  { name: 'Fuse Holder', specs: ['63 A', '40 A', '32 A', '100 A', '125 A'], opt: { label: 'Type', values: ['Bakelite Fuse Holder', 'Ceramic Fuse Holder'] }, optAsName: true, brands: FUSE_HOLDER_BRANDS, when: notSet, dq: { '63 A|Bakelite Fuse Holder': 3 }, qty: 0, unit: 'Nos' },
+  { name: 'HRC Fuse Link (Bolted)', specs: A, brands: HRC_BRANDS, prefKey: 'HRC Fuse Link', when: notSet, dq: { '63 A': 3 }, qty: 0, unit: 'Nos' },
   { header: '🧵 Wire, Sockets & Tape' },
   { ...WIRE_GRID(['10 sq mm'], ['6 sq mm', '16 sq mm'], ['Red', 'Yellow', 'Blue', 'Black', 'Green']), packings: ['Loose (Meters)', '90 m Roll', '180 m Roll', '200 m Roll'], dq: { '10 sq mm': { Red: 1.5, Yellow: 1.5, Blue: 1.5, Black: 1.5 } } },
   { name: 'Copper Socket (Copper Lug)', specs: ['6 sq mm', '4 sq mm', '10 sq mm', '16 sq mm', '25 sq mm'], dq: { '6 sq mm': 6, '4 sq mm': 6 }, qty: 0, unit: 'Nos' },
