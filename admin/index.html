@@ -50,6 +50,9 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:#fafbff}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--n);color:var(--y);padding:10px 16px;border-radius:12px;font-weight:600;z-index:40;display:none;max-width:90vw}
 .err{color:var(--rd);font-size:13.5px;min-height:18px;margin-top:6px}
 @media(max-width:700px){table.stack thead{display:none}table.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}table.stack td{border:0;padding:2px 10px}table.stack td[data-l]::before{content:attr(data-l) ": ";color:var(--mu);font-size:12px}}
+#rep{position:fixed;inset:0;background:#fff;color:#111;z-index:25;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 14px 40px}#rep .in{max-width:900px;margin:0 auto}
+#rep h1{font-size:21px}#rep h2{font-size:16px;margin:20px 0 6px}#rep table{font-size:13px}#rep th{position:static}#rep th,#rep td{padding:5px 6px;border-bottom:1px solid #d9dee8}#rep .n{text-align:right;white-space:nowrap}#rep tr.tt td{font-weight:700;border-top:1.5px solid #333;background:#f7f9fd}#rep .nt{color:#5d6880;font-size:12px}
+@media print{body.rep>*:not(#rep){display:none!important}body.rep{background:#fff}body.rep #rep{position:static;overflow:visible;padding:0}#rep .np{display:none!important}#rep thead{display:table-header-group}#rep tr{break-inside:avoid}#rep h2{break-after:avoid}@page{size:A4;margin:14mm}}
 </style>
 <script>/* keep the login and data on this phone: ask the browser not to clear this app's storage (iPhone/Android) – owner, 19 Dec 2026 */try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}catch(e){}</script>
 </head>
@@ -1156,6 +1159,7 @@ function exView(co) {
   L.forEach(x => { const k = x.purpose || 'Other'; by[k] = (by[k] || 0) + (+x.amt || 0); });
   return `<div class="stats"><div class="stat"><span>${MOCO[co]} – total spent</span><b>${rs(moSum(A0))}</b></div><div class="stat"><span>This month</span><b>${rs(moSum(A0.filter(x => String(x.date).slice(0, 7) === mon)))}</b></div><div class="stat"><span>Shown below</span><b>${rs(moSum(L))}</b></div></div>
    <button class="btn bp" style="width:100%;margin-bottom:8px" data-a="exOpen" data-i="">＋ Add ${MOCO[co]} expense</button>
+   ${A0.length ? `<button class="btn bn" style="width:100%;margin-bottom:8px" data-a="repOpen">📄 Detailed expense report</button>` : ''}
    <label class="btn bo" style="display:block;width:100%;margin-bottom:8px;text-align:center;cursor:pointer">📥 Import a list (CSV file)<input type="file" id="ex-imp" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden></label>
    ${A0.length ? `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><select id="mo-m" style="flex:1;min-width:130px" aria-label="Month"><option value="">All months</option>${ms1.map(m => `<option value="${m}"${m === MOM ? ' selected' : ''}>${moMon(m)}</option>`).join('')}</select><select id="mo-p" style="flex:1;min-width:130px" aria-label="Purpose"><option value="">All purposes</option>${moOpt(pu, MOP)}</select></div>
    <div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search expense, person, note" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="exCsv">⬇ CSV</button></div>` : ''}
@@ -1362,6 +1366,41 @@ Object.assign(A, { async impGo(_, el) {
   try { for (let i = 0; i < I.N.length; i += 400) { const P = I.N.slice(i, i + 400), b = F.writeBatch(db); P.forEach((x, j) => { x.o.made = Date.now() - i - j; b.set(F.doc(db, 'adm', x.id), Object.assign({}, x.o, { gone: false, at: F.serverTimestamp() }), { merge: true }); }); await b.commit(); P.forEach(x => { D.adm[x.id] = Object.assign({}, D.adm[x.id] || {}, x.o, { id: x.id, gone: false }); }); n += P.length; }
     m.remove(); draw(); toast(I.say || n + ' added in ' + MOCO[I.co]); }
   catch (e) { if (el) { el.disabled = false; el.textContent = 'Try again'; } alert((n ? n + ' were added, the rest not' : 'Nothing was saved') + ': ' + (e.code || e.message)); } } });
+// 📄 Detailed expense report (owner, 1 Jan 2027, 6:10 pm): period, purpose and grouping chosen; totals, every expense, money collected against money spent.
+// Print / Save as PDF is the phone's own print page, so Malayalam and ₹ come out right.
+const REP = { from: '', to: '', p: '', g: 'purpose', inv: true, co: 'listout' };
+const repNoDate = x => /date not in the sheet/i.test(x.note || ''), repNote = x => String(x.note || '').split(';').map(t => t.trim()).filter(t => t && !/^date not in the sheet$|^2024 sheet row \d+$/i.test(t)).join('; ');
+function repData() {
+  const L = exOf(REP.co).filter(x => (!REP.from || String(x.date) >= REP.from) && (!REP.to || String(x.date) <= REP.to) && (!REP.p || (x.purpose || 'Other') === REP.p)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || (b.made || 0) - (a.made || 0));
+  const key = { purpose: x => x.purpose || 'Other', month: x => repNoDate(x) ? 'Date not known' : moMon(String(x.date).slice(0, 7)), to: x => x.to || 'Name not written', none: () => 'All expenses' }[REP.g], G = new Map(); L.forEach(x => { const k = key(x); if (!G.has(k)) G.set(k, []); G.get(k).push(x); });
+  const grp = [...G].map(([k, l]) => ({ k, l, t: moSum(l) })); if (REP.g !== 'month') grp.sort((a, b) => b.t - a.t); return { L, grp, t: moSum(L) };
+}
+const repPeriod = () => REP.from || REP.to ? (REP.from ? moD(REP.from) : 'the beginning') + ' to ' + (REP.to ? moD(REP.to) : 'today') : 'All dates';
+function repPos() { if (REP.co !== 'listout' || REP.from || REP.to || REP.p || !REP.inv) return null; const I = moAll('investor').filter(x => ivSt(x) !== 'out'), ids = new Set(I.map(x => x.id)), got = moSum(moAll('invpay').filter(p => ids.has(p.inv))); return I.length ? { got, agreed: I.reduce((n, x) => n + (+x.agreed || 0), 0), spent: moSum(exOf('listout')) } : null; }
+function repDraw() {
+  const { L, grp, t } = repData(), pu = [...new Set(exOf(REP.co).map(x => x.purpose || 'Other'))].sort(), P = repPos(), pc = n => t ? (Math.round(n / t * 1000) / 10) + '%' : '', nd = L.filter(repNoDate).length, opt = (v, l, c) => `<option value="${v}"${v === c ? ' selected' : ''}>${l}</option>`, GN = { purpose: 'Purpose', month: 'Month', to: 'Paid to' };
+  let b = $('rep'); if (!b) { b = document.createElement('div'); b.id = 'rep'; document.body.appendChild(b); } document.body.classList.add('rep'); const top = b.scrollTop;
+  b.innerHTML = `<div class="in"><div class="np"><div class="row" style="margin-bottom:8px"><h2 style="flex:1;margin:0;font-size:19px">Expense report</h2><button class="btn bo" data-a="repClose" aria-label="Close">✕</button></div>
+    <div class="g2"><div><label for="rp-from">From</label><input type="date" id="rp-from" value="${REP.from}"></div><div><label for="rp-to">To</label><input type="date" id="rp-to" value="${REP.to}"></div>
+    <div><label for="rp-p">Purpose</label><select id="rp-p"><option value="">All purposes</option>${moOpt(pu, REP.p)}</select></div><div><label for="rp-g">Group by</label><select id="rp-g">${opt('purpose', 'Purpose', REP.g)}${opt('month', 'Month', REP.g)}${opt('to', 'Paid to', REP.g)}${opt('none', 'No groups, by date', REP.g)}</select></div></div>
+    ${REP.co === 'listout' ? `<label style="display:flex;gap:8px;align-items:center;color:inherit"><input type="checkbox" id="rp-inv" style="width:20px;height:20px"${REP.inv ? ' checked' : ''}> Show money collected from investors${REP.from || REP.to || REP.p ? ' (only with all dates and all purposes)' : ''}</label>` : ''}
+    <div class="row" style="margin:12px 0 16px"><button class="btn bp" data-a="repPrint" style="flex:1">🖨 Print / Save as PDF</button><button class="btn bg" data-a="repShare" style="flex:1">Share summary</button><button class="btn bo" data-a="repCsv">⬇ CSV</button></div><hr style="border:0;border-top:1px solid #d9dee8"></div>
+    <h1>${REP.co === 'listout' ? 'Ezy-Listout LLP' : 'PROWAYZ'} – expense report</h1><div class="nt" style="margin:4px 0 12px">${esc(repPeriod())}${REP.p ? ' · ' + esc(REP.p) : ''} · made on ${moD(today())}</div>
+    <table><tbody><tr><td>Number of expenses</td><td class="n">${L.length}</td></tr><tr class="tt"><td>Total spent</td><td class="n">${rs(t)}</td></tr>${P ? `<tr><td>Agreed by investors</td><td class="n">${rs(P.agreed)}</td></tr><tr><td>Collected from investors</td><td class="n">${rs(P.got)}</td></tr><tr class="tt"><td>${P.spent >= P.got ? 'Spent more than was collected' : 'Left from what was collected'}</td><td class="n">${rs(Math.abs(P.spent - P.got))}</td></tr>` : ''}</tbody></table>
+    ${!L.length ? '<p>No expense in this period.</p>' : ''}${REP.g !== 'none' && grp.length > 1 ? `<h2>Summary</h2><table><thead><tr><th>${GN[REP.g]}</th><th class="n">Number</th><th class="n">Amount</th><th class="n">Share</th></tr></thead><tbody>${grp.map(g => `<tr><td>${esc(g.k)}</td><td class="n">${g.l.length}</td><td class="n">${rs(g.t)}</td><td class="n">${pc(g.t)}</td></tr>`).join('')}<tr class="tt"><td>Total</td><td class="n">${L.length}</td><td class="n">${rs(t)}</td><td class="n">100%</td></tr></tbody></table>` : ''}
+    ${grp.map(g => `<h2>${esc(g.k)}</h2><table><thead><tr><th>Date</th><th>Expense</th><th>Paid to</th><th class="n">Amount</th></tr></thead><tbody>${g.l.map(x => { const n = [REP.g !== 'purpose' ? x.purpose : '', x.by ? 'paid by ' + x.by : '', x.mode, x.ref, repNote(x), (x.files || []).length ? 'bill attached' : ''].filter(Boolean).join(' · '); return `<tr><td style="white-space:nowrap">${repNoDate(x) ? '–' : moD(x.date)}</td><td>${esc(x.what)}${n ? `<div class="nt">${esc(n)}</div>` : ''}</td><td>${esc(x.to || '')}</td><td class="n">${rs(x.amt)}</td></tr>`; }).join('')}<tr class="tt"><td></td><td>Total</td><td></td><td class="n">${rs(g.t)}</td></tr></tbody></table>`).join('')}
+    ${nd ? `<p class="nt">– in the date column: the date was not written in the 2024 sheet (${nd} expenses). They are counted under 1 Jan 2024 when a period is chosen.</p>` : ''}</div>`;
+  b.scrollTop = top;
+}
+document.addEventListener('change', e => { const k = { 'rp-from': 'from', 'rp-to': 'to', 'rp-p': 'p', 'rp-g': 'g' }[e.target.id]; if (k) { REP[k] = e.target.value; repDraw(); } else if (e.target.id === 'rp-inv') { REP.inv = e.target.checked; repDraw(); } });
+Object.assign(A, {
+  repOpen() { Object.assign(REP, { co: MOS, from: '', to: '', p: '', g: 'purpose' }); repDraw(); $('rep').scrollTop = 0; },
+  repClose() { document.body.classList.remove('rep'); const b = $('rep'); if (b) b.remove(); },
+  repPrint() { const t = document.title; document.title = MOCO[REP.co] + ' expense report ' + today(); window.print(); setTimeout(() => { document.title = t; }, 1500); },
+  repCsv() { const { L } = repData(); moCsv(MOCO[REP.co] + ' expense report', [['Date', 'What for', 'Purpose', 'Paid to', 'Paid by', 'How', 'Bill / UPI no.', 'Note', 'Amount']].concat(L.map(x => [repNoDate(x) ? '' : x.date, x.what, x.purpose, x.to, x.by, x.mode, x.ref, repNote(x), x.amt]))); },
+  async repShare() { const { L, grp, t } = repData(), P = repPos(), tx = `*${MOCO[REP.co]} – expense report*\n${repPeriod()}${REP.p ? ' · ' + REP.p : ''}\n\n${REP.g === 'none' ? '' : grp.slice(0, 30).map(g => `${g.k}: ${rs(g.t)}`).join('\n') + '\n\n'}*Total spent: ${rs(t)}* (${L.length} expenses)${P ? `\nCollected from investors: ${rs(P.got)}` : ''}`;
+    if (navigator.share) { try { await navigator.share({ text: tx }); } catch (e) { } } else window.open('https://wa.me/?text=' + encodeURIComponent(tx), '_blank', 'noopener'); }
+});
 // ---- Codes
 function mcView() {
   const A0 = mcAll(), L0 = A0.filter(c => (!MCF || c.kind === MCF) && (!MCS || (MCS === '-' ? !c.fm : c.fm === MCS)));
