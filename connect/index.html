@@ -3218,6 +3218,7 @@ function renderAcct() {
   c.innerHTML = `<div class="row"><div class="h">Shop account</div><span class="badge b-c" style="flex:0 0 auto">${esc(ACC.role || 'staff')}</span></div>
    <div class="mu" style="margin-top:4px">Signed in as <b>${esc(ACC.name || '')}</b> · User ID ${esc(ACC.login || '')}</div><div class="gate-codebox">Shop code <b>${esc(ACC.code)}</b><small>Others sign in with this code and their own User ID</small></div>
    ${owner ? '<div id="acct-staff" class="mu" style="margin-top:8px">Loading logins…</div><button class="btn bd bb" style="margin-top:8px" data-a="accAddUser">Add a login (staff or partner)</button>' : ''}
+   <button class="btn bo bb" style="margin-top:8px" data-a="accRescan">📷 Scan shop QR – sign in again</button>
    <button class="btn bo bb" style="margin-top:8px" data-a="accOut">Sign out of this device</button>`;
   if (owner) accListStaff();
 }
@@ -3306,6 +3307,14 @@ A.accEditUser = async uid => {
   }, 'Save');
 };
 A.accToggleUser = async uid => { const { F, db } = await authMods(); const r = F.doc(db, 'shops', ACC.code, 'members', uid), d = await F.getDoc(r); await F.setDoc(r, Object.assign({}, d.data(), { active: d.data().active === false })); accListStaff(); };
+// a signed-in staff scans the shop QR to sign in again (owner, 1 Jan 2027): sign out here, then the sign-in page opens for that shop with the User ID filled
+A.accRescan = () => { if (!window.lcScanCode) return toast('Scanner not ready');
+  window.lcScanCode('Scan the shop QR', t => { const c = lcShopCodeOf(t); if (!c) return toast('This QR has no shop code');
+    confirmBox('Sign in again to shop ' + c + '?', 'You are signed out here, then you sign in with your mobile number or User ID and password. A new phone signs in the first time only at the shop.', 'Sign in again', async () => {
+      try { svl('lo_login', { code: c, n: c === (ACC && ACC.code) ? (shop.name || '') : '', p: '', u: (ACC && ACC.login) || '' }); } catch (e) { }
+      try { const { Au, auth } = await authMods(); if (_accUnsub) _accUnsub(); await Au.signOut(auth); } catch (e) { }
+      Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map', 'lo_erp_last', 'lo_erp_wait', 'lo_gate_skip'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } }); try { await ERPC.wipe(); } catch (e) { }
+      location.reload(); }); }); };
 A.accOut = () => confirmBox('Sign out of this device?', 'The shop data is removed from this device. It stays safe in your shop account.', 'Sign out', async () => {
   try { if (ACC && ACC.login && ld('lo_login', null) == null) gateKeep(ACC.login); } catch (e) { }
   try { const { Au, auth } = await authMods(); if (_accUnsub) _accUnsub(); await Au.signOut(auth); } catch (e) { }
@@ -4830,6 +4839,22 @@ window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState,
       if (r.status < 300 && r.json && r.json.ok) toast('✓ ' + (r.json.kind === 'out' ? T('Punched out by itself', 'തനിയെ പഞ്ച് ഔട്ട് ചെയ്തു') : T('Punched in by itself', 'തനിയെ പഞ്ച് ഇൻ ചെയ്തു')) + ' ' + String(r.json.at).slice(11, 16));
     } catch (e) { } finally { busy = false; }
   }
+  // the day's punches each evening (owner, 1 Jan 2027): from 5 pm, once a day, a staff with punches today sees them – a phone notice when
+  // allowed, and the attendance sheet opens. Read only; only the owner changes attendance.
+  async function evening() {
+    const now = new Date(), day = now.toLocaleDateString('en-CA'), key = 'lc_eve_' + day;
+    if (now.getHours() < 17 || document.hidden || !ACC || !window.LC_ERP_LINKED || !ERP.online || localStorage.getItem(key)) return;
+    try {
+      const d = await erpCall('GET', '/api/me/day'); if (d.status >= 300 || !d.json || !d.json.staff) return;
+      const j = d.json, p = [...(j.machine || []).map(t => '🖐' + t), ...(j.gps || []).filter(g => g.ok).map(g => '📍' + g.t)].sort((a, b) => a.slice(-5) < b.slice(-5) ? -1 : 1);
+      if (!p.length && !(j.mark && j.mark.time_in)) return;
+      localStorage.setItem(key, '1');
+      const line = T("Today's attendance: ", 'ഇന്നത്തെ ഹാജർ: ') + (p.length ? p.join(' · ') : j.mark.time_in + (j.mark.time_out ? ' – ' + j.mark.time_out : ''));
+      try { if (window.Notification && Notification.permission === 'granted') new Notification('LO Connect', { body: line, icon: 'icon-192.png' }); } catch (e) { }
+      if (typeof A.punch === 'function') A.punch();
+    } catch (e) { }
+  }
+  setInterval(evening, 10 * 60000); setTimeout(evening, 15000);
   window.lcAutoPunch = f => { if (f) at = 0; return auto(); };
   setInterval(auto, 60000); setTimeout(auto, 9000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(auto, 1500); });
