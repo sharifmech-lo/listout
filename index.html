@@ -5934,7 +5934,7 @@ document.addEventListener('DOMContentLoaded', renderElecReadyTemplates);
 
 // ================= INLINE CATALOG PANELS (Switches, DB, Switchgear, Main Switch & Meter Board) =================
 const MAINSW_BRANDS = ['L&T','Havells','HPL','Siemens','Indo Asian'];
-const HRC_BRANDS = ['L&T','KEI','Indo Asian','Ship','Shiva','Fybros','Havells'];
+const HRC_BRANDS = ['KEI','Indo Asian','Ship','Shiva','Fybros','Havells','L&T'];   // KEI first, not L&T (owner, 2 Jan 2027, 3:28 am)
 const FUSE_BRANDS = ['Ship','L&T','Shiva','Non Brand'];
 const PANELS = {
  switches: { brandPick: true, lines: () => SW_LINES.filter(l => !l.header) },
@@ -6062,7 +6062,7 @@ async function pAdd(pid) {
    }
    if (d.key === 'msw') name = `Cubicle Main Switch – ${st.phase === '3' ? '3 Phase' : 'Single Phase'}`;
    out.push({ name, brand, size, qty: q, unit: d.unit });
-   if (d.key === 'msw') out.push({ name: 'HRC Fuse Link [Cylindrical]', brand: brand === 'L&T' ? 'L&T' : 'L&T', size: ln.link, qty: q * (st.phase === '3' ? 3 : 1), unit: 'Nos' });
+   if (d.key === 'msw') out.push({ name: 'HRC Fuse Link [Cylindrical]', brand: HRC_BRANDS[0], size: ln.link, qty: q * (st.phase === '3' ? 3 : 1), unit: 'Nos' });
   });
  });
  if (!out.length) { toast('Enter quantity in a box first'); return; }
