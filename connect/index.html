@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20261231-2015">
+<meta name="lo-build" content="20270101-0715">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -971,10 +971,12 @@ const openedLine = e => { const L = opensOf(e), x = erpOf(e), p = isPend(e);
   if (!L.length) return p ? '<b style="color:var(--rd)">👁 Nobody opened it yet</b>' : '';
   return `👁 Opened by ${L.slice(-3).map(o => `<b>${esc(o[0] || 'this phone')}</b> ${esc(hm(o[1]))}`).join(', ')}${p ? ' · <b style="color:var(--rd)">no action yet</b>' : ''}`; };
 const sentLine = e => `👷 Sent by <b>${esc([sentBy(e), e.fromPhone].filter(Boolean).join(' · '))}</b><br>🕒 ${esc(sentAt(e))}`;
+const tstT = (en, m) => { try { return (localStorage.getItem('lo_lang') || 'en') === 'ml' ? m : en; } catch (er) { return en; } };
+const isTest = e => !!e.test || (typeof ERPL !== 'undefined' && (erpOf(e) || {}).s === 'test' && !e.notTest);
 function enqCard(e) {
   CARD_E.set(String(e.id), e);
   // 19 Dec 2026 (owner): a list already opened on another phone is not NEW any more – it shows as PENDING (still to quote)
-  const priced = e.items.filter(i => i.price !== '').length, s = (e.status === 'new' && e.seenAt) ? ['PENDING', 'b-l'] : (ST[e.status] || ST.new);
+  const priced = e.items.filter(i => i.price !== '').length, s = isTest(e) ? ['🧪 TEST', 'b-l'] : (e.status === 'new' && e.seenAt) ? ['PENDING', 'b-l'] : (ST[e.status] || ST.new);
   return `<div class="card eq" data-a="openEnq" data-i="${esc(e.id)}"><div class="row" style="align-items:flex-start">
    <div style="flex:1"><div class="h">${e.customer ? esc(e.customer) : '<span class="mu">No customer name</span>'}</div>
     ${e.site || e.quoteNo ? `<div class="mu">${esc([e.site, e.quoteNo].filter(Boolean).join(' · '))}</div>` : ''}
@@ -983,9 +985,12 @@ function enqCard(e) {
    <div style="flex:0 0 auto;text-align:right"><span class="badge ${s[1]}">${s[0]}</span><div class="amt" style="margin-top:6px">${priced ? esc(rs(calc(e).total)) : ''}</div></div></div></div>`;
 }
 function renderEnqs() {
-  renderToday(); renderStats();
+  const ALL_E = S.e, nT = ALL_E.filter(isTest).length;
+  if (nT) S.e = ALL_E.filter(e => !isTest(e)); try { renderToday(); renderStats(); } finally { S.e = ALL_E; }   // tests are in no count
+  if (fStatus === 'test' && !nT) fStatus = 'new';
+  if (nT && $('filters').firstElementChild) $('filters').firstElementChild.insertAdjacentHTML('afterend', `<button class="${fStatus === 'test' ? 'on' : ''}" data-a="filter" data-i="test">🧪 Tests (${nT})</button>`);
   const q = $('e-search').value.trim().toLowerCase();
-  const list = S.e.filter(e => (fStatus === 'all' || (fStatus === 'confirmed' ? (e.status === 'confirmed' || enqKind(e) === 'order') : fStatus === 'new' ? (e.status === 'new' && enqKind(e) !== 'order') : e.status === fStatus)) && (!q || lcFz([e.customer, e.from, e.site, e.quoteNo, e.phone].join(' '), q)));
+  const list = S.e.filter(e => (fStatus === 'test' ? isTest(e) : isTest(e) ? false : fStatus === 'all' || (fStatus === 'confirmed' ? (e.status === 'confirmed' || enqKind(e) === 'order') : fStatus === 'new' ? (e.status === 'new' && enqKind(e) !== 'order') : e.status === fStatus)) && (!q || lcFz([e.customer, e.from, e.site, e.quoteNo, e.phone].join(' '), q)));
   if (!S.e.length) { $('enq-list').innerHTML = '<div class="empty"><b>No lists yet.</b><br>When an electrician or plumber sends a list from ListOut, paste it in <b>Add list</b>. Photos of handwritten lists, PDFs and voice work too.<br><br><button class="btn bp" data-a="tab" data-i="add">Add a list</button></div>'; return; }
   $('enq-list').innerHTML = list.length ? list.map(enqCard).join('') : '<div class="empty">Nothing here.</div>';
 }
@@ -1959,11 +1964,11 @@ autoFill = function (e, onlyEmpty) { const n = scFill(e, onlyEmpty); return n + 
 const _decodeCode = decodeCode;
 decodeCode = function (raw) {
   const o = _decodeCode(raw);
-  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '', ty: r[6] || '', cs: r[7] || '' })) };
+  if (o && o.v === 2 && Array.isArray(o.i)) return { customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', test: o.t === 1 || o.test === true ? 1 : 0, items: o.i.map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '', ty: r[6] || '', cs: r[7] || '' })) };
   return o;
 };
 const _openDraft = openDraft;
-openDraft = function (d, source) { _openDraft(d, source); draft.kind = d.kind || (/SALES RETURN/.test(d.head || '') ? 'return' : /ORDER/.test(d.head || '') ? 'order' : 'rfq'); draft.listNote = d.listNote || ''; $('dv-sub').textContent += ' · ' + (draft.kind === 'order' ? 'ORDER' : draft.kind === 'return' ? 'SALES RETURN' : 'QUOTATION REQUEST'); };
+openDraft = function (d, source) { _openDraft(d, source); draft.kind = d.kind || (/SALES RETURN/.test(d.head || '') ? 'return' : /ORDER/.test(d.head || '') ? 'order' : 'rfq'); draft.listNote = d.listNote || ''; draft.test = d.test || 0; $('dv-sub').textContent += ' · ' + (draft.kind === 'order' ? 'ORDER' : draft.kind === 'return' ? 'SALES RETURN' : 'QUOTATION REQUEST'); };
 const _addEnquiry = addEnquiry;
 addEnquiry = function (d, source) {
   const e = _addEnquiry(d, source);
@@ -2016,6 +2021,7 @@ renderEnq = function () {
    ${SC.length ? '' : `<div class="mu" style="margin-top:6px;color:var(--rd)">Price list not imported yet – Prices tab → Import price list.</div>`}`;
   const od = $('e-disc'); if (od) od.parentElement.remove();
   if (first) first.after(k); else body.prepend(k);
+  if (isTest(e)) body.insertAdjacentHTML('afterbegin', `<div class="card" id="tst-card" style="border:2px solid #7c3aed;background:#f5f3ff"><b>🧪 ${tstT('This is a test, not a real order', 'ഇത് ടെസ്റ്റാണ്, യഥാർത്ഥ ഓർഡർ അല്ല')}</b><div class="mu" style="margin:4px 0 8px">${tstT('Only to check that it came. No line credits, not in the counts.', 'എത്തിയോ എന്ന് നോക്കാൻ മാത്രം. ക്രെഡിറ്റ് എടുക്കില്ല, കണക്കിൽ വരില്ല.')}</div><div class="g2">${e.lxBy ? `<button class="btn bp" data-tst="reply">${e.testAck ? '✓ ' + tstT('Replied · send again', 'മറുപടി അയച്ചു · വീണ്ടും') : '↩ ' + tstT('Reply: test received', 'ടെസ്റ്റ് കിട്ടി എന്ന് മറുപടി')}</button>` : ''}<button class="btn bo" data-tst="real">${tstT('Not a test', 'ടെസ്റ്റ് അല്ല')}</button></div></div>`);
   const tools = body.querySelector('[data-a="refill"]'); if (tools) { const g = tools.parentElement; if (!g.querySelector('[data-a="scExport"]')) { const b = document.createElement('button'); b.className = 'btn bo bs'; b.dataset.a = 'scExport'; b.textContent = 'SincA Excel'; g.appendChild(b);
     { const o = document.createElement('button'); o.className = 'btn bo bs'; o.dataset.a = 'flOut'; o.textContent = e.lnk ? '✓ In To software' : '➜ Software (CSV)'; g.appendChild(o); } if (!g.querySelector('[data-a="tlOrder"]') && scMeta && scMeta.src === 'Tally') { const t = document.createElement('button'); t.className = 'btn bo bs'; t.dataset.a = 'tlOrder'; t.textContent = e.tally ? '✓ In Tally' : '➜ Tally'; g.appendChild(t); } g.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))'; } }
   const dfr = discFrac(e, calc(e).sub);
@@ -2549,7 +2555,7 @@ function lcFb() {
   return _lcFbP;
 }
 function shortId(n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(n || 8)); return Array.from(r, x => a[x % 32]).join(''); }
-function v2ToDraft(o) { return { staff: (o.st && o.st.n) || '', customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) }; }
+function v2ToDraft(o) { return { staff: (o.st && o.st.n) || '', customer: o.c || '', phone: o.cp || '', site: o.s || '', from: o.f || '', fromPhone: o.p || '', docNo: o.d || '', kind: o.k === 'order' ? 'order' : o.k === 'return' ? 'return' : 'rfq', qn: o.qn || '', listNote: o.n || '', test: o.t === 1 || o.test === true ? 1 : 0, items: (o.i || []).map(r => ({ name: r[0], size: r[1], brand: r[2], qty: r[3], unit: r[4], note: r[5] ? '(' + r[5] + ')' : '' })) }; }
 
 /* --- short list links: #e=ID opens the list sent from ListOut --- */
 function lcOpenCode(id) {
@@ -3108,7 +3114,7 @@ startInbox = async function () {
         if (had.has(e.id)) return;                                         // same list already here
         clearTimeout(pend['e_' + e.id]); S.e = S.e.filter(x => x !== e); e.id = 'x' + id; S.e.unshift(e);   // one id on every device
         e.direct = 1; e.lxBy = v.by || ''; if (!e.from && v.fn) e.from = v.fn; if (dd.staff) e.stf = dd.staff; if (at) { e.sentAt = at; e.received = Math.min(at, Date.now()); S.e.sort((a, b) => b.received - a.received); }   // the time it was sent, not when this phone got it
-        save('e', e); renderAll(); if (!lost && tell(id)) notifyNew(1, [sentBy(e) || e.fromPhone, e.customer && 'customer ' + e.customer, sentAt(e)].filter(Boolean).join(' · '), at);
+        save('e', e); renderAll(); if (!lost && tell(id)) if (e.test) toast('🧪 Test list from ' + (sentBy(e) || 'ListOut')); else notifyNew(1, [sentBy(e) || e.fromPhone, e.customer && 'customer ' + e.customer, sentAt(e)].filter(Boolean).join(' · '), at);
       } catch (er) { }
     });
     renderOnline();
@@ -5554,7 +5560,7 @@ A.skExport = async () => {
   }
   window.lcLineCharge = lineCharge;
   async function chargeOnce(e) {
-    if (!e || e.chg || !(e.lxBy || e.src === 'listout' || e.from)) return;   // only lists that came from ListOut
+    if (!e || e.test || e.chg || !(e.lxBy || e.src === 'listout' || e.from)) return;   // only lists that came from ListOut
     const c = lineCharge(e); e.chg = { n: c.n, a: c.a, free: c.free, miss: c.miss, at: Date.now() }; save('e', e);
     try {
       const code = (ACC && ACC.code) || ''; if (!code || !LCFB) return;
@@ -5567,7 +5573,7 @@ A.skExport = async () => {
   // sold line costs 30 paise in all. A sale without a quotation is charged the quotation part here too: 1.5 a line. Never more lines
   // than were charged in the quotation part (our misses and lines matched by hand stay free). Estimates and returns are not a sale.
   window.lcSoldCharge = async function (e, b) {
-    if (!e || !b || b.chs || !(e.lxBy || e.src === 'listout' || e.from) || /estimat|proforma|return|credit note/i.test((b.k || '') + ' ' + ((b.doc || {}).bt || ''))) return;
+    if (!e || e.test || !b || b.chs || !(e.lxBy || e.src === 'listout' || e.from) || /estimat|proforma|return|credit note/i.test((b.k || '') + ' ' + ((b.doc || {}).bt || ''))) return;
     if (!e.chg) await chargeOnce(e);
     const l = ((b.doc || {}).rows || []).filter(x => !/not in stock/i.test(x.label || '') && !/^(transport|unloading) charges/i.test(x.d || '')).length, left = Math.max(0, num((e.chg || {}).n) - num(e.sold)), q = Math.min(l, left), n = Math.round(q / 2);
     b.chs = n || -1; e.sold = num(e.sold) + q; save('e', e); if (!n) return;
@@ -7035,6 +7041,8 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   window.lcOrderPop = orderPop;
   { const _ae2 = addEnquiry; addEnquiry = function (d, source) {
       const before = new Set(S.e.map(x => x.id)), e = _ae2.apply(this, arguments);
+      // 🧪 a test from ListOut (owner, 1 Jan 2027): kept apart, no pop-up, no line credits, no points
+      if (e && d && d.test) { if (!e.test) { e.test = 1; try { save('e', e); renderEnqs(); } catch (er) { } } return e; }
       try { if (e && d && d.kind === 'order' && (source === 'direct' || !before.has(e.id))) setTimeout(() => orderPop(e), 300); } catch (er) { }
       return e;
   }; }
@@ -7052,7 +7060,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   // ⭐ the electrician's points (owner, 25 Dec 2026): ListOut is told how many lines were billed, never a rate or amount. A shop with the ERP
   // tells it from the ERP. Lists the shop's own staff made give the electrician none.
   async function sendPts(e, b) {
-    if (!LCFB || !e.lxBy || window.LC_ERP_LINKED || /Entered at the shop by/.test(e.listNote || '') || /estimat|proforma/i.test((b.k || '') + ' ' + (b.doc.bt || ''))) return;
+    if (!LCFB || !e.lxBy || e.test || window.LC_ERP_LINKED || /Entered at the shop by/.test(e.listNote || '') || /estimat|proforma/i.test((b.k || '') + ' ' + (b.doc.bt || ''))) return;
     const l = b.doc.rows.filter(x => !/not in stock/i.test(x.label || '') && !/^(transport|unloading) charges/i.test(x.d || '')).length; if (!l || b.pts === l) return;
     try { const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code; if (!code) return;
       await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify({ kd: 'pts', ...(window.lcIsPro && lcIsPro() ? {} : { z: 1 }), sh: shop.name || '', cd: code, q: b.no, d: e.docNo || '', l, r: /return|credit note/i.test(b.k + ' ' + (b.doc.bt || '')) ? 1 : 0 }), by: uid, at: F.serverTimestamp() });
@@ -7081,6 +7089,9 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   document.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-bsend]'); if (!b) return; const e = getEnq(openId); if (e) sendBill(e, b.dataset.bsend); });
 
   // 💬 a message from the shop to the electrician's ListOut app (e.g. "Items ready, collect after 4 pm")
+  document.addEventListener('click', async ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-tst]'), e = b && getEnq(openId); if (!e) return;
+    if (b.dataset.tst === 'real') { e.test = 0; e.notTest = 1; e.listNote = String(e.listNote || '').replace(/^🧪 TEST – not a real order( · )?/, ''); save('e', e); renderEnq(); renderEnqs(); toast(tstT('Now with the real lists', 'ഇനി യഥാർത്ഥ ലിസ്റ്റുകളുടെ കൂടെ')); return; }
+    b.disabled = true; if (await sendMsg(e, '🧪 Test received ✓ – ' + e.items.length + ' items. ടെസ്റ്റ് കിട്ടി. (Not a real order)')) { e.testAck = Date.now(); save('e', e); renderEnq(); } else b.disabled = false; });
   async function sendMsg(e, text) {
     text = String(text || '').trim().slice(0, 1000); if (!text) { toast('Type a message'); return false; }
     if (!LCFB || !e.lxBy) { toast('This list did not come from the ListOut app'); return false; }
