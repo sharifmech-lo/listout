@@ -7681,10 +7681,11 @@ a plus = Aplus`;
   // the shop's preferred brands for this kind of item (⭐ list first, then "default" lines); the first one is the default
   function prefBrands(it) { const g = groupsOf(it), pb = R.pb || {}; for (const k of g) { const a = (pb[k] || []).concat(DEFB[k] ? [DEFB[k]] : []).filter((x, i, l) => x && l.findIndex(y => sq(y) === sq(x)) === i); if (a.length) return a; const own = chakB(k, it); if (own) return [own]; } return []; }
   // Chakkingal Traders, when nothing else is set (owner, 1 Jan 2027, 10:24 am): conduit / wiring / concealed pipe GM, DB L&T
-  function chakB(k, it) { if (!isChak()) return ''; const t = low([it.name, it.size].join(' ')); return k === 'db' ? 'L&T' : k === 'conduit' && /\bpipe/.test(t) && !/\b(bend|elbow|tee|coupl|socket|box|jb|clamp|saddle|reducer|adapt|bender)/.test(t) ? 'GM' : ''; }
+  function chakB(k, it) { if (!isChak()) return ''; const t = low([it.name, it.size].join(' ')); return k === 'db' ? 'L&T' : k === 'conduit' && /\bpipe/.test(t) && !/\b(bend|elbow|tee|coupl|socket|box|jb|clamp|saddle|reducer|adapt|bender)/.test(t) ? 'GM' : k === 'wires' && /\bwire/.test(t) && !/\b(cable|core|submers|armou|earth|binding|flex|tape|nail|gi)/.test(t) ? 'Apar' : k === 'switches' && plainPlate(t) ? 'Legrand Allzy' : ''; }   // wire: Apar (10:28 am); plate: a switch plate (10:30 am)
+  const plainPlate = t => /\bplates?\b/i.test(t) && !/\b(base|earth\w*|ms|gi|number|name|weld\w*|holder|batten|blank|dummy|hot|flush|actuator|wall|kick|foot|fan)\b/i.test(t);
   function defaultFor(it) { return prefBrands(it)[0] || ''; }
   // the default brand of each item group, for ListOut: its templates and menus start with it (23 Dec 2026)
-  window.lcDefBrands = () => { const o = {}; Object.keys(GROUPS).forEach(k => { const b = ((R.pb || {})[k] || [])[0] || DEFB[k] || (isChak() ? { db: 'L&T', conduit: 'GM' }[k] : ''); if (b && /^[a-z]+$/.test(k)) o[k] = String(b).slice(0, 60); }); return o; };
+  window.lcDefBrands = () => { const o = {}; Object.keys(GROUPS).forEach(k => { const b = ((R.pb || {})[k] || [])[0] || DEFB[k] || (isChak() ? { db: 'L&T', conduit: 'GM', wires: 'Apar' }[k] : ''); if (b && /^[a-z]+$/.test(k)) o[k] = String(b).slice(0, 60); }); return o; };
   // a code rule may ask for a brand (brand:havells) or for no brand (nobrand); a rule for one brand wins over a rule for any brand
   const brOk = (c, b) => !c.br || (c.br === '-' ? noBrand(b) : !noBrand(b) && sq(brandAlias(b)) === sq(brandAlias(c.br)));
   const codeFor = (q, b) => { const T = new Set(stoks(q)), L = low(q), ok = CODES.filter(c => c.need.length && c.need.every(w => T.has(w)) && !c.not.some(w => new RegExp('\\b' + reEsc(w) + '\\b').test(L)) && brOk(c, b));
@@ -7708,6 +7709,14 @@ a plus = Aplus`;
       if (!hit) SC.forEach(r => { if (isCode(r)) res.push({ r, s: 2.5 }); });
       res.sort((x, y) => y.s - x.s);
     }
+    if (plainPlate(q)) res.forEach(x => { if (!plainPlate(low(x.r.name))) x.s -= 0.6; });   // "plate" on a list is always the switch plate (owner, 1 Jan 2027)
+    { const sock = (t, item) => /\bsockets?\b/i.test(t) && !/\b(pvc|upvc|cpvc|ppr|astm|swr|gi|hdpe|pipe|conduit|point|brass|thread\w*|female|male|reduc\w*|solvent|copper|lug|spanner|bulb|lamp|holder|banana|plain|kg|sdr|sch)\b/i.test(t) && !/\d\s*(?:"|inch|mm)|\d\s*\/\s*\d/i.test(t);   // just "socket" is the switch's socket
+      if (sock(q)) res.forEach(x => { if (!sock(low(x.r.name))) x.s -= 0.6; }); }
+    // "wire 1 sq" with no brand at Chakkingal = the APAR wire of that size (code APR1, APR1.5 …), never a cable; its name often does not say "wire"
+    if (noBrand(b0) && defaultFor(li) === 'Apar') { const m = snorm(q).match(/(\d+(?:\.\d+)?)\s*(?:sqmm|sq(?:uare|r)?\b)/), z = m ? num(m[1]) : 0, sqz = t => { const k = snorm(t).match(/(\d+(?:\.\d+)?)\s*(?:sqmm|sqm?\b)/); return k ? num(k[1]) : 0; };
+      if (z) { const W = SC.map(r => { const t = low(r.name), c = /\b[ai]pr\s*-?\s*(\d+(?:\.\d+)?)\b/.exec(low(r.code) + ' ' + t), byC = c && num(c[1]) === z, zz = sqz(r.name); return (byC || (zz === z && /\bapar\b/.test(t + ' ' + low(r.brand)))) && !(zz && zz !== z) && !/\b(cable|core|flat|submers\w*|armou?red|alumin\w*|earth\w*|flex\w*)\b/.test(t) ? { r, s: 3 + (byC ? .2 : 0) - (/\bloose\b/.test(t) ? .3 : 0) } : null; }).filter(Boolean);
+        W.forEach(w => { const o = res.find(x => x.r === w.r); if (o) o.s = Math.max(o.s, w.s); else res.push(w); }); } }
+    res.sort((x, y) => y.s - x.s);
     const p = prefFor(li), d = noBrand(b0) ? defaultFor(li) : '';
     if (p || d) {
       const dS = sq(d), dB = d ? sq(scBrand(d.split(' ')[0]) || d.split(' ')[0]) : '';
