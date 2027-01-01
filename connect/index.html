@@ -1812,6 +1812,7 @@ function snorm(s) {
   return String(s || '').toLowerCase().replace(/\bjunction(\s*box(es)?)?\b|\bj\s*\.?\s*b\b\.?/g, ' jb ').replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
     .replace(/sq\.?\s*mm|mm2|mm²/g, 'sqmm').replace(/(\d)\s+(sqmm|mm|a|amp|kg|w)\b/g, '$1$2').replace(/(\d)\s*amps?\b/g, '$1a')
     .replace(/×/g, 'x').replace(/(\d"?)\s*x\s*(\d)/g, '$1 x $2')
+    .replace(/\b(?:tread|thred|tred|thraed|threed|treed|thread)\s*[- ]?\s*(?:seal|sell|sel|ceil|seel|sil)\b/g, 'thread seal').replace(/\b(?:solvant|solvend|solvet|salvent|solwent)\b/g, 'solvent')   // the sound counts (owner, 1 Jan 2027)
     .replace(/\bopen\s+(?:surface\s+)?box/g, 'surface box')   // ListOut's Open Surface Box is the shop's SURFACE BOX
     .replace(/(\d)\s*(?:md|mod|modules?)\b/g, '$1md')
     // boxes, plates and switches: a module size written 2M (ListOut's older lists) is the shop's 2MD (not 2 metres)
@@ -7710,6 +7711,12 @@ a plus = Aplus`;
       res.sort((x, y) => y.s - x.s);
     }
     if (plainPlate(q)) res.forEach(x => { if (!plainPlate(low(x.r.name))) x.s -= 0.6; });   // "plate" on a list is always the switch plate (owner, 1 Jan 2027)
+    // Chakkingal, no brand on the line (owner, 1 Jan 2027, 10:37): thread seal = Cooper; solvent = STAR BOND, 100 ml when no size, 200 → the next bigger (250)
+    if (noBrand(b0) && isChak()) { const t = snorm(q), mlOf = x => { const m = low(x).match(/(\d+(?:\.\d+)?)\s*(ml|g|gm|gms|grams?|l|ltr|litres?|kg)\b/); return m ? num(m[1]) * (/^(l|ltr|lit|kg)/.test(m[2]) ? 1000 : 1) : 0; };
+      const give = (L, v) => L.forEach(r => { const o = res.find(x => x.r === r); if (o) o.s = Math.max(o.s, v); else res.push({ r, s: v }); }), nm = r => low(r.name + ' ' + (r.brand || ''));
+      if (/\bthread seal\b|\bteflon\b/.test(t)) give(SC.filter(r => /teflon|thread\s*seal/.test(nm(r)) && /\b(c|k)oo?per/.test(nm(r))), 2);
+      else if (/\bsolvents?\b|\bstar\s*bond\b/.test(t) && !/\b(cpvc|upvc|ppr|astm|primer)\b/.test(t)) { const S1 = SC.filter(r => /\bstar\b/.test(nm(r)) && /solvent|bond|solution/.test(nm(r)) && !/\b(cpvc|upvc|ppr|astm|primer)\b/.test(nm(r)) && mlOf(r.name)), bare = t.match(/\b(\d{2,4})\b/), ask = mlOf(q) || (bare ? num(bare[1]) : 100);
+        const z = S1.some(r => mlOf(r.name) === ask) ? ask : Math.min(...S1.map(r => mlOf(r.name)).filter(x => x > ask)); give(S1.filter(r => mlOf(r.name) === z), 3); } }
     { const sock = (t, item) => /\bsockets?\b/i.test(t) && !/\b(pvc|upvc|cpvc|ppr|astm|swr|gi|hdpe|pipe|conduit|point|brass|thread\w*|female|male|reduc\w*|solvent|copper|lug|spanner|bulb|lamp|holder|banana|plain|kg|sdr|sch)\b/i.test(t) && !/\d\s*(?:"|inch|mm)|\d\s*\/\s*\d/i.test(t);   // just "socket" is the switch's socket
       if (sock(q)) res.forEach(x => { if (!sock(low(x.r.name))) x.s -= 0.6; }); }
     // "wire 1 sq" with no brand at Chakkingal = the APAR wire of that size (code APR1, APR1.5 …), never a cable; its name often does not say "wire"
