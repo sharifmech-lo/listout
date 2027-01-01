@@ -4782,6 +4782,22 @@ window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState,
       if (r.status < 300 && r.json && r.json.ok) toast('✓ ' + (r.json.kind === 'out' ? T('Punched out by itself', 'തനിയെ പഞ്ച് ഔട്ട് ചെയ്തു') : T('Punched in by itself', 'തനിയെ പഞ്ച് ഇൻ ചെയ്തു')) + ' ' + String(r.json.at).slice(11, 16));
     } catch (e) { } finally { busy = false; }
   }
+  // the day's punches each evening (owner, 1 Jan 2027): from 5 pm, once a day, a staff with punches today sees them – a phone notice when
+  // allowed, and the attendance sheet opens. Read only; only the owner changes attendance.
+  async function evening() {
+    const now = new Date(), day = now.toLocaleDateString('en-CA'), key = 'lc_eve_' + day;
+    if (now.getHours() < 17 || document.hidden || !ACC || !window.LC_ERP_LINKED || !ERP.online || localStorage.getItem(key)) return;
+    try {
+      const d = await erpCall('GET', '/api/me/day'); if (d.status >= 300 || !d.json || !d.json.staff) return;
+      const j = d.json, p = [...(j.machine || []).map(t => '🖐' + t), ...(j.gps || []).filter(g => g.ok).map(g => '📍' + g.t)].sort((a, b) => a.slice(-5) < b.slice(-5) ? -1 : 1);
+      if (!p.length && !(j.mark && j.mark.time_in)) return;
+      localStorage.setItem(key, '1');
+      const line = T("Today's attendance: ", 'ഇന്നത്തെ ഹാജർ: ') + (p.length ? p.join(' · ') : j.mark.time_in + (j.mark.time_out ? ' – ' + j.mark.time_out : ''));
+      try { if (window.Notification && Notification.permission === 'granted') new Notification('LO Connect', { body: line, icon: 'icon-192.png' }); } catch (e) { }
+      if (typeof A.punch === 'function') A.punch();
+    } catch (e) { }
+  }
+  setInterval(evening, 10 * 60000); setTimeout(evening, 15000);
   window.lcAutoPunch = f => { if (f) at = 0; return auto(); };
   setInterval(auto, 60000); setTimeout(auto, 9000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(auto, 1500); });
