@@ -788,19 +788,65 @@ function parseListOut(t) {
   return { customer, site, from, fromPhone, items };
 }
 const SIZE_RE = /(\d+(?:\.\d+)?(?:\s*\/\s*\d+)?\s*(?:"|''|inch(?:es)?|in\b|mm\b|sq\.?\s*mm|sqmm|a\b|amp\b))/i;
+// A typed list goes on from the pipe above (owner, 1 Jan 2027, 10:42 am): under 'PVC pipe 4" 5 length' the elbow, short bend, tee, clamp, cowl …
+// written with no size are 4", and under a CPVC / PPR pipe they are CPVC / PPR, until the next pipe. A size or material written on a line always
+// wins. Solvent, tape, screws, plugs, nahani / multi trap take nothing; a reducer's size is never guessed. Under a wiring pipe: conduit bend, coupler,
+// clamp, deep box. With no pipe above, a fitting takes the size of the fitting before it. An electrical line (switch, wire …) ends it.
+function pipeDown(items) {
+  let P = null, last = '', head = false;
+  const M = /\b(cpvc|upvc|astm|ppr|pvc|swr|gi|hdpe)\b/i, MM = { 20: '1/2"', 25: '3/4"', 32: '1"', 40: '1.25"', 50: '1.5"', 63: '2"', 75: '2.5"', 90: '3"', 110: '4"', 160: '6"' };
+  const sizeIn = it => { const s = String(it.size || '').trim(), t = s && !/^\d+\s*way$/i.test(s) ? s : (String(it.name || '').match(/\d+(?:\.\d+)?\s*(?:"|inch\b|mm\b)|(?:\d+\s+)?\d\s*\/\s*\d+"?|\b\d+(?:\.\d+)?\s*[x*]\s*\d/i) || [''])[0]; return t.trim(); };
+  const inch = z => (/^[\d. \/]+$/.test(z) ? z.trim() + '"' : z), val = z => { const m = String(z).match(/^(?:(\d+)\s+)?(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?/); return m ? (+m[1] || 0) + (m[3] ? m[2] / m[3] : +m[2]) : 0; };
+  return items.map(it0 => {
+    const it = { ...it0 }, raw = String(it.name || '');
+    const n = ' ' + raw.toLowerCase().replace(/\bl\s?bow\b|\belbo\b|\belb\b/g, 'elbow').replace(/\bbents?\b/g, 'bend').replace(/\bcoupling\b|\bcop+ler\b|\bcoupl[ea]r\b/g, 'coupler').replace(/^\s*(\d*)\s*t\s*$/, '$1 tee').replace(/\b(air\s*)?(cavi?l|cavel|cowel|cowal|cawl|kowl|kaval|koul)\b/g, 'cowl') + ' ';
+    if (/[.…·•"“”〃]{2,}|^\s*(do|ditto)\b/i.test(raw)) return it;   // "…… elbow": read by its own rule
+    if (/\bfittings?\b/.test(n) && M.test(n) && !/\b(elbow|tee|coupler|bend|union|cap)\b/.test(n)) { P = null; last = ''; head = true; return it; }
+    const own = (n.match(M) || [])[1] || '', z = sizeIn(it);
+    if (/\b(pipes?|lengths?|leng)\b/.test(n) && !/\b(bend|elbow|tee|coupler|clamp|cutter|bender|wrench|clip|saddle|cleaner|hose|socket)\b/.test(n)) {
+      const mm = (z.match(/^(\d+)\s*mm$/i) || [])[1], water = /\bwater\b/.test(n);
+      if (/\b(conduit|wiring|concealed|concrete)\b/.test(n) || (!own && !water && !head && /^(16|19|20|25|32)$/.test(mm || '') && !(P && /^(cpvc|ppr|astm)$/.test(P.mat)))) P = { mat: 'conduit', size: z };
+      else {
+        let mat = own; const old = P && P.mat;
+        if (!mat && old && old !== 'conduit' && (old !== 'swr' || val(z) >= 2)) { mat = old; if (mat !== 'pvc' && mat !== 'gi') it.name = mat.toUpperCase() + ' ' + raw.trim(); }
+        P = { mat, size: inch(water && MM[mm] ? MM[mm] : z) };
+      }
+      last = ''; return it;
+    }
+    if (/\b(switch\w*|wires?|cables?|mcb|rccb|elcb|db|plates?|bulbs?|lamps?|lights?|led|holders?|isolator|fan|module|regulator)\b/.test(n) || /^\s*sockets?\s*$/.test(n)) { P = null; last = ''; return it; }
+    const num = n.replace(/\b(45|90)\s*(°|deg\w*)?/g, ' ');
+    if (P && P.mat === 'conduit') {
+      if (own || /\b(open|surface|metal|module|modular|ms|fan|gang|patta|ss)\b.*\bbox\b/.test(n)) return it;
+      const box = /\b(deep|junction|jb|round|\d\s*way)\b/.test(n + ' ' + (it.size || '')) && /\b(box|jb|bo)\b/.test(n);
+      if (!/\b(bends?|elbows?|tees?|couplers?|clamps?|saddles?|clips?)\b/.test(n) && !box) return it;
+      if (!z && P.size && !/\d\s*(mm|"|\/)/.test(num)) it.size = [it.size, P.size].filter(Boolean).join(' ');
+      if (/\bclamps?\b/.test(n)) it.name = raw.replace(/\bpatta\s+/i, ''); else if (!box && !/\bconduit\b/.test(n)) it.name = 'CONDUIT ' + raw.trim();
+      return it;
+    }
+    const fit = /\b(elbows?|tees?|couplers?|bends?|unions?|caps?|m\.?t\.?a|f\.?t\.?a|cross|y|wye|flanges?|reducers?|reducing)\b/.test(n), soft = /\b(clamps?|cowls?|valves?|clean\s*out|[psq]\s*-?\s*trap)\b/.test(n);
+    if ((!fit && !soft) || /\b(nahani|multi|gully|plugs?|solvent|tape|screws?|nails?|hose|tank|cistern|conduit)\b/.test(n)) return it;
+    if (P && fit && !own && P.mat && P.mat !== 'pvc' && !(/\b(point|brass)\b/.test(n) && /^(swr|gi|hdpe)$/.test(P.mat))) it.name = P.mat.toUpperCase() + ' ' + raw.trim();
+    const kin = !own || !P || own === (P.mat || 'pvc') || /^(pvc|swr)$/.test(own) && /^(pvc|swr|)$/.test(P.mat), from = P ? P.size : last;
+    if (z) { if (!P && !/x|\*/i.test(z)) last = inch(z); return it; }
+    if (!kin || !from || /\breduc/.test(n)) return it;
+    const lead = num.match(/^\s*(\d{1,3})\s+[a-z]/);   // "4 elbow" with no other number: 4 pieces
+    if (/\d/.test(num)) { if (!(lead && it.sure === false && !/\d/.test(num.replace(lead[1], '')))) return it; it.qty = Number(lead[1]); it.sure = true; it.name = it.name.replace(new RegExp('\\b' + lead[1] + '\\s+'), ''); }
+    it.size = from; return it;
+  });
+}
 function parseLoose(t) {
   const items = []; let lines = 0;
   t.split(/\r?\n/).forEach(l => {
     l = l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/\*/g, '').trim(); if (!l || l.length < 3) return; lines++;
     const UN = '(nos|no|pcs|pc|mtr|mtrs|m|meters?|metres?|length|len|coils?|rolls?|box|sets?|pkt|kg|ltr)';
     let m = l.match(new RegExp('^(.*?)[\\s:=x×–-]+(\\d+(?:\\.\\d+)?)\\s*' + UN + '?\\.?$', 'i')), name, qty, unit;
-    if (m && m[1]) { name = m[1]; qty = m[2]; unit = m[3]; }
+    if (m && m[1]) { name = m[1]; if (/[a-z]$/i.test(name) && /x/i.test(l[name.length] || '')) name += l[name.length];   /* "deep box 20": the x belongs to box */ qty = m[2]; unit = m[3]; }
     else { m = l.match(new RegExp('^(\\d+(?:\\.\\d+)?)\\s*' + UN + '?\\.?\\s+(.+)$', 'i')); if (!m) return; qty = m[1]; unit = m[2]; name = m[3]; }
     let size = ''; const s = name.match(SIZE_RE);
     if (s) { size = s[1].replace(/\s+/g, '').replace(/inch(es)?|in$|''/i, '"').replace(/sq\.?mm/i, ' sqmm').toUpperCase().replace('MM', 'mm').replace('SQ', 'sq'); name = (name.slice(0, s.index) + name.slice(s.index + s[1].length)).replace(/\s{2,}/g, ' ').trim(); }
     items.push({ name: name.replace(/[–-]\s*$/, '').trim(), size, brand: '', qty: num(qty), unit: normUnit(unit) });
   });
-  return { items, lines };
+  return { items: pipeDown(items), lines };
 }
 
 /* ---------- price matching ---------- */
