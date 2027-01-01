@@ -5378,7 +5378,7 @@ function tpInitLine(l) {
 function openTemplatePicker(tplId) {
  const t = ELEC_READY_TEMPLATES.find(x => x.id === tplId);
  if (!t) return;
- _tpActive = t;
+ _tpActive = t; tpSwFor(t);
  _tpPhase = projPhase() || t.defPhase || '1';
  _tpPick = {}; t.lines.forEach(l => { if (l.pick) _tpPick[l.pick.key] = l.pick.opts[0]; });
  _tpLines = t.lines.map(tpInitLine);
@@ -5392,7 +5392,16 @@ function openTemplatePicker(tplId) {
  document.getElementById('tpl-picker-modal').classList.add('open');
 }
 
+// a ready list with its own usual switch brand (Solar: Elleys E Square) does not change the brand of the other lists
+let _tpSwHome = null;
+function tpSwFor(t) {
+ if (_tpSwHome) { _tpSw = _tpSwHome; _tpSwHome = null; }
+ if (!t || !t.sw) return;
+ let p = null; try { p = JSON.parse(localStorage.getItem('lo_sw_' + t.id) || 'null'); } catch (e) { }
+ _tpSwHome = _tpSw; _tpSw = p && p.brand ? p : { ...t.sw };
+}
 function closeTemplatePicker() {
+ tpSwFor(null);
  document.getElementById('tpl-picker-modal').classList.remove('open');
 }
 
@@ -5707,7 +5716,7 @@ function tpRemoveChip(i, k) { _tpLines[i].staged.splice(k, 1); renderTemplatePic
 function tpSetSw(field, val) {
  _tpSw[field] = val;
  if (field === 'brand') _tpSw.model = (SWITCH_SERIES[val] || [''])[0];
- try { localStorage.setItem('lo_sw_pref', JSON.stringify(_tpSw)); } catch (e) {}
+ try { localStorage.setItem(_tpSwHome && _tpActive ? 'lo_sw_' + _tpActive.id : 'lo_sw_pref', JSON.stringify(_tpSw)); } catch (e) {}
  renderTemplatePicker();
 }
 function tpOwnBrand(i) { const ln = _tpLines[i]; ln.ownBrand = true; ln.brand = _tpSw.brand; ln.model = _tpSw.model; renderTemplatePicker(); }
@@ -15297,6 +15306,49 @@ setTimeout(lcQuoteFromHash, 600);
   { ...CONSUMABLE_NAIL }
  ] };
  ELEC_READY_TEMPLATES.splice(ELEC_READY_TEMPLATES.findIndex(x => x.id === 'temp') + 1, 0, t);
+ try { renderElecReadyTemplates(); } catch (e) { }
+})();
+
+// Solar installation (owner, 2 Jan 2027, 3:31 am): ivory 25 mm conduit, GOMEC white tape, Elleys E Square switches first; quantities start at 0
+(function () {
+ if (typeof ELEC_READY_TEMPLATES === 'undefined') return;
+ const op = ELEC_READY_TEMPLATES.find(x => x.id === 'open'), sb = op && op.lines.find(l => l && l.sizeBlock); if (!sb) return;
+ const SWL = (name, specs, x) => ({ name, specs, brands: EL_SW_BRANDS, useSwitchBrand: true, qty: 0, unit: 'Nos', ...(x || {}) });
+ const MD = ['6MD', '8MD', '4MD', '3MD', '2MD', '12MD'];
+ const t = { id: 'solar', icon: '☀️', title: 'Solar Installation Works', short: 'Solar Installation', desc: 'Ivory conduit, co-box, Cat6, surface box, DC cable', sw: { brand: 'Elleys', model: 'E Square', colour: 'White' }, lines: [
+  { header: '🔧 Conduit, Fittings & Clamps — pick size, type qty' },
+  { ...sb, name: 'Solar Conduit', sizes: ['25 mm', '20 mm'], fields: sb.fields.map(f => f.key === 'col' ? { ...f, values: ['Ivory', 'Black', 'White'] } : f) },
+  { name: 'Flexible Pipe (Wire Flex)', specs: ['25 mm', '20 mm'], opt: { label: 'Colour', values: ['White', 'Black'] }, units: ['Meters', 'Coil'], qty: 0, unit: 'Meters' },
+  { header: '📦 Boxes' },
+  { matrix: true, name: 'Co-Box', rows: ['4x4', '3x3', '6x3', '7x3.5', '8x6'], cols: ['Plain', 'Hole'], brands: COBOX_BRANDS, unit: 'Nos' },
+  { name: 'CCTV Camera Box', specs: ['Square', 'Round'], specLabel: 'Type', forceGrid: true, qty: 0, unit: 'Nos' },
+  { name: 'Surface Box', specs: MD, brands: ['GM', 'Gold Medal', 'Legrand', 'Elleys'], qty: 0, unit: 'Nos' },
+  { header: '🎛️ Switches, Sockets & Plates', brandPick: true },
+  SWL('Switch Plate', MD),
+  SWL('Socket 6A', ['Standard']),
+  SWL('International Socket (13A)', ['Standard']),
+  SWL('1 Way Switch 6A', ['1M', '2M']),
+  SWL('Blank Plate', ['1M']),
+  { header: '🧵 Cables' },
+  { name: 'Cat6 Cable (LAN)', specs: ['Indoor', 'Outdoor'], specLabel: 'Type', forceGrid: true, brands: ['Finolex', 'Havells', 'Apar', 'Polycab', 'D-Link', 'Non Brand'], units: ['Meters', 'Box (305 m)', 'Roll (100 m)'], qty: 0, unit: 'Meters' },
+  { name: 'Fibre Optic Cable', specs: ['2 Core', '4 Core', '6 Core', '12 Core'], brands: ['Finolex', 'Polycab', 'Apar', 'Non Brand'], qty: 0, unit: 'Meters' },
+  { name: 'RJ45 Connector (Cat6)', specs: ['Standard'], qty: 0, unit: 'Nos' },
+  { name: 'Solar DC Cable', specs: ['4 sq mm', '6 sq mm', '10 sq mm'], opt: { label: 'Colour', values: ['Red', 'Black'] }, brands: ['Polycab', 'Havells', 'Apar', 'KEI', 'Finolex', 'RR Kabel'], qty: 0, unit: 'Meters' },
+  { name: 'MC4 Connector (Pair)', specs: ['Standard'], qty: 0, unit: 'Nos' },
+  { header: '🧴 Consumables' },
+  { name: 'Screw', specs: ['1.25"', '1"', '1.5"', '3/4"', '2"'], opt: { label: 'Type', values: ['SS', 'Drywall'] }, units: LX_UNITS_PACK, qty: 0, unit: 'Nos' },
+  { name: 'Wall Plug', specs: ['6 mm', '8 mm'], forceGrid: true, units: LX_UNITS_PACK, qty: 0, unit: 'Nos' },
+  { name: 'Insulation Tape', specs: ['White', 'Black', 'Red', 'Yellow', 'Blue', 'Green'], specLabel: 'Colour', brands: ['GOMEC'].concat(INS_TAPE_BRANDS.filter(b => b !== 'GOMEC')), prefKey: 'Solar Insulation Tape', qty: 0, unit: 'Rolls' },
+  { ...CONSUMABLE_TIE('250 mm') },
+  { ...SOLVENT_STAR, qty: 0 },
+  { header: '⚡ Solar Boxes & Earthing — if needed' },
+  { name: 'Solar DCDB', specs: ['1 In 1 Out', '2 In 2 Out', '3 In 3 Out', '4 In 4 Out'], specLabel: 'Type', qty: 0, unit: 'Nos' },
+  { name: 'Solar ACDB', specs: ['Single Phase', '3 Phase'], specLabel: 'Type', forceGrid: true, qty: 0, unit: 'Nos' },
+  { name: 'Lightning Arrestor', specs: ['1 m', '2 m', '3 m'], qty: 0, unit: 'Nos' },
+  { name: 'Earth Rod / Earth Pipe', specs: ['2 ft', '2.5 ft', '3 ft'], opt: { label: 'Type', values: ['Earth Rod', 'Earth Pipe'] }, optAsName: true, qty: 0, unit: 'Nos' },
+  ...['Earth Compound', 'Copper Earth Wire'].map(n => EARTH_LINES.find(l => l.name === n)).filter(Boolean)
+ ] };
+ ELEC_READY_TEMPLATES.splice(ELEC_READY_TEMPLATES.findIndex(x => x.id === 'open') + 1, 0, t);
  try { renderElecReadyTemplates(); } catch (e) { }
 })();
 
