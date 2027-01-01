@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20270101-0845">
+<meta name="lo-build" content="20270101-0850">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2730,7 +2730,7 @@ async function startInbox() {
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') return;
       const v = ch.doc.data();
-      try { const o0 = JSON.parse(v.p); if (o0 && o0.k === 'bpr') { if (window.lcBprIn) lcBprIn(o0, v); F.deleteDoc(ch.doc.ref).catch(() => { }); return; } const d = v2ToDraft(o0); const e = addEnquiry(d, 'direct'); e.direct = 1; e.lxBy = v.by || ''; save('e', e); n++; who = d.from || v.fn || ''; } catch (er) { }
+      try { const o0 = JSON.parse(v.p); if (o0 && o0.k === 'bpr') { if (String(o0.d || '').includes('/') && !S.e.some(e => e.docNo === o0.d)) return; if (window.lcBprIn) lcBprIn(o0, v); F.deleteDoc(ch.doc.ref).catch(() => { }); return; } const d = v2ToDraft(o0); const e = addEnquiry(d, 'direct'); e.direct = 1; e.lxBy = v.by || ''; save('e', e); n++; who = d.from || v.fn || ''; } catch (er) { }
       F.deleteDoc(ch.doc.ref).catch(() => { });
     });
     renderOnline(); if (n) { renderAll(); notifyNew(n, who); }
@@ -3127,6 +3127,7 @@ startInbox = async function () {
       if (/^LV1:/.test(String(v.p || ''))) { let x = null; try { x = unb64(String(v.p).slice(4)); } catch (e) { } if (x && String(x.po || '').includes('/') && !S.o.some(o => o.no === x.po)) return; }
       if (/^L[VRFM]1:/.test(String(v.p || ''))) { once(ref, vendorIn); return; }   // from ListOut Vendors
       let o = null; try { o = JSON.parse(v.p); } catch (e) { }
+      if (o && o.k === 'bpr' && String(o.d || '').includes('/') && !S.e.some(e => e.docNo === o.d)) return;   // asked from the shop's ERP (its document numbers have a "/"): the answer is for the ERP
       if (o && o.k === 'bpr') { once(ref, w => { if (window.lcBprIn) lcBprIn(JSON.parse(w.p), w); }); return; }   // an answer about brands, not a list
       if (o && o.k === 'grn') { once(ref, w => { try { const e = addEnquiry(v2ToDraft(JSON.parse(w.p)), 'direct'); e.direct = 1; save('e', e); renderAll(); } catch (er) { } }); return; }
       const at = v.at && v.at.toMillis ? v.at.toMillis() : 0;
