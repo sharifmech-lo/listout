@@ -11055,8 +11055,9 @@ function pcGenerate() {
  add(`${M} Solvent Cement`, 'Astral', '100 ml', M === 'CPVC' ? Math.max(1, Math.ceil(n / 2)) : 0);
  add('PVC Solvent Cement', 'Star', '100 ml', n ? Math.max(1, Math.ceil(n / 3)) : 0);
  add('Concrete Nail', 'Cobra', '2"', Math.max(1, Math.ceil(threaded * 35 / 1000)), 'Kg');
- // M-Seal: 2 pieces for each bathroom (owner, 2 Jan 2027); the blade is still not put in by itself (30 Dec 2026)
- add('M-Seal Plumber', 'Pidilite', '20g', n * 2);
+ // for each bathroom 1 M-Seal and 2 shellac (owner, 2 Jan 2027, 3:55 am); the blade is still not put in by itself (30 Dec 2026)
+ add('M-Seal Plumber', 'Pidilite', '20g', n);
+ add('Shellac', 'Kangaroo', '20g', n * 2);
  return Array.from(acc.values()).map(e => ({ ...e, qty: Number(e.qty.toFixed(2)) }));
 }
 
