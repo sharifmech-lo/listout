@@ -1064,7 +1064,7 @@ function tmView() {
 // Photos are made smaller (1600 px JPEG) first; a PDF may be up to 4 MB. The pieces are read only when a bill is opened.
 let MOS = 'listout', MOM = '', MOP = '';
 const MOCO = { listout: 'ListOut', prowayz: 'PROWAYZ' };
-const MOPUR = ['Software & AI tools', 'Domain & hosting', 'Play Store / App Store', 'Marketing & ads', 'Printing', 'Salary & wages', 'Travel & fuel', 'Food', 'Phone & internet', 'Office rent', 'Electricity', 'Equipment', 'Legal, CA & registration', 'Bank charges', 'Other'];
+const MOPUR = ['Software & AI tools', 'Domain & hosting', 'Play Store / App Store', 'Marketing & ads', 'Printing', 'Salary & wages', 'Travel & fuel', 'Food', 'Phone & internet', 'Office rent', 'Electricity', 'Equipment', 'Legal, CA & registration', 'Bank charges', 'Software development', 'Office setup & furniture', 'Meetings & consultancy', 'Printing & T-shirts', 'Other'];
 const MOMODE = ['UPI', 'Cash', 'Bank transfer', 'Card', 'Cheque'];
 const IVST = { talk: ['Talking', 'n'], agreed: ['Agreed – not paid', 'y'], part: ['Part received', 'y'], full: ['Fully received', 'g'], out: ['Not going ahead', 'r'] };
 const rs = n => (n < 0 ? '−' : '') + '₹' + Math.abs(+n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -1156,6 +1156,7 @@ function exView(co) {
   L.forEach(x => { const k = x.purpose || 'Other'; by[k] = (by[k] || 0) + (+x.amt || 0); });
   return `<div class="stats"><div class="stat"><span>${MOCO[co]} – total spent</span><b>${rs(moSum(A0))}</b></div><div class="stat"><span>This month</span><b>${rs(moSum(A0.filter(x => String(x.date).slice(0, 7) === mon)))}</b></div><div class="stat"><span>Shown below</span><b>${rs(moSum(L))}</b></div></div>
    <button class="btn bp" style="width:100%;margin-bottom:8px" data-a="exOpen" data-i="">＋ Add ${MOCO[co]} expense</button>
+   <label class="btn bo" style="display:block;width:100%;margin-bottom:8px;text-align:center;cursor:pointer">📥 Import a list (CSV file)<input type="file" id="ex-imp" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden></label>
    ${A0.length ? `<div class="row" style="margin-bottom:8px;flex-wrap:wrap"><select id="mo-m" style="flex:1;min-width:130px" aria-label="Month"><option value="">All months</option>${ms1.map(m => `<option value="${m}"${m === MOM ? ' selected' : ''}>${moMon(m)}</option>`).join('')}</select><select id="mo-p" style="flex:1;min-width:130px" aria-label="Purpose"><option value="">All purposes</option>${moOpt(pu, MOP)}</select></div>
    <div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search expense, person, note" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="exCsv">⬇ CSV</button></div>` : ''}
    ${Object.keys(by).length > 1 ? `<div class="card"><b>By purpose</b>${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="row" style="justify-content:space-between;margin-top:4px"><span>${esc(k)}</span><b>${rs(n)}</b></div>`).join('')}</div>` : ''}
@@ -1312,6 +1313,36 @@ Object.assign(A, {
   exCsv() { moCsv(MOCO[MOS] + ' expenses', [['Date', 'What for', 'Purpose', 'Paid to', 'Paid by', 'How', 'Bill / UPI no.', 'Note', 'Amount', 'Bills attached']].concat(exFilt(MOS).map(x => [x.date, x.what, x.purpose, x.to, x.by, x.mode, x.ref, x.note, x.amt, (x.files || []).length]))); },
   ivCsv() { const I = moAll('investor'), R = [['Investor', 'Phone', 'Place', 'Status', 'Agreed', 'Received', 'Balance', 'Payment date', 'Payment', 'How', 'Reference', 'Share / terms', 'Note']]; I.forEach(x => { const P = ivPays(x.id), g = moSum(P); R.push([x.name, x.phone, x.place, IVST[ivSt(x)][0], x.agreed, g, ivSt(x) === 'out' ? '' : Math.max(0, (+x.agreed || 0) - g), '', '', '', '', x.terms, x.note]); P.forEach(p => R.push([x.name, '', '', '', '', '', '', p.date, p.amt, p.mode, p.ref, '', p.note])); }); moCsv('ListOut investors', R); }
 });
+// 📥 Import (owner, 1 Jan 2027, 5:21 pm: the 2024 ListOut expenses): a CSV with the same columns as ⬇ CSV. Everything is shown with the total first; nothing is saved
+// before the tap. Each line has a fixed id made from its own words, so the same file taken twice adds nothing twice. The file itself is never in this public page.
+function csvRows(t) { const R = []; let r = [], c = '', q = false; t = String(t).replace(/^\ufeff/, ''); const d = (t.split('\n')[0].match(/;/g) || []).length > (t.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  for (let i = 0; i < t.length; i++) { const k = t[i]; if (q) { if (k === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += k; } else if (k === '"') q = true; else if (k === d) { r.push(c); c = ''; } else if (k === '\n') { r.push(c); R.push(r); r = []; c = ''; } else if (k !== '\r') c += k; }
+  if (c || r.length) { r.push(c); R.push(r); } return R.filter(x => x.some(y => y.trim())); }
+const impDate = v => { v = String(v || '').trim(); let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/), y, a, b; if (m) [, y, a, b] = m; else { m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (!m) return ''; [, b, a, y] = m; } if (+a < 1 || +a > 12 || +b < 1 || +b > 31) return ''; return y + '-' + a.padStart(2, '0') + '-' + b.padStart(2, '0'); };
+const impHash = t => { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 ^ c) >>> 0; } return a.toString(36) + b.toString(36); };
+function impRead(text, co) {
+  const R = csvRows(text), H = (R.shift() || []).map(x => x.trim().toLowerCase()), col = (...n) => H.findIndex(h => n.includes(h)), K = { date: col('date'), what: col('what for', 'expense', 'what'), purpose: col('purpose'), to: col('paid to'), by: col('paid by'), mode: col('how'), ref: col('bill / upi no.'), note: col('note'), amt: col('amount', 'amt') };
+  if (K.date < 0 || K.what < 0 || K.amt < 0) return null; const seen = {}, old = {}; exOf(co).forEach(x => { const k = [x.date, String(x.what).toLowerCase(), +x.amt].join('|'); old[k] = (old[k] || 0) + 1; });
+  return R.map((r, i) => { const g = k => K[k] < 0 ? '' : String(r[K[k]] || '').trim().replace(/^'(?=[=+\-@])/, ''), o = { kind: 'exp', co, date: impDate(g('date')), amt: moAmt(g('amt')), what: g('what').slice(0, 120), purpose: g('purpose') || 'Other', to: g('to'), by: g('by'), mode: g('mode'), ref: g('ref'), note: g('note') };
+    const k = [co, o.date, o.what, o.amt, o.to, o.note].join('|'), n = seen[k] = (seen[k] || 0) + 1, id = 'ex_i' + impHash(k + '|' + n), ok = [o.date, o.what.toLowerCase(), o.amt].join('|'), have = D.adm[id] && !D.adm[id].gone; let dup = have; if (!have && old[ok] > 0) { old[ok]--; dup = true; } else if (have && old[ok] > 0) old[ok]--;
+    return { id, o, line: i + 2, bad: !o.date ? 'no date' : !(o.amt > 0) ? 'no amount' : !o.what ? 'no name' : '', dup }; });
+}
+document.addEventListener('change', async ev => {
+  const t = ev.target; if (t.id !== 'ex-imp' || !t.files[0]) return; const f = t.files[0], co = MOS; let L = null;
+  try { L = impRead(await f.text(), co); } catch (e) { } t.value = '';
+  if (!L || !L.length) return alert('This file could not be read. It must be a CSV with the columns Date, What for and Amount (the same as ⬇ CSV gives).');
+  const N = L.filter(x => !x.bad && !x.dup), B = L.filter(x => x.bad), S = L.filter(x => !x.bad && x.dup), by = {}; N.forEach(x => { by[x.o.purpose] = (by[x.o.purpose] || 0) + x.o.amt; });
+  sheet('Import into ' + MOCO[co], `<div class="card" style="margin-top:0"><div class="row" style="justify-content:space-between"><span>${N.length} new expenses</span><b style="font-size:20px">${rs(moSum(N.map(x => x.o)))}</b></div>${S.length ? `<div class="mu">${S.length} already there (${rs(moSum(S.map(x => x.o)))}): left out</div>` : ''}${B.length ? `<div class="red">${B.length} cannot be taken: ${esc(B.slice(0, 8).map(x => 'line ' + x.line + ' ' + x.bad).join(', '))}</div>` : ''}</div>
+    ${N.length ? `<div class="card"><b>By purpose</b>${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="row" style="justify-content:space-between;margin-top:4px"><span>${esc(k)}</span><b>${rs(n)}</b></div>`).join('')}</div>
+    <button class="btn bp" style="width:100%" data-a="impGo">Add these ${N.length} to ${MOCO[co]}</button>
+    <h3 style="margin-top:14px">The list</h3>${N.map(x => `<div style="border-top:1px solid #e5e7eb;padding:6px 0"><div class="row" style="justify-content:space-between;gap:8px"><span>${esc(x.o.what)}</span><b>${rs(x.o.amt)}</b></div><div class="mu">${esc([moD(x.o.date), x.o.purpose, x.o.to, x.o.note].filter(Boolean).join(' · '))}</div></div>`).join('')}` : ''}`);
+  moTop()._imp = { N, co };
+});
+Object.assign(A, { async impGo(_, el) {
+  const m = moTop(), I = m && m._imp; if (!I) return; if (!navigator.onLine) return toast('No internet – not saved'); if (el) { el.disabled = true; el.textContent = 'Adding…'; } let n = 0;
+  try { for (let i = 0; i < I.N.length; i += 400) { const P = I.N.slice(i, i + 400), b = F.writeBatch(db); P.forEach((x, j) => { x.o.made = Date.now() - i - j; b.set(F.doc(db, 'adm', x.id), Object.assign({}, x.o, { gone: false, at: F.serverTimestamp() }), { merge: true }); }); await b.commit(); P.forEach(x => { D.adm[x.id] = Object.assign({}, D.adm[x.id] || {}, x.o, { id: x.id, gone: false }); }); n += P.length; }
+    m.remove(); draw(); toast(n + ' added in ' + MOCO[I.co]); }
+  catch (e) { if (el) { el.disabled = false; el.textContent = 'Try again'; } alert((n ? n + ' were added, the rest not' : 'Nothing was saved') + ': ' + (e.code || e.message)); } } });
 // ---- Codes
 function mcView() {
   const A0 = mcAll(), L0 = A0.filter(c => (!MCF || c.kind === MCF) && (!MCS || (MCS === '-' ? !c.fm : c.fm === MCS)));
