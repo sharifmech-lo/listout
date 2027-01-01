@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20270101-0850">
+<meta name="lo-build" content="20270101-1030">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1812,7 +1812,7 @@ function snorm(s) {
   return String(s || '').toLowerCase().replace(/\bjunction(\s*box(es)?)?\b|\bj\s*\.?\s*b\b\.?/g, ' jb ').replace(/kg\s*\/\s*cm[²2]?|kgf/g, 'kg').replace(/""/g, '"').replace(/''/g, '"').replace(/(\d)\s*(?:inches|inch)\b/g, '$1"')
     .replace(/sq\.?\s*mm|mm2|mm²/g, 'sqmm').replace(/(\d)\s+(sqmm|mm|a|amp|kg|w)\b/g, '$1$2').replace(/(\d)\s*amps?\b/g, '$1a')
     .replace(/×/g, 'x').replace(/(\d"?)\s*x\s*(\d)/g, '$1 x $2')
-    .replace(/\bopen\s+surface\s+box/g, 'surface box')   // ListOut's Open Surface Box is the shop's SURFACE BOX
+    .replace(/\bopen\s+(?:surface\s+)?box/g, 'surface box')   // ListOut's Open Surface Box is the shop's SURFACE BOX
     .replace(/(\d)\s*(?:md|mod|modules?)\b/g, '$1md')
     // boxes, plates and switches: a module size written 2M (ListOut's older lists) is the shop's 2MD (not 2 metres)
     .replace(/\b(\d{1,2})\s*m\b/g, (m0, n, off, str) => /\b(box|boxes|plate|plates|switch|switches|socket|bell|dimmer|regulator|indicator|module|mylinc|lyncus|gama|esq|surface)\b/.test(str) ? n + 'md' : m0);
@@ -7486,12 +7486,13 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
   // ---------- item groups ----------
   const GROUPS = {
     switches: /\b(switch(es)?|sockets?|plates?|regulators?|dimmers?|bell\s*push|indicators?|usb|blank|modular|tv\s*(socket|outlet)|telephone|rj\s*45|data\s*(socket|outlet)|cover\s*plate|gang|module|fan\s*reg)/i,
+    db: /\bdb\b|\bdistribution\s*(board|box)\b/i,   // the box itself, apart from the MCBs in it (owner, 1 Jan 2027)
     switchgear: /\b(mcb|rccb|rcbo|isolator|mccb|elcb|changeover|distribution\s*board|db\b|spn|tpn|dpn|main\s*switch)/i,
     fuses: /\bfuses?\b/i,
     flex: /\bflex(ible)?\s*(conduit|pipe)|\bflexi?\s*pipe/i,
     jb: /\bjb\b|\bj\.\s*b\b|junction/i,
     wires: /\b(wire|cable|flexible\s*wire|fr\b|frls|hffr)/i,
-    conduit: /\bconduit|\bpvc\s*(bend|box)|\bjb\b|junction/i,
+    conduit: /\bconduit|\b(?:wiring|concealed|concrete)\s+pipe|\bpvc\s*(bend|box)|\bjb\b|junction/i,
     cpvc: /\bcpvc\b/i, ppr: /\bppr\b/i, astm: /\bastm\b/i, upvc: /\bupvc\b/i, swr: /\bswr\b/i,
     pvc: /\bpvc\b/i,
     lights: /\b(led|light|lamp|bulb|panel|tube|batten|downlight|cob|strip)\b/i,
@@ -7499,10 +7500,11 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
     sanitary: /\b(ewc|iwc|closet|basin|sink|tap|cock|shower|faucet|mixer|flush|urinal|health\s*faucet)\b/i
   };
   const NOT_SW = GROUPS.switchgear;
-  const GLABEL = { switches: 'Switches & sockets', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', flex: 'Flexible conduit', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'Sanitary & taps' };
+  const GLABEL = { switches: 'Switches & sockets', db: 'DB (distribution board)', switchgear: 'MCB / DB / switchgear', fuses: 'Fuses', flex: 'Flexible conduit', jb: 'Junction boxes (JB)', wires: 'Wires & cables', conduit: 'Conduit pipes & fittings', cpvc: 'CPVC', ppr: 'PPR', astm: 'ASTM', upvc: 'UPVC', swr: 'SWR', pvc: 'PVC pipes & fittings', lights: 'Lights', fans: 'Fans', sanitary: 'Sanitary & taps' };
   function groupsOf(it) {
     const t = [it.name, it.size].join(' '), g = [];
     Object.keys(GROUPS).forEach(k => { if (GROUPS[k].test(t)) g.push(k); });
+    if (g.includes('db') && /\b(mcb|mccb|rccb|rcbo|elcb|isolator|changeover|contactor)s?\b/i.test(t)) g.splice(g.indexOf('db'), 1);
     if (g.includes('switches') && (NOT_SW.test(t) || /\bpipe|elbow|tee\b|cpvc|ppr|upvc|swr/i.test(t))) g.splice(g.indexOf('switches'), 1);
     if (g.includes('pvc') && (g.includes('cpvc') || g.includes('upvc'))) g.splice(g.indexOf('pvc'), 1);
     if (g.includes('flex') && g.includes('wires') && !/wire|cable/i.test(t)) g.splice(g.indexOf('wires'), 1);
@@ -7571,7 +7573,7 @@ a plus = Aplus`;
     [/\bjunction\s*box(?:es)?\b/g, ' jb ', 'junction box = JB'],
     [/\bmms\b/g, ' medium ', 'MMS = Medium (conduit)'], [/\bhms\b/g, ' heavy ', 'HMS = Heavy (conduit)'], [/\blms\b/g, ' light ', 'LMS = Light (conduit)'],
     [/\brow\s*\/\s*flexi\s*db\b|\bflexi\s*db\b/g, ' row db ', 'Row / Flexi DB = Flexi DB = Row DB'],
-    [/\b(?:pvc\s+conduit|wiring\s+conduit|wiring\s+pipe|electrical\s+(?:conduit|pipe)|conduit\s+pipe)s?\b/g, ' conduit pipe ', 'PVC conduit = wiring pipe = wiring conduit = conduit pipe (owner, 16 Dec 2026)'],
+    [/\b(?:pvc\s+conduit|wiring\s+conduit|wiring\s+pipe|concealed\s+pipe|concrete\s+pipe|electrical\s+(?:conduit|pipe)|conduit\s+pipe)s?\b/g, ' conduit pipe ', 'PVC conduit = wiring pipe = wiring conduit = conduit pipe (owner, 16 Dec 2026)'],
     [/\bconduit\s+pipe\s+(bend|elbow|tee|coupler|coupling|socket|box|jb|clamp|saddle|reducer|adapter|adaptor)\b/g, ' conduit $1 ', 'wiring pipe bend = conduit bend'],
     [/\bflex(?:ible|i)?\s*(?:pvc\s*)?(?:conduit\s*)?(?:pipe|conduit)\b/g, ' flex pipe ', 'flexible conduit / flexible pipe = flex pipe'],
     [/\b(\d+)\s*-?\s*(way|gang|module|modules|pole|pin)\b/g, ' $1$2 ', '1 way = 1-way = 1way, 2 module = 2module, 3 pin = 3pin'],
@@ -7677,10 +7679,12 @@ a plus = Aplus`;
     return null;
   }
   // the shop's preferred brands for this kind of item (⭐ list first, then "default" lines); the first one is the default
-  function prefBrands(it) { const g = groupsOf(it), pb = R.pb || {}; for (const k of g) { const a = (pb[k] || []).concat(DEFB[k] ? [DEFB[k]] : []).filter((x, i, l) => x && l.findIndex(y => sq(y) === sq(x)) === i); if (a.length) return a; } return []; }
+  function prefBrands(it) { const g = groupsOf(it), pb = R.pb || {}; for (const k of g) { const a = (pb[k] || []).concat(DEFB[k] ? [DEFB[k]] : []).filter((x, i, l) => x && l.findIndex(y => sq(y) === sq(x)) === i); if (a.length) return a; const own = chakB(k, it); if (own) return [own]; } return []; }
+  // Chakkingal Traders, when nothing else is set (owner, 1 Jan 2027, 10:24 am): conduit / wiring / concealed pipe GM, DB L&T
+  function chakB(k, it) { if (!isChak()) return ''; const t = low([it.name, it.size].join(' ')); return k === 'db' ? 'L&T' : k === 'conduit' && /\bpipe/.test(t) && !/\b(bend|elbow|tee|coupl|socket|box|jb|clamp|saddle|reducer|adapt|bender)/.test(t) ? 'GM' : ''; }
   function defaultFor(it) { return prefBrands(it)[0] || ''; }
   // the default brand of each item group, for ListOut: its templates and menus start with it (23 Dec 2026)
-  window.lcDefBrands = () => { const o = {}; Object.keys(GROUPS).forEach(k => { const b = ((R.pb || {})[k] || [])[0] || DEFB[k]; if (b && /^[a-z]+$/.test(k)) o[k] = String(b).slice(0, 60); }); return o; };
+  window.lcDefBrands = () => { const o = {}; Object.keys(GROUPS).forEach(k => { const b = ((R.pb || {})[k] || [])[0] || DEFB[k] || (isChak() ? { db: 'L&T', conduit: 'GM' }[k] : ''); if (b && /^[a-z]+$/.test(k)) o[k] = String(b).slice(0, 60); }); return o; };
   // a code rule may ask for a brand (brand:havells) or for no brand (nobrand); a rule for one brand wins over a rule for any brand
   const brOk = (c, b) => !c.br || (c.br === '-' ? noBrand(b) : !noBrand(b) && sq(brandAlias(b)) === sq(brandAlias(c.br)));
   const codeFor = (q, b) => { const T = new Set(stoks(q)), L = low(q), ok = CODES.filter(c => c.need.length && c.need.every(w => T.has(w)) && !c.not.some(w => new RegExp('\\b' + reEsc(w) + '\\b').test(L)) && brOk(c, b));
