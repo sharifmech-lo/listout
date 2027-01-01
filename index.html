@@ -5330,7 +5330,19 @@ function tpSetPhase(ph) {
  tpApplyPhaseSpecs(); renderTemplatePicker();
 }
 
-function tpVisible(ln) { return !ln.def.phase || ln.def.phase === _tpPhase; }
+function tpVisible(ln) { const d = ln.def; return (!d.phase || d.phase === _tpPhase) && (!d.when || d.when(_tpPick)); }
+// one of several (normal or cubicle meter board, main switch or MCB): only the lines of the chosen one are shown and go to the list
+let _tpPick = {};
+function tpPick(k, v) { _tpPick[k] = v; renderTemplatePicker(); }
+// ready quantities of a template that has them (def.dq), and the button that empties them all
+function tpFill(ln) {
+ const q = ln.def.dq; if (!q) return;
+ if (ln.def.wireGrid) Object.entries(q).forEach(([z, c]) => { ln.grid[z] = { ...c }; });
+ else if (typeof q === 'number') ln.qty = q;
+ else if (tpIsTypeMx(ln.def)) ln.tq = { ...q };
+ else ln.gq = { ...q };
+}
+function tpEmptyAll() { _tpLines.forEach(ln => { ln.qty = 0; ln.gq = {}; ln.tq = {}; ln.mq = {}; ln.sq = {}; ln.grid = {}; ln.staged = []; (ln.rows || []).forEach(x => { x.qty = 0; }); document.querySelectorAll('#tp-body input.lx-q').forEach(e => { e.value = ''; }); }); renderTemplatePicker(); }
 
 function tplItemCount(t) { return t.lines.filter(l => !l.header).length; }
 function renderElecReadyTemplates() {
@@ -5368,8 +5380,10 @@ function openTemplatePicker(tplId) {
  if (!t) return;
  _tpActive = t;
  _tpPhase = projPhase() || t.defPhase || '1';
+ _tpPick = {}; t.lines.forEach(l => { if (l.pick) _tpPick[l.pick.key] = l.pick.opts[0]; });
  _tpLines = t.lines.map(tpInitLine);
- // every quantity starts at 0: only what is typed goes to the list (owner, 30 Dec 2026, 8:53 am)
+ // every quantity starts at 0: only what is typed goes to the list (owner, 30 Dec 2026, 8:53 am); a template with ready quantities (dq) is filled (owner, 2 Jan 2027)
+ _tpLines.forEach(tpFill);
  tpApplyPhaseSpecs();
  document.getElementById('tp-title').textContent = `${t.icon} ${t.title}`;
  renderTemplatePicker();
@@ -5599,6 +5613,7 @@ function renderTemplatePicker() {
  let pickShown = false;
  body.innerHTML = _tpLines.map((ln, i) => {
   const d = ln.def;
+  if (d.header && !tpVisible(ln)) return '';
   if (d.header) {
    const showPick = d.phasePick && !pickShown;
    if (showPick) pickShown = true;
@@ -5607,6 +5622,8 @@ function renderTemplatePicker() {
      <label class="${_tpPhase === '1' ? 'on' : ''}"><input type="checkbox" ${_tpPhase === '1' ? 'checked' : ''} onchange="tpSetPhase('1')"> Single Phase</label>
      <label class="${_tpPhase === '3' ? 'on' : ''}"><input type="checkbox" ${_tpPhase === '3' ? 'checked' : ''} onchange="tpSetPhase('3')"> 3 Phase</label>
     </div></div>`;
+   if (d.filled) h += `<div class="tp-note" style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin:6px 0 8px"><span>The usual quantities are filled in. Change what you need.</span><button type="button" class="btn btn-outline btn-sm" style="flex:none" onclick="tpEmptyAll()">Set all to 0</button></div>`;
+   if (d.pick) h += `<div class="tp-phase"><div class="tp-phase-title">${tpEsc(d.pick.label)}</div><div class="tp-phase-grid"${d.pick.opts.length > 2 ? ' style="grid-template-columns:1fr"' : ''}>${d.pick.opts.map(o => `<label class="${_tpPick[d.pick.key] === o ? 'on' : ''}"><input type="radio" name="tp-pick-${d.pick.key}" ${_tpPick[d.pick.key] === o ? 'checked' : ''} onchange="tpPick('${d.pick.key}','${tpEsc(o)}')"> ${tpEsc(o)}</label>`).join('')}</div></div>`;
    if (d.brandPick) h += `<div class="tp-brandpick">
     <div class="tp-brandpick-note">Brand, model &amp; colour for all switches, sockets &amp; plates below</div>
     <div class="tp-fields">
@@ -5787,6 +5804,7 @@ function tpCollectLine(l, i, out) {
   if (tpIsGrid(d)) {
    Object.entries(l.gq).forEach(([sp, q]) => {
     if (!(q > 0)) return;
+    if (d.splitPair) { const [s1, s2] = sp.split(' + '); out.push({ name: 'Screw', brand: '', size: s1, qty: q, unit: tpUnit(l) }, { name: 'Wall Plug', brand: '', size: s2, qty: q, unit: tpUnit(l) }); return; }
     let name = d.name;
     if (l.opt) name += ` [${l.opt}]`;
     const brand = d.useSwitchBrand ? tpSwBrandLabel(l) : (l.brand || '');
@@ -15242,6 +15260,46 @@ setTimeout(lcQuoteFromHash, 600);
 })();
 
 
+// Single phase to 3 phase: meter board conversion, with the usual quantities filled in (owner, 2 Jan 2027, 3:24 am)
+(function () {
+ if (typeof ELEC_READY_TEMPLATES === 'undefined') return;
+ const CUB = 'Cubicle 3 Phase', SET = 'Cubicle with Main Switch (complete set)', MSW = 'Cubicle Main Switch', FIX = ['Surface Mounted (Open)', 'Semi-Concealed', 'Concealed'];
+ const sw = p => p.mb === SET || p.ms === MSW;
+ const A = ['63 A', '40 A', '32 A', '50 A', '80 A', '100 A', '125 A'];
+ const t = { id: 'conv3', icon: '🔁', title: 'Single Phase to 3 Phase – Meter Board Conversion', short: '3 Phase Conversion', defPhase: '3', desc: 'Meter board, main switch / MCB, fuses, wire, pipe', lines: [
+  { header: '🔁 Meter Board', filled: true, pick: { key: 'mb', label: 'Meter board (choose one)', opts: ['Normal 3 Phase', CUB, SET] } },
+  { name: 'Meter Board – 3 Phase', specs: ['With ELCB Cutting (4 Pole)', 'With ELCB Cutting (2 Pole)', 'Meter Only'], specLabel: 'Type', noGrid: true, when: p => p.mb === 'Normal 3 Phase', dq: 1, qty: 0, unit: 'Nos' },
+  { name: 'Cubicle Meter Board – 3 Phase', specs: FIX, specLabel: 'Type', noGrid: true, brands: ['Estera', 'Fimax'], prefKey: 'Cubicle Meter Board', when: p => p.mb === CUB, dq: 1, qty: 0, unit: 'Nos' },
+  { name: 'Cubicle Meter Board with Main Switch (Complete Set) – 3 Phase', specs: FIX, specLabel: 'Type', noGrid: true, brands: ['Estera', 'Fimax'], prefKey: 'Cubicle Meter Board', when: p => p.mb === SET, dq: 1, qty: 0, unit: 'Sets' },
+  { header: '⚙️ Main Switch or MCB', when: p => p.mb !== SET, pick: { key: 'ms', label: 'Only one is needed (choose one)', opts: [MSW, '4 Pole MCB'] } },
+  { name: 'Cubicle Main Switch 3 Phase 3 Fuse', specs: ['63 A', '40 A', '32 A', '100 A', '125 A'], noGrid: true, brands: MAINSW_BRANDS, prefKey: 'Cubicle Main Switch', when: p => p.mb !== SET && p.ms === MSW, dq: 1, qty: 0, unit: 'Nos' },
+  { name: 'MCB 4-Pole', specs: ['63 A', '40 A', '32 A', '100 A'], noGrid: true, brands: EL_DB_BRANDS, prefKey: 'Switchgear', when: p => p.mb !== SET && p.ms !== MSW, dq: 1, qty: 0, unit: 'Nos' },
+  { name: 'HRC Fuse Link (Cylindrical)', specs: A, brands: HRC_BRANDS, prefKey: 'HRC Fuse Link', when: sw, dq: { '63 A': 3 }, qty: 0, unit: 'Nos' },
+  { header: '🔌 Fuse' },
+  { name: 'Fuse Holder', specs: ['63 A', '40 A', '32 A', '100 A', '125 A'], opt: { label: 'Type', values: ['Bakelite Fuse Holder', 'Ceramic Fuse Holder'] }, optAsName: true, brands: FUSE_HOLDER_BRANDS, dq: { '63 A|Bakelite Fuse Holder': 3 }, qty: 0, unit: 'Nos' },
+  { name: 'HRC Fuse Link (Bolted)', specs: A, brands: HRC_BRANDS, prefKey: 'HRC Fuse Link', dq: { '63 A': 3 }, qty: 0, unit: 'Nos' },
+  { header: '🧵 Wire, Sockets & Tape' },
+  { ...WIRE_GRID(['10 sq mm'], ['6 sq mm', '16 sq mm'], ['Red', 'Yellow', 'Blue', 'Black', 'Green']), packings: ['Loose (Meters)', '90 m Roll', '180 m Roll', '200 m Roll'], dq: { '10 sq mm': { Red: 1.5, Yellow: 1.5, Blue: 1.5, Black: 1.5 } } },
+  { name: 'Copper Socket (Copper Lug)', specs: ['6 sq mm', '4 sq mm', '10 sq mm', '16 sq mm', '25 sq mm'], dq: { '6 sq mm': 6, '4 sq mm': 6 }, qty: 0, unit: 'Nos' },
+  { name: 'Insulation Tape', specs: TAPE_COLOURS, specLabel: 'Colour', brands: INS_TAPE_BRANDS, dq: { Red: 1, Yellow: 1, Blue: 1, Black: 1 }, qty: 0, unit: 'Rolls' },
+  { header: '🔧 Pipe, Clamps & Fixing' },
+  { key: 'cpipe', name: 'PVC Pipe', noAuto: true, brands: PVC_PIPE_BRANDS, prefKey: 'Temp PVC Pipe', specs: ['1.25"', '1"', '3/4"', '1.5"'], noGrid: true, dq: 4, qty: 0, unit: 'Meters' },
+  { name: 'PVC Bend', noAuto: true, brands: PVC_PIPE_BRANDS, prefKey: 'Temp PVC Pipe', specs: ['1.25"', '1"', '3/4"', '1.5"'], noGrid: true, follow: 'cpipe', dq: 2, qty: 0, unit: 'Nos' },
+  { name: 'Patta Clamp', specs: ['1.25"', '1"', '3/4"', '1.5"'], noGrid: true, follow: 'cpipe', dq: 3, qty: 0, unit: 'Nos' },
+  { name: 'Screw & Wall Plug', splitPair: true, forceGrid: true, specs: ['1.25" + 6 mm', '1.5" + 8 mm', '1" + 6 mm'], dq: { '1.25" + 6 mm': 10, '1.5" + 8 mm': 6 }, qty: 0, unit: 'Nos' },
+  { name: 'Cycle Screw with Nut & Washer (Set)', specs: ['1"', '1.25"', '1.5"'], dq: { '1"': 10 }, qty: 0, unit: 'Nos' },
+  { header: '➕ If needed' },
+  { name: 'ELCB / RCCB 4-Pole', specs: ['63 A', '40 A'], opt: { label: 'Sensitivity', values: ['30 mA', '100 mA'] }, brands: EL_DB_BRANDS, prefKey: 'Switchgear', qty: 0, unit: 'Nos' },
+  { name: 'Neutral Link', specs: ['63 A', '100 A'], noGrid: true, qty: 0, unit: 'Nos' },
+  { name: 'Copper Wire', wtCalc: 'cu', specs: ['10 SWG', '8 SWG', '12 SWG'], noGrid: true, units: ['Meters', 'kg'], qty: 0, unit: 'Meters' },
+  { ...CONSUMABLE_TIE('200 mm') },
+  { ...CONSUMABLE_NAIL }
+ ] };
+ ELEC_READY_TEMPLATES.splice(ELEC_READY_TEMPLATES.findIndex(x => x.id === 'temp') + 1, 0, t);
+ try { renderElecReadyTemplates(); } catch (e) { }
+})();
+
+
 // ===================== v56 =====================
 // LO network (Firebase): "Send to" customer + shops, straight into LO Connect, short links
 const LX_FB_CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
@@ -18548,7 +18606,7 @@ header.no-print{background:#16213d!important;border-bottom:3px solid #f97316!imp
  window.lxBackToTpl = function () {
   if (!last || typeof openTemplatePicker !== 'function') { lxAddMore(); return; }
   openTemplatePicker(last.id);
-  try { (window._tpLines || (typeof _tpLines !== 'undefined' ? _tpLines : [])).forEach(ln => { ln.qty = 0; if (ln.gq) ln.gq = {}; if (ln.tq) ln.tq = {}; }); renderTemplatePicker(); } catch (e) { }   // open it empty: only what you add now goes to the list
+  try { (window._tpLines || (typeof _tpLines !== 'undefined' ? _tpLines : [])).forEach(ln => { ln.qty = 0; if (ln.gq) ln.gq = {}; if (ln.tq) ln.tq = {}; if (ln.grid) ln.grid = {}; }); renderTemplatePicker(); } catch (e) { }   // open it empty: only what you add now goes to the list
  };
  function sync() {
   const co = document.getElementById('checkout-btn'), row = document.getElementById('lx-more-row'), bt = document.getElementById('lx-back-tpl'); if (!co || !row) return;
