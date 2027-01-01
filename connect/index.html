@@ -3124,7 +3124,7 @@ startInbox = async function () {
       if (ch.type === 'removed') return;
       const ref = ch.doc.ref, id = ch.doc.id, v = ch.doc.data() || {};
       // an answer to an order or rate request made in the shop's ERP (its numbers have a "/", ours never): the ERP takes it in (1 Jan 2027)
-      if (/^LV1:/.test(String(v.p || ''))) { let x = null; try { x = unb64(String(v.p).slice(4)); } catch (e) { } if (x && String(x.po || '').includes('/')) return; }
+      if (/^LV1:/.test(String(v.p || ''))) { let x = null; try { x = unb64(String(v.p).slice(4)); } catch (e) { } if (x && String(x.po || '').includes('/') && !S.o.some(o => o.no === x.po)) return; }
       if (/^L[VRFM]1:/.test(String(v.p || ''))) { once(ref, vendorIn); return; }   // from ListOut Vendors
       let o = null; try { o = JSON.parse(v.p); } catch (e) { }
       if (o && o.k === 'bpr') { once(ref, w => { if (window.lcBprIn) lcBprIn(JSON.parse(w.p), w); }); return; }   // an answer about brands, not a list
