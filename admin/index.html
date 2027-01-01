@@ -1168,6 +1168,7 @@ function ivView() {
   const L = filt(I, x => [x.name, x.phone, x.place, x.terms, x.note, IVST[ivSt(x)][0]].join(' '));
   return `<div class="stats"><div class="stat"><span>ListOut investment received</span><b class="grn">${rs(got)}</b></div><div class="stat"><span>Agreed</span><b>${rs(agreed)}</b></div><div class="stat"><span>Still to come</span><b>${rs(due)}</b></div><div class="stat"><span>Received − ListOut expenses</span><b>${rs(got - spent)}</b></div></div>
    <button class="btn bp" style="width:100%;margin-bottom:8px" data-a="ivOpen" data-i="">＋ Add investor</button>
+   <label class="btn bo" style="display:block;width:100%;margin-bottom:8px;text-align:center;cursor:pointer">📥 Import investors (CSV file)<input type="file" id="iv-imp" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden></label>
    ${I.length ? `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search investor" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="ivCsv">⬇ CSV</button></div>` : ''}
    ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Investor</th><th>Status</th><th>Agreed</th><th>Received</th><th>Balance</th><th>Last payment</th></tr></thead><tbody>${L.map(x => { const P = ivPays(x.id), g = moSum(P), st = IVST[ivSt(x)]; return `<tr class="cl" data-a="ivShow" data-i="${esc(x.id)}"><td><b>${esc(x.name)}</b><div class="mu">${esc([x.phone, x.place].filter(Boolean).join(' · '))}</div></td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Agreed">${rs(x.agreed)}</td><td data-l="Received"><b class="grn">${rs(g)}</b></td><td data-l="Balance">${ivSt(x) === 'out' ? '–' : rs(Math.max(0, (+x.agreed || 0) - g))}</td><td data-l="Last payment">${P[0] ? moD(P[0].date) : '–'}</td></tr>`; }).join('')}</tbody></table></div>`
      : `<div class="card mu">${I.length ? 'Nothing matches.' : 'No investors yet.'}</div>`}`;
@@ -1338,10 +1339,28 @@ document.addEventListener('change', async ev => {
     <h3 style="margin-top:14px">The list</h3>${N.map(x => `<div style="border-top:1px solid #e5e7eb;padding:6px 0"><div class="row" style="justify-content:space-between;gap:8px"><span>${esc(x.o.what)}</span><b>${rs(x.o.amt)}</b></div><div class="mu">${esc([moD(x.o.date), x.o.purpose, x.o.to, x.o.note].filter(Boolean).join(' · '))}</div></div>`).join('')}` : ''}`);
   moTop()._imp = { N, co };
 });
+// 📥 Investors (1 Jan 2027, 5:46 pm): the same columns as the investors' ⬇ CSV. A line with a status is an investor, the lines under it with a payment are his. An investor whose
+// name is already here is left out with his payments. Nothing is saved before the tap.
+function ivImpRead(text) {
+  const R = csvRows(text), H = (R.shift() || []).map(x => x.trim().toLowerCase()), c = n => H.indexOf(n), K = { name: c('investor'), phone: c('phone'), place: c('place'), st: c('status'), agreed: c('agreed'), pd: c('payment date'), pay: c('payment'), mode: c('how'), ref: c('reference'), terms: c('share / terms'), note: c('note') };
+  if (K.name < 0 || K.agreed < 0 || K.pay < 0) return null; const have = new Set(moAll('investor').map(x => String(x.name).trim().toLowerCase())), I = [], bad = [];
+  R.forEach((r, i) => { const g = k => K[k] < 0 ? '' : String(r[K[k]] || '').trim().replace(/^'(?=[=+\-@])/, ''), n = g('name'), k = n.toLowerCase(), amt = moAmt(g('pay')); if (!n) return bad.push('line ' + (i + 2) + ' no name');
+    let x = I.find(y => y.k === k); if (!x) I.push(x = { k, id: 'iv_i' + impHash(k), dup: have.has(k), P: [], o: { kind: 'investor', name: n, phone: g('phone'), place: g('place'), agreed: moAmt(g('agreed')), date: '', st: /talk/i.test(g('st')) ? 'talk' : /not going/i.test(g('st')) ? 'out' : 'agreed', terms: g('terms'), note: g('note') } });
+    if (amt > 0) { const d = impDate(g('pd')); if (!d) return bad.push('line ' + (i + 2) + ' payment without a date'); x.P.push({ id: 'ip_i' + impHash([k, x.P.length, d, amt].join('|')), o: { kind: 'invpay', inv: x.id, amt, date: d, mode: g('mode'), ref: g('ref'), note: g('note') } }); } });
+  return { I, bad };
+}
+document.addEventListener('change', async ev => {
+  const t = ev.target; if (t.id !== 'iv-imp' || !t.files[0]) return; const f = t.files[0]; let X = null; try { X = ivImpRead(await f.text()); } catch (e) { } t.value = '';
+  if (!X || !X.I.length) return alert('This file could not be read. It must be a CSV with the columns Investor, Agreed, Payment date and Payment (the same as the investors’ ⬇ CSV gives).');
+  const N = X.I.filter(x => !x.dup), S = X.I.filter(x => x.dup), row = (k, v) => `<div class="row" style="justify-content:space-between;margin-top:4px"><span>${k}</span><b>${v}</b></div>`;
+  sheet('Import investors', `<div class="card" style="margin-top:0">${row('New investors', N.length)}${row('Agreed', rs(N.reduce((a, x) => a + x.o.agreed, 0)))}${row('Received', rs(moSum(N.flatMap(x => x.P.map(p => p.o)))))}${S.length ? `<div class="mu">Already there, left out with their payments: ${esc(S.map(x => x.o.name).join(', '))}</div>` : ''}${X.bad.length ? `<div class="red">Cannot be taken: ${esc(X.bad.slice(0, 8).join(', '))}</div>` : ''}</div>
+    ${N.length ? `<button class="btn bp" style="width:100%" data-a="impGo">Add these ${N.length} investors</button>${N.map(x => `<div style="border-top:1px solid #e5e7eb;padding:6px 0;margin-top:6px"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(x.o.name)}</b><span>${rs(moSum(x.P.map(p => p.o)))} of ${rs(x.o.agreed)}</span></div><div class="mu">${esc([x.o.terms, x.o.note].filter(Boolean).join(' · '))}</div></div>`).join('')}` : ''}`);
+  moTop()._imp = { N: N.flatMap(x => [{ id: x.id, o: x.o }, ...x.P]), co: 'listout', say: N.length + ' investors added' };
+});
 Object.assign(A, { async impGo(_, el) {
   const m = moTop(), I = m && m._imp; if (!I) return; if (!navigator.onLine) return toast('No internet – not saved'); if (el) { el.disabled = true; el.textContent = 'Adding…'; } let n = 0;
   try { for (let i = 0; i < I.N.length; i += 400) { const P = I.N.slice(i, i + 400), b = F.writeBatch(db); P.forEach((x, j) => { x.o.made = Date.now() - i - j; b.set(F.doc(db, 'adm', x.id), Object.assign({}, x.o, { gone: false, at: F.serverTimestamp() }), { merge: true }); }); await b.commit(); P.forEach(x => { D.adm[x.id] = Object.assign({}, D.adm[x.id] || {}, x.o, { id: x.id, gone: false }); }); n += P.length; }
-    m.remove(); draw(); toast(n + ' added in ' + MOCO[I.co]); }
+    m.remove(); draw(); toast(I.say || n + ' added in ' + MOCO[I.co]); }
   catch (e) { if (el) { el.disabled = false; el.textContent = 'Try again'; } alert((n ? n + ' were added, the rest not' : 'Nothing was saved') + ': ' + (e.code || e.message)); } } });
 // ---- Codes
 function mcView() {
