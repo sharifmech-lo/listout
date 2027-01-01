@@ -3161,6 +3161,7 @@ function renderAcct() {
   c.innerHTML = `<div class="row"><div class="h">Shop account</div><span class="badge b-c" style="flex:0 0 auto">${esc(ACC.role || 'staff')}</span></div>
    <div class="mu" style="margin-top:4px">Signed in as <b>${esc(ACC.name || '')}</b> · User ID ${esc(ACC.login || '')}</div><div class="gate-codebox">Shop code <b>${esc(ACC.code)}</b><small>Others sign in with this code and their own User ID</small></div>
    ${owner ? '<div id="acct-staff" class="mu" style="margin-top:8px">Loading logins…</div><button class="btn bd bb" style="margin-top:8px" data-a="accAddUser">Add a login (staff or partner)</button>' : ''}
+   <button class="btn bo bb" style="margin-top:8px" data-a="accRescan">📷 Scan shop QR – sign in again</button>
    <button class="btn bo bb" style="margin-top:8px" data-a="accOut">Sign out of this device</button>`;
   if (owner) accListStaff();
 }
@@ -3249,6 +3250,14 @@ A.accEditUser = async uid => {
   }, 'Save');
 };
 A.accToggleUser = async uid => { const { F, db } = await authMods(); const r = F.doc(db, 'shops', ACC.code, 'members', uid), d = await F.getDoc(r); await F.setDoc(r, Object.assign({}, d.data(), { active: d.data().active === false })); accListStaff(); };
+// a signed-in staff scans the shop QR to sign in again (owner, 1 Jan 2027): sign out here, then the sign-in page opens for that shop with the User ID filled
+A.accRescan = () => { if (!window.lcScanCode) return toast('Scanner not ready');
+  window.lcScanCode('Scan the shop QR', t => { const c = lcShopCodeOf(t); if (!c) return toast('This QR has no shop code');
+    confirmBox('Sign in again to shop ' + c + '?', 'You are signed out here, then you sign in with your mobile number or User ID and password. A new phone signs in the first time only at the shop.', 'Sign in again', async () => {
+      try { svl('lo_login', { code: c, n: c === (ACC && ACC.code) ? (shop.name || '') : '', p: '', u: (ACC && ACC.login) || '' }); } catch (e) { }
+      try { const { Au, auth } = await authMods(); if (_accUnsub) _accUnsub(); await Au.signOut(auth); } catch (e) { }
+      Object.keys(K).forEach(k => { try { localStorage.removeItem(K[k]); } catch (e) { } }); ['so_shop', 'lo_acc', 'so_map', 'lo_erp_last', 'lo_erp_wait', 'lo_gate_skip'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } }); try { await ERPC.wipe(); } catch (e) { }
+      location.reload(); }); }); };
 A.accOut = () => confirmBox('Sign out of this device?', 'The shop data is removed from this device. It stays safe in your shop account.', 'Sign out', async () => {
   try { if (ACC && ACC.login && ld('lo_login', null) == null) gateKeep(ACC.login); } catch (e) { }
   try { const { Au, auth } = await authMods(); if (_accUnsub) _accUnsub(); await Au.signOut(auth); } catch (e) { }
