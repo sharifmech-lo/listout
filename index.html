@@ -15306,7 +15306,7 @@ setTimeout(lcQuoteFromHash, 600);
   { ...CONSUMABLE_TIE('200 mm') },
   { ...CONSUMABLE_NAIL }
  ] };
- ELEC_READY_TEMPLATES.splice(ELEC_READY_TEMPLATES.findIndex(x => x.id === 'temp') + 1, 0, t);
+ ELEC_READY_TEMPLATES.push(t);
  try { renderElecReadyTemplates(); } catch (e) { }
 })();
 
@@ -15349,7 +15349,7 @@ setTimeout(lcQuoteFromHash, 600);
   { name: 'Earth Rod / Earth Pipe', specs: ['2 ft', '2.5 ft', '3 ft'], opt: { label: 'Type', values: ['Earth Rod', 'Earth Pipe'] }, optAsName: true, qty: 0, unit: 'Nos' },
   ...['Earth Compound', 'Copper Earth Wire'].map(n => EARTH_LINES.find(l => l.name === n)).filter(Boolean)
  ] };
- ELEC_READY_TEMPLATES.splice(ELEC_READY_TEMPLATES.findIndex(x => x.id === 'open') + 1, 0, t);
+ const c3 = ELEC_READY_TEMPLATES.findIndex(x => x.id === 'conv3'); ELEC_READY_TEMPLATES.splice(c3 < 0 ? ELEC_READY_TEMPLATES.length : c3, 0, t);   // last two: Solar, then 3 Phase Conversion (owner, 3:56 am)
  try { renderElecReadyTemplates(); } catch (e) { }
 })();
 
