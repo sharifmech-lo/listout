@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20270101-0715">
+<meta name="lo-build" content="20270101-0730">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -4688,6 +4688,8 @@ window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState,
     o.className = 'modal open';
     o.innerHTML = `<div class="sheet" style="max-width:460px"><div class="row" style="align-items:center"><div class="h" style="flex:1;margin:0">📍 ${T('Attendance', 'ഹാജർ')}</div><button class="btn bo bs" style="flex:0 0 auto" id="pu-x">✕</button></div>
       <div id="pu-day" class="mu" style="margin:8px 0">${T('Loading…', 'ലോഡ് ചെയ്യുന്നു…')}</div>
+      <div class="mu" style="font-size:12.5px;margin-bottom:4px">${T('Why? (going out during the day)', 'എന്തിനാണ്? (ഇടയ്ക്ക് പുറത്ത് പോകുമ്പോൾ)')}</div>
+      <div id="pu-why" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${[['', T('In / Out (morning, evening)', 'ഇൻ / ഔട്ട് (രാവിലെ, വൈകിട്ട്)')], ['lunch', '🍽 ' + T('Lunch', 'ഉച്ചഭക്ഷണം')], ['delivery', '🚚 ' + T('Delivery', 'ഡെലിവറി')], ['site', '🏗 ' + T('Site visit', 'സൈറ്റ്')], ['personal', '👤 ' + T('Personal', 'സ്വന്തം ആവശ്യം')], ['back', '↩ ' + T('Back to the shop', 'തിരികെ ഷോപ്പിൽ')]].map(([k, t], i) => `<button type="button" class="btn ${i ? 'bo' : 'bp'} bs" data-why="${k}" style="flex:0 0 auto">${t}</button>`).join('')}</div>
       <button class="btn bp bb" id="pu-go" style="font-size:18px;min-height:56px">📍 ${T('Punch now', 'ഇപ്പോൾ പഞ്ച് ചെയ്യുക')}</button>
       <div id="pu-out" style="margin-top:8px;font-weight:600"></div>
       <div class="mu" style="font-size:12px;margin-top:6px">${T('Punch at the shop: in the morning, out and in for lunch, out in the evening. Stand inside the shop, near the door if GPS is weak.', 'ഷോപ്പിൽ വെച്ച് പഞ്ച് ചെയ്യുക: രാവിലെ, ഉച്ചഭക്ഷണത്തിന് പോകുമ്പോഴും വരുമ്പോഴും, വൈകുന്നേരം. GPS കുറവാണെങ്കിൽ വാതിലിനടുത്ത് നിൽക്കുക.')}</div>
@@ -4699,10 +4701,22 @@ window.loErp = { show: erpShow, unzip: erpUnzip, call: erpCall, state: erpState,
         day.innerHTML = '<b>' + T('You are the owner – you need no punch.', 'നിങ്ങൾ ഓണറാണ് – നിങ്ങൾക്ക് പഞ്ച് വേണ്ട.') + '</b><br>' + (d.shop_set ? '✓ ' + T('Shop location is set.', 'ഷോപ്പ് ലൊക്കേഷൻ സെറ്റ് ചെയ്തിട്ടുണ്ട്.') : T('Set the shop’s location below, standing inside the shop.', 'ഷോപ്പിനകത്ത് നിന്ന് താഴെ ലൊക്കേഷൻ സെറ്റ് ചെയ്യുക.')) + '<br>' + T('Staff: ERP › Staff › Bring staff from logins.', 'സ്റ്റാഫിനെ ചേർക്കാൻ: ERP › Staff › Bring staff from logins.'); return; }
       if (!d.staff) { day.innerHTML = '<span style="color:#dc2626">' + T('Your login is not on the ERP staff list – the owner adds you in ERP › Staff (Bring staff from logins).', 'നിങ്ങളുടെ ലോഗിൻ ERP സ്റ്റാഫ് ലിസ്റ്റിൽ ഇല്ല – ഓണർ ERP › Staff-ൽ ചേർക്കണം (Bring staff from logins).') + '</span>'; return; }
       day.innerHTML = `<b>${esc(d.staff.name)}</b> · ${esc(d.date)}${d.shop_set ? '' : ' · <span style="color:#dc2626">' + T('shop location not set yet', 'ഷോപ്പ് ലൊക്കേഷൻ സെറ്റ് ചെയ്തിട്ടില്ല') + '</span>'}<br>GPS: ${(d.gps || []).length ? d.gps.map(g => g.ok ? '<b style="color:#15803d">' + g.t + '</b>' : '<span style="color:#dc2626" title="' + esc(g.note || '') + '">' + g.t + ' ✗</span>').join(', ') : T('no punch yet', 'പഞ്ച് ഇല്ല')}${(d.machine || []).length ? ' · ' + T('Machine', 'മെഷീൻ') + ': ' + d.machine.join(', ') : ''}${d.mark ? '<br>' + esc(d.mark.status) + (d.mark.time_in ? ' · ' + d.mark.time_in : '') + (d.mark.time_out ? ' – ' + d.mark.time_out : '') : ''}`; };
+    // my attendance this month – to see, not to change (owner, 1 Jan 2027)
+    const mon = document.createElement('div'); mon.style.marginTop = '12px'; o.querySelector('.sheet').appendChild(mon);
+    const month = m => erpCall('GET', '/api/me/month' + (m ? '?month=' + m : '')).then(r => { const d = r.json; if (r.status >= 300 || !d || !d.staff) { mon.innerHTML = ''; return; }
+      const [y, mm] = d.month.split('-').map(Number), prev = `${mm === 1 ? y - 1 : y}-${String(mm === 1 ? 12 : mm - 1).padStart(2, '0')}`, next = `${mm === 12 ? y + 1 : y}-${String(mm === 12 ? 1 : mm + 1).padStart(2, '0')}`;
+      const st = { present: '✅', half: '🌓', absent: '❌', leave: '🏖', holiday: '🎉', off: '—' };
+      mon.innerHTML = `<div class="row" style="align-items:center;gap:6px"><b style="flex:1">📅 ${T('My attendance', 'എന്റെ ഹാജർ')} · ${esc(d.month)}</b><button class="btn bo bs" style="flex:0 0 auto" data-m="${prev}">◀</button><button class="btn bo bs" style="flex:0 0 auto" data-m="${next}">▶</button></div>
+        <div class="mu" style="font-size:11.5px">${T('Only the owner can change these.', 'ഇത് മാറ്റാൻ ഓണർക്ക് മാത്രമേ പറ്റൂ.')}</div>
+        <div style="max-height:260px;overflow:auto;margin-top:6px">${d.days.length ? d.days.map(x => `<div style="border-top:1px solid #eee;padding:5px 0;font-size:13px"><b>${esc(x.date.slice(8))}</b> ${st[x.status] || ''} ${x.time_in ? esc(x.time_in) + ' – ' + esc(x.time_out || '…') : ''}
+          ${x.machine ? `<div class="mu" style="font-size:11.5px">🖐 ${esc(x.machine)}</div>` : ''}${x.gps ? `<div class="mu" style="font-size:11.5px">📍 ${esc(x.gps)}</div>` : ''}${x.note ? `<div style="font-size:11.5px;color:#92400e">${esc(x.note)}</div>` : ''}</div>`).join('') : '<div class="mu">' + T('Nothing this month yet.', 'ഈ മാസം ഒന്നുമില്ല.') + '</div>'}</div>`;
+      mon.querySelectorAll('[data-m]').forEach(bt => bt.onclick = () => month(bt.dataset.m)); }).catch(() => { });
+    month();
     erpCall('GET', '/api/me/day').then(r => r.status < 300 ? show(r.json) : (day.textContent = (r.json && r.json.error) || T('The ERP did not answer', 'ERP മറുപടി തന്നില്ല'))).catch(() => { day.textContent = T('The ERP did not answer', 'ERP മറുപടി തന്നില്ല'); });
+    let why = ''; o.querySelectorAll('[data-why]').forEach(x => x.onclick = () => { why = x.dataset.why; o.querySelectorAll('[data-why]').forEach(y => { y.className = 'btn ' + (y === x ? 'bp' : 'bo') + ' bs'; }); });
     o.querySelector('#pu-go').onclick = async () => { const b = o.querySelector('#pu-go'); b.disabled = true;
       try { const loc = await best(say); say(T('Sending to the ERP…', 'ERP-ലേക്ക് അയക്കുന്നു…'));
-        const r = await erpCall('POST', '/api/me/punch', loc); if (r.status >= 300) throw new Error((r.json && r.json.error) || 'ERP ' + r.status);
+        const r = await erpCall('POST', '/api/me/punch', Object.assign({ reason: why || undefined }, loc)); if (r.status >= 300) throw new Error((r.json && r.json.error) || 'ERP ' + r.status);
         const x = r.json; out.innerHTML = x.ok ? `<span style="color:#15803d">✓ ${T('Punched', 'പഞ്ച് ചെയ്തു')} ${esc(String(x.at).slice(11, 16))} · ${x.dist} m ${T('from the shop', 'ഷോപ്പിൽ നിന്ന്')}</span>` : `<span style="color:#dc2626">✗ ${T('Not counted', 'കണക്കാക്കിയില്ല')} – ${esc(x.note || '')}</span>`; show(x);
       } catch (e) { out.innerHTML = '<span style="color:#dc2626">' + esc(e.message) + '</span>'; } finally { b.disabled = false; } };
     const set = o.querySelector('#pu-set'); if (set) set.onclick = async () => {
