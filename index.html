@@ -5133,7 +5133,7 @@ const SB_LED = [
  { l:'Round 3 W', n:'LED Round JB 3 W', u:'Nos', b:'jb' }
 ];
 const CONSUMABLE_NAIL = { name:'Concrete Nail', wtCalc:'nail', specs:['2"','1.5"','2.5"','3"'], noGrid:true, units:LX_UNITS_NAIL, qty:0, unit:'Nos' };
-const CONSUMABLE_TIE = (def) => ({ name:'Cable Tie', specs:[def, ...['100 mm','150 mm','200 mm','250 mm','300 mm','400 mm','500 mm'].filter(x => x !== def)], noGrid:true, units:['Packet (100 Nos)','Nos'], qty:0, unit:'Packet (100 Nos)' });
+const CONSUMABLE_TIE = (def) => ({ name:'Cable Tie', specs:[def, ...['100 mm','150 mm','200 mm','250 mm','300 mm','400 mm','500 mm'].filter(x => x !== def)], opt:{label:'Colour', values:['Black','White']}, noMx:true, noGrid:true, units:['Packet (100 Nos)','Nos'], qty:0, unit:'Packet (100 Nos)' });
 const SOLVENT_STAR = { name:'Solvent Cement (Conduit)', specs:['100 ml','50 ml','250 ml'], noGrid:true, brands:['Star Bond','Astral','Supreme','Non Brand'], qty:1, unit:'Nos' };
 const METAL_BOX_ADAPTER = { name:'Metal Box Adapter', specs:['25 → 20 mm','25 → 25 mm'], forceGrid:true, qty:0, unit:'Nos' };
 const SCREW_PLUG = (q) => ({ name:'Screw & Wall Plug', splitPair:true, specs:['1.25" + 6 mm','1" + 6 mm','1.5" + 8 mm'], noGrid:true, units:LX_UNITS_PACK, qty:q, unit:'Nos' });
@@ -5434,7 +5434,7 @@ function tpComboLabel(ln, c) {
  return parts.join(' • ') || 'Standard';
 }
 
-function tpIsTypeMx(d) { return !!(d && !d.header && !d.wireGrid && !d.sizeBlock && !d.dbRows && !d.matrix && d.specs && d.opt && d.opt.values.length <= 3 && !d.phaseOpt); }
+function tpIsTypeMx(d) { return !!(d && !d.header && !d.wireGrid && !d.sizeBlock && !d.dbRows && !d.matrix && d.specs && d.opt && !d.noMx && d.opt.values.length <= 3 && !d.phaseOpt); }
 const LX_BRAND_GUESS = [
  [/fuse holder|\bfuse\b/i, FUSE_HOLDER_BRANDS],
  [/meter board|combined switch|dp switch/i, ['Non Brand','GM','Gold Medal','Cona','Fybros','Havells']],
