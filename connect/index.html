@@ -2469,6 +2469,30 @@ document.addEventListener('input', ev => { const el = ev.target, ck = el.dataset
 /* ---------- shop details from location (works in the installed app, not inside Claude) ---------- */
 let LOC = [];
 function distM(a, b, c, d) { const R = 6371000, r = x => x * Math.PI / 180, dl = r(c - a), dg = r(d - b), h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+// first sign-in on a new phone only at the shop (owner, 1 Jan 2027): a staff login must be within 100 m of the shop's location the first time on this phone;
+// after that the phone is remembered and can sign in anywhere. Owners are not checked. A shop with no location set is not checked.
+async function lcFirstAtShop(code) {
+  try {
+    const { F, db, auth, Au } = await authMods(), uid = auth.currentUser && auth.currentUser.uid; if (!uid) return true;
+    const key = 'lc_here_' + code + '_' + uid; if (localStorage.getItem(key)) return true;
+    const sd = await F.getDoc(F.doc(db, 'shops', code)).catch(() => null), S0 = sd && sd.exists() ? sd.data() : {};
+    const m = await F.getDoc(F.doc(db, 'shops', code, 'members', uid)).catch(() => null), M = m && m.exists() ? m.data() : {};
+    if (S0.owner === uid || M.role === 'owner') { localStorage.setItem(key, Date.now()); return true; }
+    const ll = String(S0.loc || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+    if (!ll) { localStorage.setItem(key, Date.now()); return true; }
+    const no = async msg => { try { await Au.signOut(auth); } catch (e) { } return msg; };
+    if (!navigator.geolocation) return no('This phone cannot give its location. The first sign-in on a new phone is done at the shop.');
+    let p; try { p = await new Promise((ok, er) => navigator.geolocation.getCurrentPosition(ok, er, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })); }
+    catch (e) { return no('Turn on location (GPS) and allow it for LO Connect. The first sign-in on a new phone is checked at the shop.'); }
+    const d = distM(+ll[1], +ll[2], p.coords.latitude, p.coords.longitude), slack = Math.min(p.coords.accuracy || 0, 50);
+    if (d - slack > 100) return no('You are about ' + (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m') + ' from the shop. The first sign-in on a new phone must be done at the shop (within 100 m). After that you can sign in anywhere.');
+    localStorage.setItem(key, Date.now()); return true;
+  } catch (e) { return true; }
+}
+const lcShopCodeOf = t => { t = String(t || ''); const m = t.match(/(?:shop|code|s)=([A-Za-z0-9]{6})\b/i); if (m) return m[1].toUpperCase(); const c = t.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); return /^[A-Z0-9]{6}$/.test(c) ? c : ''; };
+document.addEventListener('click', ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-scanshop]'); if (!b) return; ev.preventDefault();
+  if (!window.lcScanCode) return toast('Scanner not ready – type the shop code');
+  window.lcScanCode('Scan the shop QR', t => { const c = lcShopCodeOf(t); if (!c) return toast('This QR has no shop code'); const i = $(b.dataset.scanshop); if (i) { i.value = c; const u = $('g-u') || $('ac-u'); if (u) u.focus(); } toast('Shop code ' + c); }); });
 function placeOf(a) { a = a || {}; return a.town || a.village || a.suburb || a.city || a.hamlet || a.county || ''; }
 function addrOf(rev) { const a = (rev && rev.address) || {}; return [a.house_number && a.road ? a.house_number + ' ' + a.road : a.road, a.neighbourhood || a.hamlet, a.suburb || a.village, a.town || a.city, a.state_district, a.state, a.postcode].filter((x, i, arr) => x && arr.indexOf(x) === i).join(', '); }
 A.locFind = function () {
@@ -3153,7 +3177,7 @@ let accOk = null;
 const permBoxes = sel => `<label>Rights <span class="mu">(tick what this person may do)</span></label><div class="perm">${ALL_MODS.map(k => `<label class="tick"><input type="checkbox" class="acc-m" value="${k}" ${(sel || []).includes(k) ? 'checked' : ''}> ${MOD_NAMES[k]}</label>`).join('')}</div>`;
 const authErr = e => { const c = String(e && (e.code || e.message) || ''); return /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'Wrong User ID or password' : /email-already-in-use/.test(c) ? 'This login already exists' : /weak-password/.test(c) ? 'Password must be at least 6 characters' : /too-many-requests/.test(c) ? 'Too many tries. Wait a few minutes.' : /network/.test(c) ? 'No internet' : /operation-not-allowed/.test(c) ? 'Email/password sign-in is not switched on in Firebase yet' : 'Could not sign in. ' + c; };
 A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Mobile number, email or username</label><input id="ac-u" autocapitalize="none" autocomplete="username">
-  <label for="ac-c">Shop code (for staff usernames)</label><input id="ac-c" autocapitalize="characters" maxlength="6" value="${esc((ld('lo_acc', {}) || {}).code || '')}" placeholder="Leave empty if you sign in with email" style="text-transform:uppercase;letter-spacing:2px">
+  <label for="ac-c">Shop code (for staff usernames)</label><input id="ac-c" autocapitalize="characters" maxlength="6" value="${esc((ld('lo_acc', {}) || {}).code || '')}" placeholder="Leave empty if you sign in with email" style="text-transform:uppercase;letter-spacing:2px"><button type="button" class="btn bo bs" style="margin-top:6px" data-scanshop="ac-c">📷 Scan shop QR</button>
   <label for="ac-p">Password</label><input id="ac-p" type="password" autocomplete="current-password">`, async () => {
   const u = $('ac-u').value.trim(), code = $('ac-c').value.trim().toUpperCase(), p = $('ac-p').value;
   if (!u || !p) { toast('Enter username and password'); return false; }
@@ -3170,6 +3194,7 @@ A.accSignIn = () => accForm('Sign in to your shop', `<label for="ac-u">Mobile nu
       if (!sc) { toast('This email has no shop yet. Tap “Create shop account” and use the same email and password.'); return true; }
     }
     if (!sc) { toast('Enter the shop code'); return false; }
+    { const h = await lcFirstAtShop(sc); if (h !== true) { toast(h); return false; } }
     return (await accStart(sc)) ? true : false;
   } catch (e) { toast(authErr(e)); return false; }
 }, 'Sign in');
@@ -3258,7 +3283,7 @@ function gateStep(step, msg) {
     <button class="btn bo bb" style="margin-top:16px;min-height:58px;font-size:17px" data-a="gateExist">Existing user – sign in</button><div class="mu" style="text-align:center;margin-top:5px">You have a shop code</div>
     <button class="gate-link" style="margin-top:20px" data-a="gateReset">Forgot password? Reset it</button>
     <button class="gate-link" data-a="gateSkip">Use on this device only, without an account</button>`;
-  if (step === 'code') b.innerHTML = `<form onsubmit="return false"><label for="g-code">Shop code</label><input id="g-code" class="g-code" maxlength="6" autocapitalize="characters" autocomplete="off" value="${esc(saved)}" placeholder="6 letters, e.g. K7M2QX">
+  if (step === 'code') b.innerHTML = `<form onsubmit="return false"><label for="g-code">Shop code</label><input id="g-code" class="g-code" maxlength="6" autocapitalize="characters" autocomplete="off" value="${esc(saved)}" placeholder="6 letters, e.g. K7M2QX"><button type="button" class="btn bo bb" style="margin-top:6px" data-scanshop="g-code">📷 Scan shop QR</button>
     <label for="g-u">Mobile number or User ID</label><input id="g-u" name="username" autocapitalize="none" autocomplete="username" value="" placeholder="Staff: your User ID · Admin: mobile number or email">
     <label for="g-p">Password</label><input id="g-p" name="password" type="password" autocomplete="current-password">
     <label class="tick" style="margin-top:8px"><input type="checkbox" id="g-rem" ${ld('lo_login', null) === 0 ? '' : 'checked'}> <span>Remember me on this device</span></label>
@@ -3348,6 +3373,7 @@ A.gateLogin = async () => {
     if (one) { const d = await F.getDoc(F.doc(db, 'shops', code)); if (!d.exists()) { back('No shop has the code ' + code); $('g-code').focus(); return; } gateShop = Object.assign({ code }, d.data()); }
     if (auth.currentUser && !auth.currentUser.isAnonymous) await Au.signOut(auth);
     await Au.signInWithEmailAndPassword(auth, /@/.test(u) ? u.toLowerCase() : isMob(u) ? await mobResolve(u, gateShop.code) : await resolveLogin(u, gateShop.code), p);
+    { const h = await lcFirstAtShop(gateShop.code); if (h !== true) { back(h); return; } }
     if (await accStart(gateShop.code)) { if (rem) gateKeep(u, p); else svl('lo_login', 0); gateHide(); toast('Welcome ' + (ACC.name || '')); swAsk(); }
     else { back('This User ID is not active in ' + gateShop.name + '. Ask your admin.'); }
   } catch (e) { back(authErr(e)); }
