@@ -1102,12 +1102,12 @@ function shopRow(s) {
 }
 function routeRow(r) {
   const n = S.shops.filter(s => s.routeId === r.id).length;
-  return `<div class="card li" data-a="routeOpen" data-i="${r.id}"><div class="th">${svg('route').replace('<svg', '<svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"')}</div><div class="m"><b>${esc(r.name)}</b><span class="mu">${n} shops · ${esc(r.area || '')}</span><div>${(r.orderDays || []).map(d => `<span class="tag b">Order ${DAYS[d]}</span>`).join('')}${(r.delivDays || []).map(d => `<span class="tag">Deliver ${DAYS[d]}</span>`).join('')}</div></div></div>`;
+  return `<div class="card li" data-a="routeOpen" data-i="${r.id}"><div class="th">${svg('route').replace('<svg', '<svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"')}</div><div class="m"><b>${esc(r.name)}</b><span class="mu">${n} shops · ${esc(r.area || '')}</span><div>${(r.orderDays || []).map(d => `<span class="tag b">Order ${DAYS[d]}</span>`).join('')}${(r.delivDays || []).map(d => `<span class="tag">Deliver ${DAYS[d]}</span>`).join('')}</div></div><button class="btn bo" style="flex:none;min-height:40px" data-rpopen="${r.id}" aria-label="Map and times">🗺️</button></div>`;
 }
 function rShops() {
   const seg = SEG.shops;
   let body;
-  if (seg === 'routes') body = (S.routes.length ? S.routes.map(routeRow).join('') : '<div class="card empty">No routes yet. A route groups shops you visit on the same day.</div>');
+  if (seg === 'routes') body = '<button class="btn bb" style="width:100%;margin-bottom:10px" data-rpopen="">🗺️ Plan a day route on the map</button>' + (S.routes.length ? S.routes.map(routeRow).join('') : '<div class="card empty">No routes yet. A route groups shops you visit on the same day.</div>');
   else {
     let L = S.shops.slice();
     if (SF.route) L = L.filter(s => SF.route === '-' ? !s.routeId : s.routeId === SF.route);
@@ -1425,7 +1425,7 @@ function routeSheet(r) {
    <label for="re-staff">Salesman / driver</label><input id="re-staff" value="${esc(RT.staff)}" ${edit ? '' : 'disabled'}>
    <div class="sh"><h2 style="font-size:18px">Shops in visiting order</h2></div><div id="re-shops"></div>
    ${edit ? '<label for="re-add">Add shop to route</label><select id="re-add"><option value="">Choose shop</option></select>' : ''}
-   <div id="re-map" style="margin-top:10px"></div>
+   ${r.name ? `<button class="btn bb" style="width:100%;margin-top:10px" data-rpopen="${r.id}">🗺️ Map, stops and times of this route</button>` : ''}<div id="re-map" style="margin-top:10px"></div>
    ${edit ? `<div class="g2" style="margin-top:12px">${r.name ? '<button class="btn bx" data-a="routeDel">Delete</button>' : '<button class="btn bo" data-a="close">Cancel</button>'}<button class="btn bp" data-a="routeSave">Save</button></div>` : ''}
    ${r.name && can('notify') ? `<button class="btn bb" style="width:100%;margin-top:8px" data-a="notify" data-i="order:${r.id}">Send order reminders to this route</button>` : ''}`;
   rsR();
@@ -3331,7 +3331,7 @@ function pwaInit() {
 }
 
 /* ================= new version: the page checks the copy online and offers to reload ================= */
-const APPV = 'v52';
+const APPV = 'v53';
 async function checkNew() {
   if (!onWeb() || document.hidden || $('nv-upd')) return;
   try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(); const m = t.match(/const APPV = '([^']+)'/);
@@ -3541,6 +3541,9 @@ window.LOADS_CFG = {
 })();
 
 
+// 🗺️ day route (lib/route-plan.js) works with this app's own data and sheets; it also adds today's route to Home
+window.LVAPP = { S, $, esc, uid, today, ph10, DAYS, put, get, can, wa, toast, sheet, closeSheet, closeAll, render: () => render(), me: () => ME, fb: () => CLOUD && FB ? FB : null };
+{ const _h = rHome; rHome = function () { const r = _h.apply(this, arguments); try { if (window.rpHome) rpHome(); } catch (e) { } return r; }; }
 }
 </script>
 <script>
@@ -3674,6 +3677,6 @@ window.LOADS_CFG = {
   setTimeout(pill, 1500);
 })();
 </script>
-<script src="../lib/voice-search.js" defer></script>
+<script src="../lib/voice-search.js" defer></script><script src="../lib/route-plan.js" defer></script>
 </body>
 </html>
