@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20270101-1900">
+<meta name="lo-build" content="20270102-1130">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1036,7 +1036,7 @@ function renderEnqs() {
   if (fStatus === 'test' && !nT) fStatus = 'new';
   if (nT && $('filters').firstElementChild) $('filters').firstElementChild.insertAdjacentHTML('afterend', `<button class="${fStatus === 'test' ? 'on' : ''}" data-a="filter" data-i="test">🧪 Tests (${nT})</button>`);
   const q = $('e-search').value.trim().toLowerCase();
-  const list = S.e.filter(e => (fStatus === 'test' ? isTest(e) : isTest(e) ? false : fStatus === 'all' || (fStatus === 'confirmed' ? (e.status === 'confirmed' || enqKind(e) === 'order') : fStatus === 'new' ? (e.status === 'new' && enqKind(e) !== 'order') : e.status === fStatus)) && (!q || lcFz([e.customer, e.from, e.site, e.quoteNo, e.phone].join(' '), q)));
+  const list = S.e.filter(e => (fStatus === 'test' ? isTest(e) : fStatus === 'all' || (fStatus === 'confirmed' ? (e.status === 'confirmed' || enqKind(e) === 'order') : fStatus === 'new' ? (e.status === 'new' && enqKind(e) !== 'order') : e.status === fStatus)) && (!q || lcFz([e.customer, e.from, e.site, e.quoteNo, e.phone].join(' '), q)));
   if (!S.e.length) { $('enq-list').innerHTML = '<div class="empty"><b>No lists yet.</b><br>When an electrician or plumber sends a list from ListOut, paste it in <b>Add list</b>. Photos of handwritten lists, PDFs and voice work too.<br><br><button class="btn bp" data-a="tab" data-i="add">Add a list</button></div>'; return; }
   $('enq-list').innerHTML = list.length ? list.map(enqCard).join('') : '<div class="empty">Nothing here.</div>';
 }
@@ -2068,7 +2068,7 @@ renderEnq = function () {
    ${SC.length ? '' : `<div class="mu" style="margin-top:6px;color:var(--rd)">Price list not imported yet – Prices tab → Import price list.</div>`}`;
   const od = $('e-disc'); if (od) od.parentElement.remove();
   if (first) first.after(k); else body.prepend(k);
-  if (isTest(e)) body.insertAdjacentHTML('afterbegin', `<div class="card" id="tst-card" style="border:2px solid #7c3aed;background:#f5f3ff"><b>🧪 ${tstT('This is a test, not a real order', 'ഇത് ടെസ്റ്റാണ്, യഥാർത്ഥ ഓർഡർ അല്ല')}</b><div class="mu" style="margin:4px 0 8px">${tstT('Only to check that it came. No line credits, not in the counts.', 'എത്തിയോ എന്ന് നോക്കാൻ മാത്രം. ക്രെഡിറ്റ് എടുക്കില്ല, കണക്കിൽ വരില്ല.')}</div><div class="g2">${e.lxBy ? `<button class="btn bp" data-tst="reply">${e.testAck ? '✓ ' + tstT('Replied · send again', 'മറുപടി അയച്ചു · വീണ്ടും') : '↩ ' + tstT('Reply: test received', 'ടെസ്റ്റ് കിട്ടി എന്ന് മറുപടി')}</button>` : ''}<button class="btn bo" data-tst="real">${tstT('Not a test', 'ടെസ്റ്റ് അല്ല')}</button></div></div>`);
+  if (isTest(e)) body.insertAdjacentHTML('afterbegin', `<div class="card" id="tst-card" style="border:2px solid #7c3aed;background:#f5f3ff"><b>🧪 ${tstT('This is a test, not a real order', 'ഇത് ടെസ്റ്റാണ്, യഥാർത്ഥ ഓർഡർ അല്ല')}</b><div class="mu" style="margin:4px 0 8px">${tstT('Only to check that it came. No line credits, not in the counts.', 'എത്തിയോ എന്ന് നോക്കാൻ മാത്രം. ക്രെഡിറ്റ് എടുക്കില്ല, കണക്കിൽ വരില്ല.')}</div><div class="g2">${e.lxBy ? `<button class="btn bo" data-tst="ask" style="grid-column:1/-1">❓ ${e.tqAt ? tstT('Asked · ask again: test or real?', 'ചോദിച്ചു · വീണ്ടും ചോദിക്കുക: ടെസ്റ്റോ ശരിയോ?') : tstT('Ask the sender: test or real?', 'അയച്ചയാളോട് ചോദിക്കുക: ടെസ്റ്റാണോ ശരിക്കുള്ളതാണോ?')}</button><button class="btn bp" data-tst="reply">${e.testAck ? '✓ ' + tstT('Replied · send again', 'മറുപടി അയച്ചു · വീണ്ടും') : '↩ ' + tstT('Reply: test received', 'ടെസ്റ്റ് കിട്ടി എന്ന് മറുപടി')}</button>` : ''}<button class="btn bo" data-tst="real">${tstT('Not a test', 'ടെസ്റ്റ് അല്ല')}</button></div></div>`);
   const tools = body.querySelector('[data-a="refill"]'); if (tools) { const g = tools.parentElement; if (!g.querySelector('[data-a="scExport"]')) { const b = document.createElement('button'); b.className = 'btn bo bs'; b.dataset.a = 'scExport'; b.textContent = 'SincA Excel'; g.appendChild(b);
     { const o = document.createElement('button'); o.className = 'btn bo bs'; o.dataset.a = 'flOut'; o.textContent = e.lnk ? '✓ In To software' : '➜ Software (CSV)'; g.appendChild(o); } if (!g.querySelector('[data-a="tlOrder"]') && scMeta && scMeta.src === 'Tally') { const t = document.createElement('button'); t.className = 'btn bo bs'; t.dataset.a = 'tlOrder'; t.textContent = e.tally ? '✓ In Tally' : '➜ Tally'; g.appendChild(t); } g.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))'; } }
   const dfr = discFrac(e, calc(e).sub);
@@ -3142,7 +3142,7 @@ async function accStart(code) {
   if (shop.code !== code) { shop.code = code; svl('so_shop', shop); }   // the inbox always follows the account's shop code (not an older code)
   linkAll(); accPerms(); renderAll(); renderAcct(); setSync('on');
   if (_inboxUnsub && _inboxCode !== code) { try { _inboxUnsub(); } catch (e) { } _inboxUnsub = null; }
-  _accReady = true; if (!_inboxUnsub) startInbox();
+  _accReady = true; if (!_inboxUnsub) startInbox(); else if (window.lcInboxFlush) lcInboxFlush();
   return true;
 }
 const _setSyncA = setSync; setSync = function (s) { _setSyncA(s); if (ACC) { const c = $('sync'); c.textContent = s === 'on' ? '● ' + (ACC.name || 'Signed in') : 'Offline'; c.className = 'chip' + (s === 'on' ? ' on' : ''); $('bk-note').textContent = 'Saved in your shop account. Every phone and computer signed in to this shop sees the same lists, prices and contacts.'; } };
@@ -3163,7 +3163,8 @@ let _accReady = false, _inboxWait = 0;
 startInbox = async function () {
   if (!shop.code || _inboxUnsub) return;
   // the shop's own lists first: before they were here, every list of the last 3 days looked new and rang again (31 Dec 2026). accStart calls this when they are; 25 s at most.
-  if ((ld('lo_acc', null) || {}).code && !_accReady) { if (!_inboxWait) _inboxWait = Date.now(); if (Date.now() - _inboxWait < 25000) { clearTimeout(_inboxRt); _inboxRt = setTimeout(() => { if (!_inboxUnsub) startInbox(); }, 26000); return; } }
+  // 2 Jan 2027 (owner: lists do not reach on time): the inbox is listened to at once; what comes is NAMED at the top at once and taken in when the shop's lists are here
+  const hold = () => (ld('lo_acc', null) || {}).code && !_accReady && Date.now() - _inboxWait < 25000; if (!_inboxWait) _inboxWait = Date.now(); let HQ = [];
   let fb; try { fb = await lcFb(); } catch (e) { setNet('err'); return; }
   const { F, db } = fb;
   const SK = 'lc_inbox_seen_' + shop.code;
@@ -3174,9 +3175,16 @@ startInbox = async function () {
   const tell = id => { if (told.has(id)) return false; told.add(id); try { localStorage.setItem(NK, JSON.stringify([...told].slice(-600))); } catch (e) { } return true; };
   const KEEP = 3 * 86400000;
   const once = (ref, fn) => F.runTransaction(db, async tx => { const d = await tx.get(ref); if (!d.exists()) return null; tx.delete(ref); return d.data(); }).then(v => { if (v) fn(v); }).catch(() => { });
+  const peek = () => { const L = HQ.filter(ch => { if (ch.type === 'removed' || told.has(ch.doc.id) || seen.includes(ch.doc.id)) return false; const v = ch.doc.data() || {}, p = String(v.p || ''); return p[0] === '{' && !/"k" ?: ?"(bpr|grn)"/.test(p.slice(0, 60)) && !(v.at && v.at.toMillis && Date.now() - v.at.toMillis() > KEEP); }); let b = $('ib-peek'); if (!L.length) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'ib-peek'; b.className = 'notranslate'; b.setAttribute('role', 'status'); b.style.cssText = 'position:fixed;left:10px;right:10px;top:10px;z-index:9997;background:#166534;color:#fff;border-radius:14px;padding:12px 14px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(b); }
+    b.textContent = '📥 ' + L.length + (L.length > 1 ? ' new lists: ' : ' new list: ') + [...new Set(L.map(ch => (ch.doc.data() || {}).fn || 'ListOut'))].slice(0, 3).join(', ') + '. Opening your shop…'; };
+  window.lcInboxFlush = () => { const b = $('ib-peek'); if (b) b.remove(); const Q = HQ; HQ = []; if (Q.length) take(Q); };
+  setTimeout(() => { if (HQ.length) lcInboxFlush(); }, Math.max(0, 25500 - (Date.now() - _inboxWait)));
   _inboxCode = shop.code; _inboxUnsub = F.onSnapshot(F.query(F.collection(db, 'inbox'), F.where('to', '==', shop.code)), snap => {
-    netState = 'on';
-    snap.docChanges().forEach(ch => {
+    netState = 'on'; const C = snap.docChanges(); if (hold()) { HQ.push(...C); peek(); renderOnline(); return; } take(HQ.splice(0).concat(C)); renderOnline();
+  }, err => { _inboxUnsub = null; _inboxErr = String(err && (err.code || err.message) || ''); setNet('err'); clearTimeout(_inboxRt); _inboxRt = setTimeout(() => { if (!_inboxUnsub) startInbox(); }, 20000); });
+  function take(C) {
+    C.forEach(ch => {
       if (ch.type === 'removed') return;
       const ref = ch.doc.ref, id = ch.doc.id, v = ch.doc.data() || {};
       // an answer to an order or rate request made in the shop's ERP (its numbers have a "/", ours never): the ERP takes it in (1 Jan 2027)
@@ -3197,13 +3205,15 @@ startInbox = async function () {
         if (had.has(e.id)) return;                                         // same list already here
         clearTimeout(pend['e_' + e.id]); S.e = S.e.filter(x => x !== e); e.id = 'x' + id; S.e.unshift(e);   // one id on every device
         e.direct = 1; e.lxBy = v.by || ''; if (!e.from && v.fn) e.from = v.fn; if (dd.staff) e.stf = dd.staff; if (at) { e.sentAt = at; e.received = Math.min(at, Date.now()); S.e.sort((a, b) => b.received - a.received); }   // the time it was sent, not when this phone got it
-        save('e', e); renderAll(); if (!lost && tell(id)) if (e.test) toast('🧪 Test list from ' + (sentBy(e) || 'ListOut')); else notifyNew(1, [sentBy(e) || e.fromPhone, e.customer && 'customer ' + e.customer, sentAt(e)].filter(Boolean).join(' · '), at);
+        save('e', e); renderAll(); if (!lost && tell(id)) if (e.test) lcSay('🧪', 'Test list from ' + (sentBy(e) || 'ListOut'), at); else notifyNew(1, [sentBy(e) || e.fromPhone, e.customer && 'customer ' + e.customer, sentAt(e)].filter(Boolean).join(' · '), at);
       } catch (er) { }
     });
-    renderOnline();
-  }, err => { _inboxUnsub = null; _inboxErr = String(err && (err.code || err.message) || ''); setNet('err'); clearTimeout(_inboxRt); _inboxRt = setTimeout(() => { if (!_inboxUnsub) startInbox(); }, 20000); });
+  }
   renderOnline();
 };
+// a phone that slept, or changed from Wi-Fi to mobile data, can sit on a dead connection for a minute or more: it connects again at once
+{ let off = 0, last = 0; const again = async () => { if (!LCFB || Date.now() - last < 8000) return; last = Date.now(); const { F, db } = LCFB; if (!F.disableNetwork) return; try { await F.disableNetwork(db); } catch (e) { } try { await F.enableNetwork(db); } catch (e) { } if (!_inboxUnsub) startInbox(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) off = Date.now(); else if (off && Date.now() - off > 15000) { off = 0; again(); } }); window.addEventListener('online', again); window.lcReconnect = again; }
 /* account card + sign-in screens */
 function renderAcct() {
   let c = $('acct-card');
@@ -5761,19 +5771,22 @@ A.skExport = async () => {
   const nb = document.createElement('button'); nb.id = 'nv-home'; nb.dataset.a = 'tab'; nb.dataset.i = 'home'; nb.className = 'notranslate'; nb.innerHTML = ic('home') + `<span>${T('Home', 'ഹോം')}</span>`;
   document.querySelector('nav').prepend(nb);
   const real = b => !/^est$/i.test(b.k || '') && !/estimat|proforma|return/i.test((b.k || '') + ' ' + ((b.doc && b.doc.bt) || '')), bills = e => (e.bills || []).filter(real), due = e => bills(e).reduce((t, b) => t + num(b.total), 0) - (e.pays || []).reduce((t, p) => t + num(p.amt), 0), who = e => e.customer || e.from || T('List', 'ലിസ്റ്റ്');
-  const newL = () => S.e.filter(e => isPend(e) && enqKind(e) === 'rfq'), toBill = () => S.e.filter(e => e.status === 'confirmed' && enqKind(e) !== 'return' && !bills(e).length), rets = () => S.e.filter(e => enqKind(e) === 'return'), owing = () => S.e.filter(e => bills(e).length && due(e) > 0.5);
+  const newL = () => S.e.filter(e => isPend(e) && !isTest(e) && enqKind(e) === 'rfq'), toBill = () => S.e.filter(e => e.status === 'confirmed' && !isTest(e) && enqKind(e) !== 'return' && !bills(e).length), rets = () => S.e.filter(e => enqKind(e) === 'return'), owing = () => S.e.filter(e => bills(e).length && due(e) > 0.5);
   function lowStock() { try { const m = stockMap(); let n = 0; Object.keys(SKL).forEach(k => { const q = m.get(k), mn = num(SKL[k]); if (mn && q != null && q <= mn) n++; }); return n; } catch (e) { return 0; } }
   const head = (t, act, l) => `<div class="hm-h"><h2>${t}</h2>${act ? `<button type="button" data-h="${act}">${l}</button>` : ''}</div>`;
   const grid = L => { L = L.filter(Boolean); return L.length ? `<div class="hm-g">${L.map(([h, k, t, n, lk]) => `<button type="button" data-h="${h}">${ic(k, 24)}<span>${t}</span>${lk ? `<i class="hm-l" aria-label="Pro">${ic('lock', 12)}</i>` : n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>` : ''; };
   const group = (t, L) => { const g = grid(L); return g ? `<div>${t}${g}</div>` : ''; };
   let last = '';
   // ⏳ always on Home: lists nobody answered (who opened each) and orders whose goods are not given yet (owner, 30 Dec 2026, 8:54 am)
+  // 2 Jan 2027, 10:38 am (owner): once somebody opened a list it is not shown here again; "Clear" takes the rest away. They stay in Lists.
+  const fresh = e => !e.pOff && !opensOf(e).length && !(e.lcOpened && e.lcOpened >= (e.orderAt || 0));
+  const pendL = () => { const A = S.e.filter(e => !isTest(e) && fresh(e)), by = (a, b) => b.received - a.received; return { P: A.filter(e => isPend(e) && enqKind(e) !== 'order').sort(by), O: A.filter(e => (isPend(e) && enqKind(e) === 'order') || (e.status === 'confirmed' && enqKind(e) !== 'return' && !bills(e).length)).sort(by), X: S.e.filter(e => isTest(e) && fresh(e) && Date.now() - e.received < 3 * 864e5).sort(by) }; };
   function pendCard() {
-    const P = S.e.filter(e => isPend(e) && enqKind(e) !== 'order').sort((a, b) => a.received - b.received), O = toBill().concat(S.e.filter(e => isPend(e) && enqKind(e) === 'order')).sort((a, b) => a.received - b.received);
-    if (!P.length && !O.length) return '';
+    const { P, O, X } = pendL();
+    if (!P.length && !O.length && !X.length) return '';
     const row = (e, t) => { const o = opensOf(e), k = o[o.length - 1]; return `<button type="button" data-h="o:${esc(e.id)}"><span><b>${esc(e.customer || T('No customer name', 'കസ്റ്റമറുടെ പേരില്ല'))}</b><small>👷 ${esc(sentBy(e) || e.fromPhone || '')} · 🕒 ${esc(sentAt(e))}</small><small style="color:#b91c1c;font-weight:700">${t || (k ? '👁 ' + T('Opened by ', 'തുറന്നത്: ') + esc(k[0] || T('this phone', 'ഈ ഫോൺ')) + ' · ' + T('no action yet', 'ഒന്നും ചെയ്തിട്ടില്ല') : T('Nobody opened it yet', 'ആരും തുറന്നിട്ടില്ല'))}</small></span><em class="n">${T('Open', 'തുറക്കുക')}</em></button>`; };
     const part = (h, L, t, all) => L.length ? `<p style="margin:8px 0 4px;font-weight:800">${h} (${L.length})</p><div class="hm-r">${L.slice(0, 4).map(e => row(e, t)).join('')}</div>${L.length > 4 ? `<button type="button" data-h="${all}" class="btn bo bb" style="margin-top:6px">${T('See all', 'എല്ലാം കാണുക')} ${L.length}</button>` : ''}` : '';
-    return `<div style="border:2px solid #dc2626;border-radius:16px;padding:10px 12px;background:#fff"><h2 style="margin:0;font-size:17px;color:#b91c1c">⏳ ${T('Pending', 'ബാക്കിയുള്ളത്')} (${P.length + O.length})</h2>${part(T('Lists not answered', 'മറുപടി കൊടുക്കാത്ത ലിസ്റ്റ്'), P, '', 'w:new')}${part(T('Orders: goods not given', 'ഓർഡർ: സാധനം കൊടുത്തിട്ടില്ല'), O, T('Not billed / given yet', 'ബില്ലാക്കി കൊടുത്തിട്ടില്ല'), 'w:bill')}</div>`;
+    return `<div style="border:2px solid #dc2626;border-radius:16px;padding:10px 12px;background:#fff"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0;font-size:17px;color:#b91c1c">🔴 ${T('New, not opened', 'പുതിയത്, തുറന്നിട്ടില്ല')} (${P.length + O.length + X.length})</h2><button type="button" data-h="pclr" class="btn bo bs" style="flex:none">✓ ${T('Clear', 'മാറ്റുക')}</button></div>${part(T('Orders', 'ഓർഡർ'), O, ' ', 'w:bill')}${part(T('Lists', 'ലിസ്റ്റ്'), P, ' ', 'w:new')}${part('🧪 ' + T('Tests', 'ടെസ്റ്റ്'), X, T('TEST – no action needed', 'ടെസ്റ്റ് – ഒന്നും ചെയ്യേണ്ട'), 'w:test')}</div>`;
   }
   // what the ERP did with the lists (opened, quoted, billed): asked for when Home is open, every 5 minutes at most
   let erpAt = 0; async function erpLists() {
@@ -5820,6 +5833,8 @@ A.skExport = async () => {
     ret: () => { if (!pro()) return lcProSheet(); const L = rets(); if (linked()) return lcErpWork.go('ret'); L.length ? sheet(T('Returns', 'റിട്ടേൺ'), '', '', L, id => id && openEnq(id)) : toast(T('No return has come. An electrician sends it from ListOut.', 'റിട്ടേൺ ഒന്നും വന്നിട്ടില്ല. ഇലക്ട്രീഷ്യൻ ListOut-ൽ നിന്നാണ് അയക്കുക.')); } };
   sec.addEventListener('click', ev => { const b = ev.target.closest('[data-h]'); if (!b) return; const [k, a, i] = b.dataset.h.split(/:(.*)/s), v = a && a.split(':');
     if (k === 'mk') return make(a); if (k === 'o') return openEnq(a); if (k === 'e') return a === 'purchase' ? lcErpWork.entry('purchase') : lcErpWork.go(a);
+    if (k === 'pclr') { const { P, O, X } = pendL(); [...P, ...O, ...X].forEach(e => { e.pOff = Date.now(); save('e', e); }); document.querySelectorAll('.lc-opop').forEach(x => x.remove()); renderAll(); draw(true); toast(T('Cleared here. They stay in Lists.', 'ഇവിടെ നിന്ന് മാറ്റി. Lists-ൽ ഉണ്ട്.')); return; }
+    if (k === 'w' && a === 'test') { A.tab('inbox'); A.filter('test'); return; }
     if (k === 'w') { if (a === 'low') { A.tab('stock'); return A.skFilter('low'); } if (a === 'ret') return go.ret(); if (a === 'net') return A.netOpen();
       const W = a === 'new' ? newL() : toBill(); A.tab('inbox'); A.filter(a === 'new' ? 'new' : 'confirmed');
       if (W.length === 1) return openEnq(W[0].id);   // only one is waiting: it opens at once (owner, 29 Dec 2026, 6:43 pm)
@@ -7214,8 +7229,18 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
 
   // 💬 a message from the shop to the electrician's ListOut app (e.g. "Items ready, collect after 4 pm")
   document.addEventListener('click', async ev => { const b = ev.target && ev.target.closest && ev.target.closest('[data-tst]'), e = b && getEnq(openId); if (!e) return;
+    if (b.dataset.tst === 'ask') { b.disabled = true; if (!await askTest(e)) b.disabled = false; return; }
     if (b.dataset.tst === 'real') { e.test = 0; e.notTest = 1; e.listNote = String(e.listNote || '').replace(/^🧪 TEST – not a real order( · )?/, ''); save('e', e); renderEnq(); renderEnqs(); toast(tstT('Now with the real lists', 'ഇനി യഥാർത്ഥ ലിസ്റ്റുകളുടെ കൂടെ')); return; }
     b.disabled = true; if (await sendMsg(e, '🧪 Test received ✓ – ' + e.items.length + ' items. ടെസ്റ്റ് കിട്ടി. (Not a real order)')) { e.testAck = Date.now(); save('e', e); renderEnq(); } else b.disabled = false; });
+  // "is this a test or a real one?" goes to the sender's ListOut with two buttons; the answer marks the list here (owner, 2 Jan 2027, 10:39 am)
+  async function askTest(e) {
+    if (!LCFB || !e.lxBy) { toast('This list did not come from the ListOut app'); return false; }
+    try { const { F, db, uid } = LCFB, id = shortId(8), code = (ACC && ACC.code) || shop.code; if (!code) return false;
+      await F.setDoc(F.doc(db, 'links', id), { t: 'q', p: JSON.stringify({ kd: 'bp', tq: 1, l: [], text: 'Is this list a test, or a real one?', sh: shop.name, sp: ph10(shop.phone), cd: code, c: e.customer, q: e.docNo || '', d: e.docNo || '', dt: today() }), by: uid, at: F.serverTimestamp() });
+      await F.addDoc(F.collection(db, 'replies'), { to: e.lxBy, code, shop: String(shop.name || '').slice(0, 80), q: id, cust: String(e.customer || '').slice(0, 80), at: F.serverTimestamp() });
+      e.tqAt = Date.now(); save('e', e); renderEnq(); toast(tstT('Asked ', 'ചോദിച്ചു: ') + (e.from || 'ListOut')); return true;
+    } catch (er) { toast('Could not send. Check the internet.'); return false; }
+  }
   async function sendMsg(e, text) {
     text = String(text || '').trim().slice(0, 1000); if (!text) { toast('Type a message'); return false; }
     if (!LCFB || !e.lxBy) { toast('This list did not come from the ListOut app'); return false; }
@@ -7233,7 +7258,7 @@ const lcGrey = t => `<span style="display:inline-block;background:#f1f5f9;color:
         const dup = body.querySelector('[data-a="dupEnq"]'), row = dup && dup.parentElement; if (!row) return r;
         row.insertAdjacentHTML('beforebegin', `<div class="card" id="lc-msg"><div class="h">💬 Message to ${esc(e.from || 'the electrician')} <span class="mu" style="font-weight:400">(in their ListOut app)</span></div>
           ${(e.msgs || []).slice(-3).map(m => `<div class="mu" style="margin-top:4px;font-size:12.5px">✓ ${esc(new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}: ${esc(m.t)}</div>`).join('')}
-          <div class="row" style="gap:6px;margin-top:8px;align-items:flex-end"><textarea id="lc-msg-t" rows="2" placeholder="e.g. Items are ready – collect after 4 pm" style="flex:1;resize:vertical"></textarea><button class="btn bp bs" id="lc-msg-go" style="flex:0 0 auto">Send</button></div></div>`);
+          <div class="row" style="gap:6px;margin-top:8px;align-items:flex-end"><textarea id="lc-msg-t" rows="2" placeholder="e.g. Items are ready – collect after 4 pm" style="flex:1;resize:vertical"></textarea><button class="btn bp bs" id="lc-msg-go" style="flex:0 0 auto">Send</button></div>${isTest(e) || e.status !== 'new' ? '' : `<button class="btn bo bs" data-tst="ask" style="margin-top:8px">❓ ${e.tqAt ? tstT('Asked · ask again: test or real?', 'ചോദിച്ചു · വീണ്ടും ചോദിക്കുക: ടെസ്റ്റോ ശരിയോ?') : tstT('Ask: test or real?', 'ചോദിക്കുക: ടെസ്റ്റാണോ ശരിക്കുള്ളതാണോ?')}</button>`}</div>`);
       } catch (er) { }
       return r;
   }; }
@@ -8366,7 +8391,8 @@ window.loAreaSaved = () => { try { Object.keys(localStorage).filter(k => k.index
   });
   // his answer (from ListOut, through the inbox): { v:2, k:'bpr', d: list no., ok: 'yes'|'no', t: comment }
   window.lcBprIn = function (o, v) {
-    const e = S.e.find(x => x.docNo && x.docNo === o.d && (!v.by || !x.lxBy || x.lxBy === v.by)) || S.e.find(x => x.docNo && x.docNo === o.d); if (!e) return;
+    const e = S.e.find(x => x.docNo && x.docNo === o.d && (!v.by || !x.lxBy || x.lxBy === v.by)) || (o.tq ? null : S.e.find(x => x.docNo && x.docNo === o.d)); if (!e) return;
+    if (o.tq) { const t = o.ok === 'yes'; e.test = t ? 1 : 0; e.notTest = t ? 0 : 1; e.tqAns = t ? 'test' : 'real'; if (!t) { e.listNote = String(e.listNote || '').replace(/^🧪 TEST – not a real order( · )?/, ''); delete e.pOff; } save('e', e); renderAll(); if (openId === e.id) renderEnq(); lcSay(t ? '🧪' : '✅', (e.from || 'ListOut') + (t ? ': only a test' : ': a REAL list') + (e.customer ? ' · ' + e.customer : '')); return; }
     e.bpr = { ok: o.ok === 'yes' ? 'yes' : 'no', t: String(o.t || '').slice(0, 500), at: Date.now() };
     if (e.bpr.ok === 'yes' && e.bp) e.bp.l.forEach(([i, , asked, to]) => { const it = e.items[i]; if (!it || !to) return; it.brandWas = asked; it.brand = to; it.sc = ''; it.price = ''; const m = bestMatch(it); if (m) applyMatch(it, m, 'auto'); });
     save('e', e); renderAll(); if (openId === e.id) renderEnq();
