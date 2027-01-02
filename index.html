@@ -15451,6 +15451,7 @@ const lxAlsoWa = () => !window.LX_INSHOP && (localStorage.getItem('lo_also_wa') 
 // a copy of every sent list to the maker's own WhatsApp (owner, 16 Dec 2026) – ticked by default, his own number from his profile
 const lxMyWa = () => lxPh(localStorage.getItem('lo_user_whatsapp') || localStorage.getItem('lo_user_phone') || '');
 const lxSelfWa = () => !window.LX_INSHOP && !!lxMyWa() && (localStorage.getItem('lo_self_wa') || '1') === '1';
+try { if (!localStorage.getItem('lo_wa2')) { localStorage.removeItem('lo_shop_wa'); localStorage.removeItem('lo_also_wa'); localStorage.setItem('lo_wa2', '1'); } } catch (e) { }   // once: everybody starts with WhatsApp on (owner, 2 Jan 2027)
 function lxWaMap() { try { return JSON.parse(localStorage.getItem('lo_shop_wa') || '{}') || {}; } catch (e) { return {}; } }
 function lxShopWa(s) { if (window.LX_INSHOP) return false; const m = lxWaMap(), k = lxKey(s); return k in m ? !!m[k] : lxAlsoWa(); }
 function lxToggleShopWa(key) { const m = lxWaMap(), s = getShops().find(x => lxKey(x) === key); if (!s) return; m[key] = lxShopWa(s) ? 0 : 1; try { localStorage.setItem('lo_shop_wa', JSON.stringify(m)); } catch (e) { } lxRenderTo(); }
@@ -16769,9 +16770,9 @@ async function lxCheckLink() {
 // ===== Send screen: connection status per shop (green = connected to the shop on LO Connect) =====
 let _lxNet = '';
 function lxStatusB(s) {
- if (!s.lc) return '<span class="lx-b" style="background:#f1f5f9;color:#64748b">Not on LO Connect<br><small style="font-weight:700">WhatsApp only</small></span>';
- if (_lxNet === 'ok') return '<span class="lx-b" style="background:#dcfce7;color:#166534;border:1px solid #86efac">● Connected</span>';
- if (_lxNet === 'err') return '<span class="lx-b" style="background:#fee2e2;color:#991b1b">● Not connected<br><small style="font-weight:700">no internet / LO network</small></span>';
+ if (!s.lc) return '<span class="lx-b wa" style="white-space:nowrap">💬 WhatsApp</span>';
+ if (_lxNet === 'ok') return '<span class="lx-b" style="background:#dcfce7;color:#166534;border:1px solid #86efac;display:inline-flex;align-items:center;gap:5px;white-space:nowrap"><img src="connect/icons/favicon-32.png" alt="LO Connect" width="18" height="18" style="border-radius:5px"> Connected</span>';
+ if (_lxNet === 'err') return '<span class="lx-b" style="background:#fee2e2;color:#991b1b">LO Connect<br><small style="font-weight:700">no internet now</small></span>';
  return '<span class="lx-b lc">LO Connect<br><small style="font-weight:700">checking…</small></span>';
 }
 { const _f = lxFb; lxFb = function () { const p = _f.apply(this, arguments); p.then(() => { if (_lxNet !== 'ok') { _lxNet = 'ok'; try { lxRenderTo(); } catch (e) { } } }, () => { if (_lxNet !== 'err') { _lxNet = 'err'; try { lxRenderTo(); } catch (e) { } } }); return p; }; }
@@ -16918,16 +16919,15 @@ setTimeout(function () { if (window._loMainOk) { if (window._loNoStore) try { to
  lxSentSheet = function (sent, q) {
   if (sent.length) try { lxConnect(sent); } catch (e) { }
   const fails = q.filter(x => x.err), ok = sent.length && !fails.length;
-  // 15 Dec 2026: minimal – a shop that got it on LO Connect is one ✅ line, not again as a WhatsApp button
-  const nm = x => String(x || '').replace(/^\W+/u, '').trim().toLowerCase(), got = new Set(sent.map(s => nm(s.name)));
-  q = q.filter(x => x.err || !got.has(nm(x.who)));
+  // 2 Jan 2027, 4:02 pm (owner): a shop on LO Connect gets it on WhatsApp too, always by default, so that it is noticed in two ways (from 15 Dec it was hidden here)
+  const two = q.some(x => x.s && sent.includes(x.s));
   const w = document.createElement('div'); w.className = 'v50-kind';
   w.innerHTML = `<div class="bx"><div style="text-align:center;font-size:34px;line-height:1">${fails.length ? '⚠️' : '✅'}</div>
    <div style="text-align:center;font-size:18px;font-weight:900;margin:6px 0 10px">${fails.length ? 'Not delivered in the app yet' : sent.length ? (window._lxTest ? '🧪 Test sent' : 'List sent') : 'Send on WhatsApp'}</div>
    ${sent.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:6px">${sent.map(s => `<span style="font-size:15px;font-weight:800;color:#166534;background:#f0fdf4;border-radius:999px;padding:6px 12px">✅ ${esc(s.name)}</span>`).join('')}</div>` : ''}
    ${fails.length ? `<div id="lx-nd">${fails.map(x => `<div style="font-size:13.5px;color:#991b1b;background:#fee2e2;border-radius:10px;padding:8px 10px;margin-bottom:6px">❌ <b>${esc(x.who.replace(/^🏪 /, ''))}</b> – ${esc(x.err)}. Try again, or send it on WhatsApp below.</div>`).join('')}
     ${fails.some(x => x.s && x.s.lc) ? '<button type="button" class="btn btn-block" data-r="1" style="margin-top:2px;background:#ea580c;color:#fff;font-weight:900">↻ Try again in the app</button>' : ''}</div>` : ''}
-   ${q.length ? '<div class="lbl" style="margin-top:6px">WhatsApp</div>' + q.map((x, i) => `<button type="button" class="btn btn-block lx-q" data-q="${i}" style="margin-top:8px;background:#16a34a;color:#fff;font-weight:900">💬 ${esc(x.who)}</button>`).join('') : ''}
+   ${q.length ? (two ? '<div style="font-size:14.5px;font-weight:700;text-align:center;margin:8px 0 2px">Send it on WhatsApp too, so the shop notices at once</div>' : '<div class="lbl" style="margin-top:6px">WhatsApp</div>') + q.map((x, i) => `<button type="button" class="btn btn-block lx-q" data-q="${i}" style="margin-top:8px;background:#16a34a;color:#fff;font-weight:900">💬 ${esc(x.who)}</button>`).join('') : ''}
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button type="button" class="btn btn-outline" data-x="home">🏠 Home</button><button type="button" class="btn btn-primary" data-x="new">➕ New list</button></div></div>`;
   w.addEventListener('click', e => {
    const b = e.target.closest('button'); if (!b) return;
@@ -20651,6 +20651,7 @@ try { Object.assign(LX_ML_UI, { '➕ Add a fitting': '➕ ഫിറ്റിങ�
   setTimeout(first, 3000); setTimeout(first, 8000);
   if (c) { const sh = J('lo_shops', []); if (!sh.some(x => (x.lc || '').toUpperCase() === c)) { sh.unshift({ id: 'sh_' + Date.now(), name: (q.get('n') || 'Shop ' + c).slice(0, 60), phone: (q.get('p') || '').replace(/\D/g, '').slice(-10), place: (q.get('pl') || '').slice(0, 40), lc: c, lcAt: Date.now(), def: 1 }); localStorage.setItem('lo_shops', JSON.stringify(sh)); } }
  } catch (e) { }
+ try { Object.assign(LX_ML_UI, { 'Send it on WhatsApp too, so the shop notices at once': 'WhatsApp-ലും അയക്കുക, ഷോപ്പ് ഉടനെ അറിയും' }); } catch (e) { }
  try { Object.assign(LX_ML_UI, {"TRIAL PERIOD": "ട്രയൽ കാലയളവ്", "🎁 Every feature is free in the trial": "🎁 ട്രയലിൽ എല്ലാ ഫീച്ചറുകളും സൗജന്യം", "All items and brands, making lists, ready-made templates, sending to shops and on WhatsApp, quotations and orders, My Lists, Site Survey, Projects and Tools.": "എല്ലാ ഐറ്റങ്ങളും ബ്രാൻഡുകളും, ലിസ്റ്റ് ഉണ്ടാക്കൽ, റെഡിമെയ്ഡ് റെഡി ലിസ്റ്റുകൾ, ഷോപ്പുകളിലേക്കും വാട്സാപ്പിലേക്കും അയക്കൽ, ക്വട്ടേഷനുകളും ഓർഡറുകളും, My Lists, സൈറ്റ് സർവേ, പ്രോജക്റ്റുകൾ, ടൂളുകൾ."}); } catch (e) {}
 try { Object.assign(LX_ML_UI, { '/ month': '/ മാസം', 'incl. GST': 'GST ഉൾപ്പെടെ', '📅 ₹1,990 / year': '📅 ₹1,990 / വർഷം', '📅 ₹3,990 / year': '📅 ₹3,990 / വർഷം', '🎁 2 months free': '🎁 2 മാസം ഫ്രീ' }); } catch (e) { }
 try { Object.assign(LX_ML_UI, { '⭐ My plan & points': '⭐ എന്റെ പ്ലാനും പോയിന്റുകളും', 'YOUR PLAN': 'നിങ്ങളുടെ പ്ലാൻ', 'Basic – free for life': 'Basic – എന്നും ഫ്രീ', 'coming': 'വരുന്നു',
