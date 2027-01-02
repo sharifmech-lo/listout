@@ -9,7 +9,7 @@
 <!-- always light, also when the phone is in dark mode (owner, 16 Dec 2026) -->
 <meta name="theme-color" content="#13213f">
 <link rel="icon" type="image/png" href="../icons/favicon-32.png">
-<script src="../lib/test-parts.js"></script><script src="../lib/test-days.js"></script><script src="testers.js"></script><script src="../lib/push.js"></script><script src="voice.js"></script><script src="../lib/contact-pick.js" defer></script><script src="../lib/install.js" data-app="LO Admin" data-at="after:body>header"></script><link rel="manifest" href="manifest.webmanifest">
+<script src="../lib/test-parts.js"></script><script src="../lib/test-days.js"></script><script src="testers.js"></script><script src="../lib/push.js"></script><script src="voice.js"></script><script src="../lib/partner-view.js"></script><script src="../lib/contact-pick.js" defer></script><script src="../lib/install.js" data-app="LO Admin" data-at="after:body>header"></script><link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -169,9 +169,9 @@ async function start() {
   if (!isAdm()) { $('gate').hidden = false; $('app').hidden = true; $('b-out').hidden = true; if (auth.currentUser && !auth.currentUser.isAnonymous) $('i-err').textContent = 'This login is not the ListOut admin.'; return; }
   $('gate').hidden = true; $('app').hidden = false; $('b-out').hidden = false; $('h-sub').textContent = auth.currentUser.email;
   $('view').innerHTML = '<div class="mu">Loading…</div>';
-  await load(); draw(); news();
+  await load(); draw(); news(); ptnPush();
   if (window.LOPush) { LOPush.init({ app: 'admin', token: async () => auth.currentUser && auth.currentUser.getIdToken() }); loVoice.init(VOX()); }
-  if (!window._admPoll) window._admPoll = setInterval(async () => { if (document.hidden && !('Notification' in window)) return; try { await load(); if (!document.getElementById('q') || document.activeElement !== document.getElementById('q')) draw(); news(true); } catch (e) { } }, 3 * 60 * 1000);
+  if (!window._admPoll) window._admPoll = setInterval(async () => { if (document.hidden && !('Notification' in window)) return; try { await load(); ptnPush(); if (!document.getElementById('q') || document.activeElement !== document.getElementById('q')) draw(); news(true); } catch (e) { } }, 3 * 60 * 1000);
 }
 try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js'); } catch (e) { }
 // 🔔 what is new since the last visit: ListOut users, LO Connect / Vendors businesses (14 Dec 2026)
@@ -248,6 +248,7 @@ async function load() {
   try { D.sr = await all('sref'); } catch (e) { D.sr = D.sr || []; D.ptErr = D.ptErr || String(e && (e.code || e.message) || e); }   // new members and who brought them (26 Dec 2026)
   D.bizErr = ''; try { D.biz = await all('lcBiz'); } catch (e) { D.biz = D.biz || []; D.bizErr = String(e && (e.code || e.message) || e); }
   try { const lp = await all('lcPro'); D.lcp = Object.fromEntries(lp.map(x => [x.id, x])); D.pro = new Set(lp.filter(x => x.on !== false).map(x => x.id)); D.max = new Set(lp.filter(x => x.on !== false && x.tier === 'max').map(x => x.id)); } catch (e) { D.pro = D.pro || new Set(); D.max = D.max || new Set(); }
+  D.ptnErr = ''; try { [D.ptn, D.ptnc, D.ptnv] = await Promise.all([all('ptn'), all('ptnc'), all('ptnv')]); } catch (e) { D.ptn = D.ptn || []; D.ptnc = D.ptnc || []; D.ptnv = D.ptnv || []; D.ptnErr = String(e && (e.code || e.message) || e); }   // 👥 partner logins (2 Jan 2027)
   try { D.res = await all('fres'); } catch (e) { D.res = D.res || []; }
   // 🏠 ProMan (20 Dec 2026): each ProMan login's counts (promanStats), properties shown in search, guests asking to be contacted
   try { const [st, pub, ld, gr] = await Promise.all([all('promanStats'), all('promanPublic').catch(() => []), all('promanLeads').catch(() => []), all('promanGrants').catch(() => [])]); D.pm = st.sort((x, y) => (y.last || 0) - (x.last || 0)); D.pmPub = pub; D.pmLeads = ld; D.pmGr = gr; } catch (e) { D.pm = D.pm || []; D.pmPub = D.pmPub || []; D.pmLeads = D.pmLeads || []; }
@@ -1152,7 +1153,7 @@ function bizView(search) {
 document.addEventListener('change', e => { if (e.target && e.target.id === 'bz-m') { bizM = e.target.value; draw(); } });
 function moView() {
   const b = (k, l) => `<button class="btn ${MOS === k ? 'bn' : 'bo'}" data-a="moSub" data-i="${k}">${l}</button>`;
-  return `<div class="row" style="margin-bottom:10px;flex-wrap:wrap">${b('listout', '🧾 ListOut')}${b('prowayz', '🏢 PROWAYZ')}${b('inv', '🤝 Investors')}</div>` + (MOS === 'inv' ? ivView() : exView(MOS));
+  return `<div class="row" style="margin-bottom:10px;flex-wrap:wrap">${b('listout', '🧾 ListOut')}${b('prowayz', '🏢 PROWAYZ')}${b('inv', '🤝 Investors')}${b('ptn', '👥 Partner logins')}</div>` + (MOS === 'inv' ? ivView() : MOS === 'ptn' ? ptnView() : exView(MOS));
 }
 function exView(co) {
   const A0 = exOf(co), mon = today().slice(0, 7), ms1 = [...new Set(A0.map(x => String(x.date).slice(0, 7)))].sort().reverse(), pu = [...new Set(A0.map(x => x.purpose).filter(Boolean))].sort(), L = exFilt(co), by = {};
@@ -1176,6 +1177,41 @@ function ivView() {
    ${I.length ? `<div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search investor" value="${esc(Q)}" style="flex:1"><button class="btn bo" data-a="ivCsv">⬇ CSV</button></div>` : ''}
    ${L.length ? `<div class="tw"><table class="stack"><thead><tr><th>Investor</th><th>Status</th><th>Agreed</th><th>Received</th><th>Balance</th><th>Last payment</th></tr></thead><tbody>${L.map(x => { const P = ivPays(x.id), g = moSum(P), st = IVST[ivSt(x)]; return `<tr class="cl" data-a="ivShow" data-i="${esc(x.id)}"><td><b>${esc(x.name)}</b><div class="mu">${esc([x.phone, x.place].filter(Boolean).join(' · '))}</div></td><td data-l="Status"><span class="tag ${st[1]}">${st[0]}</span></td><td data-l="Agreed">${rs(x.agreed)}</td><td data-l="Received"><b class="grn">${rs(g)}</b></td><td data-l="Balance">${ivSt(x) === 'out' ? '–' : rs(Math.max(0, (+x.agreed || 0) - g))}</td><td data-l="Last payment">${P[0] ? moD(P[0].date) : '–'}</td></tr>`; }).join('')}</tbody></table></div>`
      : `<div class="card mu">${I.length ? 'Nothing matches.' : 'No investors yet.'}</div>`}`;
+}
+// ---- 👥 Partner logins (owner, 2 Jan 2027, 12:40 pm): a partner opens partner/ with his own link, number and password and only reads.
+// ptn/{code} = { n, ph, role: 'p' | 'd' (designated), inv, on, me: his own share as text }; ptnc/{code} = the login he made; ptnv/all = numbers and ListOut
+// expenses, ptnv/dp = everybody's share (designated only). No user's name or number, no PROWAYZ money. Settings in adm/ptncfg { val: ₹ for 1 %, hide: purposes without details }.
+const PTN_HIDE = ['Salary & wages'], ptnCfg = () => Object.assign({ val: '', hide: PTN_HIDE }, D.adm.ptncfg || {}), ptnUrl = c => SITE + 'partner/#c=' + c.toUpperCase().replace(/(.{4})(?=.)/g, '$1-');
+function ptnData() {
+  const c = ptnCfg(), X = exOf('listout'), by = {}, sm = smData(), t = Date.now() - 30 * 864e5, I = moAll('investor').filter(x => ivSt(x) !== 'out' && ivSt(x) !== 'talk').sort((a, b) => String(a.name).localeCompare(String(b.name))), paid = x => moSum(ivPays(x.id)), o = { lists: 0, quote: 0, order: 0, bill: 0 };
+  (D.biz || []).forEach(x => Object.keys(o).forEach(k => { o[k] += +(x[k] || {}).n || 0; })); let kept = 0;
+  X.forEach(x => { const p = x.purpose || 'Other'; if (c.hide.includes(p)) kept += +x.amt || 0; else by[p] = Math.round(((by[p] || 0) + (+x.amt || 0)) * 100) / 100; });
+  return { all: { val: +c.val || 0, spent: moSum(X), cnt: X.length, got: moSum(I.map(x => ({ amt: paid(x) }))), kept: Math.round(kept * 100) / 100, by, work: { l: o.lists, q: o.quote, o: o.order, b: o.bill },
+      apps: Object.keys(SMA).map(k => ({ k, n: SMA[k][0], b: SMA[k][1] ? sm[k].B.length : null, u: sm[k].P.length, a: sm[k].P.filter(p => p.last > t).length })),
+      ex: X.filter(x => !c.hide.includes(x.purpose || 'Other')).map(x => [x.date, x.what, x.purpose || 'Other', x.to || '', x.by || '', +x.amt || 0, x.mode || '', repNoDate(x) ? 1 : 0]) },
+    dp: I.map(x => [x.name, +x.agreed || 0, paid(x)]) };
+}
+const ptnMe = id => { const x = id && D.adm[id]; return x && !x.gone ? { ag: +x.agreed || 0, pd: moSum(ivPays(id)), pays: ivPays(id).map(p => [p.date, +p.amt || 0, p.mode || '']) } : {}; };
+// brings what the partners see up to date; never when something could not be read, so that wrong zeros do not go out
+async function ptnPush(say) {
+  if (D.ptnErr || !(D.ptn || []).some(p => p.on) || !(D.users || []).length || !(D.shops || []).length || !moAll('exp').length) { if (say === true) toast(D.ptnErr ? 'Could not read: ' + D.ptnErr : 'Nothing to send yet'); return; }
+  try { const d = ptnData(), at = F.serverTimestamp(); let n = 0;
+    for (const k of ['all', 'dp']) { const s = JSON.stringify(d[k]), o = (D.ptnv || []).find(x => x.id === k); if (o && o.d === s && say !== true) continue; if (s.length > 950000) throw new Error('too many expenses for one page'); await F.setDoc(F.doc(db, 'ptnv', k), { d: s, at }); D.ptnv = D.ptnv.filter(x => x.id !== k).concat({ id: k, d: s }); n++; }
+    for (const p of D.ptn.filter(p => p.on)) { const s = JSON.stringify(ptnMe(p.inv)); if (p.me === s) continue; await F.setDoc(F.doc(db, 'ptn', p.id), { me: s }, { merge: true }); p.me = s; n++; }
+    if (say === true) toast('Partners see the latest now'); } catch (e) { toast('Partner page not updated: ' + (e.code || e.message)); }
+}
+function ptnView() {
+  const L = (D.ptn || []).slice().sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || String(a.n).localeCompare(String(b.n))), c = ptnCfg(), W = moAll('investor').filter(x => !['out', 'talk'].includes(ivSt(x)) && !(D.ptn || []).some(p => p.inv === x.id)).sort((a, b) => String(a.name).localeCompare(String(b.name))), pu = [...new Set(exOf('listout').map(x => x.purpose || 'Other'))].sort();
+  return `${D.ptnErr ? `<div class="card" style="border:2px solid #dc2626"><b class="red">⚠ Not ready: ${esc(D.ptnErr)}</b><div class="mu">Publish the new Firestore rules (the part “Partner logins”) first.</div></div>` : ''}
+   <div class="card mu">Each partner opens a page of his own with a link, his mobile number and a password he chooses. He can only read. He sees: how many shops and users, every ListOut expense, and his own share. Others’ shares show only if you tick it for him. Nobody sees a user’s name or number, or PROWAYZ expenses.</div>
+   ${L.map(p => { const k = (D.ptnc || []).find(x => x.id === p.id), iv = p.inv && D.adm[p.inv]; return `<div class="card" style="margin:0 0 8px"><div class="row"><div style="flex:1"><b>${esc(p.n)}</b><div class="mu">${p.role === 'd' ? 'Sees everybody’s share · ' : ''}${esc(p.ph)}${iv ? '' : ' · <span class="red">share not chosen</span>'}</div></div><span class="tag ${!p.on ? 'r' : k ? 'g' : 'y'}">${!p.on ? 'Stopped' : k ? 'Opened' : 'Not opened yet'}</span></div>${k ? `<div class="mu">Password made ${esc(when(k.at))}${k.last ? ' · last seen ' + esc(ago(k.last)) : ''}</div>` : ''}
+     <div class="row" style="margin-top:8px">${p.on ? `<button class="btn bg" data-a="ptnWa" data-i="${p.id}">WhatsApp link</button>` : ''}<button class="btn bo" data-a="ptnSee" data-i="${p.id}">👁 What he sees</button><button class="btn bo" data-a="ptnOpen" data-i="${p.id}">Change</button></div></div>`; }).join('') }
+   ${W.length ? `<div class="card"><b>Not given yet (${W.length})</b>${W.map(x => `<div class="row" style="border-top:1px solid #e5e7eb;padding:8px 0;margin-top:6px"><div style="flex:1"><b>${esc(x.name)}</b><div class="mu">${esc(ph10(x.phone) || 'number needed')}</div></div><button class="btn bp" data-a="ptnOpen" data-i="" data-inv="${esc(x.id)}">Give access</button></div>`).join('')}</div>` : ''}
+   ${L.length || W.length ? '' : '<div class="card mu">No investors yet. Add or import them under 🤝 Investors first.</div>'}
+   <button class="btn bo" style="width:100%;margin-bottom:10px" data-a="ptnOpen" data-i="">＋ Another person</button>
+   <div class="card"><b>What the page shows</b><label for="pt-val">₹ for 1 % (empty = no % shown)</label><input id="pt-val" inputmode="decimal" value="${esc(c.val || '')}">
+    <label>Purposes shown without details <span class="mu">(only in one total, “ask the admin”)</span></label>${pu.map(x => `<label style="display:flex;gap:8px;align-items:center;color:inherit;font-weight:500;font-size:15px;min-height:36px;margin:0"><input type="checkbox" data-pthide value="${esc(x)}" style="width:20px;height:20px"${c.hide.includes(x) ? ' checked' : ''}> ${esc(x)}</label>`).join('') || '<div class="mu">No expenses yet.</div>'}
+    <button class="btn bn" style="width:100%;margin-top:10px" data-a="ptnCfgSave">Save and update the partners’ page</button><div class="mu" style="margin-top:6px">It is also brought up to date each time you open LO Admin or save an expense or a payment.</div></div>`;
 }
 // ---- 📎 bill / invoice files for expenses (23 Dec 2026)
 const EXF_PART = 700000, EXF_PDF = 4 * 1024 * 1024;
@@ -1245,14 +1281,35 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-xf
 const moId = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 async function moSave(id, o, el) {
   if (!navigator.onLine) { toast('No internet – not saved'); return false; } if (el) el.disabled = true;
-  try { await F.setDoc(F.doc(db, 'adm', id), Object.assign({}, o, { at: F.serverTimestamp() }), { merge: true }); D.adm[id] = Object.assign({ id }, D.adm[id] || {}, o); return true; }
+  try { await F.setDoc(F.doc(db, 'adm', id), Object.assign({}, o, { at: F.serverTimestamp() }), { merge: true }); D.adm[id] = Object.assign({ id }, D.adm[id] || {}, o); clearTimeout(window._ptnT); window._ptnT = setTimeout(ptnPush, 1500); return true; }
   catch (e) { if (el) el.disabled = false; toast('Not saved: ' + (e.code || e.message)); return false; }
 }
 const moCsv = (name, rows) => { const q = v => { v = String(v == null ? '' : v); return '"' + (/^[=+\-@]/.test(v) && isNaN(v) ? "'" + v : v).replace(/"/g, '""') + '"'; }, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv' })); a.download = name + ' ' + today() + '.csv'; a.click(); };
+const ptnCode = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(12)); return Array.from(r, x => a[x % a.length]).join(''); };
 const moTop = () => [...document.querySelectorAll('.modal')].pop();
 document.addEventListener('change', ev => { const t = ev.target; if (t.id === 'mo-m') { MOM = t.value; draw(); } else if (t.id === 'mo-p') { MOP = t.value; draw(); } });
 Object.assign(A, {
   moSub(k) { MOS = k; MOM = MOP = Q = ''; draw(); },
+  ptnOpen(id, el) {   // partners and investors are the same people (owner, 2 Jan 2027, 9:01 pm): the button beside an investor brings his name and number
+    const v = !id && el && D.adm[el.dataset.inv], p = (D.ptn || []).find(x => x.id === id) || { role: 'p', on: true, inv: v ? v.id || el.dataset.inv : '', n: v ? v.name : '', ph: v ? ph10(v.phone) : '' }, I = moAll('investor').sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    sheet(p.n || 'Add another person', `<label for="pt-inv">His share (from Investors)</label><select id="pt-inv"><option value="">– none –</option>${I.map(x => `<option value="${esc(x.id)}"${x.id === p.inv ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <label for="pt-n">Name</label><input id="pt-n" maxlength="60" value="${esc(p.n || '')}"><label for="pt-ph">Mobile number (he must type the same)</label><input id="pt-ph" inputmode="numeric" maxlength="10" value="${esc(p.ph || '')}"${id && (D.ptnc || []).some(x => x.id === id) ? ' disabled' : ''}>
+      <label style="display:flex;gap:10px;align-items:center;color:inherit;font-weight:500;font-size:15px;min-height:44px;margin-top:8px"><input type="checkbox" id="pt-role" style="width:20px;height:20px"${p.role === 'd' ? ' checked' : ''}> Also show him everybody’s share</label>
+      <button class="btn bp" style="width:100%;margin-top:14px" data-a="ptnSave" data-i="${esc(id || '')}">Save</button>${id ? `<div class="g2" style="margin-top:8px"><button class="btn bx" data-a="ptnStop" data-i="${esc(id)}">${p.on ? 'Stop this login' : 'Allow again'}</button><button class="btn bo" data-a="ptnNew" data-i="${esc(id)}">New link (forgot password)</button></div>` : ''}`);
+    const m = moTop(), s = m.querySelector('#pt-inv'); s.onchange = () => { const x = D.adm[s.value]; if (!x) return; const n = m.querySelector('#pt-n'), h = m.querySelector('#pt-ph'); if (!n.value) n.value = x.name || ''; if (!h.value && !h.disabled) h.value = ph10(x.phone); };
+  },
+  async ptnSave(id, el) {
+    const m = moTop(), o = { n: val(m, 'pt-n').slice(0, 60), ph: ph10(val(m, 'pt-ph')), role: m.querySelector('#pt-role').checked ? 'd' : 'p', inv: val(m, 'pt-inv') };
+    if (!o.n) return toast('Type the name'); if (o.ph.length !== 10) return toast('Type the 10-digit mobile number'); if (!navigator.onLine) return toast('No internet – not saved');
+    const c = id || ptnCode(); if (!id) Object.assign(o, { on: true, made: F.serverTimestamp() }); o.me = JSON.stringify(ptnMe(o.inv)); el.disabled = true;
+    try { await F.setDoc(F.doc(db, 'ptn', c), o, { merge: true }); const x = D.ptn.find(y => y.id === c); x ? Object.assign(x, o) : D.ptn.push(Object.assign({ id: c }, o)); closeTop(); draw(); toast('Saved'); ptnPush(); } catch (e) { el.disabled = false; toast('Not saved: ' + (e.code || e.message) + (/perm/i.test(String(e.code)) ? ' – publish the new Firestore rules' : '')); }
+  },
+  async ptnStop(id) { const p = D.ptn.find(x => x.id === id); if (!p || (p.on && !confirm('Stop ' + p.n + '? The page will not open for him any more.'))) return; try { await F.setDoc(F.doc(db, 'ptn', id), { on: !p.on }, { merge: true }); p.on = !p.on; closeTop(); draw(); toast(p.on ? 'Allowed again' : 'Stopped'); ptnPush(); } catch (e) { toast('Not saved: ' + (e.code || e.message)); } },
+  async ptnNew(id) { const p = D.ptn.find(x => x.id === id); if (!p || !confirm('Make a new link for ' + p.n + '? The old link and password stop working.')) return; const c = ptnCode(), o = { n: p.n, ph: p.ph, role: p.role, inv: p.inv || '', me: p.me || '{}', on: true, made: F.serverTimestamp() };
+    try { await F.setDoc(F.doc(db, 'ptn', c), o); await F.deleteDoc(F.doc(db, 'ptn', id)); await F.deleteDoc(F.doc(db, 'ptnc', id)).catch(() => { }); D.ptn = D.ptn.filter(x => x.id !== id).concat(Object.assign({ id: c }, o)); D.ptnc = D.ptnc.filter(x => x.id !== id); closeTop(); draw(); toast('New link made. Send it to him.'); } catch (e) { toast('Not finished: ' + (e.code || e.message)); } },
+  ptnWa(id) { const p = D.ptn.find(x => x.id === id); if (p) window.open('https://wa.me/91' + p.ph + '?text=' + encodeURIComponent(`Hi ${p.n},\n\nഇത് നിങ്ങളുടെ *ListOut Partners* പേജാണ്. ചെലവും നിങ്ങളുടെ ഷെയറും ഇതിൽ എപ്പോഴും കാണാം.\n\n${ptnUrl(p.id)}\n\n1. ലിങ്ക് തുറക്കുക\n2. ഈ മൊബൈൽ നമ്പർ ടൈപ്പ് ചെയ്യുക\n3. സ്വന്തമായി ഒരു പാസ്‌വേഡ് ഇടുക\n\nഈ ലിങ്ക് നിങ്ങൾക്ക് മാത്രമുള്ളതാണ്. ആർക്കും അയക്കരുത്.\n\nMuhammed Shareef\nEzy-Listout LLP`), '_blank', 'noopener'); },
+  ptnSee(id) { const p = D.ptn.find(x => x.id === id); if (!p) return; const d = ptnData(); sheet('What ' + p.n + ' sees', '<div id="pt-see"></div>'); loPartnerView.mount(moTop().querySelector('#pt-see'), JSON.parse(JSON.stringify({ all: d.all, me: ptnMe(p.inv), dp: p.role === 'd' ? d.dp : null })), 'en'); },
+  async ptnCfgSave(_, el) { const o = { kind: 'ptncfg', val: moAmt($('pt-val').value) || '', hide: [...document.querySelectorAll('[data-pthide]:checked')].map(x => x.value) }; if (await moSave('ptncfg', o, el)) { el.disabled = false; clearTimeout(window._ptnT); await ptnPush(true); } },
   exOpen(id) {
     const x = (id && D.adm[id]) || { co: MOS, date: today(), mode: 'UPI' }, pu = MOPUR.concat(x.purpose && !MOPUR.includes(x.purpose) ? [x.purpose] : []), seen = f => [...new Set(moAll('exp').map(y => y[f]).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('');
     sheet((id ? '' : 'Add ') + MOCO[x.co] + ' expense', `<div class="g2"><div><label for="ex-amt">Amount ₹</label><input id="ex-amt" inputmode="decimal" value="${esc(x.amt || '')}"></div><div><label for="ex-date">Date</label><input id="ex-date" type="date" value="${esc(x.date)}"></div></div>

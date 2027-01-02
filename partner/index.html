@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#13213f"><meta name="color-scheme" content="only light">
+<title>ListOut Partners</title><meta property="og:title" content="ListOut Partners"><meta property="og:description" content="For the partners of Ezy-Listout LLP. Opens only with your own link and password."><meta property="og:image" content="https://sharifmech-lo.github.io/listout/icons/icon-512.png">
+<link rel="icon" href="../icons/favicon-32.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes">
+<!-- Partner view (owner, 2 Jan 2027, 12:40 pm): read only. Made in LO Admin → Finance & Investments → Partners. -->
+<script src="../lib/partner-view.js"></script><script src="../lib/install.js" data-app="LO Partners" data-at="after:body>header"></script>
+<style>*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f3f5fa;color:#131a2e;font:16px/1.45 Inter,"Noto Sans Malayalam",Manjari,system-ui,sans-serif}button,input,select{font:inherit}
+header{background:#13213f;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:10px;box-shadow:inset 0 -4px 0 #f26a21}header h1{font-size:20px;margin:0;line-height:1.15}header div{flex:1;min-width:0}header small{color:#c7d2ee;font-size:13px}header button{background:none;border:1.5px solid #64748b;color:#fff;border-radius:11px;min-height:44px;padding:0 12px;font-weight:700;cursor:pointer}
+main{max-width:720px;margin:0 auto;padding:14px 14px calc(36px + env(safe-area-inset-bottom))}.card{background:#fff;border:1px solid #e1e6f1;border-radius:16px;padding:18px 16px;margin-top:10px}label{display:block;font-size:14px;font-weight:600;color:#4b587a;margin:12px 0 4px}.card input{width:100%;min-height:50px;font-size:17px;padding:10px 12px;border:1.5px solid #c9d1e3;border-radius:11px}#go{width:100%;min-height:54px;border:0;border-radius:13px;background:#c2410c;color:#fff;font-weight:800;font-size:17px;margin-top:16px;cursor:pointer}#go:disabled{opacity:.55}.err{color:#b42318;margin-top:10px;min-height:20px}.mu{color:#5d6880;font-size:14.5px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f97316;outline-offset:1px}</style></head><body>
+<header><div><h1>ListOut Partners</h1><small id="sub">Ezy-Listout LLP</small></div><button id="lang" type="button"></button><button id="out" type="button" hidden></button></header>
+<main><form class="card" id="gate" hidden><b id="g-h" style="font-size:19px;display:block"></b><div class="mu" id="g-p"></div>
+<div id="w-c"><label for="c" id="l-c"></label><input id="c" autocomplete="off" autocapitalize="characters" maxlength="16"></div>
+<div id="w-ph"><label for="ph" id="l-ph"></label><input id="ph" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel-national"></div>
+<label for="pw" id="l-pw"></label><input id="pw" type="password" minlength="8" autocomplete="current-password"><div class="err" id="err" role="alert"></div><button id="go"></button>
+<button type="button" id="sw" style="background:none;border:0;color:#1e44b0;text-decoration:underline;min-height:44px;width:100%;margin-top:6px;cursor:pointer"></button></form><div id="view"></div></main>
+<script type="module">
+const CFG = { apiKey: 'AIzaSyATd9F50lAUA-RCVKzNyEEM1KDPSA-QLcc', authDomain: 'listout-c95a3.firebaseapp.com', projectId: 'listout-c95a3', storageBucket: 'listout-c95a3.firebasestorage.app', messagingSenderId: '142986166948', appId: '1:142986166948:web:bdd37656c7d35a6651dc31' };
+const B = 'https://www.gstatic.com/firebasejs/12.19.0/', $ = id => document.getElementById(id), ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
+const T = {
+  en: { lang: 'മലയാളം', out: 'Sign out', new: 'Welcome', newp: 'The first time: type your mobile number and choose your own password. Nobody else knows it, not even the admin.', old: 'Sign in', oldp: 'Type the password you chose.', c: 'Your partner code', ph: 'Your mobile number', pw: 'Password (8 letters or more)', go: 'Open', toOld: 'I already chose a password', toNew: 'This is my first time', wait: 'Loading…',
+    bad: 'The code, number or password does not match. Check them, or ask the admin for a new link.', used: 'A password was already chosen for this link. Type that password. If it was not you, tell the admin at once.', short: 'The password needs 8 letters or more.', num: 'Type your 10-digit mobile number.', code: 'Open the link the admin sent you, or type the code in it.', no: 'This link is stopped or not ready. Ask the admin.', net: 'No internet. Try again.', soon: 'The figures are not ready yet. Ask the admin to open LO Admin once.' },
+  ml: { lang: 'English', out: 'പുറത്തുകടക്കുക', new: 'സ്വാഗതം', newp: 'ആദ്യ തവണ: മൊബൈൽ നമ്പർ ടൈപ്പ് ചെയ്ത്, സ്വന്തമായി ഒരു പാസ്‌വേഡ് ഇടുക. അത് മറ്റാർക്കും അറിയില്ല, അഡ്മിനും.', old: 'സൈൻ ഇൻ', oldp: 'നിങ്ങൾ ഇട്ട പാസ്‌വേഡ് ടൈപ്പ് ചെയ്യുക.', c: 'നിങ്ങളുടെ പാർട്ണർ കോഡ്', ph: 'നിങ്ങളുടെ മൊബൈൽ നമ്പർ', pw: 'പാസ്‌വേഡ് (8 അക്ഷരമെങ്കിലും)', go: 'തുറക്കുക', toOld: 'ഞാൻ നേരത്തെ പാസ്‌വേഡ് ഇട്ടിട്ടുണ്ട്', toNew: 'ഞാൻ ആദ്യമായിട്ടാണ്', wait: 'വരുന്നു…',
+    bad: 'കോഡോ നമ്പറോ പാസ്‌വേഡോ ശരിയല്ല. ഒന്നുകൂടി നോക്കുക, അല്ലെങ്കിൽ അഡ്മിനോട് പുതിയ ലിങ്ക് ചോദിക്കുക.', used: 'ഈ ലിങ്കിന് ഒരു പാസ്‌വേഡ് നേരത്തെ ഇട്ടിട്ടുണ്ട്. അത് ടൈപ്പ് ചെയ്യുക. ഇട്ടത് നിങ്ങളല്ലെങ്കിൽ ഉടനെ അഡ്മിനോട് പറയുക.', short: 'പാസ്‌വേഡിന് 8 അക്ഷരമെങ്കിലും വേണം.', num: '10 അക്ക മൊബൈൽ നമ്പർ ടൈപ്പ് ചെയ്യുക.', code: 'അഡ്മിൻ അയച്ച ലിങ്ക് തുറക്കുക, അല്ലെങ്കിൽ അതിലെ കോഡ് ടൈപ്പ് ചെയ്യുക.', no: 'ഈ ലിങ്ക് നിർത്തിയിരിക്കുന്നു, അല്ലെങ്കിൽ തയ്യാറായിട്ടില്ല. അഡ്മിനോട് ചോദിക്കുക.', net: 'ഇന്റർനെറ്റ് ഇല്ല. വീണ്ടും നോക്കുക.', soon: 'കണക്കുകൾ തയ്യാറായിട്ടില്ല. അഡ്മിനോട് LO Admin ഒന്ന് തുറക്കാൻ പറയുക.' } };
+let L = ls('lo_lang') === 'ml' ? 'ml' : 'en', DATA = null, code = '', first = true;
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''), okc = c => /^[a-z0-9]{12}$/.test(c);
+{ const m = location.hash.match(/c=([A-Za-z0-9-]{12,16})/); if (m && okc(norm(m[1]))) { code = norm(m[1]); if (ls('lo_ptn') !== code) { ls('lo_ptn', code); ls('lo_ptn_old', null); } history.replaceState(null, '', location.pathname + location.search); } else code = okc(norm(ls('lo_ptn'))) ? ls('lo_ptn') : ''; first = !ls('lo_ptn_old'); }
+function say() { const t = T[L]; document.documentElement.lang = L; $('lang').textContent = t.lang; $('out').textContent = t.out; $('g-h').textContent = first ? t.new : t.old; $('g-p').textContent = first ? t.newp : t.oldp; $('l-c').textContent = t.c; $('l-ph').textContent = t.ph; $('l-pw').textContent = t.pw; $('go').textContent = t.go; $('sw').textContent = first ? t.toOld : t.toNew; $('w-ph').hidden = !first; $('w-c').hidden = !!code; $('pw').autocomplete = first ? 'new-password' : 'current-password'; if (DATA) loPartnerView.mount($('view'), DATA, L); }
+const fail = k => { $('err').textContent = T[L][k] || k; }, gate = k => { DATA = null; $('view').innerHTML = ''; $('out').hidden = true; $('gate').hidden = false; $('sub').textContent = 'Ezy-Listout LLP'; say(); $('err').textContent = k ? T[L][k] : ''; };
+$('lang').onclick = () => { L = L === 'en' ? 'ml' : 'en'; ls('lo_lang', L); ls('lo_lang_def', '1'); say(); }; $('sw').onclick = () => { first = !first; $('err').textContent = ''; say(); }; say(); $('view').innerHTML = `<div class="mu">${T[L].wait}</div>`;
+let Ap, Au, F, auth, db;
+try { [Ap, Au, F] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]); const app = Ap.initializeApp(CFG, 'lo-partner'); auth = Au.getAuth(app); db = F.getFirestore(app); if (auth.authStateReady) await auth.authStateReady(); } catch (e) { gate('net'); throw e; }
+const mail = c => c + '@ptn.listout.app', D = (...p) => F.doc(db, ...p), read = async (...p) => { const s = await F.getDoc(D(...p)); return s.exists() ? s.data() : null; };
+const net = e => /unavailable|network|offline/i.test(String(e && (e.code || e.message)));
+async function open() {
+  const u = auth.currentUser; if (!u || !/@ptn\.listout\.app$/.test(u.email || '')) return gate();
+  const c = u.email.split('@')[0]; $('gate').hidden = true; $('view').innerHTML = `<div class="mu">${T[L].wait}</div>`;
+  let me; try { me = await read('ptn', c); } catch (e) { if (net(e)) return gate('net'); await Au.signOut(auth).catch(() => { }); return gate('no'); } if (!me) { await Au.signOut(auth).catch(() => { }); return gate('no'); }
+  let all, dp = null; try { all = await read('ptnv', 'all'); if (me.role === 'd') dp = await read('ptnv', 'dp').catch(() => null); } catch (e) { return gate(net(e) ? 'net' : 'no'); }
+  $('sub').textContent = me.n || ''; $('out').hidden = false; if (!all) { $('view').innerHTML = `<div class="card">${T[L].soon}</div>`; return; }
+  const J = x => { try { return JSON.parse(x); } catch (e) { return null; } }; DATA = { all: J(all.d), me: J(me.me), dp: dp && J(dp.d), at: all.at && all.at.toMillis ? all.at.toMillis() : 0 }; say();
+  F.updateDoc(D('ptnc', c), { last: F.serverTimestamp() }).catch(() => { });
+}
+$('gate').onsubmit = async ev => {
+  ev.preventDefault(); const c = code || norm($('c').value), pw = $('pw').value, ph = $('ph').value.replace(/\D/g, '').slice(-10); $('err').textContent = '';
+  if (!okc(c)) return fail('code'); if (first && ph.length !== 10) return fail('num'); if (pw.length < 8) return fail('short');
+  $('go').disabled = true; let made = null;
+  try {
+    if (first) { try { made = (await Au.createUserWithEmailAndPassword(auth, mail(c), pw)).user; } catch (e) { if (!/email-already/.test(e.code)) throw e; try { await Au.signInWithEmailAndPassword(auth, mail(c), pw); } catch (x) { first = false; say(); return fail('used'); } }
+      // the link, his number and this login are tied together once; a wrong number is refused by the rules and the login taken away again
+      try { if (!await read('ptnc', c)) await F.setDoc(D('ptnc', c), { uid: auth.currentUser.uid, ph, at: F.serverTimestamp() }); } catch (e) { if (made) await Au.deleteUser(made).catch(() => { }); else await Au.signOut(auth).catch(() => { }); return fail(net(e) ? 'net' : 'bad'); }
+    } else await Au.signInWithEmailAndPassword(auth, mail(c), pw);
+    code = c; ls('lo_ptn', c); ls('lo_ptn_old', '1'); first = false; $('pw').value = ''; await open();
+  } catch (e) { fail(net(e) ? 'net' : 'bad'); } finally { $('go').disabled = false; }
+};
+$('out').onclick = async () => { await Au.signOut(auth).catch(() => { }); gate(); };
+let seen = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA && Date.now() - seen > 6e5) { seen = Date.now(); open(); } });
+await open();
+</script></body></html>
