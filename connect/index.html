@@ -6,7 +6,7 @@ try { var q = new URLSearchParams(location.search).get('lang'); if (q === 'en' |
 /* English on a new phone (owner, 28 Dec 2026). Somebody who already used the app without choosing keeps Malayalam, as before. */
 try { if (!localStorage.getItem('lo_lang_def')) { if (!/[?&]lang=(en|ml)/.test(location.search)) localStorage.removeItem('lo_lang'); localStorage.setItem('lo_lang_def', '1'); } } catch (e) {} /* owner, 29 Dec 2026: every app opens in English; another language only after it is chosen */</script>
 
-<meta name="lo-build" content="20270102-1130">
+<meta name="lo-build" content="20270102-1615">
 <meta name="google" content="notranslate">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9712,7 +9712,7 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
   // 28 Dec 2026 (owner: the wait is long): only the sound is sent and ListOut's reader makes the list; the AI is asked only about the lines it is not sure of
   let LAT = 0;
   const tok = async () => { const { auth } = await authMods(); if (!auth.currentUser) throw new Error('Sign in to your shop account to use voice.'); return auth.currentUser.getIdToken(); };
-  const form = (blob, type, dur) => { const fd = new FormData(); fd.append('file', blob, 'voice.' + (/mp4|aac/.test(type) ? 'm4a' : 'webm')); fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'shop'); fd.append('keyterms', KEYS); if (LAT) { fd.append('lat', String(LAT)); LAT = 0; } return fd; };
+  const form = (blob, type, dur) => { const fd = new FormData(); fd.append('file', blob, 'voice.' + (/wav/.test(type) ? 'wav' : /mp4|aac/.test(type) ? 'm4a' : 'webm')); fd.append('dur', String(Math.min(30, dur))); fd.append('app', 'shop'); fd.append('keyterms', KEYS); if (LAT) { fd.append('lat', String(LAT)); LAT = 0; } return fd; };
   const post = async (path, body, js, signal) => { const r = await fetch(URL_ + path, { method: 'POST', headers: Object.assign({ Authorization: 'Bearer ' + await tok() }, js ? { 'Content-Type': 'application/json' } : {}), body: js ? JSON.stringify(body) : body, signal }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.msg || 'Voice service error ' + r.status); return j; };
   async function read(j, ctl) {
     const text = String(j.text || ''), L = LOV.parse(text), sure = L.rows.filter(r => r.sure), rest = L.rows.filter(r => !r.sure), Q = [...rest.map(r => ({ t: r.txt, pos: r.pos })), ...L.miss.concat((L.drop || []).filter(m => m.qty)).map(m => ({ t: m.txt || m.said, pos: m.pos }))].filter(x => x.t).sort((a, b) => a.pos - b.pos), ask = Q.map(x => x.t);   // in the order said (31 Dec 2026)
@@ -9726,7 +9726,9 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
       if (ctl.off) throw new Error('cancelled'); const ac = new AbortController(); let slow = false; const tm = setTimeout(() => { slow = true; ac.abort(); }, 15000); ctl.stop = () => ac.abort();
       try { const r = await fetch(URL_ + '/voice', { method: 'POST', headers: { Authorization: 'Bearer ' + tk }, body: fd, signal: ac.signal }), j = await r.json().catch(e => { if (ac.signal.aborted) throw e; return {}; }); if (!r.ok) throw new Error(j.msg || 'Voice service error ' + r.status); return j; }
       catch (e) { if (slow) throw Object.assign(new Error('The voice service is slow now. Please try again.'), { slow: 1 }); throw e; } finally { clearTimeout(tm); } };
-    try { return await go(1); } catch (e) { if (!ctl.off && (e.slow || /AI service/i.test(e.message))) return go(0); throw e; }
+    const cut = () => LOV.long(blob, (b, d, ty) => post('/voice', form(b, ty, d)));
+    if (dur >= 30 || LOV.plain()) { const j = await cut().catch(() => null); if (j) return j; }   // over the service's 30 s: in pieces (2 Jan 2027)
+    try { return await go(1); } catch (e) { if (!ctl.off && LOV.tooLong(e)) { if (dur < 29) LOV.plain(1); return cut(); } if (!ctl.off && (e.slow || /AI service/i.test(e.message))) return go(0); throw e; }
   }
   function fail(m) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -9744,10 +9746,10 @@ A.lcVendCsv = id => { const v = getSup(id); if (!v) return; const R = lcVendRows
     if (!navigator.mediaDevices || !window.MediaRecorder) return fail('This phone cannot record here. Please update the browser.');
     let sm; try { sm = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { return fail('Allow the microphone for LO Connect, then try again.'); }
     const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '', mr = new MediaRecorder(sm, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 32000 })), ch = [], t0 = Date.now(); let ok = true, early = null;
-    post('/warm', {}, 1).catch(() => { }); const PR = LOV.parts ? LOV.parts(sm, mime, (b, d, ty) => post('/voice', form(b, ty, d)), 30) : null;   // read in pieces while speaking
+    post('/warm', {}, 1).catch(() => { }); const PR = LOV.parts && !LOV.plain() ? LOV.parts(sm, mime, (b, d, ty) => post('/voice', form(b, ty, d)), 28) : null;   // read in pieces while speaking
     mr.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
     const o = box('<div class="dot"></div><b style="font-size:18px">Listening…</b><p>PVC pipe 1 inch 4 length, elbow 1 inch 10…<br>മലയാളമോ ഇംഗ്ലീഷോ കലർത്തി പറയാം</p><div class="t" id="lcv-t">0:00</div><div class="r"><button class="btn bo" data-v="x">Cancel</button><button class="btn bp" data-v="d">■ Done</button></div>');
-    const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), e = $('lcv-t'); if (e) e.textContent = '0:' + pad(s); if (s >= 30) stop(true); }, 250), stop = k => { ok = k; clearInterval(tick); if (PR && !early) { if (k) { early = PR.finish(); if (early) early.catch(() => { }); } else PR.cancel(); } if (mr.state !== 'inactive') mr.stop(); sm.getTracks().forEach(t => t.stop()); };
+    const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), e = $('lcv-t'); if (e) e.textContent = '0:' + pad(s) + (s >= 20 ? ' / 0:28' : ''); if (Date.now() - t0 >= 28000) stop(true); }, 200), stop = k => { ok = k; clearInterval(tick); if (PR && !early) { if (k) { early = PR.finish(); if (early) early.catch(() => { }); } else PR.cancel(); } if (mr.state !== 'inactive') mr.stop(); sm.getTracks().forEach(t => t.stop()); };
     o.onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v === 'x') { stop(false); shut(); } if (v === 'd') stop(true); };
     mr.onstop = async () => { if (!ok) return; const type = (mr.mimeType || mime || 'audio/webm').split(';')[0].trim().toLowerCase(), blob = new Blob(ch, { type }), dur = Math.max(1, Math.round((Date.now() - t0) / 1000)); if (blob.size < 500) { shut(); toast('Nothing heard. Hold the phone closer and try again.'); return; }
       const ctl = {}; box('<div class="spin"></div><b style="font-size:17px">Making the list…</b><div class="r"><button class="btn bo" data-v="x">Cancel</button></div>').onclick = e => { if (e.target.dataset && e.target.dataset.v === 'x') { ctl.off = true; if (ctl.stop) ctl.stop(); shut(); } };
